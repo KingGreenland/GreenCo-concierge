@@ -188,16 +188,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertIn("bearer token", json.loads(body)["error"])
 
-    def test_clone_internal_test_status_exposes_100_case_qualification_preflight(self):
-        qualification = {
-            "campaign": "clone_program_creation_and_evolution_qualification",
-            "case_count": 100,
-            "end_to_end_cases_executed": 0,
-            "end_to_end_cases_passed": 0,
-            "gate": "blocked",
-            "execution_authorized": False,
-            "block_reason": "Clone-owned runner not available",
-        }
+    def test_clone_internal_test_status_returns_clone_scoped_tester_inventory(self):
         with (
             patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "secure_transport_request", return_value=True),
@@ -207,13 +198,51 @@ class ConciergeHTTPTests(unittest.TestCase):
                 "source_module_count": 88, "unclassified_source_modules": [],
             }),
             patch.object(app.internal_recovery_controller, "build_recovery_snapshot", return_value={"status": "ready"}),
-            patch.object(app.clone_qualification_campaign, "preflight", return_value=qualification) as preflight,
         ):
             status, headers, body = self.get("/api/clone-interface/internal-testing")
         result = json.loads(body)
         self.assertEqual(status, 200, body.decode("utf-8"))
         self.assertEqual(headers.get("Cache-Control"), "no-store")
-        self.assertEqual(result["qualification_campaign"], qualification)
+        self.assertEqual(result["clone_id"], "greenco-concierge-evolution-test")
+        self.assertFalse(result["master_included"])
+        self.assertEqual(result["source_module_count"], 88)
+        self.assertFalse(result["project_code_execution_enabled"])
+
+    def test_clone_qualification_preflight_route_requires_bearer_auth(self):
+        path = "/api/clone-interface/internal-testing/qualification"
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+            patch.object(app.clone_qualification_campaign, "preflight") as preflight,
+        ):
+            status, _, body = self.get(path)
+        self.assertEqual(status, 401)
+        preflight.assert_not_called()
+
+    def test_clone_qualification_preflight_route_reports_blocked_100_case_catalog(self):
+        path = "/api/clone-interface/internal-testing/qualification"
+        report = {
+            "campaign": "clone_program_creation_and_evolution_qualification",
+            "case_count": 100,
+            "end_to_end_cases_executed": 0,
+            "end_to_end_cases_passed": 0,
+            "gate": "blocked",
+            "execution_gate_ready": False,
+            "execution_authorized": False,
+            "block_reason": "Clone-owned runner not available",
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.clone_qualification_campaign, "preflight", return_value=report) as preflight,
+        ):
+            status, headers, body = self.get(path)
+        result = json.loads(body)
+        self.assertEqual(status, 200, body.decode("utf-8"))
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(result["qualification_campaign"], report)
         self.assertFalse(result["qualification_campaign"]["execution_authorized"])
         preflight.assert_called_once_with(app.ROOT)
 
