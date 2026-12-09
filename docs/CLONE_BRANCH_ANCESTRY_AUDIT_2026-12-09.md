@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 55 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 70 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -73,3 +73,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `feature/game-creator-advanced-bidding` | `2f14e76f29c17b2b6fc70822b14dcaa33726a9c9` | behind | 0 | 2966 | `n/a` | 0 |
 | `feature/global-investment-intelligence-manager` | `489bed2f819638c55c6231cbeec5feb62ce40cff` | diverged | 39 | 2774 | `n/a` | 39 |
 | `feature/global-market-reconnaissance-agent` | `3fb21ed3f7eb45eaeeac83fa3ac90e797ecc55d7` | diverged | 42 | 2774 | `n/a` | 42 |
+
+| `feature/governed-code-agent-evolution` | `bf0f6c9d6217486e222d5c4480780dfe6becca0c` | behind | 0 | 2958 | `n/a` | 0 |
+| `feature/governed-resource-provisioning` | `8e3bda95dd3a8a418de60941ca57d4814dfc5247` | diverged | 59 | 3175 | `n/a` | 59 |
+| `feature/governed-self-evolution-scaffold` | `0ebf660f1372e127b69fae7b96bef5d9aa83c349` | diverged | 3 | 3208 | `n/a` | 3 |
+| `feature/greenco-chat-rebuild` | `dd178aaa7801bf214be7a0055b6f45ba570b16d3` | diverged | 46 | 3175 | `n/a` | 46 |
+| `feature/greenco-network-mapper` | `ba44a5bb3e6812d3349d7eb81e610c8067817874` | diverged | 9 | 1202 | `n/a` | 9 |
+| `feature/greenco-owner-console-v2` | `0c6d17e5bed4033cc251c965c2460226cc69ae11` | behind | 0 | 1924 | `n/a` | 0 |
+| `feature/greenco-threat-defense-recovery-v1` | `b9c602f16dfdf64790409dd3eaaf75577c09d781` | diverged | 311 | 2781 | `n/a` | 311 |
+| `feature/health-program-center` | `f9ac3675b30aacc60809ffe0f34079cabe710668` | behind | 0 | 3132 | `n/a` | 0 |
+| `feature/human-connection-conversation` | `c82616babb77c445c66e2c4a395449f0f0267891` | behind | 0 | 3191 | `n/a` | 0 |
+| `feature/independent-agent-testers-2026-12-07` | `1e9777cc7171784346ece8ca9666022688d7b269` | diverged | 88 | 1082 | `n/a` | 88 |
+| `feature/internal-testing-system-foundation` | `b98b3bb5b4463e7186fe9c9f16637069e574d526` | diverged | 206 | 1079 | `n/a` | 206 |
+| `feature/investment-bot-paper-trading-foundation` | `e93158766bc596edf6ed3daba798d1b24ced8287` | diverged | 28 | 2774 | `n/a` | 28 |
+| `feature/investment-matrix-virtual-market-training` | `317ab112498572b796bb26edea8400945343532e` | diverged | 65 | 2774 | `n/a` | 65 |
+| `feature/isolated-code-execution` | `ffe3b797d0c02645403dc306f2ed96c2c2e38b5b` | diverged | 192 | 2781 | `n/a` | 192 |
+| `feature/isolated-code-sandbox-and-jobs` | `9e86c623f59bc84b10cb9bbd58f6f287d260d968` | diverged | 170 | 2781 | `n/a` | 170 |
