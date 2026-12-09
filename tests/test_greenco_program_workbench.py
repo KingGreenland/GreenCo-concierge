@@ -138,8 +138,8 @@ class ProgramWorkbenchTests(unittest.TestCase):
 
     def test_review_project_enforces_aggregate_source_budget(self):
         files = [
-            {"path": f"src/module_{index}.py", "source": "x" * 256000}
-            for index in range(9)
+            {"path": f"src/module_{index}.py", "source": "x" * 512000}
+            for index in range(5)
         ]
         with self.assertRaises(workbench.WorkbenchError):
             workbench.review_project("greenco-program-creation-ai", files)
