@@ -656,14 +656,22 @@ MASTER_BOUND_AI_IDS = frozenset({
 def components_for_runtime():
     """Return only identities owned by the current runtime."""
     if greenco_runtime_identity.is_clone_runtime():
-        return tuple(item for item in CORE_AI_COMPONENTS if item["ai_id"] not in MASTER_BOUND_AI_IDS)
-    return CORE_AI_COMPONENTS
+        from greenco_agent_communication import CLONE_WRITING_CAPABLE_IDS
+        allowed = CLONE_WRITING_CAPABLE_IDS
+    elif greenco_runtime_identity.is_master_runtime():
+        allowed = MASTER_BOUND_AI_IDS
+    else:
+        return ()
+    return tuple(item for item in CORE_AI_COMPONENTS if item["ai_id"] in allowed)
 
 
 def register_core_components():
-    """Seed only runtime-owned identities without overwriting live state."""
-    ensure_schema()
+    """Seed only identities owned by the current runtime without cross-registration."""
     components = components_for_runtime()
+    if not components:
+        return {"registered": [], "new_entries": [], "excluded_count": len(CORE_AI_COMPONENTS),
+                "status": "blocked_unknown_runtime"}
+    ensure_schema()
     inserted = []
     with _database().connection() as conn:
         for item in components:
@@ -701,5 +709,5 @@ def register_core_components():
     return {
         "registered": [item["ai_id"] for item in components],
         "new_entries": inserted,
-        "master_excluded_count": len(CORE_AI_COMPONENTS) - len(components),
+        "excluded_count": len(CORE_AI_COMPONENTS) - len(components),
     }
