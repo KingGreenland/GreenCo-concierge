@@ -151,7 +151,8 @@
     "central_concierge_connector.py",
     "piggyback_connectivity.py",
     "member_emergency_profile.py",
-    "advancement_classification.py"
+    "advancement_classification.py",
+    "greenco_database_identity.py"
   ],
   "knowledge_roots": [
     "knowledge/"
@@ -181,7 +182,8 @@
     "GREENCO_STORAGE_PERSISTENCE_VERIFIED",
     "GREENCO_CLONE_PUBLIC_HOST",
     "GREENCO_CLONE_ALLOWED_ORIGINS",
-    "GREENCO_CLONE_CONCIERGE_URL"
+    "GREENCO_CLONE_CONCIERGE_URL",
+    "GREENCO_CLONE_DATABASE_NAME"
   ],
   "secret_handling": {
     "secret_values_in_source": false,
