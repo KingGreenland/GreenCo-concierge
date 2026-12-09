@@ -92,3 +92,10 @@ Important boundary: these are logs from the running Clone application. The boots
 This is a read-only evidence snapshot, not a full green bill of health. It verifies a live Clone service, successful recent build/deploy, local health responses, offline static tests, a 12-agent knowledge retrieval smoke test, and Matrix catalog/index counts. It also identifies degraded recovery state, an operational-log audit exception, unclassified modules, pending knowledge review, an undeployed research worker, broad service ingress, and unresolved database isolation.
 
 **Issue #120 remains open** until the full agent registry/heartbeat and queue inventory is evidenced, the operating-log defect is resolved, all unclassified modules are assigned or explicitly excluded, and each remaining unknown is reconciled against the actual Clone runtime. No test or production environment was modified by this inventory.
+
+
+## 8. Branch-head versus deployed-commit divergence
+
+A later GitHub branch lookup confirms that the Render-configured Clone branch currently points to `86bed3e6e838806db16dfc93667526c278e3e20d`, while Render's latest observed live deploy is still commit `3eabcf51a3fb4c38f86e16e41f1634a424376e60`. The Render service has auto-deploy disabled. Therefore the deployed Clone is **not running the current head of its configured branch**; there is a code revision gap between the branch source and runtime.
+
+This is a material release/reconciliation blocker. Do not assume that files on the current branch are live, and do not trigger a deploy merely to synchronize them. First review the intervening commits, migration/configuration changes, tests, and rollback plan; then obtain owner approval for any controlled Clone deployment.
