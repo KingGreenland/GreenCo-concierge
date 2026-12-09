@@ -104,14 +104,8 @@ class DatabaseReconnectController:
             return False
 
     def connect(self, url):
-        import greenco_runtime_identity
-        if (
-            greenco_runtime_identity.is_clone_runtime()
-            and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
-        ):
-            raise RuntimeError(
-                "Clone database isolation is not verified; managed database connections are blocked."
-            )
+        import greenco_database_identity
+        greenco_database_identity.require_clone_database_isolation()
         if not isinstance(url, str) or not url.strip():
             with self._lock:
                 self._last_failure = "database_url_missing"
@@ -127,6 +121,7 @@ class DatabaseReconnectController:
             conn = None
             try:
                 conn = self.connector(url, row_factory=dict_row, connect_timeout=5)
+                greenco_database_identity.verify_clone_database_connection(conn)
                 conn.execute("SELECT 1")
                 latency_ms = round((time.perf_counter() - started) * 1000, 2)
                 event = self._event("connected", fingerprint, latency_ms=latency_ms)
