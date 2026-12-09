@@ -43,6 +43,14 @@ The worker may only execute registered adapters. It must never interpret task te
 | CLONE-TASK-010 | 70 | Run regression, security, browser, database, and Clone-interface acceptance checks on the exact candidate commit. | testing / engineering | Exact SHA, test output, failures, and rollback checkpoint. | OPEN |
 | CLONE-TASK-011 | 65 | Produce a concise owner-facing report with completed work, evidence links, blockers, and next task. | operations / reporting | Queue status, worker notes, logs, test artifacts, and exact revision. | OPEN |
 
+
+| CLONE-TASK-012 | 100 | Audit every Clone AI against a common capability baseline and map actual specialist limits. | engineering / capability audit | `CLONE_AGENT_CAPABILITY_AUDIT.md`, source inventory and runtime evidence. | AUDIT RECORDED — parity itself remains incomplete |
+| CLONE-TASK-013 | 95 | Reconcile live tester count (13 reported) with current source roster (12 tester profiles); run all individual tests against the exact deployed revision. | testing / agent registry | Same exact roster in source, runtime, independent tester list and operating logs. | OPEN — source/deployment mismatch recorded |
+| CLONE-TASK-014 | 95 | Verify Concierge management intake → Clone queue → capability match → specialist adapter → worker note → evidence → completion for each supported domain. | operations / work-order routing | Harmless test orders for knowledge, research, operations, software diagnostics and engineering validation; no protected action. | OPEN — queue code exists; end-to-end dispatch not verified |
+| CLONE-TASK-015 | 95 | Enable automatic Clone-only coordinator worker after exact-head CI passes and queue-scope checks pass. | operations / worker runtime | Clone-specific opt-in, live worker heartbeat, no Master/legacy claims, restart/recovery evidence. | BLOCKED — CI pending; `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED` absent from current Render key list |
+| CLONE-TASK-016 | 90 | Seed this register idempotently into the Clone-scoped PostgreSQL queue and verify restart-safe task recovery. | software / task-register integration | Stable task IDs, duplicate-free repeated seeding, visible queue status and worker evidence. | OPEN — durable register committed; queue seeding not wired |
+| CLONE-TASK-017 | 90 | Install and test the common language, writing, reasoning, Matrix retrieval, work-order, heartbeat, log and verification contract for all 12 Clone roles. | software / knowledge / testing | Per-agent executable acceptance tests and runtime evidence; no false claim of ChatGPT-equivalent general intelligence. | OPEN — profiles exist; full executable parity not implemented |
+
 ## Current runtime facts
 
 - The Clone service is configured on Render's free plan and has automatic deploys disabled.
@@ -55,3 +63,12 @@ The worker may only execute registered adapters. It must never interpret task te
 ## Review protocol
 
 For every task update, record: task ID, prior status, new status, exact commit/deploy SHA where relevant, worker ID, work-order ID, evidence reference, test result, blocker, and next action. Keep this file append-oriented; do not erase failed attempts or prior evidence.
+
+
+## Latest audit checkpoint
+
+- Capability and routing audit: `CLONE_AGENT_CAPABILITY_AUDIT.md` (commit `051e6cc635ce0bfaf961f7ed31104c8c3b8d7a8c`).
+- Auto-start syntax defect corrected in `coordinator_auto_start.py` (commit `5d67403062538720440b7ea3b91a4a228018567d`).
+- Independent tester isolation assertions corrected to compare against the actual roster length (commit `32762ffc87bccffa58e4479a3caa296237fb5454`).
+- Readiness inventory reconciled to the 14-entry core registry (commit `9c66c41f343cf89de4185d4aa8e38680c20a63c0`).
+- Exact-head CI remains pending; no new Render deployment or worker activation has been performed.
