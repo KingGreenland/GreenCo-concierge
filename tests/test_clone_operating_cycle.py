@@ -33,9 +33,13 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertEqual(result["reason"], "not_clone_scope")
         enqueue.assert_not_called()
 
-    @patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ENABLED": "true"})
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
     @patch("greenco_knowledge_matrix.matrix_connection_check", return_value={"ready": True, "read_only": True})
-    def test_seeds_only_the_fixed_safe_index_operation(self):
+    def test_seeds_only_the_fixed_safe_index_operation(self, matrix_check):
         enqueue = Mock(return_value={"work_order_id": "test-id", "status": "queued"})
         result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="clone")
         self.assertTrue(result["seeded"])
@@ -55,8 +59,11 @@ class CloneOperatingCycleTests(unittest.TestCase):
             "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"
         ])
 
-    @patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ENABLED": "true"})
-    @patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ENABLED": "false"})
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "false",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    }, clear=True)
     def test_seed_fails_closed_until_matrix_is_verified(self):
         enqueue = Mock()
         result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="clone")
@@ -64,6 +71,11 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertEqual(result["reason"], "matrix_access_not_verified")
         enqueue.assert_not_called()
 
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
     def test_queue_error_is_reported_without_claiming_success(self):
         result = cycle.seed_approved_operating_cycle(
             enqueue=Mock(side_effect=RuntimeError("private connection detail")),
