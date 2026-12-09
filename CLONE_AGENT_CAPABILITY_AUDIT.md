@@ -1,6 +1,6 @@
 # Clone AI Capability and Concierge Order-Routing Audit
 
-**Audit checkpoint:** repository branch `fix/librarian-retrieval-observability-and-gap-gating`, source commit `9c66c41f343cf89de4185d4aa8e38680c20a63c0` before this audit file.
+**Audit checkpoint:** repository branch `fix/librarian-retrieval-observability-and-gap-gating`; code/test checkpoint `f3d139e3c2610db78217fd30274235c467613262`; documentation and task register are updated after that checkpoint.
 **Deployment audited:** Render Clone service `srv-dc9j8jou01pc73a9sa10`.
 **Scope:** Clone only. Master service and Master-directed routing remain excluded.
 
@@ -62,6 +62,7 @@ From the currently deployed Clone service logs:
 - Protected diagnostics: database checks, required audit-table presence, private-network TCP check and five loopback health requests passed without DDL/DML or Matrix mutation.
 - Operating-log audit: 13 expected Clone streams found, no missing streams, hash chains verified; Master stream excluded. Two legacy Master-family streams were gated.
 - Coordinator worker: deployed logs explicitly say it was not started / remains disabled until Clone-scoped routing is enabled and verified.
+- A read-only external Render Postgres query was blocked by the database's empty external IP allowlist. No allowlist change was made; preserve this boundary and use the authenticated Clone-local status route or existing in-service diagnostics instead.
 
 These are recorded evidence from the currently deployed build, not a fresh run of the latest repository commit. The deployed service is behind the branch head because automatic deployment is disabled.
 
@@ -85,7 +86,7 @@ Available adapters are intentionally narrower than general agent abilities:
 
 The live Clone Render service has `GREENCO_COORDINATOR_WORKER_ENABLED`, but the Clone startup path specifically checks `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED`. That Clone-specific key was absent from the service's listed environment-variable names at audit time. Therefore the current live service does not automatically start the Clone worker. Do not substitute the Master/generic flag.
 
-The worker must remain disabled until the latest branch passes CI and the Clone-specific service flag is added. Then deploy only the Clone service, verify a Clone-scoped worker heartbeat, submit a harmless approved test order, and verify claim → adapter execution → worker note → evidence → completed status. Never claim automation works based only on the environment variable or a live web process.
+The worker must remain disabled until the latest branch passes CI, queue contents are inspected through the Clone-local authenticated route, and the Clone-specific service flag is added. Then deploy only the Clone service, verify a Clone-scoped worker heartbeat, submit a harmless approved test order, and verify claim → adapter execution → worker note → evidence → completed status. Never claim automation works based only on the environment variable or a live web process.
 
 ## General-purpose capability parity boundary
 
