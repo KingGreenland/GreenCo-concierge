@@ -53,6 +53,18 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertFalse(denied["ready"])
         self.assertEqual(denied["reason"], "not_clone_service")
 
+    def test_readiness_fails_closed_on_unrecognized_queue_scope(self):
+        result = cycle.verify_clone_queue_readiness(
+            service_id=cycle.CLONE_SERVICE_ID,
+            database_ping=lambda: True,
+            scope_inventory=lambda: {
+                "read_only": True,
+                "entries": [{"service_scope": "unclassified"}],
+            },
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["reason"], "unexpected_queue_scope")
+
     def test_readiness_fails_closed_on_database_or_audit_failure(self):
         inventory = {"read_only": True, "entries": []}
         no_db = cycle.verify_clone_queue_readiness(
