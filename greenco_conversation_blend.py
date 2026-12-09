@@ -102,7 +102,10 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     # The clone keeps Matrix retrieval off until its database path is verified.
     # Its local intent/reasoning path remains responsive while the shared DB is repaired.
     clone_mode = _active_concierge_ai_id() == "greenco-concierge-evolution-test"
-    clone_matrix_enabled = os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
+    clone_matrix_enabled = (
+        os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+    )
     if clone_mode and not clone_matrix_enabled and len(message.strip()) >= 12:
         knowledge_state = "matrix_access_not_verified"
         unavailable_layers.append("librarian_knowledge_retrieval")
@@ -120,11 +123,9 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
             knowledge_backend = knowledge_result.get("retrieval_mode", "none")
             knowledge_state = knowledge_result.get("knowledge_state", "unknown")
             knowledge_gap_request = knowledge_result.get("gap_request")
-            database_configured = knowledge_backend == "postgres_full_text"
-            if knowledge_backend == "postgres_full_text" and knowledge:
+            database_configured = knowledge_backend in {"postgres_full_text", "clone_postgres_full_text"}
+            if database_configured and knowledge:
                 active_layers.append("postgres_knowledge_retrieval")
-            elif knowledge_backend == "local_markdown_fallback" and knowledge:
-                active_layers.append("local_knowledge_retrieval")
             elif knowledge_state == "research_gap_queued":
                 active_layers.append("librarian_research_gap_pipeline")
             else:
