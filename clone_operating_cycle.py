@@ -62,6 +62,14 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
         service_scope = coordinator_work_orders.current_service_scope()
     if service_scope != CLONE_SCOPE:
         return {"status": "blocked", "reason": "not_clone_scope", "seeded": False}
+    import os
+    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
+        return {
+            "status": "blocked",
+            "reason": "matrix_access_not_verified",
+            "seeded": False,
+            "protected_actions_included": False,
+        }
     try:
         manifest = verify_source_manifest()
     except Exception as exc:
