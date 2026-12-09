@@ -184,3 +184,14 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `verify/program-income-evidence-ci-2026-12-07` | `f8f75fa9fe9702a161ae629906d965e477f61836` | diverged | 1 | 1224 | `n/a` | 1 |
 | `verify/program-income-ledger-ci-2026-12-07` | `316e8620f54b9567f4fb50e9d8c73cb88cb1ca67` | diverged | 1 | 1233 | `n/a` | 1 |
 | `verify/program-income-postgres-ci-2026-12-07` | `3397b95353aa4179522bb1a03d24ed1f28f68e30` | diverged | 1 | 1230 | `n/a` | 1 |
+
+
+## Completed ancestry comparison summary
+
+- Compared all **159 non-active branches** against the exact starting Clone head `1e1a4eb5780d7a8cc34287ac8e3b9ce0897aaa55`.
+- Results: **136 diverged**, **23 behind**, **0 identical**.
+- No branch was merged or changed by this comparison.
+- `main` itself is divergent: **147 commits ahead and 3,175 behind** relative to the starting Clone head. This is a warning against treating main as a safe parent/target or assuming the Clone can be promoted by a routine merge.
+- Several workstream branches contain substantial unique histories (for example, the portable-brain/language integration branch is 369 commits ahead and 790 behind; the internal-testing coverage branch is 141 ahead and 44 behind). These figures identify review candidates only; they do not establish that commits are desirable, secure, or conflict-free.
+- Because many branches are deeply divergent, a branch-by-branch source/diff and task mapping is required before selecting individual commits. No merge-base result authorizes a merge.
+- This comparison is a point-in-time snapshot using the exact base and head SHAs recorded in this document. Re-run comparisons if any branch head moves.
