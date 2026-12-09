@@ -1270,3 +1270,11 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Extended the pre-connect database hostname checks to the protected read-only path as well as normal application connections, and added a test proving the read-only diagnostic refuses a Master hostname before calling psycopg. The URL parser now accepts only PostgreSQL URL schemes. The exact Clone host and database name remain owner-supplied values and have not been configured.
 - Added accessible state labels for the optional microphone button (start/stop) in the browser speech UI.
+
+
+## 2026-12-09 — Webster historical dictionary source registration
+
+- Located official Project Gutenberg entries for the known 1913 Webster's Revised Unabridged Dictionary sections A–W (eBook records 660–669) and registered ten section-level metadata records in `knowledge/external-source-metadata.json`.
+- All ten entries are strictly `link_only`, `pending`, and `content_stored=false`. No dictionary body was downloaded or copied into the repository or Matrix. A rights-review test enforces these conditions.
+- The Project Gutenberg catalog page for section I–L identifies the 1913 edition and labels that eBook copyrighted, directing readers to its in-book notice. The original 1913 work and the electronic edition's notices must be reviewed separately before any copying or ingestion. Known A–W segments are registered; X–Z coverage has not been verified.
+- The English foundation now describes the dictionary as a historical reference only, with modern-usage verification required. This preserves the user's requested dictionary path without assuming rights or treating old definitions as current authority.
