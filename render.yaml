@@ -17,6 +17,8 @@ services:
         value: greenco-concierge-evolution-test
       - key: GREENCO_CLONE_MATRIX_ISOLATED
         value: "false"
+      - key: GREENCO_CLONE_DATABASE_NAME
+        value: greenco_concierge_clone_db
       - key: GREENCO_MATRIX_OWNER
         value: clone
       - key: GREENCO_CLONE_ALLOWED_ORIGINS
