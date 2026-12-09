@@ -21,25 +21,37 @@ class ProgramCreationWorkbenchTests(unittest.TestCase):
         self.assertFalse(analysis["execution_enabled"])
 
     def test_version_manifest_and_upgrade_analysis(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1] / "examples/generated_programs/greenco_work_order_manager"
+        v1_files = {
+            "v1/__init__.py": (root / "v1/__init__.py").read_text(encoding="utf-8"),
+            "v1/manager.py": (root / "v1/manager.py").read_text(encoding="utf-8"),
+        }
+        v2_files = {
+            **v1_files,
+            "v2/__init__.py": (root / "v2/__init__.py").read_text(encoding="utf-8"),
+            "v2/manager.py": (root / "v2/manager.py").read_text(encoding="utf-8"),
+        }
         plan = analyze_project_request({
             "description": "Create a workflow app to track maintenance work orders."
         })["plan"]
         v1 = create_version_manifest(
             project_id="greenco-work-order-manager", title="GreenCo Work Order Manager",
-            version="1.0.0", files={"v1/manager.py": "class Manager: pass\n"}, plan=plan,
+            version="1.0.0", files=v1_files, plan=plan,
         )
         v2 = create_version_manifest(
             project_id="greenco-work-order-manager", title="GreenCo Work Order Manager",
-            version="1.1.0", parent_version="1.0.0",
-            files={"v1/manager.py": "class Manager: pass\n", "v2/manager.py": "class ManagerV2: pass\n"},
-            plan=plan,
+            version="1.1.0", parent_version="1.0.0", files=v2_files, plan=plan,
         )
         result = analyze_upgrade(v1, v2)
         self.assertEqual(result["change_level"], "minor")
-        self.assertEqual(result["added_files"], ["v2/manager.py"])
+        self.assertEqual(result["added_files"], ["v2/__init__.py", "v2/manager.py"])
         self.assertEqual(result["removed_files"], [])
         self.assertEqual(result["compatibility_assessment"], "candidate_backward_compatible")
         self.assertFalse(result["apply_performed"])
+        self.assertEqual(v1["file_count"], 2)
+        self.assertEqual(v2["file_count"], 4)
+        self.assertNotEqual(v1["files"][1]["sha256"], "")
 
     def test_upgrade_rejects_wrong_project_and_nonincreasing_version(self):
         v1 = create_version_manifest(project_id="demo-app", title="Demo", version="1.0.0", files={"main.py": "pass"})
