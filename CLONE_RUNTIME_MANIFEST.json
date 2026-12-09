@@ -107,6 +107,7 @@
     "greenco_logic_system.py",
     "greenco_logic_training.py",
     "greenco_operational_log.py",
+    "greenco_program_proposal_store.py",
     "greenco_program_workbench.py",
     "greenco_reasoning_core.py",
     "greenco_site_acceptance_tester.py",
