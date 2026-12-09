@@ -1441,3 +1441,12 @@ Live Matrix/database isolation, heartbeat, Find Me and emergency behavior remain
 ## 2026-12-09 — historical PR exact-head check results
 
 Checked exact GitHub commit checks for PRs #121/#125/#126/#127. #121 has a failed member-acceptance job at the PostgreSQL coordinator work-order capability step; member acceptance scenarios were skipped. #125/#126/#127 had their listed CodeQL/test/member-acceptance or PostgreSQL/KJV checks passing. These are historical PR-head checks only and do not prove current Clone inclusion or live runtime acceptance. Record exact findings in CLONE_TASK_EXECUTION_REGISTER.md; no PR merged.
+
+
+## 2026-12-09 — full issue-body audit and task mapping
+
+Fetched and preserved the complete bodies for all 15 actual GitHub issues in `docs/GITHUB_ISSUE_REQUIREMENTS_AUDIT_2026-12-09.md` (commit `01d067af75dd2acc6f628be6ead8a1d87b789898`); read-back verified. Added an existing-task crosswalk to CLONE_TASK_EXECUTION_REGISTER.md.
+
+Highest-risk confirmed issue-level constraints: #156 Clone/Master database identity is unproven and blocks DB writes/Matrix ingestion; #118 explicitly records NO-GO for expanded/unsupervised Evolver night service; #120 is read-only only; #155 research worker is not deployed and external ingestion is disabled; #153 MCP bridge is staged but not connected/verified; #165 build order is a plan, not evidence of live queue insertion or agent acknowledgement. All operational states are dated issue reports and require current read-only revalidation before action.
+
+CLONE-TASK-025 remains in progress: full issue-body retrieval is complete for 15/15; PR full-body/review/comment/changed-file/workflow crosswalk and remaining transcript/branch/backup/acceptance evidence remain open. No operational actions were performed.
