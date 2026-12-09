@@ -2848,11 +2848,17 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if path.endswith("/run-protected-diagnostics"):
                     result = run_protected_clone_diagnostics()
+                    test_ledger = internal_test_result_ledger.record_test_run(
+                        "protected_diagnostics", result or {},
+                        context={"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                                 "profile": "protected_read_only"},
+                    )
                     status_code = 200 if result and result.get("passed") is True else 503
                     self.json_response(status_code, {
                         "clone_id": "greenco-concierge-evolution-test",
                         "master_included": False,
                         "diagnostics": result,
+                        "test_ledger": test_ledger,
                     })
                     return
                 if path.endswith("/run-agent-tests"):
@@ -2872,6 +2878,17 @@ class Handler(BaseHTTPRequestHandler):
                         len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
                         and all(row.get("accepted") is True and row.get("failed") == 0 for row in reports)
                     )
+                    test_ledger = internal_test_result_ledger.record_test_run(
+                        "agent_suite", {
+                            "status": "passed" if passed else "failed",
+                            "reports": reports,
+                            "summary": {"agents_tested": len(reports),
+                                        "passed": sum(row.get("accepted") is True for row in reports),
+                                        "failed": sum(row.get("accepted") is not True or row.get("failed", 0) > 0 for row in reports)},
+                        },
+                        context={"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                                 "profile": "per_agent_offline_synthetic"},
+                    )
                     operational_log.record_event(
                         "greenco-concierge-evolution-test", "internal_test.agent_suite_completed",
                         severity="info" if passed else "warning",
@@ -2883,6 +2900,7 @@ class Handler(BaseHTTPRequestHandler):
                         "passed": passed,
                         "tester_count": len(reports),
                         "reports": reports,
+                        "test_ledger": test_ledger,
                     })
                 else:
                     suite = internal_test_system.run_offline_suite(ROOT)
@@ -2894,6 +2912,12 @@ class Handler(BaseHTTPRequestHandler):
                         if row.get("status") != "passed"
                     ]
                     passed = suite.get("status") == "passed" and drill.get("status") == "passed"
+                    test_ledger = internal_test_result_ledger.record_test_run(
+                        "offline_suite", suite,
+                        context={"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                                 "profile": "offline_static_synthetic_and_recovery",
+                                 "recovery_drill_status": drill.get("status")},
+                    )
                     operational_log.record_event(
                         "greenco-concierge-evolution-test", "internal_test.offline_suite_completed",
                         severity="info" if passed else "warning",
@@ -2915,6 +2939,7 @@ class Handler(BaseHTTPRequestHandler):
                             "safety": suite.get("safety", {}),
                         },
                         "recovery_drill": drill,
+                        "test_ledger": test_ledger,
                     })
             except Exception as exc:
                 operational_log.record_error(
