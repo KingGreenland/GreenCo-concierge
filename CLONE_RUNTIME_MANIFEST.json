@@ -82,7 +82,10 @@
     "greenco_clone_control.py",
     "creator_agent.py",
     "video_evolution.py",
-    "integration_deployment_ai.py"
+    "integration_deployment_ai.py",
+    "coordinator_work_orders.py",
+    "greenco_ai_knowledge_draw_points.py",
+    "greenco_ai_self_reporting.py"
   ],
   "excluded_paths": [
     ".git/",
