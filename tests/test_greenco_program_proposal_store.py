@@ -28,6 +28,17 @@ class ProgramProposalStoreTests(unittest.TestCase):
             "unified_diff": "--- a/src/example.py\n+++ b/src/example.py\n@@ -1 +1 @@\n-old\n+new\n",
         }
 
+    def test_proposal_store_is_registered_in_internal_test_catalog(self):
+        import internal_test_system
+        component = next(
+            row for row in internal_test_system.COMPONENTS
+            if row["id"] == "program_proposal_store"
+        )
+        self.assertEqual(component["module"], "greenco_program_proposal_store.py")
+        self.assertIn("static", component["safe_tests"])
+        self.assertIn("synthetic", component["safe_tests"])
+        self.assertEqual(component["protected_tests"], [])
+
     def test_closed_database_gate_blocks_without_store_call(self):
         store = FakeStore()
         with (
