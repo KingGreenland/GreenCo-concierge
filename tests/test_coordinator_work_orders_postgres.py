@@ -81,7 +81,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
             "domain": "operations",
             "objective": "Synthetic Evolver handoff for owner-console acceptance.",
             "priority": 90,
-            "required_capabilities": ["clone_coordination"],\n            "service_scope": work_orders.current_service_scope(),
+            "required_capabilities": ["clone_coordination"],            "service_scope": work_orders.current_service_scope(),
             "payload": {"operation": "evolution_cycle_advisory_handoff", "packet": packet},
             "requires_approval": False,
         })
