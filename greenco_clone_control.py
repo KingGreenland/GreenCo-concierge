@@ -20,7 +20,7 @@ def self_report() -> dict:
     from greenco_ai_self_reporting import submit
     return submit(
         AI_ID,
-        operational_state="available",
+        operational_state="active",
         evolution_state="evolving",
         implementation_state="partially_functional",
         current_location="greenco_clone_control.py",
