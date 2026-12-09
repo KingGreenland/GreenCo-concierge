@@ -1,9 +1,9 @@
 # GreenCo Clone — Master Completion Ledger
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 Scope: isolated development clone `greenco-concierge-evolution-test` only.
 Repository: `KingGreenland/GreenCo-concierge`
-Working branch: `fix/librarian-retrieval-observability-and-gap-gating`
+Working branch: `fix/clone-internal-testing-coverage-2026-12-09` (draft PR #168; base remains `fix/librarian-retrieval-observability-and-gap-gating`)
 Render service: `srv-dc9j8jou01pc73a9sa10`
 Matrix database resource: `dpg-dc8464h5efls73a8u210-a`
 
@@ -421,3 +421,49 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Added disposable-PostgreSQL acceptance tests and wired them into the PR #140 PostgreSQL workflow. They are running on exact head `63168cf7bdaac5fe9712bb14044b7ee9172e57f4`; no migration has been applied to the live Clone database.
 - Prior exact head `f67391bb957d6fa40b85ea64d37eab8f2dfcbb07` passed 1,221 regression tests, CodeQL, Conversation AI, and disposable-PostgreSQL acceptance. Newer exact-head checks remain pending at this checkpoint.
 - PR #140 remains draft/unmerged and is based on `feature/concierge-evolution-coordinator`, not the Render-configured Clone branch. No deployment or gate activation occurred.
+
+## 2026-12-09 — internal engineering gateway and qualification preflight
+
+- Reconfirmed the work order scope: finish the Clone's internal engineering tools and test capabilities that will be used to investigate, repair, verify, and close the remaining Clone build register. This is not a general site-build milestone.
+- Added the authenticated Clone-only `POST /api/clone-interface/internal-testing/run-site-acceptance` route. It requires exact Clone service identity, HTTPS, the Clone bearer token, rate-limit clearance, and an empty JSON request. Failed acceptance returns HTTP 503, never a false success.
+- Added route regression tests for non-Clone rejection, missing bearer-token rejection, accepted reports, and failed acceptance. These tests are included in the main application test suite.
+- Added `clone_qualification_campaign.py` and its tests. It validates the existing 100-case qualification catalog as exactly 100 unique, ordered IDs; exposes a preflight; rejects mocked/host-subprocess evidence; and keeps any evidence envelope awaiting independent review and owner approval.
+- Registered the qualification campaign in `internal_test_system.COMPONENTS` and the reviewed source-domain inventory. The Clone internal-testing status endpoint now exposes the qualification preflight.
+- Updated `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md` with the new routes, gate rules, and limitations.
+- Working branch: `fix/clone-internal-testing-coverage-2026-12-09`; draft PR #168; base branch remains the existing Clone feature branch. Latest code-bearing changes at commit `99f90358fc2680d25b695eb50fee7a8ecebda993`; documentation follow-up is separate.
+- GitHub security/regression workflow for `99f90358fc2680d25b695eb50fee7a8ecebda993` was queued at the time of this ledger update. No exact-head pass is claimed. Earlier CI on prior intermediate commits is not evidence for the current head.
+- Current qualification: **0/100 end-to-end cases executed; 0/100 passed**. The available runner identifies as Render Sandboxes, not a verified Clone-owned isolated runner. Gate 0 remains blocked.
+- No deployment, merge, database write/migration, Matrix write, external network probe, Internet-gate change, secret change, paid resource, or Master/public Concierge action occurred.
+- Remaining immediate work: obtain exact-head CI results; fix any failures; implement durable proposal/evidence persistence through a reviewed Clone-scoped store; build or provision a genuinely Clone-owned isolated execution boundary and independently prove its controls; only then run approved qualification cases. Do not represent static, mocked, or fake-adapter checks as generated-program execution.
+
+## 2026-12-09 — durable proposal handoff added; regression defects under repair
+
+- Added `greenco_program_proposal_store.py` as a durable proposal adapter over the existing Clone-scoped coordinator work-order queue. Proposals are stored only as `software` work orders with `requires_approval=true`; this does not apply source changes or dispatch a worker.
+- The adapter requires `current_service_scope() == "clone"` and `database.database_writes_enabled() == True` before any store call. It rejects unsafe paths, invalid hashes, and oversized serialized payloads. No DDL/schema initialization is performed by the adapter.
+- Added `AgentTestAccess.submit_program_change_proposal()` so Clone agents can create a workbench diff and request durable owner review. The existing proposal-only method remains available. If the Clone DB write gate is closed, the new method reports blocked and performs no database call.
+- Added focused fake-store tests for Clone scope, closed-gate behavior, approval-blocked work-order metadata, oversized payloads, idempotent existing status, and path traversal. Added agent-facade integration coverage.
+- Added the proposal adapter to the internal component registry and Clone runtime bundle manifest.
+- Regression defects found and corrected during CI: the first run exposed missing bundle-manifest entries for the qualification module; the next run exposed a stale `gate_open` variable after hardening the preflight. Both were source-fixed. These failed runs are not acceptance evidence.
+- The exact-head regression workflow for the latest changes is still pending/running; no pass is claimed. Earlier intermediate commits have failed or been cancelled and must not be counted as green.
+- No Clone database write was attempted because the write gate remains closed. No migration, live work-order enqueue, worker dispatch, Matrix write, source mutation, execution, merge, or deployment occurred.
+- Open blockers remain: exact-head CI success; actual durable queue acceptance with the verified Clone DB identity (only after gate prerequisites pass); durable independent test-result ledger; Clone-owned execution sandbox; protected read-only runtime integration; 100-case end-to-end qualification (still 0/100); and all-agent runtime acceptance.
+
+## 2026-12-09 — first green regression pass for the engineering-tool round
+
+- Exact commit `f5a12e96f7e10aada5775d3272cc3c01df81e639`, GitHub Actions regression run (run ID `48380067301`): **1,630 tests passed, 39 skipped, zero failures**. Python module compilation passed. The log confirms the qualification catalog, evidence gates, authenticated preflight endpoint, and site-acceptance gateway tests ran.
+- This pass includes the corrected evidence fixture requiring per-run owner approval, the separate qualification route, and MCP bridge route dispatch. It predates the later site-acceptance registry-gate addition, so it is not the final exact-head verification.
+- Added site-level acceptance checks that require both `clone_qualification_campaign` and `program_proposal_store` in the internal component catalog and verify that the 100-case catalog is complete while execution remains unauthorized.
+- Added regression coverage that the site-acceptance registration includes the qualification gate. Exact latest branch head after this addition: pending CI; do not carry forward the 1,630-test pass as evidence for the newer head.
+- The general internal-testing status endpoint's older test fixture produced an `UnboundLocalError`; that redundant new test was removed rather than claiming the unrelated legacy route is repaired. The dedicated qualification endpoint is covered independently for authentication and report content.
+- No deployment, merge, live database writes, worker dispatch, sandbox execution, Matrix operation, or external network gate change occurred.
+
+## 2026-12-09 — append-only test result evidence index added
+
+- Added `internal_test_result_ledger.py` and tests. It creates a run ID and SHA-256 digest over a bounded, redacted summary and test identifier/status list, then appends an event to the existing hash-chained operational log.
+- Integrated ledger recording into offline-suite, per-agent, protected-diagnostic, and site-acceptance runs. Added `AgentTestAccess.record_test_run()` so each Clone agent can append to its own stream.
+- Ledger entries are explicitly labeled `reported_not_independently_verified`. A digest proves the recorded summary's integrity, not that the tests ran. Independent verification and exact artifact execution remain separate gates.
+- Persistence truth is explicit: PostgreSQL append-only only when the Clone database-write gate is verified and the write succeeds; otherwise `local_ephemeral_hash_chained` with `durable=false`. The ledger module itself performs no schema initialization or database write outside the existing operational-log gate.
+- Registered the result ledger in the internal component catalog and portable Clone manifest; added site acceptance requirements for its component presence.
+- Exact commit `5af428dcf35eb4d160fff229d2557035538126c4`: GitHub Actions regression run `48381139655` passed **1,640 tests; 39 skipped; zero failures**. This included the append-only ledger, per-agent recording facade, and site-acceptance ledger integration.
+- Subsequent hardening adds the explicit `reported_not_independently_verified` metadata field and its test. The latest branch head after that hardening still requires exact-head regression and CodeQL results; the 1,640-test pass is not carried forward as proof for the newer head.
+- The database write gate remains closed, so no PostgreSQL-backed durable ledger record was attempted. Current runtime persistence remains local/ephemeral until the Clone DB identity/isolation prerequisites are verified.

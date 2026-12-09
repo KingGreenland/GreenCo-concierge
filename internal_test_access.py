@@ -15,7 +15,7 @@ from typing import Optional
 
 import internal_test_system as test_system
 
-VERSION = "greenco-agent-test-access/0.3.0"
+VERSION = "greenco-agent-test-access/0.4.0"
 _AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _OFFLINE_PROFILES = frozenset({"static", "synthetic"})
 _TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
@@ -52,10 +52,14 @@ def service_capabilities() -> dict:
             "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
+            "append_only_test_run_evidence_index",
+            "route_database_worker_surface_inventory",
             "program_source_inventory",
             "allowlisted_program_source_read",
             "static_project_review",
             "hash_pinned_change_proposals",
+            "owner_approval_gated_durable_program_proposal_submission",
+            "qualification_campaign_preflight",
             "portable_bundle_integrity_verification",
             "agent_knowledge_retrieval",
             "agent_knowledge_pending_review_proposals",
@@ -63,6 +67,7 @@ def service_capabilities() -> dict:
             "knowledge_catalog_category_proposals",
             "knowledge_catalog_owner_approved_activation",
             "knowledge_catalog_owner_approved_retirement",
+            "run_own_agent_profile_contract",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
@@ -81,7 +86,8 @@ def service_capabilities() -> dict:
         "network_accessed": False,
         "database_accessed": False,
         "operational_log": __import__("greenco_operational_log").operational_log_status(),
-        "program_workbench": "read_and_propose_only",
+        "program_workbench": "read_review_and_owner_approval_gated_proposal_only",
+        "durable_proposal_persistence": "clone_database_write_gate_required",
     }
 
 
@@ -232,6 +238,24 @@ class AgentTestAccess:
     def run_offline_suite(self, repository_root) -> dict:
         return run_shared_offline_suite(self.agent_id, repository_root)
 
+    def run_agent_profile_check(self) -> dict:
+        """Run the deterministic contract check assigned to this agent identity."""
+        import greenco_agent_profile_checks
+        result = greenco_agent_profile_checks.run_profile_check(self.agent_id)
+        self.record_operational_event(
+            "agent_profile_contract.completed",
+            severity="info" if result.get("passed") is True else "error",
+            metadata={
+                "profile": result.get("profile"),
+                "passed": result.get("passed") is True,
+                "detail": result.get("detail", "")[:220],
+                "evidence": result.get("evidence", {}),
+                "source_execution": False,
+                "deployment_performed": False,
+            },
+        )
+        return result
+
     def evolver_test_snapshot(self, repository_root) -> dict:
         if self.agent_id != "greenco-program-evolution-ai":
             raise AgentTestAccessError("The Evolver snapshot adapter is reserved for the Evolver test identity.")
@@ -341,6 +365,26 @@ class AgentTestAccess:
         })
         return result
 
+    def runtime_surface_inventory(self, repository_root=None) -> dict:
+        """Read static HTTP route, database-table, and worker surfaces with candidate test references."""
+        import internal_runtime_surface_inventory as inventory
+        root = repository_root or Path(__file__).resolve().parent
+        report = inventory.discover_runtime_surface_inventory(root)
+        _record_agent_event(self.agent_id, "internal_test.runtime_surface_inventory_read", {
+            "route_count": report["counts"]["routes"],
+            "database_table_count": report["counts"]["database_tables"],
+            "worker_surface_count": report["counts"]["worker_surfaces"],
+            "coverage_status": report["coverage_status"],
+        })
+        return report
+
+    def record_test_run(self, run_kind: str, report: dict, *, context=None) -> dict:
+        """Append a redacted, hash-bound test result record to this agent's own log stream."""
+        import internal_test_result_ledger as ledger
+        return ledger.record_test_run(
+            run_kind, report, context=context, system_id=self.agent_id,
+        )
+
     def program_workbench_capabilities(self) -> dict:
         import greenco_program_workbench as workbench
         return workbench.capabilities()
@@ -385,6 +429,22 @@ class AgentTestAccess:
             "requires_owner_review": True,
         })
         return result
+
+    def submit_program_change_proposal(self, changes, repository_root=None) -> dict:
+        """Persist a hash-pinned proposal as an approval-blocked Clone work order."""
+        import greenco_program_workbench as workbench
+        import greenco_program_proposal_store as proposal_store
+        proposal = workbench.propose_changes(self.agent_id, changes, repository_root)
+        persistence = proposal_store.persist_proposal(proposal, self.agent_id)
+        proposal["persistence"] = persistence
+        _record_agent_event(self.agent_id, "program_workbench.proposal_submission", {
+            "proposal_id": proposal.get("proposal_id"),
+            "persistence_status": persistence.get("status"),
+            "persisted": persistence.get("persisted") is True,
+            "work_order_id": persistence.get("work_order_id"),
+            "source_mutated": False,
+        })
+        return proposal
 
     def verify_portable_bundle(self, repository_root=None) -> dict:
         from scripts.verify_clone_bundle import verify_bundle

@@ -1,7 +1,7 @@
 """"Offline, side-effect-free foundation for GreenCo's internal test system."""
 from pathlib import Path
 
-SYSTEM_VERSION = "greenco-internal-test-system/0.4.2"
+SYSTEM_VERSION = "greenco-internal-test-system/0.4.3"
 
 COMPONENTS = (
     {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -24,12 +24,17 @@ COMPONENTS = (
     {"id":"operational_log_store","module":"greenco_operational_log.py","domain":"audit","dependencies":["database.py"],"safe_tests":["static","synthetic","protected_read_only"],"protected_tests":[]},
     {"id":"internal_test_access","module":"internal_test_access.py","domain":"testing","dependencies":["internal_test_system.py","greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"independent_agent_testers","module":"greenco_agent_tester.py","domain":"agent_testing","dependencies":["greenco_system_maintenance.py","greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"agent_profile_contract_checks","module":"greenco_agent_profile_checks.py","domain":"agent_testing","dependencies":["evolver_training.py","fix_coding_ai.py","program_creation_ai.py","greenco_knowledge_catalog.py","greenco_knowledge_retrieval.py","greenco_conversation_ai.py","greenco_reasoning_core.py","greenco_conversation_blend.py","greenco_clone_control.py","creator_agent.py","video_evolution.py","integration_deployment_ai.py","greenco_knowledge_research_worker.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"clone_mcp_bridge","module":"greenco_clone_mcp_bridge.py","domain":"secure_interface","dependencies":["app.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"program_workbench","module":"greenco_program_workbench.py","domain":"engineering","dependencies":["fix_coding_ai.py","internal_test_access.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"clone_portable_bundle","module":"scripts/verify_clone_bundle.py","domain":"packaging","dependencies":["CLONE_RUNTIME_MANIFEST.json","requirements.txt"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"clone_bundle_packager","module":"scripts/build_clone_bundle.py","domain":"packaging","dependencies":["scripts/verify_clone_bundle.py","CLONE_RUNTIME_MANIFEST.json"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"knowledge_research_worker","module":"greenco_knowledge_research_worker.py","domain":"knowledge_research","dependencies":["greenco_knowledge_matrix.py","greenco_knowledge_catalog.py","greenco_knowledge_retrieval.py","greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"clone_site_acceptance_tester","module":"greenco_site_acceptance_tester.py","domain":"site_acceptance","dependencies":["greenco_agent_tester.py","scripts/verify_clone_bundle.py","internal_test_system.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"clone_qualification_campaign","module":"clone_qualification_campaign.py","domain":"testing","dependencies":["docs/CLONE_PROGRAM_CREATION_EVOLUTION_100_CASE_QUALIFICATION.md","sandbox_runner.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"program_proposal_store","module":"greenco_program_proposal_store.py","domain":"testing","dependencies":["coordinator_work_orders.py","database.py","greenco_program_workbench.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"internal_test_result_ledger","module":"internal_test_result_ledger.py","domain":"testing","dependencies":["greenco_operational_log.py","database.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"runtime_surface_inventory","module":"internal_runtime_surface_inventory.py","domain":"testing","dependencies":["app.py","database.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"private_network_probe","module":"internal_test_network.py","domain":"network_diagnostics","dependencies":["database.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"read_only_database_acceptance","module":"internal_test_database.py","domain":"database_diagnostics","dependencies":["database.py","greenco_operational_log.py","greenco_ai_registry.py","greenco_knowledge_matrix.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"local_capacity_smoke","module":"internal_test_capacity.py","domain":"local_capacity","dependencies":["app.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
@@ -79,13 +84,23 @@ def assess_local_inventory(root):
             present.append(component["id"])
         else:
             missing.append({"component":component["id"],"reason":"source_file_missing"})
+    missing_dependencies = []
+    for component in COMPONENTS:
+        for dependency in component.get("dependencies", []):
+            dependency_path = (base / dependency).resolve()
+            if base not in dependency_path.parents or not dependency_path.is_file():
+                missing_dependencies.append({
+                    "component": component["id"],
+                    "dependency": dependency,
+                })
     errors = validate_registry()
     return {
         "system_version":SYSTEM_VERSION,
-        "status":"inventory_valid" if not missing and not errors else "blocked",
+        "status":"inventory_valid" if not missing and not missing_dependencies and not errors else "blocked",
         "component_count":len(COMPONENTS),
         "present_component_ids":present,
         "missing_components":missing,
+        "missing_dependencies":missing_dependencies,
         "registry_errors":errors,
         "network_accessed":False,"database_accessed":False,
         "modules_imported":False,"source_executed":False,"matrix_changed":False,
@@ -111,6 +126,51 @@ def plan_test_modes(component_id, *, owner_approved=False,
     }
 
 
+# Explicit mappings are reviewed classifications, not keyword guesses. New source
+# modules must be assigned to a test domain or remain visible as unclassified.
+SOURCE_DOMAIN_OVERRIDES = {
+    "advancement_classification.py": "ai_quality",
+    "advancement_reviews.py": "ai_quality",
+    "automation_capabilities.py": "automation",
+    "bidding_engine.py": "business_operations",
+    "browser_automation.py": "automation",
+    "business_operations.py": "business_operations",
+    "character_customization.py": "concierge_experience",
+    "clone_operating_cycle.py": "orchestration",
+    "conversational_personality.py": "concierge_experience",
+    "critical_event_detection.py": "resilience",
+    "cross_specialization.py": "ai_quality",
+    "custom_voice_consent.py": "communications",
+    "finance_data.py": "finance",
+    "greenco_clone_interface_client.py": "secure_interface",
+    "greenco_conversation_blend.py": "conversation",
+    "greenco_language_intelligence.py": "language",
+    "greenco_logic_system.py": "ai_quality",
+    "greenco_master_control.py": "orchestration",
+    "internal_test_simulator.py": "testing",
+    "clone_qualification_campaign.py": "testing",
+    "greenco_program_proposal_store.py": "testing",
+    "internal_test_result_ledger.py": "testing",
+    "greenco_agent_profile_checks.py": "agent_testing",
+    "internal_runtime_surface_inventory.py": "testing",
+    "internal_test_system.py": "testing",
+    "member_accounts.py": "identity",
+    "member_commercial.py": "commerce",
+    "member_emergency_profile.py": "member_safety",
+    "member_projects.py": "projects",
+    "piggyback_command.py": "connectivity",
+    "plant_marketplace.py": "manufacturing",
+    "revenue_share.py": "finance",
+    "scripts/__init__.py": "tooling",
+    "scripts/generate_owner_secret_file.py": "security_tooling",
+    "self_improvement.py": "ai_quality",
+    "signal_command_contract.py": "connectivity",
+    "signal_finder.py": "network_diagnostics",
+    "social_marketplace.py": "marketplace",
+    "workforce_role_adapter.py": "orchestration",
+}
+
+
 def discover_source_inventory(root):
     """Discover repository Python modules without importing or executing them."""
     base = Path(root).resolve()
@@ -127,6 +187,9 @@ def discover_source_inventory(root):
         stem = candidate.stem.lower()
         if registered:
             domain = registered["domain"]
+            mapped = True
+        elif path in SOURCE_DOMAIN_OVERRIDES:
+            domain = SOURCE_DOMAIN_OVERRIDES[path]
             mapped = True
         else:
             keywords = {
@@ -150,9 +213,14 @@ def build_system_assessment(root):
     inventory = assess_local_inventory(root)
     source_inventory = discover_source_inventory(root)
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
+    overall_status = (
+        "inventory_valid"
+        if inventory["status"] == "inventory_valid" and not unclassified
+        else "blocked"
+    )
     return {
         "system_version":SYSTEM_VERSION,
-        "overall_status":inventory["status"],
+        "overall_status":overall_status,
         "inventory":inventory,
         "component_test_plans":{row["id"]:plan_test_modes(row["id"]) for row in COMPONENTS},
         "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),
@@ -181,6 +249,7 @@ def run_offline_suite(root):
 
     base = Path(root).resolve()
     source_rows = discover_source_inventory(base)
+    local_inventory = assess_local_inventory(base)
     results = []
 
     def record(test_id, passed, detail):
@@ -194,6 +263,21 @@ def run_offline_suite(root):
     record("registry.unique_ids_and_known_modes", not registry_errors,
            "Registry has unique component identifiers and recognized test modes."
            if not registry_errors else ";".join(registry_errors))
+    record(
+        "inventory.registered_components_and_dependencies_exist",
+        local_inventory["status"] == "inventory_valid",
+        "Every registered component and declared dependency exists."
+        if local_inventory["status"] == "inventory_valid"
+        else "Missing components/dependencies or registry errors prevent complete inventory.",
+    )
+
+    unclassified = [row["path"] for row in source_rows if not row["mapped_to_test_domain"]]
+    record(
+        "inventory.all_source_modules_classified",
+        not unclassified,
+        "Every discovered Python source module maps to a reviewed test domain."
+        if not unclassified else "Unclassified source modules: " + ";".join(unclassified[:50]),
+    )
 
     safe_modes = ("static", "synthetic", "integration_simulation")
     safe_policy = all(
@@ -281,6 +365,9 @@ def run_offline_suite(root):
             "failed":failed,
             "source_modules_discovered":len(source_rows),
             "source_modules_parsed":parsed,
+            "unclassified_source_modules":len(unclassified),
+            "missing_component_files":len(local_inventory["missing_components"]),
+            "missing_component_dependencies":len(local_inventory["missing_dependencies"]),
             "simulation_tests_run":int(simulation_summary.get("tests_run", 0)),
             "simulation_tests_failed":int(simulation_summary.get("failed", 0)),
         },

@@ -109,6 +109,194 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_clone_site_acceptance_requires_clone_identity_and_bearer_auth(self):
+        path = "/api/clone-interface/internal-testing/run-site-acceptance"
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+            patch("app.run_clone_site_acceptance") as run_acceptance,
+        ):
+            status, _, body = self.post(path, {})
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"])
+        run_acceptance.assert_not_called()
+
+        with (
+            patch.object(app, "is_clone_deployment", return_value=False),
+            patch("app.run_clone_site_acceptance") as run_acceptance,
+        ):
+            status, _, body = self.post(path, {})
+        self.assertEqual(status, 404)
+        run_acceptance.assert_not_called()
+
+    def test_clone_site_acceptance_returns_report_only_after_authenticated_clone_run(self):
+        path = "/api/clone-interface/internal-testing/run-site-acceptance"
+        report = {
+            "accepted": True,
+            "state": "ready",
+            "summary": {"checks_run": 12, "passed": 12, "failed": 0},
+            "safety": {
+                "network_accessed": False,
+                "database_accessed": False,
+                "repository_mutated": False,
+                "project_code_executed": False,
+                "sandbox_started": False,
+                "deployment_performed": False,
+                "master_fallback_used": False,
+            },
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+            patch("app._initialize_clone_agent_testers"),
+            patch("app.run_clone_site_acceptance", return_value=report) as run_acceptance,
+        ):
+            status, headers, body = self.post(path, {})
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(result["clone_id"], "greenco-concierge-evolution-test")
+        self.assertFalse(result["master_included"])
+        self.assertEqual(result["site_acceptance"], report)
+        run_acceptance.assert_called_once()
+
+    def test_clone_site_acceptance_failure_is_not_reported_as_success(self):
+        path = "/api/clone-interface/internal-testing/run-site-acceptance"
+        report = {"accepted": False, "state": "degraded", "summary": {"checks_run": 12, "passed": 11, "failed": 1}}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+            patch("app._initialize_clone_agent_testers"),
+            patch("app.run_clone_site_acceptance", return_value=report),
+        ):
+            status, _, body = self.post(path, {})
+        self.assertEqual(status, 503)
+        self.assertFalse(json.loads(body)["site_acceptance"]["accepted"])
+
+    def test_clone_internal_test_status_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/internal-testing")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"])
+
+    def test_clone_surface_inventory_route_requires_bearer_auth(self):
+        path = "/api/clone-interface/internal-testing/surface-inventory"
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+            patch.object(app.internal_runtime_surface_inventory, "discover_runtime_surface_inventory") as discover,
+        ):
+            status, _, body = self.get(path)
+        self.assertEqual(status, 401)
+        discover.assert_not_called()
+
+    def test_clone_surface_inventory_route_returns_static_route_table_worker_report(self):
+        path = "/api/clone-interface/internal-testing/surface-inventory"
+        report = {
+            "inventory_status": "complete",
+            "coverage_status": "test_mapping_gaps",
+            "counts": {"routes": 10, "database_tables": 8, "worker_surfaces": 4},
+            "safety": {"project_code_executed": False, "database_accessed": False},
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.internal_runtime_surface_inventory, "discover_runtime_surface_inventory", return_value=report) as discover,
+        ):
+            status, headers, body = self.get(path)
+        result = json.loads(body)
+        self.assertEqual(status, 200, body.decode("utf-8"))
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(result["runtime_surface_inventory"], report)
+        self.assertFalse(result["master_included"])
+        discover.assert_called_once_with(app.ROOT)
+
+    def test_clone_qualification_preflight_route_requires_bearer_auth(self):
+        path = "/api/clone-interface/internal-testing/qualification"
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+            patch.object(app.clone_qualification_campaign, "preflight") as preflight,
+        ):
+            status, _, body = self.get(path)
+        self.assertEqual(status, 401)
+        preflight.assert_not_called()
+
+    def test_clone_qualification_preflight_route_reports_blocked_100_case_catalog(self):
+        path = "/api/clone-interface/internal-testing/qualification"
+        report = {
+            "campaign": "clone_program_creation_and_evolution_qualification",
+            "case_count": 100,
+            "end_to_end_cases_executed": 0,
+            "end_to_end_cases_passed": 0,
+            "gate": "blocked",
+            "execution_gate_ready": False,
+            "execution_authorized": False,
+            "block_reason": "Clone-owned runner not available",
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.clone_qualification_campaign, "preflight", return_value=report) as preflight,
+        ):
+            status, headers, body = self.get(path)
+        result = json.loads(body)
+        self.assertEqual(status, 200, body.decode("utf-8"))
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(result["qualification_campaign"], report)
+        self.assertFalse(result["qualification_campaign"]["execution_authorized"])
+        preflight.assert_called_once_with(app.ROOT)
+
+    def test_clone_site_acceptance_records_hash_bound_test_ledger_entry(self):
+        report = {
+            "accepted": True,
+            "state": "ready",
+            "summary": {"checks_run": 15, "passed": 15, "failed": 0},
+            "results": [{"check_id": "clone_identity", "status": "passed"}],
+            "safety": {"project_code_executed": False, "deployment_performed": False},
+        }
+        ledger = {"recorded": True, "durable": False, "persistence": "local_ephemeral_hash_chained"}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch("app._initialize_clone_agent_testers", return_value={"status": "initialized"}),
+            patch("app._register_clone_site_acceptance_checks"),
+            patch.object(app.CLONE_SITE_ACCEPTANCE_TESTER, "run", return_value=report),
+            patch.object(app.internal_test_result_ledger, "record_test_run", return_value=ledger) as record,
+            patch.object(app.operational_log, "record_event"),
+            patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}),
+        ):
+            result = app.run_clone_site_acceptance()
+        self.assertEqual(result["test_ledger"], ledger)
+        record.assert_called_once()
+        self.assertEqual(record.call_args.args[0], "site_acceptance")
+        self.assertEqual(record.call_args.kwargs["context"]["service_id"], "srv-dc9j8jou01pc73a9sa10")
+
+    def test_site_acceptance_registers_qualification_campaign_gate(self):
+        registered = []
+        with (
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+            patch.object(app.CLONE_SITE_ACCEPTANCE_TESTER, "register_check",
+                         side_effect=lambda name, check: registered.append((name, check))),
+        ):
+            app._register_clone_site_acceptance_checks()
+        names = {name for name, _ in registered}
+        self.assertIn("qualification_campaign_gate", names)
+        self.assertIn("runtime_surface_static_test_mapping", names)
+        self.assertIn("component_catalog", names)
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
@@ -493,6 +681,227 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("valid handoff", json.loads(body)["error"])
 
+
+
+
+
+    def test_clone_agent_initialization_registers_profile_contract_for_all_thirteen(self):
+        testers = {}
+        accesses = {}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(app, "_CLONE_AGENT_TESTERS_INITIALIZED", False),
+            patch.object(app, "CLONE_AGENT_TESTERS", testers),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", accesses),
+            patch.object(app, "CLONE_AGENT_MODULES", {}),
+            patch.object(app, "CLONE_CONCIERGE_TESTER", None),
+            patch.object(app, "CLONE_CONCIERGE_TEST_ACCESS", None),
+            patch.object(app, "internal_test_access", None, create=True),
+            patch.object(app, "agent_tester", None, create=True),
+            patch.object(app.greenco_system_maintenance, "register_testers", return_value=[]),
+            patch.object(app.operational_log, "record_event"),
+        ):
+            result = app._initialize_clone_agent_testers()
+        self.assertEqual(result["status"], "initialized")
+        self.assertEqual(result["tester_count"], 13)
+        self.assertEqual(len(testers), 13)
+        self.assertEqual(len(accesses), 13)
+        for tester in testers.values():
+            self.assertIn("assigned_component_test_plan", tester._checks)
+            self.assertIn("agent_profile_contract", tester._checks)
+
+
+    def test_site_acceptance_runs_all_thirteen_agent_profile_testers(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeAgentTester:
+            state = app.greenco_agent_tester.READY
+            def __init__(self, ai_id):
+                self.ai_id = ai_id
+                self.calls = 0
+            def run(self, *, synchronize):
+                self.calls += 1
+                return {
+                    "ai_id": self.ai_id, "state": app.greenco_agent_tester.READY,
+                    "accepted": True, "passed": 3, "failed": 0,
+                    "results": [{"check": "agent_profile_contract", "status": "passed"}],
+                }
+
+        import greenco_agent_tester
+        ids = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        agent_testers = {ai_id: FakeAgentTester(ai_id) for ai_id in ids}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TESTERS", agent_testers),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+            patch.object(app.greenco_system_maintenance, "synchronize_registered_testers", return_value=[]),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["agent_readiness"]({})
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["evidence"]["agents_run"], 13)
+        self.assertEqual(result["evidence"]["agents_passed"], 13)
+        self.assertTrue(all(item.calls == 1 for item in agent_testers.values()))
+
+    def test_site_acceptance_fails_when_any_agent_profile_test_fails(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeAgentTester:
+            state = app.greenco_agent_tester.READY
+            def __init__(self, ai_id, failed=False):
+                self.ai_id = ai_id
+                self.failed = failed
+            def run(self, *, synchronize):
+                return {
+                    "ai_id": self.ai_id,
+                    "state": app.greenco_agent_tester.DEGRADED if self.failed else app.greenco_agent_tester.READY,
+                    "accepted": True, "passed": 2 if self.failed else 3,
+                    "failed": 1 if self.failed else 0,
+                    "results": [{"check": "agent_profile_contract", "status": "failed" if self.failed else "passed"}],
+                }
+
+        import greenco_agent_tester
+        ids = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        agent_testers = {ai_id: FakeAgentTester(ai_id, failed=(ai_id == ids[0])) for ai_id in ids}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TESTERS", agent_testers),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+            patch.object(app.greenco_system_maintenance, "synchronize_registered_testers", return_value=[]),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["agent_readiness"]({})
+        self.assertFalse(result["passed"])
+        self.assertIn(ids[0], result["detail"])
+
+    def test_site_acceptance_requires_agent_retrieval_and_text_proposal_methods(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeFacade:
+            def knowledge_capabilities(self):
+                return {"registered_clone_agent": True, "mode": "pending_review_proposal_only",
+                        "publishing_allowed": False, "direct_ingestion_allowed": False,
+                        "catalog_categories": {"proposal_allowed": True,
+                            "activation_requires_owner_approved_work_order": True,
+                            "retirement_requires_owner_approved_work_order": True,
+                            "physical_delete_allowed": False}}
+            def draw_knowledge(self, task, *, limit=5):
+                return {"status": "ok", "results": []}
+            def propose_knowledge(self, title, body, *, topic_keys, source_refs):
+                return {"status": "proposal_only", "published": False}
+
+        import greenco_agent_tester
+        expected = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        facades = {ai_id: FakeFacade() for ai_id in expected}
+        facades[expected[0]].propose_knowledge = None
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", facades),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["agent_knowledge_access"]({})
+        self.assertFalse(result["passed"])
+        self.assertIn(expected[0], result["detail"])
+
+    def test_site_acceptance_requires_language_volumes_for_every_clone_agent(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeFacade:
+            def read_program_source(self, relative_path):
+                return {"content": "GreenCo test knowledge", "sha256": app.hashlib.sha256(relative_path.encode()).hexdigest()}
+
+            def program_workbench_capabilities(self):
+                return {"capabilities": [], "unavailable_capabilities": ["repository_write"]}
+
+            def knowledge_capabilities(self):
+                return {"registered_clone_agent": True, "mode": "pending_review_proposal_only",
+                        "publishing_allowed": False, "direct_ingestion_allowed": False,
+                        "catalog_categories": {"proposal_allowed": True,
+                            "activation_requires_owner_approved_work_order": True,
+                            "retirement_requires_owner_approved_work_order": True,
+                            "physical_delete_allowed": False}}
+
+        import greenco_agent_tester
+        expected = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        facades = {ai_id: FakeFacade() for ai_id in expected}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", facades),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["developer_knowledge"]({})
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["evidence"]["agents_expected"], len(expected))
+        self.assertEqual(result["evidence"]["agents_checked"], len(expected))
+        self.assertEqual(result["evidence"]["volumes_per_agent"], 4)
+
+    def test_site_acceptance_fails_when_one_agent_cannot_read_english_volume(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeFacade:
+            def __init__(self, fail=False):
+                self.fail = fail
+            def read_program_source(self, relative_path):
+                if self.fail and relative_path.endswith("english-language-foundation.md"):
+                    raise RuntimeError("missing")
+                return {"content": "GreenCo test knowledge", "sha256": "a" * 64}
+
+        import greenco_agent_tester
+        expected = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        facades = {ai_id: FakeFacade(fail=(ai_id == expected[0])) for ai_id in expected}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", facades),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["developer_knowledge"]({})
+        self.assertFalse(result["passed"])
+        self.assertIn(expected[0] + ":english", result["detail"])
+
+    def test_program_generation_rejects_master_before_database_or_model_access(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=False),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "initialize", side_effect=AssertionError("Master DB must not be touched")),
+            patch.object(app.model_gateway, "generate_source") as generate,
+        ):
+            status, _, body = self.post("/api/programs/generate", {
+                "title": "Demo", "description": "Create a demo", "language": "python",
+                "data_sensitivity": "public", "provider_processing_approved": True,
+                "model_usage_cost_approved": True,
+            })
+        self.assertEqual(status, 404)
+        self.assertIn("Clone-only", json.loads(body)["error"])
+        generate.assert_not_called()
+
     def test_program_generation_checks_storage_before_external_model_call(self):
         payload = {
             "title": "Inventory Tool", "description": "Create a public inventory application",
@@ -501,6 +910,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "model_usage_cost_approved": True,
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(app.database, "initialize", side_effect=RuntimeError("database unavailable")),
             patch.object(app.model_gateway, "generate_source") as generate,
@@ -512,7 +922,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("temporarily unavailable", json.loads(body)["error"])
 
     def test_program_generation_requires_owner_authentication(self):
-        with patch.object(Handler, "authorized", return_value=False):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+        ):
             status, _, body = self.post("/api/programs/generate", {
                 "title": "Demo", "description": "Create a demo", "language": "python",
                 "data_sensitivity": "public", "provider_processing_approved": True,
@@ -537,6 +950,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "provider_processing_approved": True,
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.model_gateway, "generate_source", return_value=generated),
@@ -559,8 +973,41 @@ class ConciergeHTTPTests(unittest.TestCase):
         save.assert_called_once()
         self.assertEqual(save.call_args.args[0]["owner_email"], "owner@example.com")
 
+
+    def test_program_sandbox_worker_records_hash_pinned_execution_evidence(self):
+        run_id = "22222222-2222-4222-8222-222222222222"
+        artifact_id = "11111111-1111-4111-8111-111111111111"
+        source = "print('hello')\n"
+        sandbox_result = {
+            "status": "passed", "sandbox_id": "sbx-test",
+            "exit_code": 0, "output": "hello",
+        }
+        with (
+            patch.object(app.sandbox_runner, "execute_python", return_value=sandbox_result),
+            patch.object(app.database, "get_program_sandbox_run", return_value={"status": "running"}),
+            patch.object(app.database, "update_program_sandbox_run") as update_run,
+            patch.object(app.internal_test_result_ledger, "record_test_run", return_value={
+                "recorded": True, "durable": False,
+            }) as record,
+        ):
+            app.run_program_sandbox_job(run_id, "owner@example.com", artifact_id, source)
+        self.assertTrue(update_run.called)
+        record.assert_called_once()
+        args, kwargs = record.call_args
+        self.assertEqual(args[0], "program_sandbox_execution")
+        self.assertEqual(args[1]["status"], "passed")
+        self.assertTrue(args[1]["safety"]["project_code_executed"])
+        self.assertFalse(args[1]["safety"]["deployment_performed"])
+        self.assertEqual(kwargs["context"]["approval_ref"], run_id)
+        self.assertEqual(kwargs["context"]["sandbox_id"], "sbx-test")
+        self.assertEqual(
+            kwargs["context"]["artifact_sha256"],
+            app.hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        )
+
     def test_program_sandbox_execution_requires_explicit_user_approval(self):
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch("app.rate_limited", return_value=False),
         ):
@@ -571,6 +1018,20 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertIn("Explicit user approval", json.loads(body)["error"])
 
+
+    def test_program_sandbox_execution_rejects_master_before_database_access(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=False),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "initialize", side_effect=AssertionError("Master DB must not be touched")),
+        ):
+            status, _, body = self.post("/api/programs/artifacts/test", {
+                "artifact_id": "11111111-1111-4111-8111-111111111111",
+                "user_approved": True,
+            })
+        self.assertEqual(status, 404)
+        self.assertIn("Clone-only", json.loads(body)["error"])
+
     def test_sandbox_run_is_queued_for_async_execution_and_status_polling(self):
         artifact_id = "11111111-1111-4111-8111-111111111111"
         run_id = "22222222-2222-4222-8222-222222222222"
@@ -579,6 +1040,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "language": "python", "source_text": "print('hello')\\n",
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(run_id)),
@@ -604,6 +1066,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         run_id = "22222222-2222-4222-8222-222222222222"
         requested = {"run_id": run_id, "owner_email": "owner@example.com", "status": "cancellation_requested"}
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
@@ -618,6 +1081,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         run_id = "22222222-2222-4222-8222-222222222222"
         run = {"run_id": run_id, "status": "passed", "sandbox_id": "sbx-test"}
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
@@ -636,6 +1100,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "source_text": "print('inventory')\\n", "source_sha256": app.hashlib.sha256("print('inventory')\\n".encode()).hexdigest(),
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
@@ -658,6 +1123,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "source_sha256": app.hashlib.sha256(original.encode()).hexdigest(),
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
@@ -1332,6 +1798,46 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(route_workload.call_args.kwargs["member_id"], "member-test")
         self.assertTrue(result["coordination"]["master_remains_final_answer_authority"])
         finish_workload.assert_called_once()
+        generate.assert_not_called()
+
+
+    def test_clone_member_chat_surfaces_durable_approval_gated_work_order(self):
+        payload = {"message": "Build a website for a recycling business.", "history": []}
+        assignment = {
+            "status": "queued_for_owner_review", "queued": True,
+            "requires_approval": True, "execution_performed": False,
+            "work_order_id": "22222222-2222-4222-8222-222222222222",
+        }
+        expected = {
+            "reply": "I have prepared the request for owner review.",
+            "status": "ok",
+            "clone_control": {
+                "status": "advisory_plan_only",
+                "coordinator_assignment": assignment,
+                "dispatch_status": "queued_for_owner_review",
+            },
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="member-test"),
+            patch.object(app.member_accounts, "initialize"),
+            patch("greenco_conversation_ai.respond", return_value=expected),
+            patch.object(app.concierge_coordination_ai, "route_workload") as master_route,
+            patch.object(app.coordinator_governance, "finish_workload") as finish_workload,
+            patch.object(app.model_gateway, "generate_concierge_reply") as generate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/member/concierge/chat", payload)
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["coordination"]["coordinator_assignment"], assignment)
+        self.assertFalse(result["coordination"]["ephemeral"])
+        self.assertEqual(result["coordination"]["dispatch_status"], "queued_for_owner_review")
+        self.assertEqual(result["coordination"]["work_order_id"], assignment["work_order_id"])
+        self.assertFalse(result["coordination"]["master_remains_final_answer_authority"])
+        master_route.assert_not_called()
+        finish_workload.assert_not_called()
         generate.assert_not_called()
 
     def test_admin_can_run_coordinator_with_specialist_handoff(self):

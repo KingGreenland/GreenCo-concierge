@@ -276,6 +276,9 @@ class CloneControlTests(unittest.TestCase):
         self.assertEqual(result["assigned_lead_ai_id"], "greenco-fix-coding-ai-clone")
         self.assertEqual(result["assigned_helper_ai_ids"], ["greenco-librarian-clone"])
         self.assertTrue(result["requires_approval"])
+        self.assertTrue(result["queued"])
+        self.assertEqual(result["work_order_id"], "00000000-0000-4000-8000-000000000099")
+        self.assertTrue(result["durably_queued"])
         self.assertFalse(result["execution_performed"])
         self.assertEqual(result["helper_dispatch_status"], "queued")
         self.assertEqual(result["helper_work_order_ids"], ["00000000-0000-4000-8000-000000000091"])
@@ -385,6 +388,8 @@ class CloneControlTests(unittest.TestCase):
         })
         self.assertEqual(result["status"], "queued_for_owner_review")
         self.assertEqual(result["assigned_lead_ai_id"], "greenco-program-creation-ai-clone")
+        self.assertTrue(result["queued"])
+        self.assertEqual(result["work_order_id"], "00000000-0000-4000-8000-000000000098")
         self.assertEqual(enqueue.call_args.kwargs["payload"]["ai_id"], "greenco-program-creation-ai-clone")
         self.assertTrue(enqueue.call_args.kwargs["requires_approval"])
 
@@ -456,7 +461,8 @@ class CloneControlTests(unittest.TestCase):
             "Build a website for a recycling business", response=response
         )
         self.assertEqual(result["dispatch_status"], "queued_for_owner_review")
-        self.assertTrue(result["assignment_dispatch_enabled"])
+        self.assertFalse(result["assignment_dispatch_enabled"])
+        self.assertTrue(result["work_order_queued_for_owner_review"])
         self.assertTrue(result["coordinator_assignment"]["requires_approval"])
         self.assertFalse(result["coordinator_assignment"]["execution_performed"])
         payload = submit.call_args.args[0]

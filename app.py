@@ -236,6 +236,9 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 import internal_test_system
+import internal_test_result_ledger
+import internal_runtime_surface_inventory
+import clone_qualification_campaign
 import internal_test_access as internal_test_access_service
 import greenco_agent_tester
 import greenco_site_acceptance_tester
@@ -341,9 +344,57 @@ def _register_clone_site_acceptance_checks():
             return {"passed": passed, "detail": "Expected %d independent testers; found %d testers and %d access facades." % (len(expected), len(actual), len(access))}
 
         def check_agent_readiness(context):
-            not_ready = sorted(ai_id for ai_id, agent_tester in CLONE_AGENT_TESTERS.items()
-                               if agent_tester.state != greenco_agent_tester.READY)
-            return {"passed": not not_ready, "detail": "All independent testers are ready." if not not_ready else "Agents not ready: " + ",".join(not_ready[:20])}
+            try:
+                overlay_reports = greenco_system_maintenance.synchronize_registered_testers()
+            except Exception as exc:
+                return {
+                    "passed": False,
+                    "detail": "Agent tester overlay synchronization failed: " + type(exc).__name__,
+                    "evidence": {"agents_run": 0, "overlay_sync": "error"},
+                }
+            overlay_pending = sorted(
+                row.get("ai_id") for row in overlay_reports if row.get("upgrade_pending")
+            )
+            reports = {}
+            not_ready = []
+            for ai_id, agent_tester in sorted(CLONE_AGENT_TESTERS.items()):
+                report = agent_tester.run(synchronize=False)
+                reports[ai_id] = {
+                    "state": report.get("state"),
+                    "accepted": report.get("accepted") is True,
+                    "passed": report.get("passed", 0),
+                    "failed": report.get("failed", 0),
+                    "profile_check": next(
+                        (item.get("status") for item in report.get("results", [])
+                         if item.get("check") == "agent_profile_contract"),
+                        "missing",
+                    ),
+                }
+                if (
+                    report.get("accepted") is not True
+                    or report.get("state") != greenco_agent_tester.READY
+                    or report.get("failed", 0) != 0
+                    or reports[ai_id]["profile_check"] != "passed"
+                ):
+                    not_ready.append(ai_id)
+            passed = not not_ready and not overlay_pending and len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            return {
+                "passed": passed,
+                "detail": (
+                    "All %d independent Clone agents passed their domain-specific profile checks."
+                    % len(reports)
+                ) if passed else "Agent profile checks or overlay synchronization failed: " +
+                    ",".join((not_ready + overlay_pending)[:20]),
+                "evidence": {
+                    "agents_expected": len(greenco_agent_tester.SERVICE_TESTER_PROFILES),
+                    "agents_run": len(reports),
+                    "agents_passed": sum(row["state"] == greenco_agent_tester.READY and row["failed"] == 0 for row in reports.values()),
+                    "overlay_pending": overlay_pending,
+                    "agent_reports": reports,
+                    "source_execution": False,
+                    "deployment_performed": False,
+                },
+            }
 
         def check_workbench_access(context):
             required = {"allowlisted_program_source_read", "static_project_review", "hash_pinned_change_proposals", "portable_bundle_integrity_verification"}
@@ -372,6 +423,8 @@ def _register_clone_site_acceptance_checks():
                         or category_caps.get("activation_requires_owner_approved_work_order") is not True
                         or category_caps.get("retirement_requires_owner_approved_work_order") is not True
                         or category_caps.get("physical_delete_allowed") is not False
+                        or not callable(getattr(facade, "draw_knowledge", None))
+                        or not callable(getattr(facade, "propose_knowledge", None))
                     ):
                         missing.append(ai_id)
                 except Exception:
@@ -384,11 +437,42 @@ def _register_clone_site_acceptance_checks():
             }
 
         def check_developer_knowledge(context):
-            facade = CLONE_AGENT_TEST_ACCESS["greenco-concierge-evolution-test"]
-            python_doc = facade.read_program_source("knowledge/developer/python-engineering.md")
-            english_doc = facade.read_program_source("knowledge/developer/english-language-foundation.md")
-            passed = bool(python_doc.get("content", "").strip() and english_doc.get("content", "").strip())
-            return {"passed": passed, "detail": "English and programming knowledge volumes are readable through the Clone workbench." if passed else "Developer knowledge volume is unavailable.", "evidence": {"python_sha256": python_doc.get("sha256"), "english_sha256": english_doc.get("sha256")}}
+            expected_agents = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            required_volumes = {
+                "python": "knowledge/developer/python-engineering.md",
+                "english": "knowledge/developer/english-language-foundation.md",
+                "vocabulary": "knowledge/developer/english-vocabulary-starter-glossary.md",
+                "slang_idioms": "knowledge/developer/english-slang-and-idiom-starter-guide.md",
+            }
+            missing = []
+            evidence = {}
+            for ai_id in sorted(expected_agents):
+                facade = CLONE_AGENT_TEST_ACCESS.get(ai_id)
+                if facade is None:
+                    missing.append(ai_id + ":facade")
+                    continue
+                agent_evidence = {}
+                for volume_key, relative_path in required_volumes.items():
+                    try:
+                        document = facade.read_program_source(relative_path)
+                        if not isinstance(document, dict) or not document.get("content", "").strip():
+                            missing.append(ai_id + ":" + volume_key)
+                            continue
+                        agent_evidence[volume_key + "_sha256"] = document.get("sha256")
+                    except Exception:
+                        missing.append(ai_id + ":" + volume_key)
+                evidence[ai_id] = agent_evidence
+            passed = not missing and expected_agents.issubset(set(CLONE_AGENT_TEST_ACCESS))
+            return {
+                "passed": passed,
+                "detail": "All %d Clone agent facades can read English, vocabulary, slang/idiom and programming foundations." % len(expected_agents) if passed else "Knowledge volumes are unavailable to: " + ",".join(missing[:20]),
+                "evidence": {
+                    "agents_expected": len(expected_agents),
+                    "agents_checked": len(evidence),
+                    "volumes_per_agent": len(required_volumes),
+                    "agent_volume_hashes": evidence,
+                },
+            }
 
         def check_portable_bundle(context):
             from scripts.verify_clone_bundle import verify_bundle
@@ -401,11 +485,62 @@ def _register_clone_site_acceptance_checks():
 
         def check_component_catalog(context):
             errors = internal_test_system.validate_registry()
-            required = {"program_workbench", "clone_portable_bundle", "clone_bundle_packager", "knowledge_research_worker", "clone_site_acceptance_tester"}
+            required = {
+                "program_workbench", "clone_portable_bundle", "clone_bundle_packager",
+                "knowledge_research_worker", "clone_site_acceptance_tester",
+                "clone_qualification_campaign", "program_proposal_store",
+                "internal_test_result_ledger",
+                "runtime_surface_inventory",
+            }
             present = {row.get("id") for row in internal_test_system.COMPONENTS}
             missing = sorted(required - present)
             passed = not errors and not missing
             return {"passed": passed, "detail": "Internal component catalog is valid." if passed else "Catalog errors or missing components: " + ";".join(errors + missing)}
+
+        def check_runtime_surface_inventory(context):
+            report = internal_runtime_surface_inventory.discover_runtime_surface_inventory(
+                context["repository_root"]
+            )
+            counts = report.get("counts", {})
+            passed = (
+                report.get("inventory_status") == "complete"
+                and report.get("coverage_status") == "static_references_complete"
+            )
+            return {
+                "passed": passed,
+                "detail": "Route, database-table, and worker inventories have static test references." if passed else "Runtime surface inventory found missing definitions or static test-reference gaps.",
+                "evidence": {
+                    "routes": counts.get("routes", 0),
+                    "database_tables": counts.get("database_tables", 0),
+                    "worker_surfaces": counts.get("worker_surfaces", 0),
+                    "routes_without_static_test_reference": counts.get("routes_without_static_test_reference", 0),
+                    "tables_without_static_test_reference": counts.get("tables_without_static_test_reference", 0),
+                    "workers_without_static_test_reference": counts.get("workers_without_static_test_reference", 0),
+                    "evidence_semantics": report.get("evidence_semantics"),
+                },
+            }
+
+        def check_qualification_campaign(context):
+            report = clone_qualification_campaign.preflight(context["repository_root"])
+            safety = report.get("safety", {})
+            safe = (
+                report.get("case_count") == 100
+                and report.get("execution_authorized") is False
+                and safety.get("generated_code_executed") is False
+                and safety.get("network_accessed") is False
+                and safety.get("database_accessed") is False
+                and safety.get("repository_mutated") is False
+                and safety.get("deployment_performed") is False
+            )
+            return {
+                "passed": safe,
+                "detail": "100-case qualification catalog is complete and execution remains owner-gated." if safe else "Qualification catalog or execution safety gate is invalid.",
+                "evidence": {
+                    "case_count": report.get("case_count"),
+                    "gate": report.get("gate"),
+                    "end_to_end_cases_executed": report.get("end_to_end_cases_executed"),
+                },
+            }
 
         def check_database_gate(context):
             enabled = database.database_writes_enabled()
@@ -441,6 +576,8 @@ def _register_clone_site_acceptance_checks():
             ("portable_bundle_integrity", check_portable_bundle),
             ("offline_static_synthetic_suite", check_offline_suite),
             ("component_catalog", check_component_catalog),
+            ("qualification_campaign_gate", check_qualification_campaign),
+            ("runtime_surface_static_test_mapping", check_runtime_surface_inventory),
             ("database_access_gate", check_database_gate),
             ("operational_log_gate", check_operational_log_gate),
             ("matrix_write_gate", check_matrix_gate),
@@ -469,6 +606,10 @@ def run_clone_site_acceptance():
         "repository_root": Path(__file__).resolve().parent,
     }
     report = CLONE_SITE_ACCEPTANCE_TESTER.run(context)
+    report["test_ledger"] = internal_test_result_ledger.record_test_run(
+        "site_acceptance", report,
+        context={"service_id": context["service_id"], "profile": "clone_site_acceptance"},
+    )
     operational_log.record_event(
         "greenco-clone-site-acceptance", "site_acceptance.completed",
         metadata={"accepted": report.get("accepted"), "summary": report.get("summary")},
@@ -505,6 +646,15 @@ def _initialize_clone_agent_testers():
                     )
 
                 tester.register_check("assigned_component_test_plan", assigned_component_plan)
+
+                def agent_profile_contract(context, ai_id=ai_id, profile=profile):
+                    access = CLONE_AGENT_TEST_ACCESS.get(ai_id)
+                    if access is None:
+                        return False
+                    result = access.run_agent_profile_check()
+                    return result.get("detail", "agent profile contract failed") if result.get("passed") is True else False
+
+                tester.register_check("agent_profile_contract", agent_profile_contract)
                 CLONE_AGENT_TESTERS[ai_id] = tester
                 CLONE_AGENT_TEST_ACCESS[ai_id] = internal_test_access_service.create_agent_access(ai_id)
 
@@ -1072,6 +1222,47 @@ def clean_text(value, maximum):
     return value.strip()[:maximum]
 
 
+def _record_program_sandbox_evidence(run_id, artifact_id, source_text, status, *, result=None, execution_performed=None):
+    """Record a bounded execution receipt without treating process exit as semantic acceptance."""
+    result = result if isinstance(result, dict) else {}
+    exit_code = result.get("exit_code")
+    sandbox_id = result.get("sandbox_id")
+    if status == "passed" and exit_code == 0:
+        report_status, row_status = "passed", "passed"
+        execution_performed = True
+    elif status in {"failed", "cleanup_unconfirmed"}:
+        report_status, row_status = "failed", "failed"
+        if exit_code is not None:
+            execution_performed = True
+    elif status in {"cancelled", "blocked"}:
+        report_status, row_status = status, "blocked"
+    else:
+        report_status, row_status = "inconclusive", "inconclusive"
+    try:
+        return internal_test_result_ledger.record_test_run(
+            "program_sandbox_execution",
+            {
+                "status": report_status,
+                "summary": {"checks_run": 1},
+                "results": [{"test_id": "sandbox_process_exit", "status": row_status}],
+                "safety": {
+                    "project_code_executed": execution_performed,
+                    "deployment_performed": False,
+                },
+            },
+            context={
+                "service_id": os.environ.get("RENDER_SERVICE_ID", "").strip() or None,
+                "profile": "owner_approved_program_sandbox",
+                "artifact_sha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
+                "approval_ref": run_id,
+                "sandbox_id": sandbox_id,
+                "exit_code": exit_code,
+            },
+        )
+    except Exception:
+        return {"recorded": False, "durable": False, "persistence": "failed"}
+
+
 def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
     """Execute one persisted Program Studio test and preserve cancellation state."""
     try:
@@ -1100,9 +1291,16 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
             output_text=result.get("output", ""),
         )
+        _record_program_sandbox_evidence(
+            run_id, artifact_id, source_text, final_status, result=result,
+            execution_performed=True if result.get("exit_code") is not None else False,
+        )
     except sandbox_runner.SandboxUnavailable as exc:
         database.update_program_sandbox_run(
             run_id, owner_email, status="failed", error_message=str(exc)
+        )
+        _record_program_sandbox_evidence(
+            run_id, artifact_id, source_text, "blocked", execution_performed=False
         )
     except sandbox_runner.SandboxExecutionError as exc:
         current = database.get_program_sandbox_run(run_id, owner_email)
@@ -1113,6 +1311,10 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
         database.update_program_sandbox_run(
             run_id, owner_email, status=final_status, error_message=str(exc)
         )
+        _record_program_sandbox_evidence(
+            run_id, artifact_id, source_text, final_status,
+            execution_performed=None,
+        )
     except Exception:
         try:
             current = database.get_program_sandbox_run(run_id, owner_email)
@@ -1120,6 +1322,10 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             database.update_program_sandbox_run(
                 run_id, owner_email, status=final_status,
                 error_message="Sandbox worker failed; inspect service logs without exposing customer source."
+            )
+            _record_program_sandbox_evidence(
+                run_id, artifact_id, source_text, "inconclusive",
+                execution_performed=None,
             )
         except Exception:
             pass
@@ -1403,6 +1609,52 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Clone operating log retrieval is temporarily unavailable",
                                          "error_code": type(exc).__name__})
             return
+        if path == "/api/clone-interface/internal-testing/surface-inventory":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone runtime surface inventory is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                report = internal_runtime_surface_inventory.discover_runtime_surface_inventory(ROOT)
+                self.json_response(200, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "master_included": False,
+                    "runtime_surface_inventory": report,
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone runtime surface inventory is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
+        if path == "/api/clone-interface/internal-testing/qualification":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone qualification status is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                report = clone_qualification_campaign.preflight(ROOT)
+                self.json_response(200, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "master_included": False,
+                    "qualification_campaign": report,
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone qualification preflight is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
         if path == "/api/clone-interface/internal-testing":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
@@ -1544,6 +1796,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if sandbox_run_match:
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program sandbox operations are Clone-only"})
+                return
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
@@ -1559,6 +1814,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if artifact_match:
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program artifacts are Clone-only"})
+                return
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
@@ -2761,6 +3019,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/clone-interface/internal-testing/run-offline",
             "/api/clone-interface/internal-testing/run-agent-tests",
             "/api/clone-interface/internal-testing/run-protected-diagnostics",
+            "/api/clone-interface/internal-testing/run-site-acceptance",
         }:
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
@@ -2780,13 +3039,28 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 _initialize_clone_agent_testers()
+                if path.endswith("/run-site-acceptance"):
+                    report = run_clone_site_acceptance()
+                    accepted = report.get("accepted") is True
+                    self.json_response(200 if accepted else 503, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "site_acceptance": report,
+                    })
+                    return
                 if path.endswith("/run-protected-diagnostics"):
                     result = run_protected_clone_diagnostics()
+                    test_ledger = internal_test_result_ledger.record_test_run(
+                        "protected_diagnostics", result or {},
+                        context={"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                                 "profile": "protected_read_only"},
+                    )
                     status_code = 200 if result and result.get("passed") is True else 503
                     self.json_response(status_code, {
                         "clone_id": "greenco-concierge-evolution-test",
                         "master_included": False,
                         "diagnostics": result,
+                        "test_ledger": test_ledger,
                     })
                     return
                 if path.endswith("/run-agent-tests"):
@@ -2806,6 +3080,17 @@ class Handler(BaseHTTPRequestHandler):
                         len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
                         and all(row.get("accepted") is True and row.get("failed") == 0 for row in reports)
                     )
+                    test_ledger = internal_test_result_ledger.record_test_run(
+                        "agent_suite", {
+                            "status": "passed" if passed else "failed",
+                            "reports": reports,
+                            "summary": {"agents_tested": len(reports),
+                                        "passed": sum(row.get("accepted") is True for row in reports),
+                                        "failed": sum(row.get("accepted") is not True or row.get("failed", 0) > 0 for row in reports)},
+                        },
+                        context={"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                                 "profile": "per_agent_offline_synthetic"},
+                    )
                     operational_log.record_event(
                         "greenco-concierge-evolution-test", "internal_test.agent_suite_completed",
                         severity="info" if passed else "warning",
@@ -2817,6 +3102,7 @@ class Handler(BaseHTTPRequestHandler):
                         "passed": passed,
                         "tester_count": len(reports),
                         "reports": reports,
+                        "test_ledger": test_ledger,
                     })
                 else:
                     suite = internal_test_system.run_offline_suite(ROOT)
@@ -2828,6 +3114,12 @@ class Handler(BaseHTTPRequestHandler):
                         if row.get("status") != "passed"
                     ]
                     passed = suite.get("status") == "passed" and drill.get("status") == "passed"
+                    test_ledger = internal_test_result_ledger.record_test_run(
+                        "offline_suite", suite,
+                        context={"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                                 "profile": "offline_static_synthetic_and_recovery",
+                                 "recovery_drill_status": drill.get("status")},
+                    )
                     operational_log.record_event(
                         "greenco-concierge-evolution-test", "internal_test.offline_suite_completed",
                         severity="info" if passed else "warning",
@@ -2849,6 +3141,7 @@ class Handler(BaseHTTPRequestHandler):
                             "safety": suite.get("safety", {}),
                         },
                         "recovery_drill": drill,
+                        "test_ledger": test_ledger,
                     })
             except Exception as exc:
                 operational_log.record_error(
@@ -3761,6 +4054,10 @@ class Handler(BaseHTTPRequestHandler):
                     "status": "not_attempted",
                     "reason": "Advisory control package is available; workload lease is optional."
                 }
+                if is_clone_deployment():
+                    clone_assignment = control.get("coordinator_assignment")
+                    if isinstance(clone_assignment, dict):
+                        coordinator_assignment = clone_assignment
                 if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
                         package_id = control.get("package_id")
@@ -3788,7 +4085,9 @@ class Handler(BaseHTTPRequestHandler):
                     "package_id": control.get("package_id"),
                     "status": control.get("status", "degraded"),
                     "source_count": control.get("evidence_summary", {}).get("source_count", 0),
-                    "ephemeral": True,
+                    "ephemeral": not (is_clone_deployment() and coordinator_assignment.get("queued") is True),
+                    "dispatch_status": coordinator_assignment.get("status", "not_attempted"),
+                    "work_order_id": coordinator_assignment.get("work_order_id"),
                     "coordinator_assignment": coordinator_assignment,
                     "master_remains_final_answer_authority": not is_clone_deployment(),
                     "clone_remains_final_answer_authority": is_clone_deployment(),
@@ -3847,6 +4146,10 @@ class Handler(BaseHTTPRequestHandler):
                     "assigned": False, "status": "not_attempted",
                     "reason": "Clone control consultation is advisory; clone-scoped routing remains gated until runtime verification."
                 }
+                if is_clone_deployment():
+                    clone_assignment = control.get("coordinator_assignment")
+                    if isinstance(clone_assignment, dict):
+                        coordinator_assignment = clone_assignment
                 if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
                         package_id = control.get("package_id")
@@ -3874,7 +4177,9 @@ class Handler(BaseHTTPRequestHandler):
                     "package_id": control.get("package_id"),
                     "status": control.get("status", "degraded"),
                     "source_count": control.get("evidence_summary", {}).get("source_count", 0),
-                    "ephemeral": True,
+                    "ephemeral": not (is_clone_deployment() and coordinator_assignment.get("queued") is True),
+                    "dispatch_status": coordinator_assignment.get("status", "not_attempted"),
+                    "work_order_id": coordinator_assignment.get("work_order_id"),
                     "coordinator_assignment": coordinator_assignment,
                     "master_remains_final_answer_authority": not is_clone_deployment(),
                     "clone_remains_final_answer_authority": is_clone_deployment(),
@@ -5102,6 +5407,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Disclosure record could not be saved"})
             return
         if path == "/api/programs/generate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program Studio code generation is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -5176,6 +5484,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         cancel_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})/cancel", path)
         if cancel_match:
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program sandbox operations are Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -5201,6 +5512,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Sandbox cancellation could not be recorded"})
             return
         if path == "/api/programs/fix-review":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program Studio code generation is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -5249,6 +5563,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Fix Coding AI review is temporarily unavailable"})
             return
         if path == "/api/programs/fix-generate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program Studio code generation is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -5357,6 +5674,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Fix generation or candidate storage is temporarily unavailable"})
             return
         if path == "/api/programs/artifacts/test":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program sandbox execution is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return

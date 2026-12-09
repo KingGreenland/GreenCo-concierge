@@ -13,10 +13,43 @@ class InternalTestSystemTests(unittest.TestCase):
     def test_declared_source_files_exist(self):
         report = testing.assess_local_inventory(Path(__file__).resolve().parents[1])
         self.assertEqual(report["status"], "inventory_valid", report["missing_components"])
+        self.assertEqual(report["missing_dependencies"], [])
         self.assertFalse(report["network_accessed"])
         self.assertFalse(report["database_accessed"])
         self.assertFalse(report["modules_imported"])
         self.assertFalse(report["source_executed"])
+
+    def test_all_discovered_source_modules_have_reviewed_test_domains(self):
+        root = Path(__file__).resolve().parents[1]
+        report = testing.build_system_assessment(root)
+        self.assertTrue(report["source_inventory_complete"], report["unclassified_source_modules"])
+        self.assertEqual(report["overall_status"], "inventory_valid")
+
+    def test_unclassified_new_module_blocks_assessment_and_offline_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "unclassified_module.py").write_text("VALUE = 1\n", encoding="utf-8")
+            assessment = testing.build_system_assessment(tmp)
+            suite = testing.run_offline_suite(tmp)
+        self.assertFalse(assessment["source_inventory_complete"])
+        self.assertEqual(assessment["overall_status"], "blocked")
+        inventory_check = next(
+            item for item in suite["tests"]
+            if item["test_id"] == "inventory.all_source_modules_classified"
+        )
+        self.assertEqual(inventory_check["status"], "failed")
+        self.assertEqual(suite["status"], "failed")
+
+    def test_missing_registered_dependencies_block_inventory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for component in testing.COMPONENTS:
+                target = root / component["module"]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("# fixture\n", encoding="utf-8")
+            report = testing.assess_local_inventory(root)
+        self.assertEqual(report["missing_components"], [])
+        self.assertTrue(report["missing_dependencies"])
+        self.assertEqual(report["status"], "blocked")
 
     def test_unknown_component_is_blocked(self):
         result = testing.plan_test_modes("not-a-real-component", owner_approved=True,

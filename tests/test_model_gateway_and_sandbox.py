@@ -290,6 +290,7 @@ class SandboxRunnerTests(unittest.TestCase):
             "RENDER_WORKSPACE_ID": "tea-test",
             "RENDER_SANDBOX_GROUP_ID": "sbxg-test",
             "PROGRAM_SANDBOX_ENABLED": "true",
+            "RENDER_SERVICE_ID": sandbox_runner.CLONE_SERVICE_ID,
         }
         with patch.dict(os.environ, env, clear=True), \
              patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()), \

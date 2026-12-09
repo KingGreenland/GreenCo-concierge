@@ -129,7 +129,8 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
         "reasoning_status": reasoning_status,
         "reasoning_plan": reasoning,
         "worker_activation_configured": worker_configured,
-        "assignment_dispatch_enabled": assignment.get("status") == "queued_for_owner_review",
+        "assignment_dispatch_enabled": worker_configured and assignment.get("worker_runtime_verified") is True,
+        "work_order_queued_for_owner_review": assignment.get("status") == "queued_for_owner_review" and assignment.get("queued") is True,
         "dispatch_status": assignment.get("status", "not_requested"),
         "coordinator_assignment": assignment,
         "master_control_invoked": False,
@@ -437,6 +438,8 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             "partial"
         ),
         "helper_dispatch_errors": helper_dispatch_errors,
+        "queued": True,
+        "work_order_id": order.get("work_order_id"),
         "durably_queued": True,
         "requires_approval": True,
         "execution_performed": False,

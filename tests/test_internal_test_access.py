@@ -94,6 +94,41 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(module.internal_test_access.agent_id, "greenco-module-sample_module")
         self.assertEqual(events[0]["event_type"], "module.bound")
 
+
+    def test_agent_facade_runs_only_its_own_profile_contract(self):
+        facade = access.AgentTestAccess("greenco-program-creation-ai")
+        expected = {
+            "ai_id": "greenco-program-creation-ai",
+            "profile": "program_creation",
+            "passed": True,
+            "detail": "Program plan is review-only.",
+            "evidence": {"execution_enabled": False},
+        }
+        with (
+            patch("greenco_agent_profile_checks.run_profile_check", return_value=expected) as run_profile,
+            patch.object(facade, "record_operational_event") as record,
+        ):
+            result = facade.run_agent_profile_check()
+        run_profile.assert_called_once_with("greenco-program-creation-ai")
+        self.assertEqual(result, expected)
+        record.assert_called_once()
+        self.assertEqual(record.call_args.args[0], "agent_profile_contract.completed")
+        self.assertEqual(record.call_args.kwargs["severity"], "info")
+
+    def test_agent_facade_records_failed_profile_contract(self):
+        facade = access.AgentTestAccess("greenco-fix-coding-ai")
+        failed = {
+            "ai_id": "greenco-fix-coding-ai", "profile": "fix_coding",
+            "passed": False, "detail": "Syntax defect not detected.", "evidence": {},
+        }
+        with (
+            patch("greenco_agent_profile_checks.run_profile_check", return_value=failed),
+            patch.object(facade, "record_operational_event") as record,
+        ):
+            result = facade.run_agent_profile_check()
+        self.assertFalse(result["passed"])
+        self.assertEqual(record.call_args.kwargs["severity"], "error")
+
     def test_each_agent_facade_is_scoped_to_its_own_operating_log(self):
         evolver = access.create_agent_access("greenco-program-evolution-ai")
         librarian = access.create_agent_access("greenco-librarian")
@@ -125,6 +160,17 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(inside_a.internal_test_access.agent_id, "greenco-module-agent_a")
         self.assertFalse(hasattr(outside, "internal_test_access"))
 
+    def test_each_agent_can_record_its_own_test_run_evidence(self):
+        agent = access.create_agent_access("greenco-program-creation-ai")
+        expected = {"recorded": True, "durable": False, "persistence": "local_ephemeral_hash_chained"}
+        with patch("internal_test_result_ledger.record_test_run", return_value=expected) as record:
+            result = agent.record_test_run("agent_suite", {"status": "passed"})
+        self.assertEqual(result, expected)
+        record.assert_called_once_with(
+            "agent_suite", {"status": "passed"}, context=None,
+            system_id="greenco-program-creation-ai",
+        )
+
     def test_agents_receive_program_workbench_access(self):
         agent = access.create_agent_access("greenco-program-creation-ai")
         caps = agent.program_workbench_capabilities()
@@ -141,6 +187,33 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(review["requested_by_agent"], agent.agent_id)
         self.assertFalse(review["execution_performed"])
 
+    def test_agents_can_submit_program_proposals_through_owner_approval_gate(self):
+        agent = access.create_agent_access("greenco-program-creation-ai")
+        proposal = {
+            "proposal_id": "00000000-0000-4000-8000-000000000002",
+            "status": "proposal_only",
+            "files": [{"path": "src/sample.py", "proposed_sha256": "b" * 64}],
+            "unified_diff": "--- a/src/sample.py\n+++ b/src/sample.py\n",
+        }
+        blocked = {
+            "status": "blocked",
+            "reason": "clone_database_write_gate_closed",
+            "persisted": False,
+            "source_mutated": False,
+        }
+        with (
+            patch("greenco_program_workbench.propose_changes", return_value=proposal),
+            patch("greenco_program_proposal_store.persist_proposal", return_value=blocked) as persist,
+            patch.object(access, "_record_agent_event") as record,
+        ):
+            result = agent.submit_program_change_proposal([
+                {"path": "src/sample.py", "content": "def value():\n    return 7\n"}
+            ])
+        self.assertEqual(result["persistence"], blocked)
+        persist.assert_called_once_with(proposal, agent.agent_id)
+        self.assertFalse(result["persistence"]["persisted"])
+        record.assert_called_once()
+
     def test_clone_agents_can_verify_portable_bundle_integrity(self):
         agent = access.create_agent_access("greenco-program-evolution-ai")
         report = agent.verify_portable_bundle(Path(__file__).resolve().parents[1])
@@ -151,7 +224,11 @@ class SharedAgentTestAccessTests(unittest.TestCase):
     def test_service_capabilities_advertise_engineering_and_bundle_tools(self):
         capabilities = access.service_capabilities()
         self.assertIn("program_source_inventory", capabilities["capabilities"])
+        self.assertIn("append_only_test_run_evidence_index", capabilities["capabilities"])
         self.assertIn("portable_bundle_integrity_verification", capabilities["capabilities"])
+        self.assertIn("owner_approval_gated_durable_program_proposal_submission", capabilities["capabilities"])
+        self.assertIn("qualification_campaign_preflight", capabilities["capabilities"])
+        self.assertEqual(capabilities["durable_proposal_persistence"], "clone_database_write_gate_required")
         self.assertIn("repository_write", capabilities["unavailable_capabilities"])
         self.assertTrue(capabilities["agent_identity_is_attribution_not_authorization"])
 
