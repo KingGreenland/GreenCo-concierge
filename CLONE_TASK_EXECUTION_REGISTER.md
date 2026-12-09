@@ -1043,3 +1043,89 @@ This is a priority subset, not the complete 157-branch SHA inventory. It confirm
 **Status:** OPEN — charter authored and committed to the canonical Clone branch; common enforcement, data-flow inventory, integration, tests, and independent verification are not yet implemented or demonstrated. No neural-device access, detection, takeover, or disable capability is claimed.
 
 **Safety boundary:** GreenCo may revoke its own sessions/tokens and assist users with official manufacturer/clinical support. It must not attempt an improvised takeover or shutdown of a medical/assistive device. A device-specific safe isolation procedure requires manufacturer documentation and qualified clinical/device-specialist review.
+
+
+## 2026-12-09 — Remaining task execution reference (stage checked)
+
+**Purpose:** This is the current working index for continuing the existing task register. It does not create new task IDs, close tasks, authorize protected actions, or replace the detailed acceptance criteria above. Before touching any item, reread its full task row, inspect the current source/branch/CI/runtime evidence, and update its stage from evidence. Work in dependency order; do not skip the active reconciliation gate.
+
+**Execution rule for every task:** inspect current stage → identify exact missing acceptance criteria → implement only the missing work within Clone scope → run targeted tests → run relevant exact-revision regression/security checks → independently verify → record commit, test/run IDs, evidence, rollback and final status. If a required environment or permission is unavailable, leave the task open/blocked with the exact blocker and next safe action. Do not infer runtime completion from source, a draft PR, an agent statement, or historical test results.
+
+### A. Active prerequisite — complete before advancing
+- **025 — IN PROGRESS:** finish the master-list/evidence reconciliation. Remaining: full seven-day conversation source enumeration; all 157 branch heads/ancestry and mirror integrity; complete PR/issue crosswalk; per-task exact source/CI/security/runtime/rollback/approval evidence.
+- **024 — OPEN:** exhaustive dated conversation audit and mapping of every user-approved instruction/correction to the existing task IDs. Current context is summarized, not a complete transcript export.
+- **009 — OPEN:** reconcile prior Clone requests, duplicates, missing items and stale claims against the authoritative register.
+- **027 — OPEN:** global inventory and completion crosswalk across all approved GreenCo workstreams; close only after each mapped item is verified or precisely blocked.
+- **042 — OPEN:** complete exact-SHA, ancestry, PR/issue mapping, mirror and integrity review for all 157 enumerated branches; preserve all history and do not wholesale merge.
+- **011 — OPEN:** produce the owner report from verified evidence after the relevant work is reconciled.
+
+### B. Authority, isolation and safe foundation
+- **037 — OPEN:** implement and independently test founder emergency hold/stop and safe retirement across all execution paths.
+- **047 — OPEN:** integrate the Human Autonomy and Device Recovery Charter into common enforcement, data-flow inventory, permissions, consent, revocation, audit and adversarial tests.
+- **001 — BLOCKED:** prove Clone-only database/queue ownership and deny Master/legacy/cross-service work; blocker is missing live database/worker isolation evidence.
+- **028 — OPEN:** complete privacy-first website foundation, owner-controlled authentication, secure records, backups, accessibility and site acceptance.
+- **038 — OPEN:** complete authenticated Owner Console, role enforcement, session/history, status/evidence, approval queue and emergency controls.
+- **043 — OPEN:** inventory and safely integrate GreenCo-created sites/workspaces, including Digital Commons/Ghost Space, with independent auth, health checks and rollback.
+- **026 — OPEN / BLOCKED:** complete Connection Checker/gate implementation and acceptance; malware-scanner callback is not configured, DB isolation is unverified, and gate must remain closed unless all fail-closed prerequisites are proven and current authorization permits its use.
+- **010 — OPEN:** exact-candidate regression, security, browser, database and Clone-interface acceptance; historical CI pass is not full acceptance.
+- **013 — OPEN:** reconcile and run all 13 tester profiles against the actual Clone roster/revision; profiles are not proof of running processes.
+- **040 — SOURCE/CI COMPLETE; LIVE OPEN:** finish non-Render Clone runtime integration, durable metrics, heartbeat, recovery and operational acceptance. Existing source tests are limited.
+
+### C. Common language, Matrix/Librarian and agent knowledge
+- **004 — OPEN:** complete English language volume and prove authorized Matrix write/read round-trip and agent access.
+- **005 — OPEN:** complete standard dictionary, idiom and clearly labeled slang/register coverage with rights/provenance and duplicate checks.
+- **006 — OPEN:** verify multilingual language/script identification and bounded translation, confidence and fallback behavior.
+- **007 — OPEN:** verify optional, user-initiated speech input/output with resource limits and no paid provider use.
+- **008 — OPEN:** prove per-agent authorized reads, governed write proposals, denials and audit trails.
+- **017 — OPEN:** implement/test the common language, writing, reasoning, retrieval, work-order, heartbeat, log and verification contract for all 12 roles.
+- **018 — OPEN:** complete unified Concierge–Matrix–Librarian–agent architecture and prove agent support, shared-learning and work-order cycle.
+- **019 — OPEN:** reconcile and implement the full capability/program/knowledge catalog P-001–P-035 and K-001–K-022.
+- **020 — IN PROGRESS:** 15 authored volumes and index exist; still required: safe Matrix ingestion, read-after-write, provenance/citations, per-agent access/denial and representative applied-use test.
+- **035 — OPEN:** implement lossless per-volume compression and on-demand retrieval with hash integrity, latency, migration and rollback tests.
+- **036 — OPEN:** add the KJV as a separately labeled, rights-reviewed, citable advisory reference, never as executable system instructions.
+- **003 — OPEN:** reconcile every specialist's registered capability with reachable, allowlisted adapters and actual execution evidence.
+- **012 — AUDIT RECORDED; PARITY OPEN:** finish the capability parity implementation and evidence; the audit document alone is not capability completion.
+
+### D. Coordinator, work orders, testers and continuous operation
+- **000 — OPEN:** wire the register to idempotent queue seeding, task status and worker-note/evidence readback.
+- **016 — OPEN:** prove duplicate-free register seeding and restart-safe recovery in the Clone-scoped queue.
+- **002 — OPEN:** verify worker lifecycle, heartbeat, leases, retry, dead-letter and restart recovery.
+- **015 — BLOCKED:** automatic coordinator worker remains disabled until Clone-only readiness, queue-scope audit, heartbeat and restart recovery are independently proven.
+- **014 — OPEN:** prove Concierge intake → queue → capability match → specialist adapter → worker note → evidence → Concierge completion.
+- **021 — SOURCE INTEGRATED / RUNTIME OPEN:** verify cross-trained specialist assignment, one accountable lead, helper support, active-work protection and runtime evidence.
+- **022 — SOURCE INTEGRATED / RUNTIME OPEN:** verify the full automatic operating cycle, safe idempotent seed, live worker, harmless adapter execution, evidence/status readback and restart behavior.
+- **023 — SOURCE INTEGRATED / RUNTIME OPEN:** verify Concierge-directed specialist dispatch, owner approval, worker claim, attribution, helper subtasks, evidence and restart safety.
+- **041 — OPEN:** complete the seven-step orchestration build and selectively reconcile PR #86; no blind merge.
+- **018/020/022/023 dependencies:** do not start autonomous/continuous operation until language/Matrix access, safe queue ownership, stop controls, tester coverage and end-to-end acceptance pass.
+
+### E. Program creation, coding and Evolver
+- **044 — PARTIAL / OPEN:** complete GreenCo Code AI Creator's documented retrieval, driver/adapter generation, compilation, isolated testing, conflict handling and independent review; PR #87 requires separate review.
+- **045 — OPEN:** implement the owner's “Evolve program” workflow with approved data, measurable before/after tests, held-out cases and rollback; no silent writes or authority expansion.
+- **039 — OPEN; 0/100 execution cases:** qualify autonomous program creation/diagnosis/repair only after a proven Clone-owned, non-Render isolated execution boundary and independent oracle exist.
+- **041 — OPEN:** orchestration remains a dependency for reliable program work; finish its source/CI/runtime/security acceptance.
+- **019 — OPEN:** complete the catalog and program-factory capability definitions before claiming a complete creator.
+- Do not use Render Sandboxes, ordinary subprocesses, unverified containers, or this chat runtime as a substitute for the required isolated execution boundary.
+
+### F. Remaining product and business workstreams — after core Clone gates
+- **029 — OPEN:** Stripe verification, checkout, licensing, ownership and 5% ledger; sandbox-only until explicit approval; no real charges or payouts.
+- **030 — OPEN:** vendor/manufacturer and supply-chain records, capability matching, traceability and approval-gated sourcing.
+- **031 — OPEN:** 12,000-acre recycling/materials-recovery and robotics campus feasibility/design; concept is not engineered or authorized for purchase/construction.
+- **032 — OPEN:** isolated 24-hour paper/synthetic finance simulation with complete run logs and independent reconciliation; no real trades or funds.
+- **033 — OPEN:** separate Video Evolution benchmark with rights-cleared references, real inspectable renders and measured independent recreations.
+- **034 — OPEN:** Greenmail and downloadable Concierge/product hierarchy, licensing, device packages, security and revocation; no commercial release/pricing approval.
+- **046 — PARTIAL / OPEN:** Game Creator playable downloadable builds, platform SDK/licensing and sourced pricing; bidding stays advisory absent human approval.
+- **043 — OPEN:** site/workspace integration remains gated by ownership, auth, privacy, health and rollback acceptance.
+- **028/038 — OPEN:** website and owner console foundations remain prerequisites for public/business-facing product release.
+
+### G. Current evidence-based stage notes
+- **012:** capability audit exists; parity is incomplete.
+- **020:** 15 authored volumes exist; current Matrix ingestion and per-agent runtime retrieval are unverified.
+- **021–023:** source integrations exist; runtime acceptance remains open.
+- **026:** gate remains closed; malware scanning and isolation prerequisites are not satisfied.
+- **040:** source/CI hardening exists; non-Render runtime monitoring and durable heartbeat/metrics remain unverified.
+- **047:** charter is committed; enforcement, integration and independent tests remain open.
+- **039:** actual program execution campaign remains 0/100.
+- **015:** coordinator worker remains disabled.
+- **001:** Clone/Master database and queue separation is not yet independently proven.
+
+**Current next action:** Continue CLONE-TASK-025 and CLONE-TASK-024 evidence reconciliation. Do not activate workers, open the Internet/Matrix gate, perform live Matrix writes, use Render, deploy, spend, or modify Master/main as part of this reference update. This index is a stage-checked work reference, not a completion claim.
