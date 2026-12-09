@@ -1,0 +1,29 @@
+name: GreenCo isolated Clone external smoke tests
+
+on:
+  push:
+    branches: ['fix/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greenco-clone-external-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  external-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out isolated development branch
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run independent read-only checks against the Clone
+        env:
+          GREENCO_CLONE_BASE_URL: https://greenco-concierge-evolution-test.onrender.com
+        run: python scripts/clone_external_smoke.py
