@@ -74,7 +74,15 @@
     "tests/test_operational_log.py",
     "tests/test_internal_test_database.py",
     "tests/test_knowledge_matrix.py",
-    "tests/test_clone_database_only_knowledge_retrieval.py"
+    "tests/test_clone_database_only_knowledge_retrieval.py",
+    "librarian_orchestrator.py",
+    "greenco_conversation_ai.py",
+    "greenco_reasoning_core.py",
+    "greenco_conversation_blend.py",
+    "greenco_clone_control.py",
+    "creator_agent.py",
+    "video_evolution.py",
+    "integration_deployment_ai.py"
   ],
   "excluded_paths": [
     ".git/",
