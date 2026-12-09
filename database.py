@@ -422,8 +422,21 @@ def database_url():
     return os.environ.get("DATABASE_URL", "").strip()
 
 
+def _require_clone_database_isolation():
+    """Fail closed for every database caller until the Clone boundary is explicit."""
+    import greenco_runtime_identity
+    if (
+        greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+    ):
+        raise RuntimeError(
+            "Clone database isolation is not verified; all database connections are blocked."
+        )
+
+
 @contextmanager
 def connection():
+    _require_clone_database_isolation()
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -434,6 +447,7 @@ def connection():
 @contextmanager
 def read_only_connection():
     """Open a bounded PostgreSQL session that cannot write or mutate schema."""
+    _require_clone_database_isolation()
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
