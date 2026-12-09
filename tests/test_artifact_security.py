@@ -135,6 +135,32 @@ class ArtifactSecurityTests(unittest.TestCase):
                 guard.scan_with_clamd(b"sample")
             connect.assert_not_called()
 
+
+    def test_scanner_self_test_requires_reachable_daemon_and_eicar_detection(self):
+        with patch("artifact_security.scanner_status", return_value={
+            "configured": True, "reachable": True, "status": "healthy", "fail_closed": True,
+        }), patch("artifact_security.scan_with_clamd", side_effect=guard.MalwareDetected("EICAR detected")) as scan:
+            result = guard.scanner_self_test()
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["reason"], "eicar_signature_detected")
+        scan.assert_called_once_with(guard.EICAR_TEST_BYTES)
+
+    def test_scanner_self_test_rejects_clean_result_for_eicar(self):
+        with patch("artifact_security.scanner_status", return_value={
+            "configured": True, "reachable": True, "status": "healthy", "fail_closed": True,
+        }), patch("artifact_security.scan_with_clamd", return_value="clean"):
+            result = guard.scanner_self_test()
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["reason"], "eicar_signature_not_detected")
+
+    def test_scanner_self_test_does_not_scan_when_daemon_is_unhealthy(self):
+        with patch("artifact_security.scanner_status", return_value={
+            "configured": False, "reachable": False, "status": "not_configured", "fail_closed": True,
+        }), patch("artifact_security.scan_with_clamd") as scan:
+            result = guard.scanner_self_test()
+        self.assertFalse(result["ready"])
+        scan.assert_not_called()
+
     def test_scanner_status_reports_fail_closed_when_unconfigured(self):
         with patch.dict(os.environ, {"CLAMD_HOST": ""}, clear=False):
             status = guard.scanner_status()
