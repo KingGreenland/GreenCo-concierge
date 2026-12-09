@@ -351,3 +351,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Added `scripts/verify_clone_bundle.py`, an offline integrity verifier that checks manifest schema, required files, symlink/path safety, Python runtime floor and dependency pins. It does not install packages, execute project code, access network/database, read secrets or deploy.
 - Added verifier tests, registered it as a first-class static/synthetic internal test component, exposed `verify_portable_bundle` to every agent facade and `verify_clone_bundle` through the authenticated Clone MCP bridge.
 - Integrity verification is distinct from clean-install, full-suite and runtime acceptance; the manifest deliberately keeps all three pending and release_ready=false.
+
+## 2026-12-08 — portable Clone source bundle packager
+
+- Added `scripts/build_clone_bundle.py` to create a deterministic ZIP containing only manifest-listed source, documentation and tests. It verifies bundle integrity first, blocks output inside the repository, requires explicit overwrite, and writes only to the caller-selected local output path.
+- The packager includes a build report with source branch, manifest hash, file count, acceptance state and explicit exclusions. It does not include user data, database contents, credentials, Git history or paid resources.
+- Added packaging tests for contents, hashes, path restrictions, overwrite control and integrity-failure behavior; registered the packager as a static/synthetic internal test component.
+- Added the packager to the portable manifest and Clone document allowlist. Packaging source is implemented; package build test and clean-install acceptance are still awaiting CI/runtime execution.
