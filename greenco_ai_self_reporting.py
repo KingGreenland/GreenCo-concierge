@@ -261,7 +261,7 @@ def submit(
     import greenco_runtime_identity
     if greenco_runtime_identity.is_clone_runtime():
         import greenco_agent_communication as communication
-        allowed_ids = set(communication.CLONE_AGENT_IDS) | {"greenco-concierge-evolution-test"}
+        allowed_ids = set(communication.CLONE_WRITING_CAPABLE_IDS)
         if ai_id not in allowed_ids:
             return {"status": "rejected", "ai_id": ai_id, "reason": "outside_clone_agent_allowlist"}
     clone_human_report = _clone_human_report_fields(
