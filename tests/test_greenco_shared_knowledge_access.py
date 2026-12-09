@@ -14,6 +14,22 @@ class SharedKnowledgeAccessContractTests(unittest.TestCase):
         for ai_id in active:
             self.assertEqual(greenco_knowledge_client.resolve_agent_id("general", ai_id), ai_id)
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    def test_clone_suffixed_worker_identity_resolves_to_registered_draw_point(self):
+        self.assertEqual(
+            greenco_knowledge_client.resolve_agent_id(
+                "software", "greenco-fix-coding-ai-clone"
+            ),
+            "greenco-fix-coding-ai",
+        )
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"})
+    def test_master_runtime_does_not_accept_clone_suffixed_identity(self):
+        with self.assertRaises(greenco_knowledge_client.KnowledgeClientError):
+            greenco_knowledge_client.resolve_agent_id(
+                "software", "greenco-fix-coding-ai-clone"
+            )
+
     @patch("librarian_orchestrator.draw_for_task", return_value={
         "knowledge_state": "available",
         "retrieval_mode": "hybrid",
