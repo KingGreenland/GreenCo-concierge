@@ -195,8 +195,9 @@ def register_subject_research_tasks(matrix=None) -> dict:
             with database.connection() as conn:
                 existing = conn.execute(
                     "SELECT task_id::text AS task_id,status FROM knowledge_research_tasks "
-                    "WHERE query_text=%s AND status IN ('queued','researching','awaiting_review') LIMIT 1",
-                    (query,),
+                    "WHERE query_text=%s AND requested_by=%s "
+                    "AND status IN ('queued','researching','awaiting_review') LIMIT 1",
+                    (query, "greenco-knowledge-population-clone"),
                 ).fetchone()
             if existing:
                 out["already_queued"] += 1
@@ -205,7 +206,7 @@ def register_subject_research_tasks(matrix=None) -> dict:
                 continue
             task = matrix.create_research_task(
                 query, jurisdiction_code=jurisdiction,
-                requested_by="greenco-knowledge-population", priority=priority,
+                requested_by="greenco-knowledge-population-clone", priority=priority,
             )
             out["created"] += 1
             status = str(task.get("status", "unknown"))
@@ -330,6 +331,23 @@ def catalog_diagnostics() -> dict:
         "proposed_categories": [dict(row) for row in proposed],
         "unsupported_files": [dict(row) for row in unsupported],
     }
+
+
+def start_research_worker_if_ready(bootstrap_result) -> dict:
+    """Start only after a successful Clone-only Matrix bootstrap and indexing pass."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
+        return {"started": False, "reason": "isolated_clone_only"}
+    if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() != "true":
+        return {"started": False, "reason": "feature_flag_disabled"}
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {"started": False, "reason": "clone_matrix_isolation_not_verified"}
+    if not isinstance(bootstrap_result, dict) or not bootstrap_result.get("schema_initialized"):
+        return {"started": False, "reason": "knowledge_bootstrap_not_verified"}
+    indexing = bootstrap_result.get("indexing")
+    if not isinstance(indexing, dict) or indexing.get("errors"):
+        return {"started": False, "reason": "knowledge_indexing_not_verified"}
+    import greenco_knowledge_research_worker
+    return greenco_knowledge_research_worker.start()
 
 
 def run_if_enabled() -> dict | None:
