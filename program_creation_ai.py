@@ -542,3 +542,66 @@ try:
     self_report()
 except Exception as _registration_error:
     print("GreenCo AI initial registration failed for greenco-program-creation-ai: %s" % type(_registration_error).__name__)
+
+
+
+def lifecycle_project_generator(payload: dict[str, Any], *, opener=None) -> dict:
+    """Adapter that generates or repairs a complete multi-file project."""
+    import json
+    import model_gateway
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("request"), dict):
+        raise ProgramRequestError("A validated Program Creation request is required.")
+    request = payload["request"]
+    operation = payload.get("operation", "create")
+    if operation not in {"create", "repair"}:
+        raise ProgramRequestError("Unsupported project lifecycle operation.")
+    description = request.get("description")
+    if not isinstance(description, str) or not description.strip():
+        raise ProgramRequestError("The original project description is missing.")
+    constraints = request.get("constraints", [])
+    if not isinstance(constraints, (list, tuple)):
+        raise ProgramRequestError("The project constraints are invalid.")
+    constraints = [str(item) for item in constraints]
+    if operation == "repair":
+        existing_files = payload.get("existing_files")
+        findings = payload.get("findings")
+        if not isinstance(existing_files, dict) or not existing_files or not isinstance(findings, list):
+            raise ProgramRequestError("A complete existing project and structured repair findings are required.")
+        repair_context = json.dumps({
+            "existing_files": existing_files,
+            "findings": findings,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(repair_context) > 18_000:
+            raise ProgramRequestError("Repair context exceeds the bounded project-generation prompt limit.")
+        description = (
+            "Repair the existing complete project below. Return a complete replacement project, not fragments. "
+            "Preserve its intended behavior, public interfaces, and approved requirements. Address every finding, "
+            "add regression coverage for each correction, and explain changes in source comments only where useful. "
+            "Do not weaken security, privacy, or validation controls.\n"
+            + description + "\nExisting project and findings JSON:\n" + repair_context
+        )
+        constraints.extend([
+            "Return the complete project with every required file.",
+            "Correct every supplied finding and add regression tests.",
+            "Preserve existing public interfaces unless a breaking change is necessary and documented.",
+            "Do not execute or deploy the candidate.",
+        ])
+    generated = model_gateway.generate_project({
+        "title": request.get("title", "GreenCo project"),
+        "description": description,
+        "data_sensitivity": request.get("data_sensitivity", "unknown"),
+        "constraints": constraints,
+        "provider_processing_approved": payload.get("provider_processing_approved") is True,
+        "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
+    }, opener=opener)
+    return {
+        "files": generated["files"],
+        "provider": generated["provider"],
+        "model": generated["model"],
+        "operation": operation,
+        "file_count": generated["file_count"],
+        "execution_enabled": False,
+        "deployment_enabled": False,
+        "human_review_required": True,
+    }
