@@ -22,10 +22,21 @@ class FakeResponse:
 
 
 class VideoWorkerClientTests(unittest.TestCase):
-    def test_clone_worker_registers_video_domain_adapter(self):
+    def test_clone_worker_registers_bounded_video_domain_adapter(self):
         from coordinator_work_orders import build_default_adapters
         adapters = build_default_adapters()
-        self.assertIs(adapters["video"], client.dispatch_video_job)
+        self.assertTrue(callable(adapters["video"]))
+        job = {
+            "work_order_id": "11111111-1111-4111-8111-111111111111",
+            "objective": "Create a short video plan",
+            "payload": {"operation": "create_video_plan", "message": "A simple two-scene storyboard"},
+        }
+        with patch("video_evolution.create_video_project", return_value={"project_id": "plan-1"}) as create:
+            result = adapters["video"](job)
+        self.assertEqual(result["completion_kind"], "video_production_plan")
+        self.assertFalse(result["rendering_enabled"])
+        self.assertFalse(result["publishing_enabled"])
+        create.assert_called_once()
 
 
     def setUp(self):
