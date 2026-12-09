@@ -74,6 +74,27 @@ class CloneBundleManifestTests(unittest.TestCase):
         self.assertEqual(component["safe_tests"], ["static", "synthetic"])
         self.assertEqual(component["protected_tests"], [])
 
+    def test_malformed_manifest_sections_fail_closed_without_crashing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = {
+                "schema_version": verifier.SCHEMA_VERSION,
+                "service_scope": "clone",
+                "entrypoint": "app.py",
+                "required_files": ["missing.py"],
+                "authority": ["not-an-object"],
+                "python_runtime": ["not-an-object"],
+                "required_dependency_pins": ["not-an-object"],
+                "portability": ["not-an-object"],
+            }
+            (root / "CLONE_RUNTIME_MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
+            report = verifier.verify_bundle(root)
+            self.assertFalse(report["integrity_passed"])
+            self.assertIn("authority_section_invalid", report["errors"])
+            self.assertIn("python_runtime_section_invalid", report["errors"])
+            self.assertIn("dependency_pins_section_invalid", report["errors"])
+            self.assertIn("portability_section_invalid", report["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()
