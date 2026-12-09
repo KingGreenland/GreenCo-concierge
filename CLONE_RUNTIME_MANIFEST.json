@@ -212,9 +212,13 @@
     "tests/test_internal_test_access.py",
     "tests/test_internal_test_database.py",
     "tests/test_internal_test_system.py",
+    "tests/test_knowledge_bootstrap.py",
     "tests/test_knowledge_matrix.py",
     "tests/test_operational_log.py",
+    "tests/test_piggyback_command.py",
     "tests/test_sandbox_runner.py",
+    "tests/test_signal_command_contract.py",
+    "tests/test_signal_finder.py",
     "tests/test_site_acceptance_tester.py",
     "video_evolution.py",
     "workforce_role_adapter.py"
