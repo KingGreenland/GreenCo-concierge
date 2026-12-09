@@ -65,6 +65,13 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 import program_creation_ai
+import greenco_knowledge_client
+import librarian_orchestrator
+import greenco_reasoning_core
+import greenco_master_control
+import greenco_conversation_ai
+import greenco_conversation_blend
+import greenco_language_intelligence
 import internal_test_access
 
 # Bind the shared, fail-closed offline test interface to the loaded specialist
@@ -73,6 +80,10 @@ for _greenco_agent_module in (
     program_evolution_ai, program_creation_ai, fix_coding_ai,
     coordinator_work_orders, concierge_coordination_ai,
     concierge_evolution_coordinator, concierge_ai_bridge,
+    greenco_knowledge_client, librarian_orchestrator,
+    greenco_reasoning_core, greenco_master_control,
+    greenco_conversation_ai, greenco_conversation_blend,
+    greenco_language_intelligence,
 ):
     _greenco_agent_module.internal_test_access = internal_test_access
 
