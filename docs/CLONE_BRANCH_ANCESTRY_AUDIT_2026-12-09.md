@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 70 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 85 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -89,3 +89,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `feature/investment-matrix-virtual-market-training` | `317ab112498572b796bb26edea8400945343532e` | diverged | 65 | 2774 | `n/a` | 65 |
 | `feature/isolated-code-execution` | `ffe3b797d0c02645403dc306f2ed96c2c2e38b5b` | diverged | 192 | 2781 | `n/a` | 192 |
 | `feature/isolated-code-sandbox-and-jobs` | `9e86c623f59bc84b10cb9bbd58f6f287d260d968` | diverged | 170 | 2781 | `n/a` | 170 |
+
+| `feature/isolated-code-sandbox-and-jobs-v2` | `48bd196df74c8dc82ecb4e88977b336b991f83cb` | diverged | 202 | 2781 | `n/a` | 202 |
+| `feature/knowledge-auto-index-orchestration-v1` | `f3a97dc2c90283f592f5373aa9ade4e1609af934` | diverged | 34 | 1566 | `n/a` | 34 |
+| `feature/knowledge-matrix-build` | `a0954e2e82f20ddda3eafa9c154093886059a0bf` | diverged | 19 | 1728 | `n/a` | 19 |
+| `feature/knowledge-matrix-business-kjv-2026-12-06` | `af3917dc6c374ce32f2625947c890afa4ca58c98` | diverged | 33 | 1337 | `n/a` | 33 |
+| `feature/knowledge-matrix-gap-fill` | `d299ec553570bd4fe7090d64f83aec8bb126ac64` | diverged | 7 | 1578 | `n/a` | 7 |
+| `feature/knowledge-matrix-gap-fill-v2` | `7ed514278632507a72a84ab976e946ac0a48a18e` | diverged | 21 | 1576 | `n/a` | 21 |
+| `feature/language-ai-foundation` | `7f10ef2f7c92bfc8cf390d9e5a3c1ae165223272` | diverged | 28 | 1339 | `n/a` | 28 |
+| `feature/language-conversation-knowledge-v1` | `cc9dbb252c2bc1c8c6d862ca20b89c6e1bced1d1` | diverged | 2 | 1566 | `n/a` | 2 |
+| `feature/librarian-routing-reconciliation-2026-12-06` | `14ee6e40ae1afa8f36e7dad880cad75f5b8f2d31` | diverged | 353 | 1339 | `n/a` | 353 |
+| `feature/librarian-system-completion-2026-12-07` | `b75b0e4bc7e811982542b5d584a3a594849bf6bf` | diverged | 143 | 1082 | `n/a` | 143 |
+| `feature/master-concierge-workspace-oversight-2026-12-06` | `c4e7309518a87aa0898133b71b3ff705ecfcc31c` | diverged | 16 | 1339 | `n/a` | 16 |
+| `feature/member-billing-licensing-ledger` | `f7b4b74a95e3b0d435d6690b34fe4c3800b9f662` | behind | 0 | 2507 | `n/a` | 0 |
+| `feature/member-feature-settings-controls-v1` | `812f3fcec12f410d7f02b01ec8c1acd60502f2ab` | diverged | 308 | 2781 | `n/a` | 308 |
+| `feature/member-project-workspaces` | `7caae54d6e8d6970084ec94f7236a4993c848741` | diverged | 12 | 2781 | `n/a` | 12 |
+| `feature/motion-evolution-24h-randomized-training` | `f817495008b6e1d0d63e98019a0b3e629dc771f9` | diverged | 109 | 2238 | `n/a` | 109 |
