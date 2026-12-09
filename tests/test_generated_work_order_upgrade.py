@@ -55,6 +55,17 @@ class WorkOrderManagerUpgradeTests(unittest.TestCase):
         self.assertEqual(v2.list_overdue(now_iso="2026-02-01T00:00:00+00:00"), [])
         v2.close()
 
+    def test_due_dates_require_iso8601_and_are_normalized(self):
+        v2 = V2(self.path)
+        order = v2.create("Normalize due date", "Use UTC consistently.")
+        updated = v2.set_metadata(order["id"], due_at="2026-03-01T12:00:00-05:00")
+        self.assertEqual(updated["due_at"], "2026-03-01T17:00:00+00:00")
+        with self.assertRaises(WorkOrderError):
+            v2.set_metadata(order["id"], due_at="not-a-date")
+        with self.assertRaises(WorkOrderError):
+            v2.list_overdue(now_iso="not-a-date")
+        v2.close()
+
     def test_upgrade_rejects_newer_unknown_schema(self):
         v1 = V1(self.path)
         v1.connection.execute("UPDATE schema_meta SET version=99")
