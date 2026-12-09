@@ -216,7 +216,9 @@
     "website/site.css"
   ],
   "deployment_adapters": [
-    "render.yaml"
+    "render.yaml",
+    "Dockerfile",
+    ".dockerignore"
   ],
   "legacy_master_code_present_in_repository": true,
   "master_runtime_components_disabled": [
