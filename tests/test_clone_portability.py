@@ -44,8 +44,6 @@ class ClonePortabilityTests(unittest.TestCase):
                 "GREENCO_CLONE_PUBLIC_HOST": "greenco-concierge-evolution-test.onrender.com",
                 "GREENCO_CLONE_ALLOWED_ORIGINS": "https://greenco-global-website-client.onrender.com",
                 "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "false",
-                "GREENCO_CLONE_PUBLIC_HOST": "greenco-concierge-evolution-test.onrender.com",
-                "GREENCO_CLONE_ALLOWED_ORIGINS": "https://greenco-global-website-client.onrender.com",
             }
             result = greenco_portability.inspect_package(root, env)
             self.assertTrue(result["source_inventory"]["complete"])
@@ -84,6 +82,8 @@ class ClonePortabilityTests(unittest.TestCase):
                 "GREENCO_INTERNAL_PROGRESS_LOG_PATH": "/clone/progress.jsonl",
                 "GREENCO_STORAGE_PERSISTENT": "false",
                 "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "false",
+                "GREENCO_CLONE_PUBLIC_HOST": "greenco-concierge-evolution-test.onrender.com",
+                "GREENCO_CLONE_ALLOWED_ORIGINS": "https://greenco-global-website-client.onrender.com",
             },
         )
         self.assertTrue(result["manifest_present"])
