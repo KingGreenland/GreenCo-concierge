@@ -456,3 +456,14 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Added regression coverage that the site-acceptance registration includes the qualification gate. Exact latest branch head after this addition: pending CI; do not carry forward the 1,630-test pass as evidence for the newer head.
 - The general internal-testing status endpoint's older test fixture produced an `UnboundLocalError`; that redundant new test was removed rather than claiming the unrelated legacy route is repaired. The dedicated qualification endpoint is covered independently for authentication and report content.
 - No deployment, merge, live database writes, worker dispatch, sandbox execution, Matrix operation, or external network gate change occurred.
+
+## 2026-12-09 — append-only test result evidence index added
+
+- Added `internal_test_result_ledger.py` and tests. It creates a run ID and SHA-256 digest over a bounded, redacted summary and test identifier/status list, then appends an event to the existing hash-chained operational log.
+- Integrated ledger recording into offline-suite, per-agent, protected-diagnostic, and site-acceptance runs. Added `AgentTestAccess.record_test_run()` so each Clone agent can append to its own stream.
+- Ledger entries are explicitly labeled `reported_not_independently_verified`. A digest proves the recorded summary's integrity, not that the tests ran. Independent verification and exact artifact execution remain separate gates.
+- Persistence truth is explicit: PostgreSQL append-only only when the Clone database-write gate is verified and the write succeeds; otherwise `local_ephemeral_hash_chained` with `durable=false`. The ledger module itself performs no schema initialization or database write outside the existing operational-log gate.
+- Registered the result ledger in the internal component catalog and portable Clone manifest; added site acceptance requirements for its component presence.
+- Exact commit `5af428dcf35eb4d160fff229d2557035538126c4`: GitHub Actions regression run `48381139655` passed **1,640 tests; 39 skipped; zero failures**. This included the append-only ledger, per-agent recording facade, and site-acceptance ledger integration.
+- Subsequent hardening adds the explicit `reported_not_independently_verified` metadata field and its test. The latest branch head after that hardening still requires exact-head regression and CodeQL results; the 1,640-test pass is not carried forward as proof for the newer head.
+- The database write gate remains closed, so no PostgreSQL-backed durable ledger record was attempted. Current runtime persistence remains local/ephemeral until the Clone DB identity/isolation prerequisites are verified.
