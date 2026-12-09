@@ -13,8 +13,7 @@ class ProgramWorkbenchTests(unittest.TestCase):
         result = workbench.capabilities()
         self.assertIn("bounded_source_inventory", result["available"])
         self.assertIn("repository_write", result["not_available"])
-        self.assertFalse(result["repository_mutated"])
-        self.assertFalse(result["execution_performed"] if "execution_performed" in result else False)
+        self.assertFalse(result["repository_mutated"])\n        self.assertFalse(result["execution_performed"])\n        self.assertIn("durable_proposal_storage", result["not_available"])
 
     def test_inventory_is_clone_root_scoped_and_returns_hashes_not_source(self):
         result = workbench.inventory("greenco-program-creation-ai", ROOT)
@@ -114,6 +113,16 @@ class ProgramWorkbenchTests(unittest.TestCase):
                 "path": "tests/new_safe_fixture.py",
                 "content": "OPENAI_API_KEY = 'sk-abcdefghijklmnopqrstuvwxyz0123456789'\\n",
             }], ROOT)
+
+    def test_source_reader_blocks_files_with_embedded_credentials(self):
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            secret_file = Path(directory) / "source.py"
+            secret_file.write_text("password = 'abcdefghijklmnopqrstuvwx1234'\\n", encoding="utf-8")
+            with patch.object(workbench, "_safe_file", return_value=secret_file):
+                with self.assertRaises(workbench.WorkbenchError):
+                    workbench.read_source("greenco-librarian", "safe.py", ROOT)
 
 
 if __name__ == "__main__":
