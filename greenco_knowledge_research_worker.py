@@ -21,16 +21,36 @@ CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 CLONE_REQUESTER = "greenco-knowledge-population-clone"
 _worker_stop = threading.Event()
 
+def evaluate_worker_gate(*, service_id, matrix_isolated, matrix_enabled, database_writes_enabled):
+    """Pure fail-closed readiness contract; performs no database or network access."""
+    if service_id != CLONE_SERVICE_ID:
+        return {"ready": False, "reason": "isolated_clone_only"}
+    if matrix_isolated is not True:
+        return {"ready": False, "reason": "clone_matrix_isolation_not_verified"}
+    if matrix_enabled is not True:
+        return {"ready": False, "reason": "clone_matrix_access_gate_disabled"}
+    if database_writes_enabled is not True:
+        return {"ready": False, "reason": "clone_database_isolation_not_verified"}
+    return {"ready": True, "reason": "ready"}
+
 
 def process_one_task() -> dict:
     """Claim one queued task safely across workers and triage local evidence."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
-        return {"processed": False, "reason": "isolated_clone_only"}
-    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
-        return {"processed": False, "reason": "clone_matrix_isolation_not_verified"}
-    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
-        return {"processed": False, "reason": "clone_matrix_access_gate_disabled"}
+    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+    matrix_isolated = os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+    matrix_enabled = os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
+    preflight = evaluate_worker_gate(
+        service_id=service_id, matrix_isolated=matrix_isolated,
+        matrix_enabled=matrix_enabled, database_writes_enabled=False,
+    )
+    if preflight["reason"] != "clone_database_isolation_not_verified":
+        return {"processed": False, "reason": preflight["reason"]}
     if not database.database_writes_enabled():
+        return {"processed": False, "reason": "clone_database_isolation_not_verified"}
+    if not evaluate_worker_gate(
+        service_id=service_id, matrix_isolated=matrix_isolated,
+        matrix_enabled=matrix_enabled, database_writes_enabled=True,
+    )["ready"]:
         return {"processed": False, "reason": "clone_database_isolation_not_verified"}
     matrix.ensure_schema()
     with database.connection() as conn:
