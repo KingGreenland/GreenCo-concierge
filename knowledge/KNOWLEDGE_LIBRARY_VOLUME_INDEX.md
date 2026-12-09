@@ -10,6 +10,8 @@
 | Volume | File | Main capability taught | Intended readers |
 |---|---|---|---|
 | K-001 | `english-language-foundation.md` | English grammar, spelling, sentence construction, comprehension, writing | All agents |
+| K-001 / K-002 | `english-vocabulary-starter-glossary.md` | Original plain-English definitions, examples, and usage distinctions | All agents |
+| K-002 / K-005 | `english-slang-and-idiom-starter-guide.md` | Context-labeled US English idioms and informal expressions | Conversation, Librarian, all agents |
 | K-004 / K-013 | `software-web-program-building-foundations.md` | Software and website architecture, APIs, databases, testing, security, release | Program Creator, Coding, Integration, all agents |
 | K-009 / K-013 | `problem-solving-and-system-design-foundations.md` | Requirements, decomposition, architecture, decision records, risk and completion | Concierge, Reasoning, Creator, Coding |
 | K-013 / K-020 | `testing-debugging-and-reliability-foundations.md` | Test design, debugging, regression, resilience, rollback and truthful reporting | Testers, Coding, Evolver, Integration |
