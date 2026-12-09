@@ -23,3 +23,12 @@
 ## Architecture invariant
 
 The Clone concierge PostgreSQL database is the durable source of truth for approved knowledge and agent retrieval. The repository is a controlled development/versioning surface, not the runtime memory service. External sources are research candidates only; approved content must be ingested, provenance-recorded, and retrievable from the Clone database before agents depend on it. If the database is unavailable, agents must report retrieval failure rather than silently switching to GitHub, filesystem, or another external source.
+
+## 2026-12-09 architecture correction checkpoint
+
+- Agent retrieval now queries only the Clone PostgreSQL Matrix. It fails closed if the database is unavailable; filesystem and external fallback are disabled for agent draws.
+- Internal library indexing now records `greenco://clone/library/...` provenance URIs. Repository branch information is retained as metadata only; runtime retrieval does not need to fetch GitHub.
+- Explicit external research candidate requests now check the Clone database for the exact canonical URL before fetching. If a stored record/document exists, the existing database record and content are returned and no external fetch occurs.
+- Added regression coverage for database-only agent retrieval, database outage behavior, internal URI validation, and database-first external candidate lookup.
+- Exact-head CI is still running/queued on the latest feature-branch commits. Do not deploy until the security/regression suite completes successfully and failures are reviewed.
+- No production or Master changes were made. External source allowlists, database network access, and protected gates were not widened.
