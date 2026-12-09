@@ -1391,3 +1391,12 @@ Added `SAFETY_CASE_AND_FAILURE_CONTAINMENT_ARCHITECTURE.md` (commit `538912ab311
 **Stage:** Design/specification committed. Runtime enforcement and test implementation are still open. This is not certification, does not establish life-critical readiness, and does not authorize real-world device control or autonomous emergency decisions.
 
 **Next:** Continue existing CLONE-TASK-037/047 and isolation/orchestration/testing dependencies; inspect current source before implementation. No Master/main changes, deployment, worker activation, live Matrix/Internet gate opening, spending, or external actions.
+
+
+## 2026-12-09 — source audit of owner hold, approvals and recovery
+
+Inspected current Clone source before implementing safety enforcement. The existing owner-authenticated worker-control endpoint can deactivate the in-process coordinator and stop new claims, while allowing an executing job to finish. It is not a durable system-wide hold and does not cover all background services or token revocation. Work-order approval records approver/time/note but does not bind approval to an exact action digest, target, policy version or expiry. The worker's structured `verified=True` adapter result is not an independent postcondition verifier. Recovery code validates clean content-addressed artifacts and approval gates but does not orchestrate full runtime recovery.
+
+**Status:** These are confirmed source-stage gaps, not hypothetical. CLONE-TASK-037, 002 and 001 remain open/blocked as applicable; approval binding and independent verification remain under existing acceptance tasks. No runtime state, worker, Matrix, database, deployment or Master/main resource was changed.
+
+**Next:** Implement durable Clone-wide HOLD, adapter-class-specific in-flight behavior, exact-action approval binding and independent postcondition verification; then add negative, restart, fault-injection and recovery tests. No worker activation or live gate opening until separately authorized and independently verified.
