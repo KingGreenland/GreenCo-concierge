@@ -1098,3 +1098,5 @@ This section supersedes any older status statements elsewhere in this document t
 - Remaining gates and exact limitations: see `CLONE_CAPABILITY_INTEGRATION_PLAN.md`.
 
 - Added a shared fail-closed test-access API and bound it during clone app startup to the loaded Concierge, Coordinator, Librarian, language, reasoning, program-creation, coding, and Evolver modules. This grants offline test visibility only; it does not grant protected test, DB, network, sandbox, or execution authority. Independently deployed workers still require separate verification.
+
+- Restored the original internal testing system's append-only audit ledger on this isolated branch: credential/PII redaction, run IDs, evidence digests, bounded details, test-run and agent-operation events, and read-only event retrieval. Database DDL is limited to the dedicated audit table/indexes; no Matrix content schema is altered. Agent-requested test runs now require a durable ledger record to report `passed`; unavailable persistence yields `inconclusive`. Regression tests were added; GitHub Actions must verify this commit before acceptance.
