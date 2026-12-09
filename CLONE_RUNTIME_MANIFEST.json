@@ -57,7 +57,8 @@
     "tests/test_clone_mcp_bridge.py",
     "CLONE_RUNTIME_MANIFEST.json",
     "scripts/verify_clone_bundle.py",
-    "tests/__init__.py"
+    "tests/__init__.py",
+    "tests/test_clone_bundle_manifest.py"
   ],
   "excluded_paths": [
     ".git/",
