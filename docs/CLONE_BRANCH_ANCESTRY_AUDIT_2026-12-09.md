@@ -19,8 +19,25 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- This first batch covers 10 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 25 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
 - An ahead/diverged branch is only a candidate for source review, not a safe merge recommendation.
+
+
+| `docs/nonblocking-completion-control-2026-12-08` | `bc8716b5d6980e6ee6e7f62a02cd82a718f95033` | diverged | 25 | 908 | `n/a` | 25 |
+| `feature/adaptive-ai-workspaces-2026-12-06` | `c142d93a4d137aa2573eca3b41c938cdc730b874` | diverged | 124 | 1339 | `n/a` | 124 |
+| `feature/admin-coordinator-finance-control` | `56fa6c544aadfd41d11b102164f68d35e4e25d0d` | diverged | 5 | 1947 | `n/a` | 5 |
+| `feature/ai-autonomous-investing-governance` | `5a00c75bdfa6a5223fef6c45707566d726c93335` | diverged | 76 | 2774 | `n/a` | 76 |
+| `feature/artifact-malware-scan-v1` | `d340109eeb6c0ed9d04797a25973482f8020f6d8` | diverged | 238 | 2781 | `n/a` | 238 |
+| `feature/automation-cad-visual-creator` | `bf1750526cb13e27e4be4dd3461196bc4c61de59` | diverged | 8 | 2929 | `n/a` | 8 |
+| `feature/autonomous-investing-hardening-and-observability` | `bb89c1552f5ede989d01589d866504b4887bdc7d` | diverged | 82 | 2774 | `n/a` | 82 |
+| `feature/autonomous-safe-maintenance` | `84cf43c440aac307035ecb57ae45efbbb6868148` | diverged | 3 | 2193 | `n/a` | 3 |
+| `feature/browser-e2e-test-readiness-v1` | `5284814cafe83671b30c4606bb77c13e1cc6d1af` | diverged | 346 | 2781 | `n/a` | 346 |
+| `feature/business-matrix-settings` | `6c6b3919a58c1c79f42fb9ec744ab1e3b8f071de` | diverged | 42 | 2929 | `n/a` | 42 |
+| `feature/business-operations-custom-development` | `0391d0d0a7545a0c8ed0ba4be2d406b05b961ffd` | behind | 0 | 2923 | `n/a` | 0 |
+| `feature/clone-capability-integration` | `030c5a494c954cc3d22728133fcdaefb70bb7d99` | diverged | 239 | 1202 | `n/a` | 239 |
+| `feature/clone-command-allowlist-integration-2026-12-08` | `d8983a372402dc745b3fa1eb5307d5f133278e26` | diverged | 15 | 908 | `n/a` | 15 |
+| `feature/clone-internal-progress-ledger-migration-2026-12-08` | `6522f6b72ce1ecaf33664fefb010665526750fd8` | diverged | 53 | 808 | `n/a` | 53 |
+| `feature/clone-only-command-interface` | `7049f6d73675cc49fe5b96ac223b4a19641ca68e` | diverged | 12 | 1079 | `n/a` | 12 |
