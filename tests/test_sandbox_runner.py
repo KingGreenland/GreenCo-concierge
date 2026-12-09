@@ -16,7 +16,7 @@ class SandboxRunnerReadinessTests(unittest.TestCase):
             env["RENDER_SANDBOX_GROUP_ID"] = group_id
         with patch.dict(os.environ, env, clear=True), patch.object(
             sandbox_runner.importlib.util, "find_spec", return_value=object()
-        ):
+        ), patch.object(sandbox_runner.metadata, "version", return_value="1.13.0"):
             return sandbox_runner.status()
 
     def test_execution_requires_explicit_sandbox_group(self):
@@ -48,11 +48,43 @@ class SandboxRunnerReadinessTests(unittest.TestCase):
             "PROGRAM_SANDBOX_ENABLED": "true",
         }, clear=True), patch.object(
             sandbox_runner.importlib.util, "find_spec", return_value=object()
-        ):
+        ), patch.object(sandbox_runner.metadata, "version", return_value="1.13.0"):
             result = sandbox_runner.status()
         self.assertFalse(result["credentials_configured"])
         self.assertFalse(result["configured"])
         self.assertFalse(result["enabled"])
+
+    def test_old_sdk_version_blocks_sandbox_execution(self):
+        env = {
+            "RENDER_API_KEY": "test-key",
+            "RENDER_WORKSPACE_ID": "test-workspace",
+            "RENDER_SANDBOX_GROUP_ID": "sandbox-group-1",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            sandbox_runner.importlib.util, "find_spec", return_value=object()
+        ), patch.object(sandbox_runner.metadata, "version", return_value="1.9.9"):
+            result = sandbox_runner.status()
+        self.assertFalse(result["sdk_compatible"])
+        self.assertFalse(result["configured"])
+        self.assertFalse(result["execution_enabled"])
+
+    def test_python_below_sdk_minimum_blocks_sandbox_execution(self):
+        env = {
+            "RENDER_API_KEY": "test-key",
+            "RENDER_WORKSPACE_ID": "test-workspace",
+            "RENDER_SANDBOX_GROUP_ID": "sandbox-group-1",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            sandbox_runner.importlib.util, "find_spec", return_value=object()
+        ), patch.object(sandbox_runner.metadata, "version", return_value="1.13.0"), patch.object(
+            sandbox_runner.sys, "version_info", (3, 10, 9)
+        ):
+            result = sandbox_runner.status()
+        self.assertFalse(result["python_compatible"])
+        self.assertFalse(result["configured"])
+        self.assertFalse(result["execution_enabled"])
 
 
 if __name__ == "__main__":
