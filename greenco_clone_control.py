@@ -386,6 +386,19 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
                 "error_code": type(exc).__name__,
             })
 
+    if helper_ids and helper_dispatch_errors:
+        return {
+            "status": "blocked",
+            "reason": "helper_support_queue_incomplete",
+            "assignment_plan": plan,
+            "helper_work_orders": helper_work_orders,
+            "helper_work_order_ids": helper_order_ids,
+            "helper_dispatch_errors": helper_dispatch_errors,
+            "queued": False,
+            "execution_performed": False,
+            "lead_work_order_created": False,
+            "service_scope": "clone",
+        }
     queued_payload["assignment"]["helper_work_order_ids"] = helper_order_ids
     queued_payload["assignment"]["queued_helper_ai_ids"] = queued_helper_ai_ids
     queued_payload["assignment"]["helper_dispatch_errors"] = helper_dispatch_errors
