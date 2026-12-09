@@ -200,7 +200,6 @@
     "plant_marketplace.py",
     "program_creation_ai.py",
     "program_evolution_ai.py",
-    "greenco_ai_evolution_campaign.py",
     "requirements-browser.txt",
     "requirements.txt",
     "revenue_share.py",
