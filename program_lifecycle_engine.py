@@ -77,7 +77,7 @@ def run_program_lifecycle(
     validator: Callable,
     independent_reviewer: Callable,
     evolver: Callable,
-    persist_candidate: Callable | None = None,
+    persist_candidate: Callable,
     max_repair_attempts: int = MAX_REPAIR_ATTEMPTS,
 ) -> dict:
     """Run create -> inspect -> repair -> validate -> independently review -> evolve.
@@ -87,7 +87,7 @@ def run_program_lifecycle(
       validator(payload) -> {"passed": bool, "evidence": [non-empty strings], ...}
       independent_reviewer(payload) -> {"approved": bool, "findings": [...]}
       evolver(payload) -> {"completed": True, "accepted": True, "run_id": "..."}
-      persist_candidate(payload) -> {"persisted": True, "artifact_id": "..."} (optional)
+      persist_candidate(payload) -> {"persisted": True, "artifact_id": "..."}
 
     The generator receives operation="create" initially and operation="repair"
     after static or validation findings. Each retry must return a complete project.
@@ -99,6 +99,7 @@ def run_program_lifecycle(
     validator = _require_callback(validator, "Isolated validation")
     independent_reviewer = _require_callback(independent_reviewer, "Independent review")
     evolver = _require_callback(evolver, "Evolver second-pass")
+    persist_candidate = _require_callback(persist_candidate, "Durable candidate persistence")
     if not isinstance(payload, dict):
         raise ProgramLifecycleError("A project request object is required.")
     if isinstance(max_repair_attempts, bool) or not isinstance(max_repair_attempts, int) or not 0 <= max_repair_attempts <= MAX_REPAIR_ATTEMPTS:
@@ -182,7 +183,8 @@ def run_program_lifecycle(
             "files": current_files,
             "static_review": static_review,
             "test_scope": "isolated_synthetic_only",
-            "execution_authorized": True,
+            "execution_authorized": False,
+            "validator_must_enforce_its_own_owner_approved_sandbox_gate": True,
             "production_access_authorized": False,
             "deployment_authorized": False,
         })
@@ -217,6 +219,13 @@ def run_program_lifecycle(
         "execution_authorized": False,
         "deployment_authorized": False,
     })
+    reviewer_id = reviewer.get("reviewer_id")
+    if not isinstance(reviewer_id, str) or not reviewer_id.strip() or reviewer_id == "program_creation_engine":
+        return _blocked_result(
+            request, plan, history, "independent_reviewer_identity_unverified",
+            "Reviewer must provide an independently identified reviewer_id distinct from the author.",
+            repair_count, validation=validation, reviewer=reviewer,
+        )
     if reviewer.get("approved") is not True:
         return _blocked_result(
             request, plan, history, "independent_review_rejected",
