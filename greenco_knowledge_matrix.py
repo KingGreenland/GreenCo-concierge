@@ -332,6 +332,7 @@ def create_research_task(query,*,jurisdiction_code=None,requested_by="system",pr
 
 KNOWLEDGE_PROPOSAL_REVIEWERS = frozenset({"greenco-librarian", "greenco-clone-control"})
 MAX_KNOWLEDGE_PROPOSAL_CHARS = 50000
+_KNOWLEDGE_SECRET_RE = re.compile(r"(?i)(?:api[_-]?key|secret|password|access[_-]?token|refresh[_-]?token)\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{12,}")
 
 
 def _registered_clone_agent_ids():
@@ -348,6 +349,8 @@ def submit_knowledge_proposal(agent_id, title, body, *, topic_keys, source_refs)
     if not isinstance(body, str) or not body.strip() or len(body) > MAX_KNOWLEDGE_PROPOSAL_CHARS:
         raise KnowledgeMatrixError("body must be non-empty Markdown within the size limit.")
     body = body.strip()
+    if _KNOWLEDGE_SECRET_RE.search(body):
+        raise KnowledgeMatrixError("Knowledge proposals must not contain credentials or secret values.")
     if not isinstance(topic_keys, (list, tuple)) or not 1 <= len(topic_keys) <= 10:
         raise KnowledgeMatrixError("topic_keys must contain between 1 and 10 approved topics.")
     approved_topics = {key for key, _title in TOPICS}
@@ -372,6 +375,8 @@ def submit_knowledge_proposal(agent_id, title, body, *, topic_keys, source_refs)
             normalized_refs.append({"kind": "internal", "label": label})
         elif kind == "link_only":
             url = _url(item.get("url"))
+            if urlparse(url).scheme not in {"http", "https"}:
+                raise KnowledgeMatrixError("Link-only provenance must use an HTTP(S) URL.")
             normalized_refs.append({"kind": "link_only", "label": label, "url": url})
         else:
             raise KnowledgeMatrixError("Provenance kind must be internal or link_only.")
