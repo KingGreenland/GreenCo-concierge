@@ -32,7 +32,7 @@ class CentralCloneDatabaseIsolationTests(unittest.TestCase):
     def test_direct_managed_connector_is_also_blocked_before_clone_isolation(self):
         with patch.dict(os.environ, self._clone_environment(False)), \
              patch.object(database.component_autoconnect.DATABASE_RECONNECT, "connector") as connector:
-            with self.assertRaisesRegex(RuntimeError, "managed database connections are blocked"):
+            with self.assertRaisesRegex(RuntimeError, "all database connections are blocked"):
                 database.component_autoconnect.DATABASE_RECONNECT.connect(
                     "postgresql://not-used.invalid/clone"
                 )
