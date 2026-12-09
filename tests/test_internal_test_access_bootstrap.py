@@ -29,7 +29,7 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         self.assertIn("CLONE_AGENT_MODULES = {", source)
         self.assertIn("CLONE_AGENT_TEST_COMPONENTS = {", source)
-        self.assertIn('"greenco-librarian": "librarian_orchestrator"', source)
+        self.assertIn('"greenco-filing-system-clone": "greenco_filing_system"', source)
         self.assertIn('"greenco-video-evolution-ai": "video_worker_client"', source)
 
     def test_evolver_and_concierge_receive_dedicated_facades_and_testers(self):
