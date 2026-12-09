@@ -39,10 +39,19 @@ def build_bundle(repository_root: str | Path = DEFAULT_ROOT,
     if report.get("integrity_passed") is not True:
         raise BundleBuildError("Source bundle integrity failed: " + ",".join(report.get("errors", [])))
 
+    verified_by_path = {
+        item.get("path"): item for item in report.get("verified_files", [])
+        if isinstance(item, dict) and isinstance(item.get("path"), str)
+    }
     manifest_path = _contained_file(root, "CLONE_RUNTIME_MANIFEST.json")
-    if manifest_path is None:
-        raise BundleBuildError("Portable runtime manifest is missing or unsafe.")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected_manifest = verified_by_path.get("CLONE_RUNTIME_MANIFEST.json")
+    if manifest_path is None or expected_manifest is None:
+        raise BundleBuildError("Portable runtime manifest is missing or absent from the verified inventory.")
+    manifest_bytes = manifest_path.read_bytes()
+    if (len(manifest_bytes) != expected_manifest.get("size_bytes")
+            or hashlib.sha256(manifest_bytes).hexdigest() != expected_manifest.get("sha256")):
+        raise BundleBuildError("Portable manifest changed during bundle creation.")
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
     required_files = manifest.get("required_files")
     if not isinstance(required_files, list) or not required_files:
         raise BundleBuildError("Portable manifest has no required source inventory.")
@@ -69,9 +78,13 @@ def build_bundle(repository_root: str | Path = DEFAULT_ROOT,
         source = _contained_file(root, relative)
         if source is None:
             raise BundleBuildError("Manifest-listed file became missing or unsafe: " + str(relative))
-        files.append((relative, source.read_bytes()))
+        content = source.read_bytes()
+        expected = verified_by_path.get(relative)
+        if (expected is None or len(content) != expected.get("size_bytes")
+                or hashlib.sha256(content).hexdigest() != expected.get("sha256")):
+            raise BundleBuildError("Source changed after integrity verification: " + str(relative))
+        files.append((relative, content))
 
-    manifest_bytes = manifest_path.read_bytes()
     manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
     build_report = {
         "schema_version": "greenco.clone-bundle-build-report.v1",
