@@ -15,7 +15,7 @@ DDL = (
 """CREATE TABLE IF NOT EXISTS connection_checker_transfers (
  transfer_id UUID PRIMARY KEY, session_id UUID NOT NULL REFERENCES connection_checker_sessions(session_id) ON DELETE RESTRICT,
  url TEXT NOT NULL, requester VARCHAR(180) NOT NULL,
- status VARCHAR(20) NOT NULL CHECK(status IN ('requested','transferring','quarantined','registered','failed')),
+ status VARCHAR(20) NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','transferring','quarantined','registered','failed')),
  content_sha256 CHAR(64), bytes_received BIGINT NOT NULL DEFAULT 0,
  quarantine_ref VARCHAR(180), registration_ref VARCHAR(180), error_code VARCHAR(80),
  requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -108,7 +108,7 @@ def request_download(sid,actor,url):
  with database.connection() as c:
   s=c.execute("SELECT * FROM connection_checker_sessions WHERE session_id=%s FOR UPDATE",(sid,)).fetchone()
   if not s or s["status"]!="active" or s["sealed"]: raise CheckerError("Session is not accepting requests")
-  c.execute("INSERT INTO connection_checker_transfers(transfer_id,session_id,url,requester) VALUES(%s,%s,%s,%s)",(tid,sid,url,actor))
+  c.execute("INSERT INTO connection_checker_transfers(transfer_id,session_id,url,requester,status) VALUES(%s,%s,%s,%s,'requested')",(tid,sid,url,actor))
   _event(c,sid,"download_requested",actor,tid,{"url":url})
   return _snapshot(c,sid)
 
