@@ -220,3 +220,13 @@ These are real repository work packages discovered while reconstructing the user
 - Updated interface documentation, the master build plan, and syntax contract.
 - Source status: IMPLEMENTED. Exact-head GitHub Actions checks remain pending/queued at the last observed review; no tests are declared passed until a green result is retrieved. The Render sandbox runner remains a separate owner-approved capability and was not enabled. No sandbox was created, no paid service was purchased, no database/Matrix writes were performed, no Render deploy occurred, and Master was untouched.
 - Remaining work: exact-head CI and security results; durable proposal/work-order storage; owner-reviewed protected-branch/PR write adapter; sandbox workspace/version/egress verification; full per-agent and site-level runtime acceptance.
+
+## 2026-12-08 — engineering workbench hardening and AI roster coverage
+
+- Added path validation for Windows drive prefixes, hidden/private/generated folders, symlinks, and unsupported source types.
+- Added high-confidence embedded-credential detection. Source reads, supplied project-review files and proposed changes containing likely API keys, bearer tokens, access tokens, passwords or private-key headers are blocked rather than exposed.
+- Added regression cases for secret detection and Windows path traversal.
+- Confirmed the 12 service-level Clone AI profiles and added the Clone knowledge-research worker to the module-binding map with its own separate non-privileged workbench/operating-log facade. Master identities remain excluded.
+- Confirmed Render SDK compatibility from current official documentation: Clone source pins `render==1.13.0` and `.python-version` is `3.12.10`; current Render SDK docs specify v1.10.0+ and Python 3.11+. Render Sandboxes are still public beta; actual sandbox group/runtime availability remains unverified.
+- Latest exact-head checks at this checkpoint are queued/pending; no test pass is claimed. No deployment or sandbox was created, and no database/Matrix, Master, paid infrastructure, or production state was changed.
+- Remaining: CI completion; durable proposal/work-order storage; owner-approved protected-branch/PR adapter; sandbox runtime/group verification; complete Matrix isolation and language acceptance; individual tester and site-level runtime acceptance.
