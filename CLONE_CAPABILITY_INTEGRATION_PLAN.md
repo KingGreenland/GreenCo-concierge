@@ -57,7 +57,7 @@ GitHub Actions were triggered by draft PR #167 against the active clone branch. 
 
 ## Research-driven program inspection and evolution stage
 
-The owner-defined rule is: an program is an individual program/system. Every program inspection must identify its purpose and constraints, research the current best operating standard for that exact function, compare the installed version against that evidence, propose compatible upgrades, then run a separate Evolver pass to identify improvements beyond the researched baseline. A new program is proposed only when the existing program cannot safely or reasonably meet the requirements, or when a separate program is demonstrably superior.
+The owner-defined rule is: a program is an individual program/system. Every program inspection must identify its purpose and constraints, research the current best operating standard for that exact function, compare the installed version against that evidence, propose compatible upgrades, then run a separate Evolver pass to identify improvements beyond the researched baseline. A new program is proposed only when the existing program cannot safely or reasonably meet the requirements, or when a separate program is demonstrably superior.
 
 - Added `component_evolution_review.py` to build control-specific research queries and assess evidence, freshness, corroboration, candidate uplift/risk, compatibility, test plans, and rollback plans.
 - Hardened source provenance: research results cannot self-assign trusted authority. The current trust roots are reviewed code configuration for NIST, CISA, OWASP, IETF, W3C, and the Python Software Foundation; publisher identity and permitted authority class must match the registered domain. Expand this list only through reviewed changes after verifying source ownership. Arbitrary HTTPS sites are rejected.
@@ -74,7 +74,7 @@ The owner-defined rule is: an program is an individual program/system. Every pro
 - Added `build_librarian_research_request` and `queue_librarian_research`. The queue helper uses an injected trusted Librarian `submit_request` adapter, labels the source as `specialist_module`, and returns an explicit receipt stating that no search or evidence verification has yet occurred.
 - This reuses the existing Librarian intake path and its documented research/source-acquisition controls. It does not falsely report that a web search has been performed: the Librarian currently queues research intake and reports external research as awaiting a research adapter or human review. Connecting a constrained live search/retrieval adapter remains an open task.
 
-- Registered `organ_evolution_review` in the central offline test component inventory with explicit Librarian/Evolver/governance dependencies and static, synthetic, and integration-simulation profiles. Added a registry regression assertion so the research/evolution engine is itself discoverable by the clone's internal test system.
+- Registered `program_evolution_review` in the central offline test component inventory with explicit Librarian/Evolver/governance dependencies and static, synthetic, and integration-simulation profiles. Added a registry regression assertion so the research/evolution engine is itself discoverable by the clone's internal test system.
 
 - Added an ordered `run_component_review` orchestration contract: it invokes an injected Librarian/research adapter, assesses whether the evidence is sufficient, then invokes an injected Evolver adapter with the researched baseline. It requires an explicit completed Evolver run ID and candidate list before it can report the second pass as complete. If the research is insufficient, the Evolver is not invoked; if the Evolver receipt is absent/incomplete, the decision remains `evolver_required`. The adapters themselves still need live runtime wiring.
 
@@ -82,3 +82,29 @@ The owner-defined rule is: an program is an individual program/system. Every pro
 ## GreenCo-owned program development and licensing policy
 
 GreenCo's core business is creating and owning useful programs. Program Creation AI must prioritize original GreenCo implementation and reusable internal components over paid proprietary products. Before adopting any external dependency, record its purpose, maintainer, version, license, obligations, security status, replacement options, and any recurring or usage-based cost. Prefer original code and permissively licensed dependencies when they meet the requirements; do not copy third-party source, dictionary content, datasets, or assets without verified rights. Separate unavoidable infrastructure/provider charges from software licensing, and never incur a charge or accept a paid commitment without the owner's explicit approval. Each generated program must include an SBOM/dependency inventory, license review, provenance, version manifest, tests, and rollback plan before release. These are requirements to implement and verify; they are not all currently implemented.
+
+
+## Saved checkpoint — Independent GreenCo program creation (resume later)
+
+**Checkpoint name:** `CLONE-TASK-020 — Independent Program Creation and GreenCo Language`  
+**Status:** Saved / not started as a new implementation phase. Preserve the current active work and resume this item after the current regression and integration tasks are resolved.
+
+**Owner's objective:** GreenCo should create and own original programs rather than pay recurring third-party software licensing fees wherever practical. AI may study the functionality and publicly observable behavior of a licensed product as a reference, then independently design and implement a different solution using original code, architecture, algorithms, data structures, and interface. The target is functional parity or improvement, not source-code imitation.
+
+**Resume scope:**
+1. Define a clean-room-style product study protocol: document the reference product's lawful, observable features, user workflows, inputs/outputs, performance criteria, limitations, and requirements. Keep protected source code, confidential material, trade secrets, and restricted assets out of the development inputs.
+2. Convert the study into a technology-neutral functional specification and acceptance-test suite before implementation.
+3. Have Program Creator design an independent architecture and implementation plan; have Coder generate original code and reusable GreenCo components.
+4. Create a rights/dependency gate: record provenance, third-party licenses and obligations, patent/trade-secret/contract review flags, software bill of materials, security status, and unavoidable infrastructure/provider costs. Do not adopt paid dependencies or incur charges without explicit owner approval.
+5. Build the replacement in an isolated workspace, with static analysis, dependency/license scanning, security checks, tests, performance benchmarks, reproducible builds, versioning, and rollback. Do not execute untrusted generated code outside a properly isolated sandbox.
+6. Compare the GreenCo implementation against the technology-neutral acceptance criteria and available lawful reference observations. Record parity, improvements, gaps, risks, and evidence; never claim "better" without measurable test results.
+7. Have Evolver independently inspect the researched baseline and implementation, propose improvements, and test them in a separate versioned cycle. Require owner approval before protected changes, release, external actions, or deployment.
+8. Separately assess a GreenCo-owned internal programming/domain-specific language: define its grammar, type system, semantics, compiler/interpreter or translator, standard library, security model, debugging, documentation, and interoperability with established languages. Prove value with a small prototype before making it a dependency of all agents.
+
+**Required agent responsibilities:** Concierge directs and approves the workflow; Librarian supplies rights-cleared, sourced knowledge; Program Creator specifies and designs; Coder implements; internal testers validate; Evolver independently evaluates and proposes improvements. Agents must use structured natural-language specifications and documented interfaces rather than relying on opaque code-only reports.
+
+**Acceptance criteria:** original source and architecture; documented provenance and rights; no unapproved paid dependency; functional acceptance tests; security and performance evidence; independent Evolver report; reproducible version and rollback; owner approval. A language prototype additionally requires a documented grammar/specification, parser/compiler tests, sandboxed examples, and interoperability tests.
+
+**Dependencies / current limitations:** current workbench proves deterministic local project analysis, manifests, semantic-version comparison, and a synthetic SQLite migration only. It is not yet a general autonomous clean-room builder or untrusted-code sandbox. Live Librarian research and Evolver adapters remain unconnected; durable Matrix evidence and rights/dependency scanning remain incomplete. Do not treat this saved checkpoint as implemented capability.
+
+**Resume instruction:** finish and verify the currently active clone integration/regression work first. Then start CLONE-TASK-020 from step 1, update the master task register as work proceeds, and preserve clone-only isolation. No master/production edits, public tests, merge, deployment, external messages, purchases, or paid provider calls without explicit approval.
