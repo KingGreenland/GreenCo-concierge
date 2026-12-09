@@ -67,6 +67,8 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
             evidence=self.evidence,
             evolution_candidates=[self.candidate],
             as_of="2026-12-08",
+            evolver_run_id="synthetic-evolver-run-1",
+            evolver_completed=True,
         )
         self.assertEqual(result["decision"], "upgrade_existing")
         self.assertEqual(result["proposed_change"]["candidate_id"], "security-controls-v2")
@@ -87,6 +89,36 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         self.assertFalse(result["search_performed"])
         self.assertFalse(result["evidence_verified"])
         self.assertIn("Workflow Engine", captured["subjects"])
+
+    def test_research_ready_but_unverified_evolver_does_not_claim_completion(self):
+        result = review_component(
+            profile=self.profile, evidence=self.evidence,
+            evolution_candidates=[self.candidate], as_of="2026-12-08",
+        )
+        self.assertEqual(result["decision"], "evolver_required")
+        self.assertFalse(result["evolution_pass"]["second_pass_completed"])
+
+    def test_ordered_workflow_calls_research_then_evolver(self):
+        calls = []
+        def research_adapter(request):
+            calls.append(("research", request["component_id"]))
+            return self.evidence
+        def evolver_adapter(payload):
+            calls.append(("evolver", payload["profile"]["component_id"]))
+            return {
+                "run_id": "synthetic-evolver-run-3",
+                "completed": True,
+                "candidates": [self.candidate],
+            }
+        from component_evolution_review import run_component_review
+        result = run_component_review(
+            profile=self.profile, research_adapter=research_adapter,
+            evolver_adapter=evolver_adapter, as_of="2026-12-08",
+        )
+        self.assertEqual(calls, [("research", "demo.workflow"), ("evolver", "demo.workflow")])
+        self.assertEqual(result["decision"], "upgrade_existing")
+        self.assertTrue(result["workflow"]["evolver_completed"])
+        self.assertFalse(result["apply_performed"])
 
     def test_unregistered_domain_cannot_claim_authority(self):
         bad = dict(self.evidence[0], url="https://trusted-looking-example.invalid/standard")
@@ -145,6 +177,7 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         result = review_component(
             profile=self.profile, evidence=self.evidence,
             evolution_candidates=[candidate], as_of="2026-12-08",
+            evolver_run_id="synthetic-evolver-run-2", evolver_completed=True,
         )
         self.assertEqual(result["decision"], "create_new_program")
         self.assertFalse(result["apply_performed"])
