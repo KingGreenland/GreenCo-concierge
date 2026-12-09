@@ -275,7 +275,7 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
         "program_creation": "greenco-program-creation-ai",
         "creator": "greenco-creator-agent",
         "video": "greenco-video-evolution-ai",
-        "knowledge": "greenco-librarian",
+        "knowledge": "greenco-filing-system-clone",
         "research": "greenco-reasoning-core",
         "engineering": "greenco-integration-deployment-ai",
         "operations": "greenco-clone-control",
