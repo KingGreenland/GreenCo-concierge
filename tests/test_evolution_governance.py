@@ -91,5 +91,45 @@ class EvolutionProposalTests(unittest.TestCase):
         self.assertEqual(len(result["reasons"]), 2)
 
 
+    def test_unhashable_risk_value_is_rejected_as_proposal_error(self):
+        with self.assertRaises(EvolutionProposalError):
+            build_proposal(valid_payload(risk_level=["low"]))
+
+    def test_naive_proposal_timestamp_is_rejected(self):
+        with self.assertRaises(EvolutionProposalError):
+            build_proposal(
+                valid_payload(),
+                now=datetime(2026, 12, 3),
+            )
+
+    def test_credentials_in_evidence_are_rejected(self):
+        with self.assertRaisesRegex(EvolutionProposalError, "credential"):
+            build_proposal(valid_payload(evidence=["API_KEY=do-not-store-this"]))
+
+    def test_canary_controls_must_be_boolean(self):
+        proposal = build_proposal(valid_payload())
+        proposal = proposal.__class__(**{**proposal.__dict__, "status": "approved"})
+        for field in ("tests_passed", "monitoring_ready", "rollback_verified", "owner_pre_authorized"):
+            flags = {
+                "tests_passed": True,
+                "monitoring_ready": True,
+                "rollback_verified": True,
+                "owner_pre_authorized": True,
+            }
+            flags[field] = "yes"
+            with self.subTest(field=field):
+                with self.assertRaises(EvolutionProposalError):
+                    canary_eligibility(proposal, **flags)
+
+    def test_governance_functions_reject_unvalidated_proposal_objects(self):
+        with self.assertRaises(EvolutionProposalError):
+            approval_decision({}, "owner", True, True, "Reviewed.")
+        with self.assertRaises(EvolutionProposalError):
+            canary_eligibility(
+                {}, tests_passed=True, monitoring_ready=True,
+                rollback_verified=True, owner_pre_authorized=True,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
