@@ -134,6 +134,25 @@ def research_candidate(*, url: str, requested_by: str = "greenco-program-evoluti
     source_item = next((item for item in source_adapter.SOURCES if item["url"] == url), None)
     if source_item is None:
         raise LibrarianRequestError("Only pre-reviewed URLs in the official-source manifest may be fetched.")
+
+    # The Clone database is always checked before making an outside request.
+    existing = matrix.get_source_by_canonical_url(url)
+    if existing:
+        stored_content = existing.get("content_text") or ""
+        return {
+            "status": "already_in_clone_library" if existing.get("review_status") == "approved"
+                      and existing.get("document_id") else "existing_source_requires_review",
+            "source_id": existing.get("source_id"),
+            "document_id": existing.get("document_id"),
+            "title": existing.get("document_title") or existing.get("title"),
+            "review_status": existing.get("review_status"),
+            "license_status": existing.get("license_status"),
+            "content_excerpt": stored_content[:6000],
+            "content_chars": len(stored_content),
+            "external_fetch_performed": False,
+            "source_of_truth": "clone_postgres_knowledge_matrix",
+        }
+
     content, final_host = source_adapter.fetch_page(source_item)
     source = matrix.register_source(
         canonical_url=url,
