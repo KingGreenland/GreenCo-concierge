@@ -164,19 +164,25 @@ def discover_runtime_surface_inventory(repository_root: str | Path) -> dict:
 
     for row in routes:
         token = row["path"]
-        row["test_reference_files"] = [name for name, source in tests if token in source]
-        row["test_reference_state"] = "static_reference_found" if row["test_reference_files"] else "no_static_test_reference"
+        references = [name for name, source in tests if token in source]
+        row["test_reference_count"] = len(references)
+        row["test_reference_files"] = references[:5]
+        row["test_reference_state"] = "static_reference_found" if references else "no_static_test_reference"
     for row in tables:
         token = row["table"]
-        row["test_reference_files"] = [name for name, source in tests if re.search(rf"\b{re.escape(token)}\b", source)]
-        row["test_reference_state"] = "static_reference_found" if row["test_reference_files"] else "no_static_test_reference"
+        references = [name for name, source in tests if re.search(rf"\b{re.escape(token)}\b", source)]
+        row["test_reference_count"] = len(references)
+        row["test_reference_files"] = references[:5]
+        row["test_reference_state"] = "static_reference_found" if references else "no_static_test_reference"
     for row in workers:
         stem = Path(row["module"]).stem
-        row["test_reference_files"] = [
+        references = [
             name for name, source in tests
             if row["module"] in source or re.search(rf"\b{re.escape(stem)}\b", source)
         ]
-        row["test_reference_state"] = "static_reference_found" if row["test_reference_files"] else "no_static_test_reference"
+        row["test_reference_count"] = len(references)
+        row["test_reference_files"] = references[:5]
+        row["test_reference_state"] = "static_reference_found" if references else "no_static_test_reference"
 
     route_gaps = [row["path"] for row in routes if not row["test_reference_files"]]
     table_gaps = [row["table"] for row in tables if not row["test_reference_files"]]
