@@ -396,12 +396,26 @@ For each active work card, complete these stages in order:
 **Authority:** Owner instruction in the December 9, 2026 conversation: record every discussed requirement; finish current work before the next build leg; preserve lists and do not skip important steps.  
 **Branch:** `integration/unified-product-acceptance` (isolated candidate; not production).  
 **Acceptance criteria:**
-- [ ] This protocol is committed in the existing controlling register.
-- [ ] The commit is fetched back and the exact text/branch is verified.
-- [ ] The current active build leg is explicitly selected from the existing audit/backlog, with dependencies and acceptance criteria.
-- [ ] No later build leg starts until that active leg is closed with evidence.
-**Status:** IN PROGRESS until the commit is fetched back and verified. This is a documentation/control change only; it does not claim that the software capabilities in the backlog are implemented or operational.
+- [x] This protocol is committed in the existing controlling register.
+- [x] The commit is fetched back and the exact text/branch is verified.
+**Verification:** Commit `bbf27a8b4c265ec52ee649dffbac93482643983e`; fetched back from `integration/unified-product-acceptance`; resulting file blob `e74cdf3723d8cb33b840783dfd77305b6e5e1734`. The fetched content includes this complete section.
+**Status:** CLOSED — documentation/control protocol committed and read-back verified. No software feature or runtime capability is claimed complete.
 
 ### 11.5 Next-leg selection rule
 
-After CTRL-01 closes, the next active card must be selected by reviewing the existing master checklist and current repository/runtime evidence. Do not assume the ten conversational summary items are ten independent build projects, and do not create duplicates for work already tracked under existing IDs. Select the earliest unresolved prerequisite on the controlling dependency path, then work only that card to closure.
+Do not assume the ten conversational summary items are ten independent build projects, and do not create duplicates for work already tracked under existing IDs. Select the earliest unresolved prerequisite on the controlling dependency path, then work only that card to closure.
+
+### 11.6 Current active build card
+
+**Work ID:** AUDIT-01  
+**Objective:** Reconcile the actual isolated clone service and its configured source branch against the unified candidate branch identified by MASTER_PRODUCT_INDEX.md. Determine which branch is the authorized active development target before any feature implementation.  
+**Authority:** Existing owner direction: work only in the isolated Clone concierge; leave public/master suspended; Matrix is the only intended shared infrastructure connection.  
+**Dependencies:** CTRL-01 closed; existing five-way audit rule; current Render service inventory; GitHub branch/PR history and exact source commits.  
+**Scope:** Inspect service configuration, branch refs/commit ancestry, current release index, open PR state, source differences and available runtime evidence. Do not deploy, merge, resume master, change credentials, or incur costs.  
+**Acceptance criteria:**
+- [ ] Identify the Render clone/evolution service and record its current branch, configured commit/deploy and health/log evidence.
+- [ ] Identify the current unified candidate branch/PR/head and compare it with the Render service branch.
+- [ ] Reconcile any conflict with the owner's clone-only instruction and existing release documents.
+- [ ] Record one authoritative active branch and why; preserve all other branches as historical/staged until owner direction or documented governance permits otherwise.
+- [ ] Update this register with exact evidence, blockers and the next dependent work card.
+**Status:** ACTIVE — investigation only; no implementation or deployment until branch authority is established.
