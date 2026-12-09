@@ -47,6 +47,20 @@ class LibrarianOrchestratorTests(unittest.TestCase):
 
     @patch.object(librarian, "get_agent_knowledge")
     @patch.object(librarian, "submit_request")
+    def test_closed_matrix_gate_does_not_create_false_research_gap(self, submit, draw):
+        draw.return_value = {
+            "result_count": 0, "results": [],
+            "retrieval_mode": "matrix_access_not_verified",
+        }
+        result = librarian.draw_for_task(
+            "greenco-conversation-ai", "dialogue state management"
+        )
+        self.assertEqual(result["knowledge_state"], "retrieval_unavailable")
+        self.assertIsNone(result["gap_request"])
+        submit.assert_not_called()
+
+    @patch.object(librarian, "get_agent_knowledge")
+    @patch.object(librarian, "submit_request")
     def test_retrieval_outage_does_not_create_false_research_gap(self, submit, draw):
         draw.return_value = {
             "result_count": 0, "results": [], "retrieval_mode": "unavailable",
