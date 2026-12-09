@@ -70,6 +70,13 @@ class InternalTestResultLedgerTests(unittest.TestCase):
         self.assertFalse(result["durable"])
         self.assertEqual(result["error_code"], "RuntimeError")
 
+    def test_missing_safety_fields_remain_unknown_not_false(self):
+        with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
+            ledger.record_test_run("agent_suite", {"status": "passed"})
+        metadata = record.call_args.kwargs["metadata"]
+        self.assertIsNone(metadata["execution_performed"])
+        self.assertIsNone(metadata["deployment_performed"])
+
     def test_invalid_commit_hash_is_rejected(self):
         with self.assertRaises(ledger.TestResultLedgerError):
             ledger.record_test_run("offline_suite", {}, context={"commit_sha": "bad"})
