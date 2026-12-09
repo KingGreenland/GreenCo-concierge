@@ -682,6 +682,74 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("valid handoff", json.loads(body)["error"])
 
 
+
+    def test_site_acceptance_requires_language_volumes_for_every_clone_agent(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeFacade:
+            def read_program_source(self, relative_path):
+                return {"content": "GreenCo test knowledge", "sha256": app.hashlib.sha256(relative_path.encode()).hexdigest()}
+
+            def program_workbench_capabilities(self):
+                return {"capabilities": [], "unavailable_capabilities": ["repository_write"]}
+
+            def knowledge_capabilities(self):
+                return {"registered_clone_agent": True, "mode": "pending_review_proposal_only",
+                        "publishing_allowed": False, "direct_ingestion_allowed": False,
+                        "catalog_categories": {"proposal_allowed": True,
+                            "activation_requires_owner_approved_work_order": True,
+                            "retirement_requires_owner_approved_work_order": True,
+                            "physical_delete_allowed": False}}
+
+        import greenco_agent_tester
+        expected = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        facades = {ai_id: FakeFacade() for ai_id in expected}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", facades),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["developer_knowledge"]({})
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["evidence"]["agents_expected"], len(expected))
+        self.assertEqual(result["evidence"]["agents_checked"], len(expected))
+        self.assertEqual(result["evidence"]["volumes_per_agent"], 4)
+
+    def test_site_acceptance_fails_when_one_agent_cannot_read_english_volume(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeFacade:
+            def __init__(self, fail=False):
+                self.fail = fail
+            def read_program_source(self, relative_path):
+                if self.fail and relative_path.endswith("english-language-foundation.md"):
+                    raise RuntimeError("missing")
+                return {"content": "GreenCo test knowledge", "sha256": "a" * 64}
+
+        import greenco_agent_tester
+        expected = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        facades = {ai_id: FakeFacade(fail=(ai_id == expected[0])) for ai_id in expected}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", facades),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["developer_knowledge"]({})
+        self.assertFalse(result["passed"])
+        self.assertIn(expected[0] + ":english", result["detail"])
+
     def test_program_generation_rejects_master_before_database_or_model_access(self):
         with (
             patch.object(app, "is_clone_deployment", return_value=False),
