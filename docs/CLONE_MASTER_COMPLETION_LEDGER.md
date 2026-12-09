@@ -362,3 +362,31 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Video: issues #90/#91 remain open; current still-image assembly with pan/zoom is not natural-motion/video-generation capability; actual benchmark render and measured improvement remain unverified.
 - Greenmail/downloadable concierge: concepts and future licensing/pricing have been discussed; no operational mail service, distributable phone/computer package, secure master/remote control plane, or commercial release is verified.
 - The seven-day log audit remains incomplete because the available conversation retrieval returns indexed summaries/snippets rather than a complete raw export of every conversation. Do not mark CLONE-TASK-024 complete until the entire date range is actually reconciled. Do not ask the owner to repeat known requests; use available conversation context, repository history and existing issue records first.
+
+
+## 2026-12-09 — resumed execution checkpoint (18:08 UTC)
+
+### Exact-revision CI verification
+- PR #140 head `d2b4d0e19ea7fc4d4d3e70fbe0846a62cd5cd2fd` now has all four associated workflows completed successfully: security/regression, disposable PostgreSQL acceptance, Conversation AI, and CodeQL.
+- Security/regression job completed successfully, including Python module compilation and regression tests.
+- Disposable PostgreSQL acceptance completed successfully, including KJV parser/rights guard, ingestion of the KJV books into a disposable PostgreSQL database, official U.S. business-guidance extraction, local guide indexing, and Librarian work-order adapter acceptance.
+- This is source/CI evidence only. PR #140 remains draft and unmerged. Its base is `feature/concierge-evolution-coordinator`, while the Render Clone service is configured to `fix/librarian-retrieval-observability-and-gap-gating`; PR #140 is not the deployed Clone candidate and must not be merged or deployed as a shortcut.
+
+### Live Clone/source discrepancy
+- GitHub reports the configured Clone branch head as `b72af1d7c0598ebff5bf2665243436e7e6933d11`.
+- Render still reports the live Clone deployment at `3eabcf51a3fb4c38f86e16e41f1634a424376e60`; auto-deploy remains disabled. Source changes after the live commit are not proven active in the service.
+- Read-only Render environment-key inventory confirms `DATABASE_URL`, Matrix flags, `PROGRAM_SANDBOX_ENABLED`, and `GREENCO_PROGRAM_EVOLUTION_ENABLED` are present by name. It does **not** reveal their values. The Clone-specific `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED`, `RENDER_API_KEY`, and `RENDER_SANDBOX_GROUP_ID` keys are absent from the service's direct key list. Therefore no live coordinator worker or Render sandbox execution is verified/configured by this inspection.
+- Existing deployed startup logs are historical (2026-12-09 01:18 UTC), not a current heartbeat. They record 12/12 retrieval draw-point checks and 21/21 subject retrieval checks passed, 150 Matrix documents / 1,037 chunks, 69 pending sources, 21 queued research items, and research worker `not_deployed`. These observations do not prove current worker execution, all 13 tester executions, or DB isolation.
+- A direct external read-only SQL identity query was refused because the PostgreSQL database has an empty external IP allowlist. No allowlist changes were made. Do not add tool-provider IPs as a workaround: Clone/Master identity and isolation must be verified through the approved Clone-local path without weakening database access controls.
+
+### Internal development-tool reality check
+- `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md` and `internal_test_system.py` confirm the current test panel's executable suite is offline AST/synthetic-policy checking. It intentionally does not import or execute project modules, contact PostgreSQL, call providers, invoke agents, or write Matrix. Integration simulation, protected read-only verification, and isolated execution remain separate unfinished layers.
+- `greenco_program_workbench.py` is read-only source inspection and hash-pinned proposal generation only. Repository writes, durable proposal storage, source execution, and sandbox execution are explicitly unavailable.
+- `CLONE_TASK_EXECUTION_REGISTER.md` explicitly records task-register queue seeding as not wired, the Clone worker as not runtime-verified, and specialist dispatch as not end-to-end verified. The register is committed source, not proof that the tasks are present in the live queue.
+- `sandbox_runner.py` is a Render-specific optional execution adapter. A configured feature flag alone is insufficient; the required Render SDK, API credentials, explicit sandbox group, verified deny-all guest boundary, and per-run approval must all be proven. Current service key-name inventory does not show the API key or group ID.
+- The 100-case Program Creation/Evolution end-to-end qualification remains 0/100. Passing CI is not counted as a generated-program execution case.
+
+### Current disposition and next safe action
+- Master remains suspended and untouched. Clone auto-deploy remains disabled. No deployment, database write, schema migration, secret change, IP allowlist change, paid action, or Internet-gate activation occurred.
+- The immediate hard blocker is the absence of an independently verified Clone-only database identity/isolation and a configured, verified disposable execution runtime. Do not activate the queue worker, seed live work orders, run generated code, or open outbound ingestion until these gates are proven.
+- Continue with source-only, non-deploying internal-tool implementation and exact-head CI while preserving this checkpoint. The first implementation target remains durable task-register/worker evidence and an integration simulator that uses only deterministic fake adapters; it must not claim live queue execution.
