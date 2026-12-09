@@ -1181,10 +1181,14 @@ class Handler(BaseHTTPRequestHandler):
                     "concierge": {
                         "id": "greenco-concierge-evolution-test",
                         "service_id": greenco_runtime_identity.logical_service_id(),
-                        "url": os.environ.get(
-                            "GREENCO_CLONE_PUBLIC_URL",
-                            "https://greenco-concierge-evolution-test.onrender.com",
-                        ).strip(),
+                        "url": (
+                            os.environ.get("GREENCO_CLONE_PUBLIC_URL", "").strip()
+                            or (
+                                "https://" + os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip()
+                                if os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip()
+                                else "https://greenco-concierge-evolution-test.onrender.com"
+                            )
+                        ),
                         "role": "portable Clone Concierge runtime",
                     },
                     "connection": {
