@@ -1002,14 +1002,34 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "SAMEORIGIN" if request_path == "/concierge-widget" else "DENY")
+        frame_origins = []
+        if request_path == "/concierge-widget":
+            for candidate in os.environ.get("GREENCO_CLONE_ALLOWED_ORIGINS", "").split(","):
+                candidate = candidate.strip()
+                if not candidate:
+                    continue
+                parsed_origin = urlparse(candidate)
+                valid_local = (
+                    parsed_origin.scheme == "http"
+                    and parsed_origin.hostname in {"localhost", "127.0.0.1"}
+                )
+                valid_https = parsed_origin.scheme == "https"
+                if (valid_https or valid_local) and parsed_origin.hostname and not parsed_origin.username and not parsed_origin.password and parsed_origin.path in ("", "/") and not parsed_origin.query and not parsed_origin.fragment:
+                    frame_origins.append(parsed_origin.scheme + "://" + parsed_origin.netloc.lower())
+        if request_path != "/concierge-widget" or not frame_origins:
+            self.send_header("X-Frame-Options", "SAMEORIGIN" if request_path == "/concierge-widget" else "DENY")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        frame_ancestors = "'self'"
+        if frame_origins:
+            frame_ancestors += " " + " ".join(sorted(set(frame_origins)))
+        if request_path != "/concierge-widget":
+            frame_ancestors = "'none'"
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data:; "
             "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
             "base-uri 'self'; form-action 'self' mailto:; "
-            + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
+            + "frame-ancestors " + frame_ancestors
         )
         if request_path == "/emergency-call":
             permissions_policy = "camera=(), microphone=(), geolocation=(self)"
