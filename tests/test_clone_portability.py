@@ -103,6 +103,19 @@ class ClonePortabilityTests(unittest.TestCase):
         self.assertIn("greenco-concierge-clone-db", render_config)
         self.assertNotIn("name: greenco-concierge-db", render_config)
 
+    def test_docker_adapter_is_provider_neutral_and_excludes_secrets(self):
+        root = Path(__file__).resolve().parents[1]
+        dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+        dockerignore = (root / ".dockerignore").read_text(encoding="utf-8")
+        self.assertIn("FROM python:3.12-slim", dockerfile)
+        self.assertIn('CMD ["python", "app.py"]', dockerfile)
+        self.assertIn("EXPOSE 10000", dockerfile)
+        self.assertIn(".env", dockerignore)
+        self.assertIn("secrets/", dockerignore)
+        self.assertIn("credentials/", dockerignore)
+        self.assertNotIn("DATABASE_URL=", dockerfile)
+        self.assertNotIn("GREENCO_CLONE_INTERFACE_TOKEN=", dockerfile)
+
     def test_master_identity_overrides_clone_flags(self):
         env = {
             "RENDER_SERVICE_ID": greenco_portability.MASTER_RENDER_SERVICE_ID,
