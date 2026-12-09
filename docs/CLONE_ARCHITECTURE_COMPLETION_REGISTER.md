@@ -173,3 +173,7 @@ The follow-on issue-body audit identified release-blocking historical facts requ
 - Render sandbox, provider-backed generation, and paid resources remain behind explicit enablement, provider, worker, and spending gates.
 
 The new model document now records the reviewed high-priority issue-body findings, subsystem clusters, initial tool research, and immediate blocker order. Full remaining issue-body, branch diff, module, schema, and runtime audit remains open. These findings supersede any assumption that the current draft branch alone is a proven live Clone runtime.
+
+
+- Current-branch source inspection further distinguishes the main-branch public uptime workflow from clone-private monitoring; the five-minute Program Evolution observer and 60-second system monitor are source foundations, not proof of active schedules/alerts; an encrypted PostgreSQL backup/restore helper exists but no verified private backup/restore drill is established.
+- Compared with the historical branch described in issue #158, the current branch tree does not contain `internal_test_capacity.py`, `internal_test_database.py`, `internal_test_network.py`, `greenco_agent_tester.py`, `greenco_operational_log.py`, or `internal_test_scheduler.py`. Their functions must be reconciled against current modules before any selective port; no duplicate implementation by filename.
