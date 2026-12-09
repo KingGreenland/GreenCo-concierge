@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 from urllib.parse import urlparse
-from typing import Any
+from typing import Any, Callable
 
 SYSTEM_VERSION = "greenco-component-evolution-review/0.1.0"
 CONTROL_DOMAINS = (
@@ -89,6 +89,58 @@ def build_research_queries(component_name: str, purpose: str,
         'official standard guidance release notes'
         for control in controls
     ]
+
+
+def build_librarian_research_request(profile: dict) -> dict:
+    """Prepare a component-specific research intake for the existing Librarian."""
+    component = _validate_profile(profile)
+    subjects = [
+        component["name"],
+        component["purpose"],
+        " ".join((component["name"], "security reliability compatibility performance")),
+        " ".join((component["name"], "official standards maintainer documentation release notes")),
+    ]
+    objective = (
+        "Research the current operating standard for this exact program function. "
+        "Prioritize official standards bodies, government guidance, maintainers, "
+        "and independently corroborated primary sources. Capture canonical URL, "
+        "publisher, title, publication/revision date, current status, jurisdiction, "
+        "rights/terms, relevant section, and counter-evidence. Search results are "
+        "leads only; do not index or treat claims as verified until source review."
+    )
+    return {
+        "objective": objective,
+        "subjects": list(dict.fromkeys(subjects)),
+        "requested_by": "greenco-component-evolution-review",
+        "source": "specialist_module",
+        "requires_approval": False,
+        "component_id": component["component_id"],
+        "component_version": component["current_version"],
+    }
+
+
+def queue_librarian_research(profile: dict, submit_request: Callable[..., dict]) -> dict:
+    """Queue the prepared request through Librarian; this does not perform web search."""
+    if not callable(submit_request):
+        raise EvolutionReviewError("A trusted Librarian submit_request adapter is required.")
+    request = build_librarian_research_request(profile)
+    queued = submit_request(
+        objective=request["objective"],
+        subjects=request["subjects"],
+        requested_by=request["requested_by"],
+        source=request["source"],
+        requires_approval=request["requires_approval"],
+    )
+    if not isinstance(queued, dict):
+        raise EvolutionReviewError("The Librarian adapter returned an invalid queue receipt.")
+    return {
+        "component_id": request["component_id"],
+        "component_version": request["component_version"],
+        "librarian_request": queued,
+        "search_performed": False,
+        "evidence_verified": False,
+        "next_stage": "librarian_research_adapter_or_human_source_review",
+    }
 
 
 def _validate_evidence(evidence: list[dict], as_of: date) -> list[dict]:
