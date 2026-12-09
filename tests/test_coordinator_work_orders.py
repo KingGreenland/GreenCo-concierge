@@ -456,6 +456,30 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertFalse(video["rendering_enabled"])
         self.assertFalse(video["publishing_enabled"])
 
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "false",
+    })
+    def test_cross_trained_support_adapter_returns_role_specific_evidence(self):
+        from coordinator_work_orders import build_default_adapters
+        adapters = build_default_adapters()
+        result = adapters["support"]({
+            "work_order_id": "synthetic-helper-support",
+            "objective": "Prepare a supporting knowledge review.",
+            "payload": {
+                "operation": "cross_trained_support_review",
+                "ai_id": "greenco-librarian-clone",
+                "lead_objective": "Design and test a secure program.",
+                "contributes": ["knowledge_curation"],
+            },
+        })
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["support_ai_id"], "greenco-librarian-clone")
+        self.assertEqual(result["support_report"]["support_status"], "partial_reference_unavailable")
+        self.assertEqual(result["support_report"]["contributes"], ["knowledge_curation"])
+        self.assertFalse(result["authority_granted"])
+        self.assertFalse(result["execution_performed"])
+
     def test_generic_work_order_without_declared_capabilities_is_not_claimed(self):
         row = job(80, 1, domain="general")
         store = MemoryStore([row])
