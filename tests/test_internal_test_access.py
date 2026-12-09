@@ -3,6 +3,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 import internal_test_access as access
+import greenco_ai_knowledge_draw_points as draw
 
 
 class SharedAgentTestAccessTests(unittest.TestCase):
@@ -47,6 +48,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
     def test_every_registered_agent_has_an_ast_checked_source_and_test_target(self):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual(len(access.AGENT_TEST_TARGETS), 14)
+        self.assertEqual(set(access.AGENT_TEST_TARGETS), set(draw.AGENT_DRAW_POINTS))
         for agent_id in access.AGENT_TEST_TARGETS:
             profile = access.agent_test_profile(agent_id, root)
             self.assertEqual(profile["coverage_status"], "source_and_test_ast_ready", profile)
