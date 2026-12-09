@@ -1703,7 +1703,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         payload = json.loads(body)
         self.assertEqual(payload["scope"], "clone_owned_agents_only")
-        self.assertEqual(len(payload["agents"]), 11)
+        self.assertEqual(len(payload["agents"]), 15)
         self.assertFalse(payload["durable_matrix_persistence"])
 
     def test_clone_writing_endpoint_rejects_missing_provider_and_cost_consent(self):
