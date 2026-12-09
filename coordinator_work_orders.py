@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 import database
 
-ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
+ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge", "support"}
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
 
@@ -712,6 +712,7 @@ class CoordinatorWorker:
         self.service_scope = _clean_text(service_scope or current_service_scope(), "service_scope", 40)
         default_capabilities = {
             "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment", "reasoning", "risk_analysis", "dependency_analysis"},
+            "support": {"shared_knowledge_review", "reasoning_support", "role_capability_review"},
             "software": {"supervised_training", "code_diagnostics", "code_repair_proposal"},
             "program_creation": {"program_design", "program_scaffolding", "api_design"},
             "creator": {"product_design", "engineering_design", "workflow_design"},
@@ -722,6 +723,7 @@ class CoordinatorWorker:
         }
         self.minimum_adapter_capabilities = {
             "research": {"discrepancy_assessment"},
+            "support": {"shared_knowledge_review", "reasoning_support"},
             "software": set(),
             "program_creation": {"program_design", "program_scaffolding", "api_design"},
             "creator": {"product_design", "engineering_design", "workflow_design"},
@@ -1210,6 +1212,46 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     adapters["video"] = video_worker
 
+    # Cross-trained helper work is a separate, approval-gated reference/reasoning
+    # subtask. It uses the helper's own draw point and verifies its declared skill
+    # contribution; it never claims the helper executed arbitrary domain actions.
+    def support_worker(job: dict) -> dict:
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        ai_id = _clean_text(payload.get("ai_id"), "ai_id", 120)
+        base_id = ai_id[:-6] if ai_id.endswith("-clone") and current_service_scope() == "clone" else ai_id
+        import greenco_agent_cross_training
+        profile = greenco_agent_cross_training.capability_profile(base_id)
+        contributes = payload.get("contributes")
+        if not isinstance(contributes, list) or not contributes:
+            raise WorkOrderError("Support work must declare at least one contributed capability.")
+        if not set(contributes).issubset(set(profile["all_capabilities"])):
+            raise WorkOrderError("Support capability contribution is not declared for this AI.")
+        objective = _clean_text(payload.get("lead_objective", job.get("objective", "")),
+                                "lead_objective", 1800)
+        import greenco_agent_knowledge
+        knowledge = greenco_agent_knowledge.draw_for_agent(base_id, objective, limit=5)
+        import greenco_reasoning_core
+        reasoning = greenco_reasoning_core.analyze(objective)
+        if reasoning.get("status") != "reasoned":
+            raise WorkOrderError("Cross-trained support reasoning did not produce a verified result.")
+        return {
+            "verified": True,
+            "completion_kind": "cross_trained_reference_support",
+            "support_ai_id": ai_id,
+            "contributes": sorted(set(contributes)),
+            "knowledge_context": knowledge,
+            "reasoning_review": reasoning,
+            "support_status": (
+                "reference_support_ready" if knowledge.get("result_count", 0) > 0
+                else "partial_reference_unavailable"
+            ),
+            "authority_granted": False,
+            "execution_performed": False,
+            "evidence_ref": "cross-trained-support:" + job["work_order_id"],
+        }
+
+    adapters["support"] = support_worker
+
     # Integration & Deployment validates metadata and evidence only; it never deploys.
     import integration_deployment_ai
     adapters["engineering"] = integration_deployment_ai.handle_job
@@ -1261,6 +1303,7 @@ def capability_report() -> dict:
         "program_creation": ["program_design", "program_scaffolding", "api_design"],
         "creator": ["product_design", "engineering_design", "workflow_design"],
         "video": ["video_production", "media_quality", "storyboarding"],
+        "support": ["shared_knowledge_review", "reasoning_support", "role_capability_review"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
         configured["software"].insert(0, "supervised_training")
