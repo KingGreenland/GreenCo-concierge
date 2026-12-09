@@ -284,3 +284,9 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The local-library indexing seed independently checks the same flag and returns `matrix_access_not_verified` without writing a queue order when Matrix is not verified.
 - Tests now cover the fail-closed seed behavior. The positive seed tests set the Matrix flag explicitly and still use a mocked queue, not a live database.
 - Standing instructions bumped to `clone-standing-instructions:v5`; seed bumped to `clone-operating-cycle:v6`. The worker remains disabled in the live Clone and no Matrix write has been attempted.
+
+
+## Knowledge replacement safety refinement — 2026-12-09
+
+- Reordered local knowledge version replacement: the new content-addressed source and document are now registered and fully ingested before older approved versions are marked superseded. If ingestion fails, the prior approved version remains available to readers.
+- Added a regression test for this failure path. This avoids a retrieval outage during interrupted library updates.
