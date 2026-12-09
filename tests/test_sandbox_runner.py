@@ -11,6 +11,7 @@ class SandboxRunnerReadinessTests(unittest.TestCase):
             "RENDER_API_KEY": "test-key",
             "RENDER_WORKSPACE_ID": "test-workspace",
             "PROGRAM_SANDBOX_ENABLED": enabled,
+            "RENDER_SERVICE_ID": sandbox_runner.CLONE_SERVICE_ID,
         }
         if group_id is not None:
             env["RENDER_SANDBOX_GROUP_ID"] = group_id
@@ -18,6 +19,39 @@ class SandboxRunnerReadinessTests(unittest.TestCase):
             sandbox_runner.importlib.util, "find_spec", return_value=object()
         ), patch.object(sandbox_runner.metadata, "version", return_value="1.13.0"):
             return sandbox_runner.status()
+
+
+    def test_master_service_identity_blocks_sandbox_even_when_all_other_settings_are_ready(self):
+        env = {
+            "RENDER_API_KEY": "test-key",
+            "RENDER_WORKSPACE_ID": "test-workspace",
+            "RENDER_SANDBOX_GROUP_ID": "sandbox-group-1",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+            "RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            sandbox_runner.importlib.util, "find_spec", return_value=object()
+        ), patch.object(sandbox_runner.metadata, "version", return_value="1.13.0"):
+            result = sandbox_runner.status()
+        self.assertFalse(result["clone_service_identity_verified"])
+        self.assertEqual(result["service_scope"], "blocked")
+        self.assertFalse(result["configured"])
+        self.assertFalse(result["execution_enabled"])
+
+    def test_unknown_service_identity_blocks_sandbox(self):
+        env = {
+            "RENDER_API_KEY": "test-key",
+            "RENDER_WORKSPACE_ID": "test-workspace",
+            "RENDER_SANDBOX_GROUP_ID": "sandbox-group-1",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+            "RENDER_SERVICE_ID": "srv-unrecognized",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            sandbox_runner.importlib.util, "find_spec", return_value=object()
+        ), patch.object(sandbox_runner.metadata, "version", return_value="1.13.0"):
+            result = sandbox_runner.status()
+        self.assertFalse(result["clone_service_identity_verified"])
+        self.assertFalse(result["execution_enabled"])
 
     def test_execution_requires_explicit_sandbox_group(self):
         result = self._status(group_id=None)
