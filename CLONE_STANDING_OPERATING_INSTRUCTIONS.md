@@ -1,6 +1,6 @@
 # Clone Standing Operating Instructions
 
-**Version:** `clone-standing-instructions:v2`  
+**Version:** `clone-standing-instructions:v3`  
 **Owner:** GreenCo Clone Concierge  
 **Scope:** `greenco-concierge-evolution-test` only  
 **Status:** Source-defined; live worker activation remains gated.
@@ -39,6 +39,12 @@ No other prose task is converted to executable work automatically. A task must f
 ## Specialist adapter registry
 
 The live Clone dispatcher may route only to a registered domain adapter whose accountable lead identity matches the specialist selected from the live Clone roster. Current local adapter domains are software, program_creation, creator, video, knowledge, research, engineering and operations. Each accepts only its explicit operation allowlist. A mismatch, unsupported operation, stale agent heartbeat or active assignment blocks enqueue or claim.
+
+## Cross-trained helper execution
+
+When the live-roster planner selects helpers, create a distinct approval-gated `support` work order for each helper. Each support order must identify the actual Clone AI ID and the specific uncovered capabilities it contributes. The lead work order depends on the helper orders and cannot be claimed until those support orders are completed. The helper adapter performs a bounded role-specific knowledge draw and structured reasoning review, returns a compact evidence report, and never grants authority or executes arbitrary domain actions. The lead receives completed helper evidence before its adapter runs. A missing reference source is reported as partial support, not represented as a successful knowledge retrieval.
+
+At claim time, the queue must require a fresh specialist heartbeat, Clone scope, declared adapter capabilities, no conflicting active assignment and completed same-scope dependencies.
 
 ## Actions that remain approval-gated
 
