@@ -348,3 +348,17 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - PR #140's Conversation AI, disposable PostgreSQL acceptance, and CodeQL workflows passed; the security/regression job was cancelled and its explicit rerun is currently in progress. PR #140 remains draft/unmerged and is not deployed.
 - **Gate remains closed/not activated.** PR #140's fetcher quarantines bytes and fails closed for approval without an exact-true malware scanner. More importantly, the Clone/Master DB identity and isolation required before any DDL or ingestion remain unproven (issue #156). Do not deploy the PR or activate the gate until these dependencies pass. This does not cancel the owner's request; it records the exact safety blocker.
 - Owner's latest instruction permits Render use today only for necessary Clone work and requires gate closure tonight after the approved batch is complete. It does not authorize Master/main access, public deployment, paid resources, broad ingress changes, database DDL/DML, secret changes, or credential disclosure.
+
+
+## 2026-12-09 — recovered GreenCo product and industrial workstreams
+
+- Expanded the master task register with CLONE-TASK-028 through CLONE-TASK-034 for website/security, Stripe/accounts/licensing/revenue-share, vendor/manufacturer/supply chain, 12,000-acre recycling/robotics campus planning, finance simulation, Video Evolution, and Greenmail/downloadable concierge products.
+- These are historical approved workstreams recovered from the last week's conversation context. Their inclusion does not mean they are all immediate execution priorities; they remain visible, individually scoped, dependency-ordered, and subject to the existing no-spend, no-production, and human-approval boundaries.
+- Website: source and architecture exist, but inquiry inbox, Stripe checkout, account/storage, independent owner authentication replacing Google/Firebase, and full acceptance remain unverified.
+- Stripe: merchant verification/connection remains unresolved; no payment round-trip, real charge, payout, or licensing ledger is claimed.
+- Manufacturing/vendor network: existing-capability-first matching and customer → project → product → vendor → line → cost → sales architecture were discussed; database, vendor accounts, forecasting, sourcing coordination, and traceable operations remain unverified.
+- Campus/robotics: 12,000-acre materials-recovery campus and robot families are long-range concepts; no engineering-ready design, feasibility, permitting, land, construction, or purchase work is claimed.
+- Finance: issue #93 remains open; no verifiable runner, run ID, full 24-hour cycle, or final reconciliation is present.
+- Video: issues #90/#91 remain open; current still-image assembly with pan/zoom is not natural-motion/video-generation capability; actual benchmark render and measured improvement remain unverified.
+- Greenmail/downloadable concierge: concepts and future licensing/pricing have been discussed; no operational mail service, distributable phone/computer package, secure master/remote control plane, or commercial release is verified.
+- The seven-day log audit remains incomplete because the available conversation retrieval returns indexed summaries/snippets rather than a complete raw export of every conversation. Do not mark CLONE-TASK-024 complete until the entire date range is actually reconciled. Do not ask the owner to repeat known requests; use available conversation context, repository history and existing issue records first.
