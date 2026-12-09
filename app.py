@@ -64,6 +64,18 @@ import coordinator_auto_start
 import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
+import program_creation_ai
+import internal_test_access
+
+# Bind the shared, fail-closed offline test interface to the loaded specialist
+# modules. Agent identity is attribution only; this does not grant privileged tests.
+for _greenco_agent_module in (
+    program_evolution_ai, program_creation_ai, fix_coding_ai,
+    coordinator_work_orders, concierge_coordination_ai,
+    concierge_evolution_coordinator, concierge_ai_bridge,
+):
+    _greenco_agent_module.internal_test_access = internal_test_access
+
 from dataclasses import asdict
 from program_creation_ai import (
     ProgramRequestError, ProgramSafetyBlock, build_program_request, create_program_plan,
