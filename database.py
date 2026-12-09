@@ -423,15 +423,9 @@ def database_url():
 
 
 def _require_clone_database_isolation():
-    """Fail closed for every database caller until the Clone boundary is explicit."""
-    import greenco_runtime_identity
-    if (
-        greenco_runtime_identity.is_clone_runtime()
-        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
-    ):
-        raise RuntimeError(
-            "Clone database isolation is not verified; all database connections are blocked."
-        )
+    """Fail closed until the Clone database name is explicitly configured."""
+    import greenco_database_identity
+    greenco_database_identity.require_clone_database_isolation()
 
 
 @contextmanager
@@ -459,6 +453,8 @@ def read_only_connection():
     ) as conn:
         with conn.transaction():
             conn.execute("SET TRANSACTION READ ONLY")
+            import greenco_database_identity
+            greenco_database_identity.verify_clone_database_connection(conn)
             yield conn
 
 
