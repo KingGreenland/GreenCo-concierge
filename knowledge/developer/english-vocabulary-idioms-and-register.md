@@ -2,7 +2,7 @@
 Version: 1.0.0
 Status: original GreenCo-authored reference; draft for Matrix ingestion and review
 Language: English (en-US examples; usage varies by region and community)
-Authority: reference_only
+authority: reference_only
 Rights: original explanations and examples; no dictionary or corpus text reproduced
 
 ## Purpose
