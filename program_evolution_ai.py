@@ -626,6 +626,11 @@ def _run_cycle_logic_assessment() -> dict:
     }
 
 
+def _cycle_completion_state(summary: dict) -> str:
+    """Do not report a cycle complete when its final summary was not persisted."""
+    return "completed" if summary.get("cycle_summary_persisted") is True else "completed_unpersisted"
+
+
 def run_cycle() -> dict:
     ensure_schema()
     cycle_id = str(uuid.uuid4())
@@ -755,7 +760,7 @@ def run_cycle() -> dict:
         })
     except Exception:
         pass
-    return {"cycle_id": cycle_id, "state": "completed", **summary}
+    return {"cycle_id": cycle_id, "state": _cycle_completion_state(summary), **summary}
 
 
 def _interval_seconds() -> int:
