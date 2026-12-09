@@ -179,6 +179,9 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         capabilities = access.service_capabilities()
         self.assertIn("program_source_inventory", capabilities["capabilities"])
         self.assertIn("portable_bundle_integrity_verification", capabilities["capabilities"])
+        self.assertIn("owner_approval_gated_durable_program_proposal_submission", capabilities["capabilities"])
+        self.assertIn("qualification_campaign_preflight", capabilities["capabilities"])
+        self.assertEqual(capabilities["durable_proposal_persistence"], "clone_database_write_gate_required")
         self.assertIn("repository_write", capabilities["unavailable_capabilities"])
         self.assertTrue(capabilities["agent_identity_is_attribution_not_authorization"])
 
