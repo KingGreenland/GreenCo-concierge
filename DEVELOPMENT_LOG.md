@@ -1489,3 +1489,8 @@ Preserved all 547 current changed-file rows for PR #166 in `docs/PR_166_MAIN_TAR
 ## 2026-12-09 — issue #158 source-claim verification
 
 Verified issue #158's claimed unique modules against current Clone and PR #142 source. `internal_test_simulator.py` already exists on active Clone but differs from PR #142's version (active 12,638 chars vs PR142 10,811); issue claim that it is absent is stale. `internal_test_ledger.py`, `internal_test_scheduler.py`, and `greenco_bootstrap.py` are absent from active Clone but present in PR #142. The ledger creates a PostgreSQL table via `database.initialize()`; scheduler is optional background execution; bootstrap changes startup path. All three remain unported pending DB isolation, singleton/resource tests and disposable startup validation. PR #168's `internal_test_result_ledger.py` is a distinct alternative, also not present in active Clone. No DDL, worker activation or startup migration.
+
+
+## 2026-12-09 — task 025 latest checkpoint
+
+Register updated with full PR/issue body audit, full #139/#166 changed-file inventories, issue #158 source correction, and exact-head workflow states. Latest security/regression run on `664f1d50c43ad93bf81f8cf09f35cd65fa21a0c7` was pending and component auto-connect queued; previous head `5f9d68b3e647a2ec340e756add01abe8905fa17e` had both workflows pass. Task 025 remains IN PROGRESS; task 024 remains OPEN. No merge, deployment, worker activation, DB write, Matrix gate change, or Master/main modification.
