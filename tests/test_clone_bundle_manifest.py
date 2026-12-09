@@ -27,7 +27,7 @@ class CloneBundleManifestTests(unittest.TestCase):
         app_source = (ROOT / "app.py").read_text(encoding="utf-8")
         manifest = json.loads((ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
         required = set(manifest["required_files"])
-        imported = set(re.findall(r"^\\s*(?:import|from)\\s+([A-Za-z_][A-Za-z0-9_]*)", app_source, flags=re.MULTILINE))
+        imported = set(re.findall(r"^\s*(?:import|from)\s+([A-Za-z_][A-Za-z0-9_]*)", app_source, flags=re.MULTILINE))
         local_modules = set()
         for name in imported:
             module_file = ROOT / (name + ".py")
