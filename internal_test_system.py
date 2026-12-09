@@ -1,7 +1,7 @@
 """"Offline, side-effect-free foundation for GreenCo's internal test system."""
 from pathlib import Path
 
-SYSTEM_VERSION = "greenco-internal-test-system/0.2.0"
+SYSTEM_VERSION = "greenco-internal-test-system/0.3.0"
 
 COMPONENTS = (
     {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -26,6 +26,7 @@ COMPONENTS = (
     {"id":"independent_agent_testers","module":"greenco_agent_tester.py","domain":"agent_testing","dependencies":["greenco_system_maintenance.py","greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"clone_mcp_bridge","module":"greenco_clone_mcp_bridge.py","domain":"secure_interface","dependencies":["app.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"program_workbench","module":"greenco_program_workbench.py","domain":"engineering","dependencies":["fix_coding_ai.py","internal_test_access.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"clone_portable_bundle","module":"scripts/verify_clone_bundle.py","domain":"packaging","dependencies":["CLONE_RUNTIME_MANIFEST.json","requirements.txt"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"private_network_probe","module":"internal_test_network.py","domain":"network_diagnostics","dependencies":["database.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"read_only_database_acceptance","module":"internal_test_database.py","domain":"database_diagnostics","dependencies":["database.py","greenco_operational_log.py","greenco_ai_registry.py","greenco_knowledge_matrix.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"local_capacity_smoke","module":"internal_test_capacity.py","domain":"local_capacity","dependencies":["app.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
