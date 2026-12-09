@@ -1,6 +1,6 @@
 # Clone Standing Operating Instructions
 
-**Version:** `clone-standing-instructions:v1`  
+**Version:** `clone-standing-instructions:v2`  
 **Owner:** GreenCo Clone Concierge  
 **Scope:** `greenco-concierge-evolution-test` only  
 **Status:** Source-defined; live worker activation remains gated.
