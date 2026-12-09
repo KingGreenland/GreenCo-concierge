@@ -150,7 +150,8 @@
     "automation_capabilities.py",
     "central_concierge_connector.py",
     "piggyback_connectivity.py",
-    "member_emergency_profile.py"
+    "member_emergency_profile.py",
+    "advancement_classification.py"
   ],
   "knowledge_roots": [
     "knowledge/"
