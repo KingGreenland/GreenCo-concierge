@@ -11,6 +11,15 @@ class EnglishLanguageVolumeTests(unittest.TestCase):
         self.assertIn('knowledge_root.rglob("*")', matrix_source)
         self.assertIn('{".md", ".txt", ".rst", ".yaml", ".yml", ".json"}', matrix_source)
 
+    def test_vocabulary_companion_is_also_matrix_indexed(self):
+        path = KNOWLEDGE_DIR / "english-vocabulary-idioms-and-register.md"
+        self.assertTrue(path.is_file())
+        text = path.read_text(encoding="utf-8")
+        for phrase in ("Common collaboration idioms", "Common informal US expressions",
+                       "Technical and program-building vocabulary", "Rights, provenance, and maintenance"):
+            self.assertIn(phrase, text)
+        self.assertIn("authority: reference_only", text)
+
     def test_volume_is_inside_matrix_indexed_knowledge_directory(self):
         path = KNOWLEDGE_DIR / "english-language-volume.md"
         self.assertTrue(path.is_file(), "English language volume must be available to Matrix indexing")
