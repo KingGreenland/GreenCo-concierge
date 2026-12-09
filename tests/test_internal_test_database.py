@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import internal_test_database as diagnostic
 
@@ -7,7 +7,7 @@ import internal_test_database as diagnostic
 class InternalTestDatabaseTests(unittest.TestCase):
     def test_database_read_only_connection_sets_session_read_only(self):
         import database
-        connection_context = Mock()
+        connection_context = MagicMock()
         connection_context.__enter__.return_value = Mock()
         connection_context.__enter__.return_value.execute.return_value.fetchone.return_value = {"database_name": "greenco_clone_matrix"}
         with (
@@ -50,7 +50,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
             "librarian_audit": "knowledge_access_audit",
             "librarian_catalog": "knowledge_catalog_nodes",
         }
-        connection = Mock()
+        connection = MagicMock()
         connection.__enter__.return_value.execute.side_effect = [cursor1, cursor2]
         with (
             patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
@@ -67,7 +67,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
         self.assertTrue(all(query.startswith("SELECT") for query in queries))
 
     def test_database_errors_are_reported_without_exception_text(self):
-        connection = Mock()
+        connection = MagicMock()
         connection.__enter__.return_value.execute.side_effect = RuntimeError("private connection detail")
         with (
             patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
