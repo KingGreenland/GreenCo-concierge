@@ -209,3 +209,14 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - CLONE-TASK-022: standing-instruction manifest, register seed and fail-closed worker readiness implemented; worker activation and end-to-end runtime verification still open.
 - CLONE-TASK-023: Concierge-directed lead assignment and domain-aligned specialist adapters implemented; helper subtask execution is still open.
 - CLONE-TASK-020: 15 original volumes and role-aware retrieval integration committed; Matrix ingestion and live retrieval proof remain open.
+
+
+## Helper subtask execution and dependency handoff — 2026-12-09
+
+- Added a dedicated Clone-only `support` adapter. Each helper subtask validates the helper's Clone identity and declared skill contribution, performs a bounded role-specific Librarian draw plus structured Reasoning Core review, and returns a compact evidence report. It performs no arbitrary domain action and grants no authority.
+- Coordinated submission now queues one approval-gated support work order per selected helper. The accountable lead work order depends on those helper work-order IDs; it cannot be claimed until every dependency is completed. Helper and lead work orders have stable idempotency keys and separate approval records.
+- Added dependency evidence readback to the work-order store and worker claim contract. The lead adapter receives completed helper support reports before execution, and the final lead result preserves the dependency evidence.
+- Added a 300-second last-seen heartbeat requirement to the atomic claim SQL for every assigned specialist, in addition to existing Clone-scope, adapter capability, dependency completion and per-AI active-work checks.
+- Bumped standing instructions to `clone-standing-instructions:v3` and the operating-cycle seed to `clone-operating-cycle:v4`; the idempotency key includes the instruction version.
+- Added tests for helper support evidence, separate helper/lead queue orders, dependency gating, and passing helper evidence into the lead adapter. Exact-head CI and live runtime proof are still pending.
+- Helper support is intentionally a reference/reasoning contribution. It is not represented as a full independent specialist implementation or external execution. Matrix-disabled support is reported as partial and remains visible to the lead.
