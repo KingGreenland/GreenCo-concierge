@@ -272,6 +272,21 @@ def build_worker_adapter():
                 "verified": True, "completion_kind": "task_knowledge_coverage_draw",
                 "result": result, "evidence_ref": "librarian-draw:" + job["work_order_id"],
             }
+        if operation == "index_local_library":
+            # Indexing is permitted only from the isolated Clone runtime.
+            if coordinator_work_orders.current_service_scope() != "clone":
+                raise LibrarianRequestError("Library indexing is restricted to the Clone service scope.")
+            result = matrix.index_local_library()
+            errors = result.get("errors", []) if isinstance(result, dict) else ["invalid_index_result"]
+            complete = isinstance(result, dict) and not errors
+            return {
+                "verified": complete,
+                "completion_kind": "librarian_library_index" if complete else "librarian_library_index_partial",
+                "result": result,
+                "evidence_ref": "librarian-index:" + str(result.get("run_id", job["work_order_id"])),
+                "note": "Matrix ingestion completed; retrieval must still be independently tested." if complete
+                        else "Matrix ingestion returned errors; review the run record before retrying.",
+            }
         return base(job)
 
     return handle
