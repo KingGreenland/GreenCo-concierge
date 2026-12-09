@@ -159,7 +159,9 @@
     "tests/test_knowledge_matrix.py",
     "tests/test_operational_log.py",
     "tests/test_sandbox_runner.py",
-    "video_evolution.py"
+    "video_evolution.py",
+    "greenco_site_acceptance_tester.py",
+    "tests/test_site_acceptance_tester.py"
   ],
   "excluded_paths": [
     ".git/",
