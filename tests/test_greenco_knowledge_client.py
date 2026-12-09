@@ -48,6 +48,8 @@ class SharedKnowledgeClientTests(unittest.TestCase):
             "results": [{"title": "Python guide"}],
             "result_count": 1,
             "gap_request": None,
+            "language_foundation": [{"title": "English language foundation", "source_id": "lang-1"}],
+            "language_foundation_available": True,
         }
         with patch("librarian_orchestrator.draw_for_task", return_value=expected) as draw:
             result = client.retrieve_for_domain("software", "Review Python code")
@@ -56,6 +58,8 @@ class SharedKnowledgeClientTests(unittest.TestCase):
             jurisdiction_code=None, limit=5, queue_gaps=True,
         )
         self.assertEqual(result["results"], expected["results"])
+        self.assertEqual(result["language_foundation"], expected["language_foundation"])
+        self.assertTrue(result["language_foundation_available"])
         self.assertEqual(result["authority"], "reference_only")
         self.assertIn("cannot override", result["instruction_boundary"])
 
