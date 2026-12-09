@@ -374,3 +374,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Durable database logging is allowed only when both the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are present. This flag is distinct from the Matrix write gate.
 - Added tests proving a non-Clone service cannot write to the database even if the flag is set, and proving the exact Clone service plus explicit isolation flag is required.
 - Updated the build plan, standing instructions, interface documentation and runtime manifest. Local logs are ephemeral pending durable Clone database acceptance.
+
+## 2026-12-08 — central database isolation gate
+
+- Added a database-layer gate: normal `database.connection()` calls and schema initialization are blocked unless the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are both present.
+- The separate `database.read_only_connection()` is restricted to bounded protected diagnostics on the exact Clone service with explicit owner approval.
+- Operational logs now use the same central gate and fall back to local hash-chained JSONL streams. This closes direct app/agent logging paths that would otherwise bypass the facade's local-only behavior.
+- Added database access gate tests and included them in the portable manifest. Matrix write authorization remains separate.
