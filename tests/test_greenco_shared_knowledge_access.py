@@ -9,7 +9,7 @@ from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
 class SharedKnowledgeAccessContractTests(unittest.TestCase):
     def test_every_active_clone_agent_has_a_registered_draw_point(self):
         active = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
-        self.assertEqual(len(active), 12)
+        self.assertEqual(len(active), 13)
         self.assertEqual(active, set(AGENT_DRAW_POINTS))
         for ai_id in active:
             self.assertEqual(greenco_knowledge_client.resolve_agent_id("general", ai_id), ai_id)
