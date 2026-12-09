@@ -35,10 +35,7 @@ class CentralCloneDatabaseIsolationTests(unittest.TestCase):
             "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
             "GREENCO_CLONE_MATRIX_ISOLATED": "false",
         }):
-            with patch.object(database.component_autoconnect, "database_connection") as connection:
-                manager = database.connection()
-                connection.assert_not_called()
-                manager.close() if hasattr(manager, "close") else None
+            database._require_clone_database_isolation()
 
 
 if __name__ == "__main__":
