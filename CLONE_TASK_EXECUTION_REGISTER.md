@@ -215,8 +215,9 @@ The phases below combine the older P0–P8 backlog, G-001–G-023 completion led
 - Complete member accounts, recovery, roles, private projects/files/history/preferences/approvals, consent, export/correction/deletion and retention.
 - Replace or isolate unconfigured Google/Firebase/OAuth dependencies only through a reviewed, tested independent authentication design. Do not store confidential customer records until authentication, authorization and storage controls pass.
 - Keep public site/customer intake disabled or clearly prototype-only until its own release gates pass. Do not change the suspended public Master.
-**Acceptance:** authenticated browser round-trip, role/tenant isolation, no secret leakage, accessibility and responsive checks, secure inquiry/project flow, backup/restore and owner stop controls.
-**Mapped tasks:** CLONE-TASK-028, 038; G-010, G-018, G-019; P1, P2; product-index groups A–O.
+**Included workspaces and products:** unified homepage/community/science feed; My Concierge/member account and projects; Program Studio; Creator Studio/Automation; Extension Manager with signed-package lifecycle; Game Creator and platform-specific release preparation; Advanced Bidding as advisory comparison only; Business Operations and fail-closed Business Development; Business Matrix; Vendor Network; Products/Marketplace; Funding/Markets; Email Studio/Greenmail; Emergency Handoff; Report a Concern; IP Clearance; member/jobs/community workspaces. These are one integrated application with shared identity/navigation where appropriate, not separate deployed products by default.
+**Acceptance:** authenticated browser round-trip, role/tenant isolation, no secret leakage, accessibility and responsive checks, secure inquiry/project flow, backup/restore and owner stop controls. Game Creator, bidding, extension installation, vendor checkout and other provider-dependent workflows remain disabled until their own gates pass.
+**Mapped tasks:** CLONE-TASK-028, 034, 038; G-010, G-018, G-019; P1, P2; product-index groups A–O; PROD-01, WEB-01, GAME-01, GAME-02, EMAIL-01.
 
 #### Phase 9 — separate Video Developer / Video Evolution project
 **Origin:** project explicitly registered 2026-12-07; issue references #90/#91.  
@@ -238,8 +239,8 @@ The phases below combine the older P0–P8 backlog, G-001–G-023 completion led
 - Piggyback: authorized telemetry, timed performance mode with restoration, multi-link verified transfer, encrypted opt-in relay and native voice activation. No covert bandwidth use, carrier-policy evasion or unauthorized device access.
 - Standalone phone/tablet/desktop Concierge: secure storage, authentication, offline queue, signed updates, revocation and supported platform testing.
 - Greenmail: domain/mailbox ownership, provider, authentication, deliverability and legal/brand checks before promising @greenmail.com service.
-**Acceptance:** native/platform tests, user consent, device revocation, tenant privacy, safe commands, moderation, health/legal reviews and signed package/update verification.
-**Mapped tasks:** CLONE-TASK-007, 027, 034, 038; G-014, G-018, G-019; P3, P4, P5; product-index groups S–V; Personal Device Command Center stages 1–7.
+**Acceptance:** native/platform tests, user consent, device revocation, tenant privacy, safe commands, moderation, health/legal reviews and signed package/update verification. Preserve the separate health/wellness and critical-event boundaries; neither module is clinical care or a guaranteed emergency detection/dispatch service. Keep Open Discovery Initiative separately identified until explicit authentication/data/API integration passes.
+**Mapped tasks:** CLONE-TASK-007, 027, 034, 038; G-014, G-018, G-019; P3, P4, P5; product-index groups S–V; Personal Device Command Center stages 1–7; MEDIA-01, SOCIAL-09.
 
 #### Phase 11 — IP, licensing, payments, 5% participation and marketplace
 **Architecture dependency:** P6/P7 and product release gates.  
@@ -312,6 +313,9 @@ No source list is discarded. The following crosswalk preserves their scope and p
 - **Personal Device Command Center stages 1–7:** capability contracts, mobile shell, secure enrollment, laptop task worker, remote view/approved input, orchestration, security pilot; all Phase 10.
 - **Fluid distributed hosting Phases 1–6:** foundation, trusted network, distributed hosting, revenue-producing services, dedicated regional farms, global federation; all Phase 13.
 - **Master product index A–W and its workspace/program inventory:** mapped into Phases 8–12. Prototype routes and source modules are not live acceptance.
+- **Conversation/reconciliation requirement IDs:** PROD-01→Phase 10; MEDIA-01→Phase 9; EMAIL-01→Phase 8/10; GAME-01 and GAME-02→Phase 8; SOCIAL-09→Phase 10; WEB-01→Phase 8; SEC-02→Phases 1–3; CREATE-08→Phases 2/7/10; CORE-06→Phases 1/2/6; FIN-13–FIN-17→Phase 12. These remain subject to their original acceptance criteria and legal/security gates.
+- **Historical PR/issue work:** the completion ledger's PR/issue reconciliation queue (including PRs #147–#48 and issues #90–#120) is retained as evidence. Each item is to be reconciled against the canonical Clone branch and mapped to the relevant phase; open/closed/merged status alone never proves completion.
+- **Failure register:** FAIL-001–FAIL-005 remain permanent regression history: startup syntax, Clone registry state, database-only knowledge retrieval, internal provenance identity and Clone database identity. Their regression tests and runtime gates remain part of Phases 1–3 and 6; do not delete historical failures after a fix.
 - **Development log, failure register, ownership transfer and pause logs:** remain evidence/provenance sources. Every defect gets a stable failure ID, regression test, exact source revision, runtime result where applicable and closure evidence.
 
 ### 6. Historical task-ID collision and status normalization
