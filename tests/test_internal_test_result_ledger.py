@@ -5,6 +5,24 @@ import internal_test_result_ledger as ledger
 
 
 class InternalTestResultLedgerTests(unittest.TestCase):
+    def test_result_ledger_is_registered_in_internal_test_catalog(self):
+        import internal_test_system
+        component = next(
+            row for row in internal_test_system.COMPONENTS
+            if row["id"] == "internal_test_result_ledger"
+        )
+        self.assertEqual(component["module"], "internal_test_result_ledger.py")
+        self.assertIn("static", component["safe_tests"])
+        self.assertIn("synthetic", component["safe_tests"])
+        self.assertEqual(component["protected_tests"], [])
+
+    def test_failed_summary_sets_error_severity_even_without_result_rows(self):
+        with patch("greenco_operational_log.record_event", return_value={
+            "recorded": True, "durable": False,
+        }) as record:
+            ledger.record_test_run("agent_suite", {"status": "failed", "reports": []})
+        self.assertEqual(record.call_args.kwargs["severity"], "error")
+
     def test_records_compact_hash_bound_result_index_to_operational_log(self):
         report = {
             "status": "failed",
