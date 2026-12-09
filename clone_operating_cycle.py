@@ -55,7 +55,7 @@ def verify_source_manifest(*, root: Path | None = None) -> dict:
     }
 
 
-def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
+def seed_approved_operating_cycle(*, enqueue=None, service_scope=None, matrix_check=None) -> dict:
     """Enqueue one reviewed safe operation; idempotency is enforced by PostgreSQL."""
     if service_scope is None:
         import coordinator_work_orders
@@ -71,6 +71,19 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
             "protected_actions_included": False,
         }
     try:
+        if matrix_check is None:
+            import greenco_knowledge_matrix
+            matrix_check = greenco_knowledge_matrix.matrix_connection_check
+        matrix_state = matrix_check()
+        if not isinstance(matrix_state, dict) or matrix_state.get("ready") is not True:
+            return {
+                "status": "blocked",
+                "reason": "matrix_schema_unavailable",
+                "seeded": False,
+                "matrix_check": matrix_state if isinstance(matrix_state, dict) else {},
+            }
+        if matrix_state.get("read_only") is not True:
+            return {"status": "blocked", "reason": "matrix_check_not_read_only", "seeded": False}
         manifest = verify_source_manifest()
     except Exception as exc:
         return {
@@ -97,6 +110,7 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
         "operating_instructions_version": OPERATING_INSTRUCTIONS_VERSION,
         "register_task_id": REGISTER_TASK_ID,
         "source_manifest": manifest,
+        "matrix_check": matrix_state,
         "work_order": order,
         "seeded": True,
         "idempotency_key": SEED_IDEMPOTENCY_KEY,
@@ -114,6 +128,17 @@ def verify_clone_queue_readiness(*, service_id: str, database_ping, scope_invent
     try:
         if not database_ping():
             return {"ready": False, "reason": "database_unavailable"}
+        if matrix_check is None:
+            import greenco_knowledge_matrix
+            matrix_check = greenco_knowledge_matrix.matrix_connection_check
+        matrix_state = matrix_check()
+        if (not isinstance(matrix_state, dict) or matrix_state.get("ready") is not True
+                or matrix_state.get("read_only") is not True):
+            return {
+                "ready": False,
+                "reason": "matrix_schema_unavailable",
+                "matrix_check": matrix_state if isinstance(matrix_state, dict) else {},
+            }
         inventory = scope_inventory()
         if not isinstance(inventory, dict) or inventory.get("read_only") is not True:
             return {"ready": False, "reason": "scope_audit_unavailable"}
@@ -131,6 +156,7 @@ def verify_clone_queue_readiness(*, service_id: str, database_ping, scope_invent
             "reason": "clone_database_and_scope_audit_passed",
             "service_scope": "clone",
             "queue_inventory": inventory,
+            "matrix_check": matrix_state,
             "master_claims_allowed": False,
             "legacy_claims_allowed": False,
         }
