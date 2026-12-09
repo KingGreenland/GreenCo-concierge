@@ -147,7 +147,8 @@
     ".github/workflows/codeql.yml",
     ".github/workflows/component-autoconnect.yml",
     ".github/workflows/greenco-conversation-ai-tests.yml",
-    ".github/workflows/greenco-postgres-acceptance.yml"
+    ".github/workflows/greenco-postgres-acceptance.yml",
+    "requirements-browser.txt"
   ],
   "excluded_paths": [
     ".git/",
@@ -258,6 +259,19 @@
         "negative_master_scope_test",
         "exact_clone_render_service_id",
         "GREENCO_CLONE_DB_ISOLATED=true"
+      ]
+    },
+    {
+      "id": "browser_automation",
+      "module": "browser automation adapters",
+      "default_state": "disabled",
+      "dependency_manifest": "requirements-browser.txt",
+      "activation_requirements": [
+        "clone_only_browser_profile",
+        "isolated_browser_sandbox",
+        "no_master_fallback",
+        "owner_approval_for_external_actions",
+        "public_smoke_tests_disabled"
       ]
     }
   ],
