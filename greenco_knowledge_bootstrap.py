@@ -242,8 +242,16 @@ def run_agent_drawpoint_smoke() -> dict:
     except Exception as exc:
         return {"total": 0, "passed": 0, "failed": 0,
                 "error_code": type(exc).__name__, "agents": []}
+    # The active Clone service roster is the authority for this smoke test.
+    # Do not include Master Control or the retired/shared coordinator identity.
+    from greenco_agent_tester import SERVICE_TESTER_PROFILES
     agents = []
-    for ai_id, point in AGENT_DRAW_POINTS.items():
+    for ai_id in SERVICE_TESTER_PROFILES:
+        point = AGENT_DRAW_POINTS.get(ai_id)
+        if not point:
+            agents.append({"ai_id": ai_id, "passed": False, "result_count": 0,
+                           "error_code": "missing_clone_knowledge_draw_point"})
+            continue
         try:
             result = get_agent_knowledge(ai_id, point["starter_queries"][0], limit=3)
             count = int(result.get("result_count", 0))
