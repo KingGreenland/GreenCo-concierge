@@ -5305,6 +5305,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Disclosure record could not be saved"})
             return
         if path == "/api/programs/generate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program Studio code generation is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -5407,6 +5410,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Sandbox cancellation could not be recorded"})
             return
         if path == "/api/programs/fix-review":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program Studio code generation is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -5455,6 +5461,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Fix Coding AI review is temporarily unavailable"})
             return
         if path == "/api/programs/fix-generate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program Studio code generation is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
