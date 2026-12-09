@@ -1706,6 +1706,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         sandbox_run_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if sandbox_run_match:
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program sandbox operations are Clone-only"})
+                return
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
@@ -1721,6 +1724,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         artifact_match = re.fullmatch(r"/api/programs/artifacts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", path)
         if artifact_match:
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program artifacts are Clone-only"})
+                return
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
@@ -5373,6 +5379,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         cancel_match = re.fullmatch(r"/api/programs/sandbox-runs/([0-9a-fA-F-]{36})/cancel", path)
         if cancel_match:
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program sandbox operations are Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -5554,6 +5563,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Fix generation or candidate storage is temporarily unavailable"})
             return
         if path == "/api/programs/artifacts/test":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Program sandbox execution is Clone-only"})
+                return
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
