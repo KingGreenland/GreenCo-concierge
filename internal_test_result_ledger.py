@@ -98,6 +98,9 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
         json.dumps(evidence, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     ).hexdigest()
     run_id = str(uuid.uuid4())
+    safety = report.get("safety") if isinstance(report.get("safety"), dict) else {}
+    raw_results = report.get("results") if isinstance(report.get("results"), list) else []
+    raw_reports = report.get("reports") if isinstance(report.get("reports"), list) else []
     metadata = {
         "run_id": run_id,
         "run_kind": run_kind,
@@ -109,13 +112,13 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
         "summary": summary,
         "result_status_counts": dict(counts),
         "result_count": len(rows),
-        "result_rows_truncated": len(report.get("results", [])) > MAX_RESULT_ROWS if isinstance(report.get("results"), list) else False,
+        "result_rows_truncated": len(raw_results) + len(raw_reports) > MAX_RESULT_ROWS,
         "result_sha256": digest,
         "recovery_drill_status": context.get("recovery_drill_status"),
-        "execution_performed": report.get("safety", {}).get("project_code_executed", False)
-            if isinstance(report.get("safety"), dict) else False,
-        "deployment_performed": report.get("safety", {}).get("deployment_performed", False)
-            if isinstance(report.get("safety"), dict) else False,
+        "execution_performed": safety.get(
+            "project_code_executed", safety.get("generated_code_executed")
+        ),
+        "deployment_performed": safety.get("deployment_performed"),
     }
     report_status = str(report.get("status") or report.get("state") or "").lower()
     failed_report = (
