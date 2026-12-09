@@ -255,7 +255,7 @@ class CloneControlTests(unittest.TestCase):
         queued = enqueue.call_args_list[1].kwargs
         self.assertEqual(helper_order["domain"], "support")
         self.assertEqual(helper_order["payload"]["ai_id"], "greenco-librarian-clone")
-        self.assertTrue(helper_order["requires_approval"])
+        self.assertFalse(helper_order["requires_approval"])
         self.assertEqual(queued["dependencies"], ["00000000-0000-4000-8000-000000000091"])
         self.assertTrue(queued["requires_approval"])
         self.assertEqual(queued["payload"]["ai_id"], "greenco-fix-coding-ai-clone")
