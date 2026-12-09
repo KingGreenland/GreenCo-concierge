@@ -33,7 +33,8 @@ This work extends the existing GreenCo components; it does not replace them:
 6. Submit a clean candidate to an isolated validator. The validator must enforce its own owner-approved sandbox controls and provide non-empty test evidence.
 7. Submit the validated candidate to a separately identified independent reviewer. The author identity cannot self-approve.
 8. Require a completed and accepted Evolver second-pass record with a run ID.
-9. Require durable candidate persistence and an artifact ID.
+9. If Evolver generates an upgraded code candidate, run Fix Coding AI static review again, create a child version manifest, run isolated regression validation again, and obtain a fresh independent reviewer decision. The first review cannot approve code written after it.
+10. Require durable candidate persistence and an artifact ID.
 10. Return a candidate for owner release review. Production changes and deployment remain disabled.
 
 The orchestration module does not execute generated code itself. Its sandbox adapter requires per-run owner approval plus the server-side sandbox enablement gate. It does not grant sandbox authority to an adapter. It does not claim acceptance when static review, test evidence, independent review, Evolver completion, or durable persistence is missing.
@@ -50,7 +51,7 @@ The orchestration module does not execute generated code itself. Its sandbox ada
 
 `tests/test_program_lifecycle_engine.py` exercises successful orchestration, static repair retries, validation-triggered repair/retest, retry exhaustion, missing evidence, reviewer rejection, self-review identity rejection, incomplete Evolver second pass, persistence failure, path traversal, retry bounds and adapter exceptions.
 
-The lifecycle module is registered with `internal_test_system.py` and loaded by the clone Concierge runtime for internal test attribution.
+The lifecycle module is registered with `internal_test_system.py` and loaded by the clone Concierge runtime for internal test attribution. An Evolver-generated replacement now passes a second static-review, isolated-validation, and independent-review cycle before persistence; failed second-layer checks block the candidate.
 
 ## Additional defect corrected
 
@@ -59,6 +60,7 @@ The existing `/api/programs/fix-generate` response incorrectly marked generated 
 ## Remaining blockers before this engine can be called operationally complete
 
 - Connect the lifecycle adapters to an authenticated clone API/UI entry point and the actual owner identity/session. The underlying generation, repair, sandbox, independent-review, and storage adapters now exist.
+- Run and record the new second-layer Evolver-upgrade regression tests on the latest branch commit; the earlier CI runs were superseded by follow-up commits.
 - Add owner-visible project version history, before/after project diffs, rollback retrieval and cleanup verification to the UI/API. The new multi-file storage is implemented but has not yet been exercised against the live clone database.
 - Verify the new multi-file sandbox runner against the configured Render sandbox group with explicit per-run approval. No live sandbox run has been performed in this checkpoint.
 - Connect the independent reviewer identity to the Concierge QA authority registry and durable review ledger. The new static reviewer is a distinct module, but its live agent identity and audit record have not yet been verified.
