@@ -68,13 +68,11 @@ class CloneMCPBridgeTests(unittest.TestCase):
 
     def test_qualification_preflight_checks_clone_identity_before_read(self):
         report = {"case_count": 100, "gate": "blocked", "execution_authorized": False}
-        with (
-            patch.object(bridge, "_request", return_value=GOOD_STATUS) as request,
-            patch("clone_qualification_campaign.preflight", return_value=report),
-        ):
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, report]) as request:
             result = bridge._call_tool("qualification_campaign_preflight", {})
         self.assertEqual(result["structuredContent"], report)
-        request.assert_called_once_with("/api/clone-interface/status")
+        self.assertEqual(request.call_args_list[0].args[0], "/api/clone-interface/status")
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing/qualification")
 
     def test_durable_program_proposal_tool_uses_agent_access_after_clone_check(self):
         changes = [{"path": "src/example.py", "content": "value = 2"}]
