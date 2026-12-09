@@ -46,3 +46,19 @@ Set \`GREENCO_CLONE_INTERFACE_TOKEN\` in the calling runtime before using the cl
 ## Runtime limits
 
 The current conversation engine is GreenCo's local intent-classification and symbolic-reasoning prototype, not a general-purpose language model. The interface supports bounded conversation and the existing clone command router. Model-backed autonomous reasoning, unattended external actions, spending, production deployment, and master-directed coordination are not enabled.
+
+## Agent program workbench
+
+The Clone exposes a governed source workbench to connected AI agents and the authenticated Clone MCP bridge. Every loaded in-repository service module receives its own `internal_test_access` facade; the facade now provides:
+
+- `program_workbench_capabilities()` — declares available and unavailable operations.
+- `program_source_inventory(repository_root)` — returns a bounded allowlisted source inventory with SHA-256 hashes and sizes.
+- `read_program_source(relative_path, repository_root)` — reads one allowlisted UTF-8 source/document file.
+- `review_program_project(files, title, project_context)` — performs deterministic static review of a supplied multi-file project.
+- `propose_program_changes(changes, repository_root)` — creates a hash-pinned unified diff proposal.
+
+The MCP bridge exposes corresponding tools: `program_source_inventory`, `read_program_source`, `review_program_project`, and `propose_program_changes`. Each bridge call first verifies the exact Clone identity, service ID and `master_concierge_connected=false`.
+
+The workbench is deliberately read-and-propose only. It excludes secrets, hidden/private/generated directories, symlinks and unsupported file types; enforces file and aggregate size limits; rejects path traversal; and requires an exact SHA-256 match before proposing an update to an existing file. A proposal does not write files, commit, execute, deploy, or change infrastructure. Owner review, independent tests, and a separate approved repository-write path are required before any source change is accepted.
+
+The existing `sandbox_runner.py` remains a separate, fail-closed execution gate. Render Sandbox execution requires the SDK, configured credentials, an explicitly selected sandbox group, an owner-controlled enable switch and per-run approval. It is not enabled by the workbench and does not receive the Render API key inside the guest.
