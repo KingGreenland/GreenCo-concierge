@@ -383,3 +383,9 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Added database access gate tests and included them in the portable manifest. Matrix write authorization remains separate.
 
 - Portable manifest now includes all active Clone agent modules, all 48 developer knowledge volumes, selected offline/security/acceptance workflows and KJV/maintenance seed scripts. It explicitly excludes the legacy root `render.yaml`, public smoke/uptime workflows, secret-generation utility and database-backup script. Manifest exclusions are now enforced by the verifier rather than merely documented.
+
+## 2026-12-08 — knowledge research worker tester added
+
+- Added `greenco-knowledge-research-worker` to the independent tester profile registry and Clone component test catalog.
+- The Clone roster now has 13 independent tester profiles: the 12 service-level Concierge/AI roles plus the knowledge-research worker. Each receives its own tester instance, source workbench facade and agent log.
+- Added roster and component-plan regression tests. Master Control and Coordination AI remain excluded.
