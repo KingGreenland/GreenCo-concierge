@@ -1288,3 +1288,9 @@ The owner has asked that the three separately started projects be tracked as **I
 - Source commits: `4c7e5254360df292622d9a6cfa8c1cf974c727e3` and `404d1938b7e77918d3fc9c96e798e2e71d0dc569`.
 - Verification: previous exact head `5c1ae10881de5d26cd90e1897cbf4246f8a6b0c4` passed 1,650 regression tests (39 skipped) and CodeQL. The new ledger-hardening head `404d1938b7e77918d3fc9c96e798e2e71d0dc569` has not yet produced a new Actions run through the available GitHub connection; these two new tests remain pending independent execution.
 - No deployment, Matrix write, database migration, sandbox execution, worker activation, external gate change, or Master/main change was performed.
+
+## 2026-12-09 — Exact-head verification after evidence-ledger hardening
+
+- Exact Clone-only branch head `d6e8969fc9061861381b17d47acc608c8f280dfc` completed GitHub Actions regression run `48385674660`: **1,652 tests passed, 39 skipped, zero failures**. Both new evidence-ledger regression tests executed and passed.
+- Exact same head completed CodeQL run `48385674643` with successful analysis and result upload.
+- This verifies repository regression/security checks only. It does not establish a live deployed Clone, live Matrix write/read acceptance, durable DB-backed logging, worker startup/heartbeat/restart recovery, or sandboxed program execution. The 100-case program-evolution qualification remains 0/100 end-to-end executions.
