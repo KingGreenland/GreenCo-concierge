@@ -1001,3 +1001,21 @@ These are refinements to existing task rows, not new task IDs:
 - **2026-12-07 — sequencing save point:** validate the internal testing system before deployment or Matrix work; then verify agent interface, Evolver access, durable logs, Librarian/PostgreSQL/recovery/Matrix while preserving existing Matrix data and keeping Master suspended. Map to CLONE-TASK-001, 010, 013, 018, 020, 022, 026 and 037.
 
 The user-authored requirements above were recovered from summarized prior-conversation context, not full conversation exports. They are now preserved as acceptance constraints, but this does not close the exhaustive seven-day audit.
+
+
+### Priority branch SHA and divergence evidence
+
+All SHAs below were obtained by comparing each branch to itself; divergence counts compare the active Clone branch to the named branch. The active Clone branch head at this checkpoint is 5aa9d1b31ac43cb2f26e38d54c1ff5abe2801418.
+
+| Branch | Exact branch head SHA | Relative to active Clone (ahead / behind) | Merge base | Decision |
+|---|---|---:|---|---|
+| fix/librarian-retrieval-observability-and-gap-gating | 5aa9d1b31ac43cb2f26e38d54c1ff5abe2801418 | baseline | — | Preserve as canonical Clone branch. |
+| main | 37970458d54aade7e5c58bd233ee64478e232671 | 147 / 3,151 | f561b814e14e8c708c293a93f99ab0be98751500 | Do not merge; Master/main remains excluded. |
+| feature/concierge-evolution-coordinator | d6aaed5ebbec720133e3cf44ac19b3d4e7673790 | 2 / 1,178 | 4ae34ab1a38a95ea8bff72c94663f7735a9b3b00 | Diverged; selective review only. |
+| integration/unified-product-acceptance | f8a4878bd48d87946be275bf196f2372ee2ce91e | 94 / 2,214 | 7760183e0d3856c12cb04a603a0c2ac987076f34 | Diverged; no wholesale merge. |
+| integration/clone-portable-brain-language-2026-12-08 | 96161d2e3531855a64eb3c2d557b33ffa9aef1c4 | 369 / 766 | 2a97d0e07a3f0eb60c7e1e3f24b33c76a1f72674 | Diverged; no wholesale merge. |
+| fix/clone-internal-testing-coverage-2026-12-09 | bf724d0e8946825e8420fc3c7dd30f88da3bad3c | 141 / 20 | 65c04ac38a58860f27889636bd5d6da90956a405 | Diverged; PR #168 remains a separate candidate. |
+| feature/connection-checker-live-feed | da9065fac78e5bf72f9c9a8c5ad52943f4027d56 | 72 / 1,178 | 4ae34ab1a38a95ea8bff72c94663f7735a9b3b00 | Diverged; PR #140/gate work requires selective integration and safety acceptance. |
+| feature/isolated-code-sandbox-and-jobs-v2 | 48bd196df74c8dc82ecb4e88977b336b991f83cb | 202 / 2,757 | 113fbe3b7a18069efb799b2f83de04ddefd52bda | Diverged; Render-dependent sandbox design is not an approved non-Render boundary. |
+
+This is a priority subset, not the complete 157-branch SHA inventory. It confirms that branch name similarity or a draft PR is not a safe integration basis.
