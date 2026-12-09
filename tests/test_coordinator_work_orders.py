@@ -421,6 +421,38 @@ class CoordinatorWorkerTests(unittest.TestCase):
         )
         self.assertFalse(report["worker_runtime_verified"])
 
+    def test_program_creator_video_and_reasoning_adapters_return_reviewable_outputs(self):
+        from coordinator_work_orders import build_default_adapters
+        adapters = build_default_adapters()
+        program = adapters["program_creation"]({
+            "work_order_id": "synthetic-program-plan",
+            "payload": {"operation": "create_program_plan", "request": {
+                "title": "Inventory", "description": "Create a small inventory tracking program."
+            }},
+        })
+        creator = adapters["creator"]({
+            "work_order_id": "synthetic-creator-plan",
+            "payload": {"operation": "create_creator_plan", "request": {
+                "title": "Enclosure", "description": "Design a small protective enclosure."
+            }},
+        })
+        video = adapters["video"]({
+            "work_order_id": "synthetic-video-plan",
+            "payload": {"operation": "create_video_plan", "message": "Create a short educational explainer."},
+        })
+        research = adapters["research"]({
+            "work_order_id": "synthetic-reasoning",
+            "objective": "Design a safe, testable application.",
+            "payload": {"operation": "analyze_request", "message": "Design a safe, testable application."},
+        })
+        for result in (program, creator, video, research):
+            self.assertTrue(result["verified"])
+            self.assertIn("evidence_ref", result)
+        self.assertFalse(program["execution_performed"])
+        self.assertFalse(creator["execution_performed"])
+        self.assertFalse(video["rendering_enabled"])
+        self.assertFalse(video["publishing_enabled"])
+
     def test_generic_work_order_without_declared_capabilities_is_not_claimed(self):
         row = job(80, 1, domain="general")
         store = MemoryStore([row])
