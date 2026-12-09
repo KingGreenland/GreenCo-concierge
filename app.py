@@ -4232,7 +4232,7 @@ class Handler(BaseHTTPRequestHandler):
                         "finding_count_reduced": repaired_review["finding_count"] < review["finding_count"],
                         "static_review_clean": repaired_review["finding_count"] == 0,
                         "requires_regression_tests": True,
-                        "human_acceptance_required": False,
+                        "human_acceptance_required": True,
                         "machine_validation_required": True,
                     },
                     "execution": "not_run", "deployment": "disabled",
