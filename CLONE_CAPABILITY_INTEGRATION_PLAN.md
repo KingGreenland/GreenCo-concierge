@@ -108,3 +108,29 @@ GreenCo's core business is creating and owning useful programs. Program Creation
 **Dependencies / current limitations:** current workbench proves deterministic local project analysis, manifests, semantic-version comparison, and a synthetic SQLite migration only. It is not yet a general autonomous clean-room builder or untrusted-code sandbox. Live Librarian research and Evolver adapters remain unconnected; durable Matrix evidence and rights/dependency scanning remain incomplete. Do not treat this saved checkpoint as implemented capability.
 
 **Resume instruction:** finish and verify the currently active clone integration/regression work first. Then start CLONE-TASK-020 from step 1, update the master task register as work proceeds, and preserve clone-only isolation. No master/production edits, public tests, merge, deployment, external messages, purchases, or paid provider calls without explicit approval.
+
+
+## New owner requirement — per-volume Matrix compression from creation
+
+**Task:** `CLONE-TASK-021 — Per-Volume Compression and On-Demand Retrieval`
+**Status:** Added to the to-do register; implementation not started. This is a standing storage rule for all new knowledge volumes and a migration requirement for existing volumes.
+
+**Owner's direction:** Starting now, every newly created Matrix knowledge volume must be stored in a compressed form as part of its creation/population workflow. Do not wait for a volume to reach a size threshold before first compression, and do not wait for the future testing/creation lab to begin the practice. Existing volumes must be inventoried and converted individually, preserving their contents and references. Compression is per volume, not a single archive of the entire Matrix.
+
+**Implementation requirements:**
+1. Research and compare current lossless compression formats/libraries for the actual Matrix data types, considering compression ratio, CPU/RAM use, decompression latency, streaming/range access, portability, security, maintenance, and license/cost. Select an established, well-supported option for the initial implementation; no paid dependency or service without owner approval.
+2. Define a versioned per-volume package format with volume identity, schema/format version, subject/category, section boundaries, source/provenance metadata, content hash, compression algorithm and parameters, and creation/update timestamps.
+3. Compress each volume during initial creation/population and every validated update. Keep the index and retrieval metadata available without decompressing the full volume.
+4. Retrieve and decompress only the requested volume section or smallest practical unit. If the selected format cannot support true random access, use independently compressed section/chunk frames rather than requiring full-volume decompression.
+5. Verify integrity before accepting a package and after decompression; reject corrupted, incomplete, unknown-version, or unsupported-algorithm packages safely.
+6. Preserve original data during migration until the compressed copy has been verified and retrieval tests pass. Migrate existing volumes one at a time with checkpoints, audit records, and rollback; do not perform a destructive bulk conversion.
+7. Measure storage savings, compression/decompression time, retrieval latency, memory use, and correctness on representative synthetic and approved Matrix fixtures. Report measured results, not estimates presented as facts.
+8. Keep a configurable size ceiling and sealing policy for volume/chunk management, but compression begins at creation, not only when that ceiling is approached.
+9. Record package version, algorithm, checksums, migration status, and errors in the Librarian/Matrix audit trail. Ensure agents continue to see ordinary structured knowledge through the retrieval interface, not opaque compressed bytes.
+10. Keep compression/decompression separate from knowledge deduplication. Never discard distinct content based only on similar wording or embeddings.
+
+**Future GreenCo-owned implementation:** Once the isolated testing and creation lab is available and its sandbox/security controls pass, create a separate research-and-benchmark task to design an original GreenCo-owned compression/retrieval format or algorithm. Compare it against the selected established baseline. Adopt it only if it is measurably better, interoperable, maintainable, secure, and independently tested. The initial established compressor remains the safe baseline and rollback option.
+
+**Acceptance criteria:** new volumes are compressed automatically at creation; retrieval transparently returns readable requested sections; integrity and version checks pass; existing-volume migration is verified per volume with rollback; all agents continue using the ordinary Librarian interface; measured benchmarks and dependency/license records are documented. No claim of completion until the Matrix runtime and actual stored volumes are tested.
+
+**Constraints:** clone-only; no master/production edits, public tests, deployment, merge, Matrix bulk mutation, purchases, or paid services without explicit owner approval. Preserve source volumes until each migration is verified.
