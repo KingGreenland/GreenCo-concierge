@@ -60,7 +60,7 @@ The existing `/api/programs/fix-generate` response incorrectly marked generated 
 ## Remaining blockers before this engine can be called operationally complete
 
 - Connect the lifecycle adapters to an authenticated clone API/UI entry point and the actual owner identity/session. The underlying generation, repair, sandbox, independent-review, and storage adapters now exist.
-- Run and record the new second-layer Evolver-upgrade regression tests on the latest branch commit; the earlier CI runs were superseded by follow-up commits.
+- Verified exact branch-head commit `d88386622bafef34f948faced643a92ee3c70d01`: Concierge security/regression workflow passed **1,525 tests, 37 skipped**; the new Evolver-upgrade second-layer tests all passed. Conversation AI tests passed; disposable PostgreSQL acceptance (including KJV knowledge acceptance) passed; CodeQL passed. This is CI evidence for the isolated source branch, not a live Render runtime or provider/sandbox activation.
 - Add owner-visible project version history, before/after project diffs, rollback retrieval and cleanup verification to the UI/API. The new multi-file storage is implemented but has not yet been exercised against the live clone database.
 - Verify the new multi-file sandbox runner against the configured Render sandbox group with explicit per-run approval. No live sandbox run has been performed in this checkpoint.
 - Connect the independent reviewer identity to the Concierge QA authority registry and durable review ledger. The new static reviewer is a distinct module, but its live agent identity and audit record have not yet been verified.
@@ -69,6 +69,18 @@ The existing `/api/programs/fix-generate` response incorrectly marked generated 
 - Add authenticated, rate-limited clone API/UI entry points and end-to-end tests for the complete lifecycle.
 - Verify the actual clone runtime, database persistence, sandbox provisioning, cancellation/cleanup, and full repair/retest loop. CI simulations do not substitute for live runtime acceptance.
 - Complete parser/compiler, dependency/SBOM, license, secret, provenance, security and compatibility validation for supported project languages.
+
+## Verified CI checkpoint — 2026-12-09
+
+Exact tested commit: `d88386622bafef34f948faced643a92ee3c70d01` on `feature/clone-capability-integration`.
+
+- Concierge security/regression tests: **1,525 passed, 37 skipped**.
+- New tests passed for Evolver-generated upgrades requiring a second static review, isolated retest, independent reviewer, and persistence only after acceptance.
+- Conversation AI workflow: passed.
+- Disposable PostgreSQL acceptance: passed.
+- KJV knowledge acceptance: passed.
+- CodeQL: passed.
+- Pull request #167 remains unmerged; no production/master changes or deployments were made.
 
 ## Acceptance rule
 
