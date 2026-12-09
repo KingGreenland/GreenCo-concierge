@@ -52,6 +52,7 @@ def service_capabilities() -> dict:
             "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
+            "append_only_test_run_evidence_index",
             "program_source_inventory",
             "allowlisted_program_source_read",
             "static_project_review",
@@ -343,6 +344,13 @@ class AgentTestAccess:
             "approval_ref": approval_ref,
         })
         return result
+
+    def record_test_run(self, run_kind: str, report: dict, *, context=None) -> dict:
+        """Append a redacted, hash-bound test result record to this agent's own log stream."""
+        import internal_test_result_ledger as ledger
+        return ledger.record_test_run(
+            run_kind, report, context=context, system_id=self.agent_id,
+        )
 
     def program_workbench_capabilities(self) -> dict:
         import greenco_program_workbench as workbench
