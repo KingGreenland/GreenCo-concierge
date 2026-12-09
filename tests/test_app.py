@@ -689,6 +689,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "model_usage_cost_approved": True,
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(app.database, "initialize", side_effect=RuntimeError("database unavailable")),
             patch.object(app.model_gateway, "generate_source") as generate,
@@ -700,7 +701,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("temporarily unavailable", json.loads(body)["error"])
 
     def test_program_generation_requires_owner_authentication(self):
-        with patch.object(Handler, "authorized", return_value=False):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "authorized", return_value=False),
+        ):
             status, _, body = self.post("/api/programs/generate", {
                 "title": "Demo", "description": "Create a demo", "language": "python",
                 "data_sensitivity": "public", "provider_processing_approved": True,
@@ -725,6 +729,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "provider_processing_approved": True,
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.model_gateway, "generate_source", return_value=generated),
@@ -874,6 +879,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "source_text": "print('inventory')\\n", "source_sha256": app.hashlib.sha256("print('inventory')\\n".encode()).hexdigest(),
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
@@ -896,6 +902,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             "source_sha256": app.hashlib.sha256(original.encode()).hexdigest(),
         }
         with (
+            patch.object(app, "is_clone_deployment", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.database, "initialize"),
