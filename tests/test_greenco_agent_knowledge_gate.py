@@ -119,11 +119,12 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
+    @patch("database.database_writes_enabled", return_value=True)
     @patch("greenco_knowledge_matrix.submit_knowledge_proposal", return_value={
         "status": "pending_review", "proposal_id": "proposal-2", "published": False,
         "ingested": False, "requires_librarian_review": True,
     })
-    def test_approved_clone_gates_allow_only_a_pending_review_proposal(self, submit):
+    def test_approved_clone_gates_allow_only_a_pending_review_proposal(self, submit, db_gate):
         result = greenco_agent_knowledge.propose_knowledge_for_agent(
             "greenco-program-creation-ai", "Draft", "Original text.",
             topic_keys=["writing_communication"],
@@ -140,7 +141,8 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
-    def test_master_identity_cannot_submit_a_knowledge_proposal(self):
+    @patch("database.database_writes_enabled", return_value=True)
+    def test_master_identity_cannot_submit_a_knowledge_proposal(self, db_gate):
         result = greenco_agent_knowledge.propose_knowledge_for_agent(
             "greenco-master-control", "Draft", "Original text.",
             topic_keys=["writing_communication"],
