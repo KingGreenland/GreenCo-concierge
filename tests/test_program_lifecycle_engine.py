@@ -16,7 +16,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
             "provider_processing_approved": False,
             "model_usage_cost_approved": False,
         }
-        self.files = {"main.py": "def greeting():\n    return 'hello'\n", "tests/test_main.py": "def test_greeting():\n    assert True\n"}
+        self.files = {"main.py": "def greeting():\n    return 'hello'\n", "tests/test_main.py": "import unittest\nclass TestSmoke(unittest.TestCase):\n    def test_smoke(self):\n        self.assertTrue(True)\n"}
 
     def adapters(self, **overrides):
         calls = {"generated": [], "validated": [], "reviewed": [], "evolved": [], "persisted": []}
