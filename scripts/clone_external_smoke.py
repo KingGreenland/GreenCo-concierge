@@ -57,8 +57,20 @@ def main() -> int:
             f"read-only status endpoint expected HTTP 200, received {status}; "
             f"safe readiness diagnostics={json.dumps(diagnostic, sort_keys=True)}"
         )
-    require(data.get("status") == "ok", f"Clone status is {data.get('status')!r}, not 'ok'")
-    require(data.get("ready") is True, "Clone readiness flag is not true")
+    if data.get("status") != "ok" or data.get("ready") is not True:
+        diagnostic = {
+            "status": data.get("status"),
+            "ready": data.get("ready"),
+            "database_connected": data.get("database_connected"),
+            "ai_registry_ready": data.get("ai_registry_ready"),
+            "ai_registry_write_ready": data.get("ai_registry_write_ready"),
+            "security": data.get("security"),
+            "capabilities": data.get("capabilities"),
+        }
+        raise AssertionError(
+            "Clone readiness is degraded; safe diagnostics="
+            + json.dumps(diagnostic, sort_keys=True)
+        )
     require(data.get("database_connected") is True, "Clone database connectivity is not verified")
     require(data.get("ai_registry_ready") is True, "Clone AI registry is not ready")
     checks.append("api_status_database_and_ai_registry_ready")
