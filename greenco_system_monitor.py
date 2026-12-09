@@ -19,6 +19,27 @@ import component_autoconnect
 
 SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 DEFAULT_INTERVAL = 60
+_MONITOR_LOCK = threading.Lock()
+_MONITOR_THREAD = None
+_MONITOR_STOP_EVENT = None
+
+
+def _interval_seconds():
+    try:
+        configured = int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL))
+    except (TypeError, ValueError):
+        configured = DEFAULT_INTERVAL
+    return max(15, min(configured, 900))
+
+
+def _monitor_enabled():
+    return (
+        (os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").strip().lower() == "true"
+         or os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true")
+        and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
+        and bool(database.database_url())
+        and bool(database.database_writes_enabled())
+    )
 
 
 def ensure_schema():
@@ -116,7 +137,7 @@ def collect_sample():
         sample = {
             "sample_id": str(uuid.uuid4()),
             "service_id": SERVICE_ID,
-            "sample_interval_seconds": max(15, min(int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 900)),
+            "sample_interval_seconds": _interval_seconds(),
             "database_latency_ms": db_latency_ms,
             "process_cpu_seconds": cpu,
             "process_max_rss_kb": rss,
@@ -154,25 +175,55 @@ def collect_sample():
 def monitor_loop(stop_event=None):
     stop_event = stop_event or threading.Event()
     while not stop_event.is_set():
-        if ((os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() == "true"
-                 or os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").lower() == "true")
-                and os.environ.get("RENDER_SERVICE_ID", "") == SERVICE_ID
-                and database.database_url()):
+        if _monitor_enabled():
             try:
                 result = collect_sample()
                 print("GreenCo system monitor sample: " + json.dumps(result, default=str), flush=True)
             except Exception as exc:
                 print("GreenCo system monitor sample failed: " + type(exc).__name__, flush=True)
-        interval = max(15, min(int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 900))
-        stop_event.wait(interval)
+        stop_event.wait(_interval_seconds())
 
 
 def start():
-    if ((os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").lower() != "true"
-             and os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").lower() != "true")
-            or os.environ.get("RENDER_SERVICE_ID", "") != SERVICE_ID
-            or not database.database_url()):
-        return {"started": False, "reason": "feature flag off, wrong service, or database unavailable"}
-    thread = threading.Thread(target=monitor_loop, name="greenco-system-performance-monitor", daemon=True)
-    thread.start()
-    return {"started": True, "interval_seconds": max(15, min(int(os.environ.get("GREENCO_SYSTEM_MONITOR_INTERVAL_SECONDS", DEFAULT_INTERVAL)), 900))}
+    global _MONITOR_THREAD, _MONITOR_STOP_EVENT
+    if not _monitor_enabled():
+        return {
+            "started": False,
+            "reason": "feature flag off, wrong service, database unavailable, or Clone database write gate closed",
+        }
+    with _MONITOR_LOCK:
+        if _MONITOR_THREAD is not None and _MONITOR_THREAD.is_alive():
+            return {"started": True, "already_running": True, "interval_seconds": _interval_seconds()}
+        _MONITOR_STOP_EVENT = threading.Event()
+        _MONITOR_THREAD = threading.Thread(
+            target=monitor_loop,
+            args=(_MONITOR_STOP_EVENT,),
+            name="greenco-system-performance-monitor",
+            daemon=True,
+        )
+        _MONITOR_THREAD.start()
+    return {"started": True, "already_running": False, "interval_seconds": _interval_seconds()}
+
+
+def stop(timeout_seconds=5):
+    global _MONITOR_THREAD, _MONITOR_STOP_EVENT
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
+        timeout_seconds = 5
+    timeout_seconds = max(0, min(float(timeout_seconds), 10))
+    with _MONITOR_LOCK:
+        thread = _MONITOR_THREAD
+        stop_event = _MONITOR_STOP_EVENT
+        if thread is None or not thread.is_alive():
+            _MONITOR_THREAD = None
+            _MONITOR_STOP_EVENT = None
+            return {"stopped": True, "already_stopped": True}
+        if stop_event is not None:
+            stop_event.set()
+    thread.join(timeout=timeout_seconds)
+    stopped = not thread.is_alive()
+    if stopped:
+        with _MONITOR_LOCK:
+            if _MONITOR_THREAD is thread:
+                _MONITOR_THREAD = None
+                _MONITOR_STOP_EVENT = None
+    return {"stopped": stopped, "timed_out": not stopped}
