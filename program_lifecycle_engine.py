@@ -414,12 +414,14 @@ def persist_project_candidate(payload: dict) -> dict:
     }
 
 
-def component_evolver_second_pass(payload: dict, *, research_adapter: Callable,
-                                  evolver_adapter: Callable, as_of: str | None = None) -> dict:
+def component_evolver_second_pass(payload: dict, *, evolver_adapter: Callable,
+                                  research_adapter: Callable | None = None, as_of: str | None = None) -> dict:
     """Adapter to the existing Librarian-evidence -> component review -> Evolver path."""
     from datetime import date
     import component_evolution_review
 
+    if research_adapter is None:
+        research_adapter = librarian_matrix_research_adapter
     manifest = payload.get("manifest") or {}
     profile = {
         "component_id": str(payload.get("project_id") or "generated-project"),
