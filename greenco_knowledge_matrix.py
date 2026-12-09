@@ -582,6 +582,31 @@ def matrix_status():
         out["pending_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='pending'").fetchone()["n"]
     return {"version":VERSION,"database_schema":"initialized",**out}
 
+def self_report():
+    """Register the one authoritative Clone filing and knowledge backend."""
+    require_clone_owner()
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-filing-system-clone",
+        operational_state="active",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="greenco_knowledge_matrix.py",
+        current_activity="Owns Clone knowledge records, filing metadata, retrieval, research queue state, and catalog persistence.",
+        evidence="Authoritative Matrix backend with Clone-only runtime guard; catalog and Librarian orchestration are dependent modules.",
+        registration={
+            "ai_id": "greenco-filing-system-clone",
+            "name": "GreenCo Clone Filing and Knowledge System",
+            "role": "Clone-owned filing, catalog, knowledge storage, retrieval, and records authority",
+            "working_as": "Owns the authoritative Clone knowledge records; catalog and research orchestration are subordinate modules.",
+            "domain": "knowledge",
+            "version": VERSION,
+            "module_ref": "greenco_knowledge_matrix.py",
+            "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks"],
+        },
+    )
+
+
 def build_worker_adapter():
     def handle(job):
         require_clone_owner()
