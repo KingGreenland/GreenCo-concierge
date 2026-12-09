@@ -2,6 +2,7 @@ import unittest
 
 from greenco_language_intelligence import (
     InMemoryLanguageRepository, LanguageService, LanguageServiceError,
+    identify_language, build_translation_request,
 )
 
 # Provenance fixtures use explicit references; production validation remains strict.
@@ -32,6 +33,31 @@ class LanguageServiceTests(unittest.TestCase):
                       "rights_review_passed": True},
         )
 
+
+    def test_language_identifier_handles_common_languages_and_scripts_conservatively(self):
+        english = identify_language("The system is ready and the agents are working with the shared library.")
+        spanish = identify_language("El sistema está listo y los agentes trabajan con la biblioteca compartida.")
+        japanese = identify_language("これは日本語の文章です。")
+        ambiguous = identify_language("OK")
+        self.assertEqual(english["language_code"], "en")
+        self.assertEqual(spanish["language_code"], "es")
+        self.assertEqual(japanese["language_code"], "ja")
+        self.assertEqual(ambiguous["language_code"], "und-Latn")
+        self.assertEqual(english["method"], "local_heuristic")
+        self.assertIn("confirm", english["limitations"])
+
+    def test_translation_request_preserves_critical_content_without_calling_provider(self):
+        request = build_translation_request(
+            "Keep GreenCo-42, 2026-12-08, and API_KEY unchanged.", "es-MX",
+            source_language="en", style="technical",
+        )
+        self.assertEqual(request["target_language"], "es-MX")
+        self.assertIn("identifiers", request["preserve"])
+        self.assertIn("negation", request["preserve"])
+        self.assertFalse(request["provider_call_performed"])
+        self.assertFalse(request["execution_enabled"])
+        with self.assertRaises(LanguageServiceError):
+            build_translation_request("hello", "not a language code")
 
     def test_semantic_version_is_required(self):
         with self.assertRaises(LanguageServiceError):
