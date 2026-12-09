@@ -12,6 +12,23 @@ import email_validation
 
 INQUIRY_RETENTION_DAYS = 365
 
+_INTERNAL_TEST_LEDGER_SCHEMA_LOCK = threading.Lock()
+_INTERNAL_TEST_LEDGER_SCHEMA_URL = None
+INTERNAL_TEST_LEDGER_SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS greenco_internal_test_events (
+        id BIGSERIAL PRIMARY KEY, event_id UUID NOT NULL UNIQUE, run_id UUID,
+        event_type VARCHAR(24) NOT NULL CHECK (event_type IN ('test_run','test_event','agent_operation','system_event')),
+        actor_id VARCHAR(80) NOT NULL, component_id VARCHAR(120),
+        status VARCHAR(16) NOT NULL CHECK (status IN ('passed','failed','blocked','not_run','inconclusive','started','completed')),
+        code_revision VARCHAR(64), environment_id VARCHAR(120), profile VARCHAR(60),
+        summary VARCHAR(500) NOT NULL, evidence_sha256 CHAR(64) NOT NULL,
+        details JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )""",
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_actor_idx ON greenco_internal_test_events (actor_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_run_idx ON greenco_internal_test_events (run_id, created_at ASC)",
+    "CREATE INDEX IF NOT EXISTS greenco_internal_test_events_type_idx ON greenco_internal_test_events (event_type, created_at DESC)",
+)
+
 SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS inquiries (
@@ -427,6 +444,42 @@ def connection():
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
     with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as conn:
+        yield conn
+
+
+@contextmanager
+def ledger_connection():
+    """Direct connection reserved for append-only internal test audit records."""
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as conn:
+        yield conn
+
+
+def initialize_internal_test_ledger():
+    """Create only the dedicated audit table and indexes; no Matrix schema changes."""
+    global _INTERNAL_TEST_LEDGER_SCHEMA_URL
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with _INTERNAL_TEST_LEDGER_SCHEMA_LOCK:
+        if _INTERNAL_TEST_LEDGER_SCHEMA_URL == url:
+            return
+        with ledger_connection() as conn:
+            for statement in INTERNAL_TEST_LEDGER_SCHEMA:
+                conn.execute(statement)
+        _INTERNAL_TEST_LEDGER_SCHEMA_URL = url
+
+
+@contextmanager
+def read_only_connection():
+    """Read-only PostgreSQL session with strict statement and lock timeouts."""
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with psycopg.connect(url, row_factory=dict_row, connect_timeout=5,
+                         options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000") as conn:
         yield conn
 
 
