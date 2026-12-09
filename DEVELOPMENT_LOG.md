@@ -1197,3 +1197,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Tests remain authored but unexecuted; GitHub Actions has not supplied a completed runner. The live database identity is not verified.
 
 - Added an additional negative connection test: even with Clone service identity and both Clone flags present, a connection reporting the Master database name is refused before the connection is yielded. This is a synthetic unit test only; the real database identity still requires owner-confirmed Render inspection and exact-name configuration.
+
+
+## 2026-12-09 — Repair Clone queue readiness parameter defect
+
+- Source review found `verify_clone_queue_readiness()` referenced `matrix_check` but omitted it from the function signature. The application calls this function without injection, so the default readiness path would raise a `NameError` and fail closed before the coordinator could start.
+- Added the optional `matrix_check=None` parameter and a regression test for the real default-import path, while preserving injected fake-checker tests for deterministic cases.
+- The worker remains disabled. This is a source correction only; no queue was claimed and no Render worker was started.
+- Exact commits: `922ba541676bcd00e3466590f7021134135727c8` and `95786e290b105fc6c06c492e8f91152b5ef71261`. CI has not completed, so this fix is not yet verified by execution.
