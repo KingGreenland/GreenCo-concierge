@@ -91,11 +91,14 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 ### Gate F — interface and program creation
 - Provide authenticated Clone-only interface and documented request/response contracts.
 - Expose status, site inventory, approved document reading, operating logs, per-agent tests, offline acceptance and bounded Concierge collaboration.
+- Give every in-repository agent its own workbench facade for allowlisted source inventory/read, static multi-file review and hash-pinned diff proposals.
+- Give connected AI clients equivalent Clone-identity-checked MCP tools for source inventory, source reading, project review and change proposals.
 - Program creation must generate source, manifests, dependency declarations, tests, documentation and rollback instructions.
-- Programs execute only in an explicitly authorized sandbox with resource limits and no inherited secrets.
+- Source changes must remain proposals until owner review; the future repository adapter must use protected feature branches and pull requests, never direct commits to protected/master branches.
+- Programs execute only in an explicitly authorized disposable sandbox with resource limits, deny-all egress by default, no inherited secrets, and per-run approval.
 - External browser/API actions require registered adapters and the relevant approval gate.
 
-**Acceptance:** authenticated interface round-trips, negative authorization tests, program build/test in an isolated sandbox, and no Master fallback.
+**Acceptance:** authenticated interface round-trips, source-read/path traversal/secret exclusion tests, hash-pinned stale-patch rejection, no repository mutation from proposal calls, negative authorization tests, sandbox acceptance only after explicit configuration, and no Master fallback.
 
 ### Gate G — operational readiness
 - Review security, dependency vulnerabilities, secrets handling, ingress, backups, retention and recovery.
@@ -109,7 +112,7 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 
 ## 5. Required language and command contracts
 
-The canonical syntax and schemas are defined in `CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md`. Use that document for task, knowledge, tester, command-proposal, and result formats. Version contracts; reject unknown fields or operations; do not silently reinterpret invalid requests.
+The canonical syntax and schemas are defined in `CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md`. Use that document for task, knowledge, tester, command-proposal, program-workbench, and result formats. The workbench source boundary and agent access contract are documented in `docs/CLONE_CONCIERGE_INTERFACE.md`. Version contracts; reject unknown fields or operations; do not silently reinterpret invalid requests.
 
 ## 6. Required evidence and status vocabulary
 
