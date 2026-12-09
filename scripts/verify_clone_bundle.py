@@ -27,6 +27,20 @@ def _safe_relative_path(value: Any) -> str | None:
         return None
     if re.match(r"^[A-Za-z]:", value):
         return None
+    excluded_dirs = {"data", "uploads", "user_uploads", "customer_data", "private",
+                     "secrets", "program-artifacts", ".git", ".venv", "venv",
+                     "__pycache__", "node_modules"}
+    if any(part.startswith(".") for part in parts[:-1]):
+        return None
+    if any(part.lower() in excluded_dirs for part in parts[:-1]):
+        return None
+    filename = parts[-1].lower()
+    if filename.startswith(".env") or any(
+        marker in filename for marker in ("secret", "credential", "private_key", "id_rsa", "id_ed25519")
+    ):
+        return None
+    if filename.endswith((".pem", ".key", ".p12", ".pfx", ".crt", ".cer")):
+        return None
     return value
 
 
@@ -60,11 +74,17 @@ def _contained_file(root: Path, relative: str) -> Path | None:
 
 def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
                   manifest_path: str | Path | None = None) -> dict:
-    root = Path(repository_root).resolve()
-    manifest_file = Path(manifest_path).resolve() if manifest_path else root / "CLONE_RUNTIME_MANIFEST.json"
+    root_input = Path(repository_root)
+    if root_input.is_symlink() or not root_input.is_dir():
+        root = root_input.resolve()
+    else:
+        root = root_input.resolve()
+    manifest_candidate = Path(manifest_path) if manifest_path else Path("CLONE_RUNTIME_MANIFEST.json")
+    if not manifest_candidate.is_absolute():
+        manifest_candidate = root / manifest_candidate
     errors: list[str] = []
     warnings: list[str] = []
-    if root.is_symlink() or not root.is_dir():
+    if root_input.is_symlink() or not root.is_dir():
         return {
             "schema_version": "greenco.clone-bundle-verification.v1",
             "integrity_passed": False,
@@ -74,7 +94,7 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
             "database_accessed": False,
             "project_code_executed": False,
         }
-    if root not in manifest_file.parents or manifest_file.is_symlink() or not manifest_file.is_file():
+    if (manifest_candidate.is_symlink() or not manifest_candidate.is_file()\n            or root not in manifest_candidate.resolve().parents):
         return {
             "schema_version": "greenco.clone-bundle-verification.v1",
             "integrity_passed": False,
@@ -85,7 +105,7 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
             "project_code_executed": False,
         }
     try:
-        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_candidate.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return {
             "schema_version": "greenco.clone-bundle-verification.v1",
@@ -108,7 +128,6 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
         errors.append("entrypoint_mismatch")
 
     authority = manifest.get("authority") or {}
-    required_true = ("no_master_fallback", "secrets_included")
     if authority.get("no_master_fallback") is not True:
         errors.append("master_fallback_must_be_disabled")
     if authority.get("master_resources_included") is not False:
