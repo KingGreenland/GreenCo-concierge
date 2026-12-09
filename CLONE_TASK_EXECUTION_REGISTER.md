@@ -1437,3 +1437,16 @@ Required safe sequence and acceptance:
 5. Keep the gate closed outside an approved test session. No Master/production exposure, deployment, Render mutation, secrets read/rotation, paid resource, or unrestricted outbound egress is authorized.
 
 This is an authorization and acceptance specification, not a claim that the gate is currently enforced at runtime or that any external session has been opened. PR #140 remains unmerged/undeployed pending exact-head CI/CodeQL and isolated acceptance. CLONE-TASK-026 remains OPEN until source enforcement, bypass tests, lifecycle tests, and Clone-only runtime proof are recorded.
+
+
+## 2026-12-09 — Connection Checker source review: gate pinning not yet implemented
+
+Reviewed connection_checker.py and connection_checker_store.py on PR #140 branch feature/connection-checker-live-feed.
+
+- The Python modules implement a session/control-plane state machine and PostgreSQL persistence, but the reviewed source does not provide a mandatory outbound HTTP transport wrapper or prove that all Clone egress is forced through it. The in-memory module itself documents that a fetch adapter must enforce DNS/IP checks, redirects, byte/time limits, malware scanning and quarantine. No such connection-level adapter was found in the reviewed candidate paths. Thus the gate is NOT YET PROVEN PINNED to the connection; direct egress bypass remains an acceptance blocker.
+- connection_checker_store.update_transfer(action="complete") allows transferring -> registered directly, bypassing the intermediate quarantined state. The in-memory ConnectionChecker.register_complete() likewise registers bytes directly from transferring. This conflicts with the intended quarantine/scanner/rights/Librarian gates. Download completion must enter quarantine only; promotion must be a distinct authenticated fail-closed approval transition requiring scanner result exactly True, rights approval and Librarian admission.
+- Required tests: mandatory Clone-only egress wrapper; direct-client bypass denied; redirect/DNS/pinned-IP/TLS and response limit enforcement at transport; scanner missing/False/error denial; rights and Librarian admission denial; no direct transferring-to-registered path; replay protection; active-transfer close/drain behavior; Master/production identity rejection.
+
+Founder authorization is to test the pinned gate while internal systems/agents are unready. Start with deterministic mock/local endpoints; no live external request or runtime activation until source enforcement and bypass tests pass. Gate remains closed outside explicit owner-approved sessions. No migration, deployment, Render mutation, secret access, Master/production change, or paid action occurred.
+
+CLONE-TASK-026 / PR #140 remains OPEN and BLOCKED ON SOURCE HARDENING. The authorization is recorded, but the connection gate is not yet actually pinned or runtime verified. PR #140 received the detailed source findings and acceptance requirements.
