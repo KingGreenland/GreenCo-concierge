@@ -262,3 +262,10 @@ These are real repository work packages discovered while reconstructing the user
 
 - Agent facades now write/read per-agent local JSONL logs by default. Durable database logs require the exact Clone Render service ID plus `GREENCO_CLONE_DB_ISOLATED=true`; the Master service cannot satisfy the gate.
 - Added regression tests and documented the new database isolation requirement. Local logs are ephemeral and not yet considered durable completion.
+
+## 2026-12-08 — central database isolation enforcement
+
+- Normal database connections and schema initialization now fail closed until exact Clone service identity and the explicit DB-isolation flag are present.
+- Protected read-only diagnostics require exact Clone service identity and separate owner approval.
+- Global operational logging uses local hash-chained JSONL by default, preventing direct app/agent code from bypassing the isolation gate.
+- Added automated tests for the connection gate; Matrix writes remain independently gated.
