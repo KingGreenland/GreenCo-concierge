@@ -616,3 +616,34 @@ The seven-day conversation retrieval also surfaced the following approved produc
 - Verified current branch head `d6e8969fc9061861381b17d47acc608c8f280dfc` with regression run `48385674660`: 1,652 tests passed, 39 skipped, zero failures. Both newly added evidence-ledger tests executed and passed.
 - CodeQL run `48385674643` completed successfully on the same exact head.
 - Runtime acceptance remains separate and open: no deployment, live Matrix/database round-trip, durable DB log persistence, worker heartbeat/restart test, or isolated program execution has been established. The 100-case program-evolution campaign remains 0/100 end-to-end.
+
+
+
+## 2026-12-09 — Consolidated Clone Concierge-to-testing status
+
+### Implemented and regression-verified on source head `e5b2807a110793d185c6def614e387601664409d`
+- **13 independent agent testers:** each now runs identity, assigned-component plan, and a domain-specific profile contract. Site acceptance runs all 13 and fails closed on any missing/failed profile or pending overlay.
+- **English/Librarian access:** site acceptance checks all 13 agent facades against the English foundation, vocabulary glossary, slang/idiom guide, and programming foundation. All agents expose knowledge retrieval and guarded text-proposal interfaces; publication/direct Matrix writes remain owner/Librarian gated.
+- **Evolver:** 100/100 deterministic rubric-only cases pass (97 evidence-mutation cases, logic failure, handoff failure, known-good). This is not the separate 100-case generated-program execution campaign.
+- **Concierge work-order handoff:** queued-for-owner-review work orders now expose durable work-order IDs and are not represented as ephemeral or already dispatched. Actual worker dispatch/heartbeat is still unverified.
+- **Program Studio:** code generation, artifact retrieval, and sandbox routes are Clone-only; sandbox execution is blocked on Master/unknown service identities. Sandbox run results are now hash-pinned and recorded with owner-approved run reference, sandbox ID, exit code, and deployment=false.
+- **Sandbox adapter tests:** fake-provider coverage verifies deny-all network policy, no guest API-key forwarding, explicit sandbox group, cancellation, cleanup/termination, and disabled-by-default behavior.
+- **Runtime inventory and evidence ledger:** previously added Clone-only runtime-surface inventory, authenticated routes, MCP/per-agent access, bounded evidence ledger, and hash-chained operational event integration remain in the branch.
+
+### Test evidence
+- GitHub Actions regression run `48389700146` on exact source head `e5b2807a110793d185c6def614e387601664409d`: **1,677 tests passed, 39 skipped, zero failures**.
+- The same run includes the 100-case Evolver rubric test and all 13 agent profile contract tests.
+- CodeQL run `48389700170` was still running when this register entry was written.
+- CI knowledge bootstrap smoke output reports 22/22 volume retrieval cases and 13/13 agent drawpoint cases. This is CI test evidence, not proof of a live Matrix database write or deployed worker.
+
+### Still open — runtime proof required
+1. Deploy/activate the isolated Clone test service from the verified branch and verify its exact service identity/health. No deployment has been made.
+2. Verify the exact Clone Postgres identity and isolation gate before any durable DB write or schema operation.
+3. Perform a live read-only Matrix round-trip, then an explicitly authorized proposal/write/read-back test; no live Matrix mutation has been made.
+4. Verify the knowledge research worker's deployed heartbeat, lease, restart recovery, and queue processing; current CI output reports worker not deployed and external ingestion not enabled.
+5. Independently attest the Render sandbox group as Clone-owned and verify live egress denial, resource limits, cancellation, cleanup, artifact integrity, and durable audit. Current sandbox execution remains disabled; fake-adapter tests are not live sandbox proof.
+6. Run the separate **100-case end-to-end program creation/repair/test campaign**. Current count remains **0/100 executed**; the 100/100 Evolver rubric suite is a separate qualification.
+7. Verify durable operational-log persistence on the isolated Clone DB; local ephemeral/hash-chained fallback is not counted as durable.
+
+### Safety boundary
+PR #168 remains draft and unmerged. Work remains on `fix/clone-internal-testing-coverage-2026-12-09`; Master/main and production have not been modified. No paid resources, deployment, external network gate, DB migration/write, or live Matrix mutation was initiated.
