@@ -27,8 +27,17 @@ TOPICS=(
 JURISDICTIONS=(("GLOBAL","Global / cross-border","global"),("US","United States","country"),("EU","European Union","regional"))
 _SCHEMA_KEY=741092814
 _SCHEMA_READY=None
+MASTER_SERVICE_ID = "srv-dc83l9tg1s2s738k9cfg"
 
 class KnowledgeMatrixError(ValueError): pass
+
+
+def _deny_master_runtime() -> None:
+    """The Clone Filing System must never be controlled by the Master service."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == MASTER_SERVICE_ID:
+        raise KnowledgeMatrixError(
+            "Master runtime access to the Clone Filing System is disabled."
+        )
 
 def _text(value, field, maximum, required=True):
     if value is None and not required: return None
@@ -70,6 +79,7 @@ def _chunk_text(content, chunk_chars=CHUNK_CHARS, overlap=CHUNK_OVERLAP):
     return chunks
 
 def ensure_schema():
+    _deny_master_runtime()
     global _SCHEMA_READY
     url=database.database_url()
     if not url: raise RuntimeError("DATABASE_URL is not configured")
@@ -531,7 +541,8 @@ def list_research_tasks(*, status=None, limit=50):
 
 
 def matrix_connection_check():
-    """Read-only check that Matrix tables exist and are reachable; never creates schema."""
+    """Read-only check that Clone Filing System tables exist; Master access is denied."""
+    _deny_master_runtime()
     required_tables = (
         "knowledge_sources", "knowledge_documents", "knowledge_chunks",
         "knowledge_research_tasks", "knowledge_test_cases",
