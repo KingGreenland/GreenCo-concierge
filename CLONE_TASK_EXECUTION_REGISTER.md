@@ -75,3 +75,6 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 
 
 | CLONE-TASK-018 | 100 | Execute the unified Concierge–Matrix–Librarian–agent architecture build order; obtain support assessments from every Clone program and implement/test the common shared-learning and work-order cycle. | clone-concierge / knowledge / software / engineering / operations | `CLONE_UNIFIED_ARCHITECTURE_BUILD_ORDER.md`; agent support acknowledgements; Matrix read/write and provenance tests; per-agent capability tests; Clone-only end-to-end order evidence. | OPEN — architecture order committed to Clone branch; live queue insertion and agent acknowledgements not yet verified |
+
+
+| CLONE-TASK-019 | 100 | Reconcile and implement the full Clone capability/program/knowledge catalog: universal readers, writing/language, coding/build tools, Matrix volumes, training curricula, program factory and tests. | knowledge / software / engineering / testing | `CLONE_CAPABILITY_PROGRAM_AND_KNOWLEDGE_CATALOG.md`; P-001–P-035 inventory; K-001–K-022 coverage; per-agent capability evidence; Clone-only acceptance tests. | OPEN — catalog specification committed; source inventory, implementation and runtime acceptance remain outstanding |
