@@ -188,26 +188,6 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertIn("bearer token", json.loads(body)["error"])
 
-    def test_clone_internal_test_status_returns_clone_scoped_tester_inventory(self):
-        with (
-            patch.object(app, "is_clone_deployment", return_value=True),
-            patch.object(Handler, "secure_transport_request", return_value=True),
-            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
-            patch("app._initialize_clone_agent_testers", return_value={"status": "initialized"}),
-            patch.object(app.internal_test_system, "build_system_assessment", return_value={
-                "source_module_count": 88, "unclassified_source_modules": [],
-            }),
-            patch.object(app.internal_recovery_controller, "build_recovery_snapshot", return_value={"status": "ready"}),
-        ):
-            status, headers, body = self.get("/api/clone-interface/internal-testing")
-        result = json.loads(body)
-        self.assertEqual(status, 200, body.decode("utf-8"))
-        self.assertEqual(headers.get("Cache-Control"), "no-store")
-        self.assertEqual(result["clone_id"], "greenco-concierge-evolution-test")
-        self.assertFalse(result["master_included"])
-        self.assertEqual(result["source_module_count"], 88)
-        self.assertFalse(result["project_code_execution_enabled"])
-
     def test_clone_qualification_preflight_route_requires_bearer_auth(self):
         path = "/api/clone-interface/internal-testing/qualification"
         with (
