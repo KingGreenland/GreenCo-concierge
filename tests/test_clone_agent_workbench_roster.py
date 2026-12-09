@@ -31,7 +31,7 @@ class CloneWorkbenchRosterTests(unittest.TestCase):
                 facade = internal_test_access.create_agent_access(agent_id)
                 capabilities = facade.program_workbench_capabilities()
                 self.assertIn("allowlisted_source_read", capabilities["available"])
-                self.assertIn("static_multi_file_review", capabilities["available"])
+                self.assertIn("static_project_review", capabilities["available"])
                 self.assertIn("hash_pinned_change_proposals", capabilities["available"])
                 self.assertIn("repository_write", capabilities["not_available"])
                 knowledge = facade.read_program_source(
