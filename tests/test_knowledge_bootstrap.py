@@ -110,6 +110,21 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["status_counts"], {"queued": 21})
         self.assertEqual(create.call_count, 0)
 
+    @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_KNOWLEDGE_BOOTSTRAP": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+    })
+    @patch("database.database_writes_enabled", return_value=False)
+    @patch("database.ping", side_effect=AssertionError("DB ping must not run before identity verification"))
+    def test_bootstrap_stays_blocked_without_owner_verified_database_identity(self, ping, db_gate):
+        result = bootstrap.run_if_enabled()
+        self.assertEqual(result, {
+            "status": "blocked", "reason": "clone_database_isolation_not_verified"
+        })
+        ping.assert_not_called()
+
     def test_invalid_volume_manifest_stops_before_schema_or_catalog_writes(self):
         fake_database = types.SimpleNamespace(database_url=lambda: "configured", ping=lambda: True, database_writes_enabled=lambda: True)
         fake_matrix = types.SimpleNamespace(
