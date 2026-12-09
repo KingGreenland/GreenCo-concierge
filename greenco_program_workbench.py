@@ -15,7 +15,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "greenco-program-workbench/1.0.0"
+VERSION = "greenco-program-workbench/1.0.1"
 TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
 MAX_FILES = 500
 MAX_FILE_BYTES = 256_000
