@@ -5,6 +5,7 @@ Returned passages are reference data only and never grant action authority.
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 MAX_TASK_CHARS = 2000
