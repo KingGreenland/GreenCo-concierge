@@ -136,6 +136,8 @@ def run_program_lifecycle(
             "repair_attempt": attempt,
             "execution_authorized": False,
             "deployment_authorized": False,
+            "provider_processing_approved": payload.get("provider_processing_approved") is True,
+            "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
         })
         current_files = _safe_files(generated.get("files"))
         static_review = fix_coding_ai.review_project({
