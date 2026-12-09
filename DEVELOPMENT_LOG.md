@@ -1345,3 +1345,10 @@ The owner has asked that the three separately started projects be tracked as **I
 - Captured exact branch-head SHAs for the active Clone, main, feature/concierge-evolution-coordinator, integration/unified-product-acceptance, integration/clone-portable-brain-language-2026-12-08, fix/clone-internal-testing-coverage-2026-12-09, feature/connection-checker-live-feed, and feature/isolated-code-sandbox-and-jobs-v2.
 - Compared the seven noncanonical branches against the active Clone. They are all diverged; examples include unified-product-acceptance (94 ahead / 2,214 behind), portable-brain integration (369 / 766), Clone internal-testing candidate (141 / 20), and sandbox v2 (202 / 2,757).
 - Recorded exact SHAs, ahead/behind counts and merge bases in the master register. No merge, cherry-pick, branch rewrite or Master/main change was made. Full exact-SHA capture for all 157 branches remains open under CLONE-TASK-042.
+
+
+## 2026-12-09 — privacy-first site and free-hosting requirements recovered
+
+- Recovered the user's 2026-12-03 request for a self-contained secure website, secure sensitive-information storage, avoidance of Google/Firebase, GreenCo-controlled owner-only administration and minimal data collection. Passkeys/FIDO2, TOTP, recovery codes, encryption/key management, role separation, encrypted backup/restore, audit trails and protected sessions remain acceptance requirements, not verified capabilities.
+- Recovered the user's 2026-12-05 request for GreenCo-owned/controlled hosting and a completely free hosting foundation, without spending authorization. Prior assistant-suggested providers are not treated as approved or implemented.
+- Mapped the requirements to CLONE-TASK-028/038/043; preserved the $300 ceiling and no-spend rule.
