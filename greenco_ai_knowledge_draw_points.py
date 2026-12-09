@@ -194,9 +194,13 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
         language_rows = greenco_knowledge_matrix.search(
             LANGUAGE_FOUNDATION_QUERY, limit=5, jurisdiction_code=None
         )
+        def _language_title_key(value):
+            return re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")
+
         language_foundation = [
             item for item in (language_rows or [])
-            if isinstance(item, dict) and item.get("title") in LANGUAGE_FOUNDATION_TITLES
+            if isinstance(item, dict)
+            and _language_title_key(item.get("title")) in LANGUAGE_FOUNDATION_TITLES
         ][:5]
         diagnostics["language_foundation_available"] = bool(language_foundation)
         for query in queries:
