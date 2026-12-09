@@ -1250,3 +1250,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Updated bootstrap acceptance tests to require all 22 volume retrieval probes and all 13 agent draw-point probes to pass. A source-level count audit confirms 22 volume queries and 13 draw points; the tests remain unexecuted.
 
 - Audited every one of the 22 retrieval-smoke query strings against its corresponding authored Markdown file. Corrected three queries that used terms absent from the source text; the current 22 queries now use vocabulary actually present in each document. This reduces false-negative smoke failures but still requires live Matrix retrieval evidence.
+
+
+## 2026-12-09 — Optional speech support for the Clone Concierge
+
+- Added progressive-enhancement speech controls to `concierge-widget.html`: microphone input appears only when the browser exposes SpeechRecognition/WebKitSpeechRecognition; read-aloud appears only when speech synthesis is supported.
+- Microphone starts only after a user tap. Recognition fills the text field but does not submit automatically; the user reviews and presses Send. Typed text remains available when speech is unsupported or permission is denied. Read-aloud is user-triggered and cancelled on new submission or widget close.
+- Added an explicit notice that the browser may process audio, and documented that raw audio is not recorded or retained by this widget. No MediaRecorder or getUserMedia audio capture/upload was added.
+- Added static interface acceptance tests and included them in the portable runtime manifest. Browser/device acceptance is still pending; this is not proof speech works on every browser or device.
