@@ -1,0 +1,51 @@
+# Clone Cross-Training and Collaborative Assignment Contract
+
+ID: CLONE-CROSS-TRAINING-001  
+Scope: Isolated Clone only. Master and legacy identities are excluded.  
+Status: Source implementation and unit tests added; CI and runtime integration remain unverified.
+
+## Operating principle
+
+Every specialist maintains a deep primary specialty while learning enough shared and adjacent skills to help with other work. Specialization determines who leads; cross-training determines who can help. No role is reduced to a single-task machine, and no role is represented as expert in every discipline.
+
+## Capability layers
+
+1. Primary capabilities: the agent's strongest, accountable specialty. Prefer a matching primary specialist as lead.
+2. Cross-trained support capabilities: adjacent skills the agent may contribute under the lead's plan.
+3. Shared foundations: requirements analysis, research synthesis, documentation, testing support, data quality, and handoffs. These enable broad participation without granting specialist authority.
+4. Learning gaps: skills not yet demonstrated remain uncovered; the planner reports them rather than inventing competence.
+
+## Work assignment rules
+
+- One work order has exactly one accountable lead.
+- Helpers are selected only when they contribute a capability not already covered.
+- Prefer an available primary specialist as lead. A cross-trained agent may lead only when no available primary specialist matches.
+- Idle/ready agents may fill in; busy, offline, or degraded agents are not selected.
+- An active assignment is never interrupted or silently reassigned. Ownership changes require an explicit recorded handoff through the authoritative queue.
+- Duplicate roster entries are ignored and reported.
+- Master, legacy, and unknown identities are rejected.
+- Uncovered skills remain visible and block a claim of full coverage.
+- The planner is advisory. PostgreSQL work-order idempotency, atomic claims, leases, dependencies, approval gates, and adapter capability checks remain authoritative.
+- Planning never executes a task, grants permissions, edits source, deploys, or bypasses owner approval.
+
+## Idle-agent contribution cycle
+
+1. Read the Clone queue and identify work not already claimed.
+2. Compare task requirements with registered primary and support capabilities.
+3. Select an accountable lead and only useful helpers.
+4. Reserve work through the existing idempotent queue; do not rely on a local planner result as a lock.
+5. Each helper records its contribution and evidence under the same work-order ID.
+6. The lead integrates the work and requests independent verification where appropriate.
+7. Release leases and record the result; if blocked, return the task to the queue with a precise blocker.
+
+## Training and evolution
+
+- Shared foundation volumes are available to every agent through the Clone Matrix.
+- Specialist volumes deepen primary skills; cross-training curricula target adjacent support skills.
+- Training examples are evidence-linked and reviewed. Passing a curriculum test can update a capability level; merely reading a document cannot.
+- Capability declarations distinguish learned/reference knowledge from demonstrated execution.
+- Each agent's operating log records training assignment, assessment, capability changes, work-order participation, handoff, and verification.
+
+## Implementation boundaries
+
+greenco_agent_cross_training.py provides the current static capability map and deterministic, non-preemptive collaboration planner. Tests cover specialist leadership, fallback participation, helper coverage, busy/active protection, duplicate roster entries, and Master/legacy rejection. This is not yet connected to live queue dispatch or agent heartbeats. Integration remains blocked until exact-head CI passes and the Clone's live queue scope/worker health are verified.
