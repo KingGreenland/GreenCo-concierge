@@ -39,8 +39,24 @@ def main() -> int:
     checks.append("homepage_http_200")
 
     status, body = get("/api/status")
-    require(status == 200, f"read-only status endpoint expected HTTP 200, received {status}")
-    data = json.loads(body)
+    try:
+        data = json.loads(body)
+    except Exception:
+        data = {"body_preview": body[:500].decode("utf-8", errors="replace")}
+    if status != 200:
+        diagnostic = {
+            "status": data.get("status"),
+            "ready": data.get("ready"),
+            "database_connected": data.get("database_connected"),
+            "ai_registry_ready": data.get("ai_registry_ready"),
+            "service": data.get("service"),
+            "version": data.get("version"),
+            "security": data.get("security"),
+        }
+        raise AssertionError(
+            f"read-only status endpoint expected HTTP 200, received {status}; "
+            f"safe readiness diagnostics={json.dumps(diagnostic, sort_keys=True)}"
+        )
     require(data.get("status") == "ok", f"Clone status is {data.get('status')!r}, not 'ok'")
     require(data.get("ready") is True, "Clone readiness flag is not true")
     require(data.get("database_connected") is True, "Clone database connectivity is not verified")
