@@ -225,3 +225,59 @@ Required safeguards:
 **Mandatory review prompt for every relevant work session:** Before changing Concierge architecture, language, runtime, program interfaces, or migration logic, check `CLONE-GATE-LANGUAGE-MIGRATION-001`, confirm the blueprint/registry and last-known-good recovery state, and update this checkpoint if any safeguard or dependency changes.
 
 **Status:** Requirement documented; implementation and runtime verification remain open. This gate does not authorize migration, production changes, merge, deployment, external actions, or spending.
+
+
+## Deferred implementation work from the Concierge language-transition discussion
+
+**Scheduling:** Add this work to the deferred queue. Do not interrupt the currently active clone integration/regression work to begin it. Resume after the current integration and regression tasks are resolved, in dependency order. The mandatory preflight `CLONE-GATE-LANGUAGE-MIGRATION-001` applies to every item below.
+
+1. **Define the Concierge's stable identity and operating model.**
+   - Write a language-independent, versioned system blueprint describing its mission, responsibilities, authority boundaries, agents, programs, modules, data stores, interfaces, dependencies, and recovery paths.
+   - Ensure the Concierge can identify its current architecture from this blueprint and verified runtime inventory, not by guessing from its source code or programming language.
+   - Keep the blueprint readable in ordinary language, with structured machine-readable records where useful.
+
+2. **Build the verified program/component registry.**
+   - Give each component a stable ID, purpose, responsible role, interface/input/output contract, implementation language/runtime, active version, dependencies, permission scope, health state, test evidence, and last-known-good version.
+   - Track migration state explicitly: not started, in analysis, candidate built, testing, verified, owner-approved, active, rolled back, or blocked.
+   - Reconcile registry records against actual clone runtime and source inventory; do not treat a planned or merely bound component as a verified live service.
+
+3. **Specify and implement the compatibility boundary.**
+   - Define versioned interfaces/adapters that allow existing-language and GreenCo-language programs to work together during gradual transition.
+   - Document data formats, error handling, version negotiation, timeouts, security identity, permissions, and failure behavior.
+   - Preserve interoperability with supported operating systems, platform runtimes, APIs, compilers, and hardware-driver interfaces. Do not assume GreenCo language replaces them.
+
+4. **Develop the GreenCo language foundation independently.**
+   - Define the language's purpose, grammar, types, semantics, modules, standard library, diagnostics, tooling, runtime/compiler/interpreter or translator, documentation, and conformance suite.
+   - Define capability-based security, least-privilege defaults, resource limits, sandbox boundaries, dependency/provenance rules, and explicit gates for filesystem, network, device, and process access.
+   - Test the toolchain and examples independently before making it a dependency of Concierge operations.
+
+5. **Create a controlled, one-program-at-a-time migration process.**
+   - Inventory and select a low-risk component first; document its existing behavior and dependencies.
+   - Preserve the original implementation and build the GreenCo-language candidate alongside it.
+   - Run equivalent functional, interface, integration, security, performance, compatibility, and failure-mode tests.
+   - Compare old and new results with recorded evidence. Do not migrate the whole Concierge in one operation.
+
+6. **Provide independent review and owner-controlled activation.**
+   - Require an independent tester/reviewer separate from the component author and Evolver.
+   - Require explicit owner approval before changing protected runtime behavior, permissions, or active versions.
+   - Keep proposed, tested, approved, and active states distinct; no automatic activation merely because tests pass.
+
+7. **Make recovery and rollback operational.**
+   - Preserve known-good source, configuration, interface contracts, registry state, and data migration recovery instructions.
+   - Test rollback before activation and verify that dependent components continue to function after rollback.
+   - Fail closed to the last verified version when required health, compatibility, or integrity checks fail.
+   - The Concierge/language toolchain must not be able to rewrite or bypass its own identity blueprint, registry, test gates, audit trail, permission boundaries, or recovery controls.
+
+8. **Maintain understandable migration records.**
+   - For every component, record current and candidate versions, what changed, what has and has not migrated, dependencies, test evidence, approvals, known gaps, active status, and exact recovery steps.
+   - Ensure agent and owner reports explain status in ordinary human language; code and structured records supplement rather than replace readable explanations.
+
+9. **Run a staged migration acceptance exercise.**
+   - Demonstrate a compatible existing-language/GreenCo-language interaction.
+   - Migrate one suitable low-risk component in the isolated clone, verify it, and perform a rollback drill.
+   - Only after evidence is accepted may the next component be considered.
+   - Keep the current Concierge implementation as the operational reference until the owner approves a staged transition.
+
+**Explicit non-task clarification:** The phrase “wild tangent” in the conversation was the owner's description of interrupting or briefly taking the discussion off track. It was not a request for a “Wild Talent” project or a new talent platform. Do not create or schedule such a project based on that misinterpretation.
+
+**Current status:** Deferred requirements captured; implementation is not started by this entry. Resume only after current clone integration/regression work is resolved. Clone-only isolation, no merge/deployment/public testing, and no spending or paid provider calls without explicit approval remain in force.
