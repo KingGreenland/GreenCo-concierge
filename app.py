@@ -6046,8 +6046,12 @@ def start_internal_test_audit_background():
 
 def start_video_worker_connection_smoke_test():
     """Run one disposable signed render only when explicitly enabled on the clone."""
-    if (not is_clone_deployment()
-            or os.environ.get("GREENCO_VIDEO_CONNECTION_SMOKE_TEST", "").strip().lower() != "true"):
+    if (
+        not is_clone_deployment()
+        or not clone_database_isolation_verified()
+        or os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true"
+        or os.environ.get("GREENCO_VIDEO_CONNECTION_SMOKE_TEST", "").strip().lower() != "true"
+    ):
         return
 
     def run():
@@ -6502,12 +6506,22 @@ if __name__ == "__main__":
             threading.Thread(target=start_knowledge_background_tasks,
                              name="greenco-knowledge-bootstrap", daemon=True).start()
             if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() == "true":
-                try:
-                    import greenco_knowledge_research_worker
-                    _research_worker_state = greenco_knowledge_research_worker.start()
-                    print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
-                except Exception as _research_worker_error:
-                    print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
+                if clone_database_isolation_verified() and os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() == "true":
+                    try:
+                        import greenco_knowledge_research_worker
+                        _research_worker_state = greenco_knowledge_research_worker.start()
+                        print("GreenCo knowledge research worker: " + json.dumps(_research_worker_state), flush=True)
+                    except Exception as _research_worker_error:
+                        print("GreenCo knowledge research worker failed to start: " + type(_research_worker_error).__name__, flush=True)
+                else:
+                    try:
+                        import greenco_internal_progress
+                        greenco_internal_progress.record_event(
+                            "greenco-knowledge-research-worker", "agent.start_deferred",
+                            metadata={"reason": "clone_database_isolation_and_owner_approval_required"},
+                        )
+                    except Exception:
+                        pass
         if is_clone_deployment():
             if clone_database_isolation_verified() and os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
                 _COORDINATOR_WORKER_ENABLED.set()
