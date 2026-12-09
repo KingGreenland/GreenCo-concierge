@@ -134,6 +134,7 @@ class ClonePortabilityTests(unittest.TestCase):
         self.assertIn("FROM python:3.12-slim", dockerfile)
         self.assertIn('CMD ["python", "app.py"]', dockerfile)
         self.assertIn("EXPOSE 10000", dockerfile)
+        self.assertIn("USER appuser", dockerfile)
         self.assertIn(".env", dockerignore)
         self.assertIn("secrets/", dockerignore)
         self.assertIn("credentials/", dockerignore)
