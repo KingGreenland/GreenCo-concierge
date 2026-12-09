@@ -3995,6 +3995,10 @@ class Handler(BaseHTTPRequestHandler):
                     "status": "not_attempted",
                     "reason": "Advisory control package is available; workload lease is optional."
                 }
+                if is_clone_deployment():
+                    clone_assignment = control.get("coordinator_assignment")
+                    if isinstance(clone_assignment, dict):
+                        coordinator_assignment = clone_assignment
                 if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
                         package_id = control.get("package_id")
@@ -4022,7 +4026,9 @@ class Handler(BaseHTTPRequestHandler):
                     "package_id": control.get("package_id"),
                     "status": control.get("status", "degraded"),
                     "source_count": control.get("evidence_summary", {}).get("source_count", 0),
-                    "ephemeral": True,
+                    "ephemeral": not (is_clone_deployment() and coordinator_assignment.get("queued") is True),
+                    "dispatch_status": coordinator_assignment.get("status", "not_attempted"),
+                    "work_order_id": coordinator_assignment.get("work_order_id"),
                     "coordinator_assignment": coordinator_assignment,
                     "master_remains_final_answer_authority": not is_clone_deployment(),
                     "clone_remains_final_answer_authority": is_clone_deployment(),
@@ -4081,6 +4087,10 @@ class Handler(BaseHTTPRequestHandler):
                     "assigned": False, "status": "not_attempted",
                     "reason": "Clone control consultation is advisory; clone-scoped routing remains gated until runtime verification."
                 }
+                if is_clone_deployment():
+                    clone_assignment = control.get("coordinator_assignment")
+                    if isinstance(clone_assignment, dict):
+                        coordinator_assignment = clone_assignment
                 if not is_clone_deployment() and control.get("status") not in {"degraded", "not_run"}:
                     try:
                         package_id = control.get("package_id")
@@ -4108,7 +4118,9 @@ class Handler(BaseHTTPRequestHandler):
                     "package_id": control.get("package_id"),
                     "status": control.get("status", "degraded"),
                     "source_count": control.get("evidence_summary", {}).get("source_count", 0),
-                    "ephemeral": True,
+                    "ephemeral": not (is_clone_deployment() and coordinator_assignment.get("queued") is True),
+                    "dispatch_status": coordinator_assignment.get("status", "not_attempted"),
+                    "work_order_id": coordinator_assignment.get("work_order_id"),
                     "coordinator_assignment": coordinator_assignment,
                     "master_remains_final_answer_authority": not is_clone_deployment(),
                     "clone_remains_final_answer_authority": is_clone_deployment(),
