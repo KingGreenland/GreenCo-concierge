@@ -67,6 +67,12 @@ class ProgramProposalStoreTests(unittest.TestCase):
         self.assertFalse(item["payload"]["execution_allowed"])
         self.assertFalse(item["payload"]["deployment_allowed"])
 
+    def test_unsafe_proposal_paths_are_rejected(self):
+        proposal = self.valid_proposal()
+        proposal["files"][0]["path"] = "../escape.py"
+        with self.assertRaisesRegex(proposal_store.ProposalPersistenceError, "path is unsafe"):
+            proposal_store.persist_proposal(proposal, "greenco-fix-coding-ai")
+
     def test_oversized_diff_is_blocked_without_persistence(self):
         store = FakeStore()
         proposal = self.valid_proposal()
