@@ -1345,3 +1345,15 @@ Additional dated context recovered for CLONE-TASK-024/025:
 - **Historical status correction:** a Dec 3 report of `database_connected: true` or disposable-Postgres test success does not prove present Clone/Master database separation. Current issue #156 explicitly leaves exact shared DB identity unproven. Treat the current isolation blocker as authoritative until fresh non-secret fingerprints and permissions prove otherwise.
 
 These excerpts are partial conversation summaries, not full transcripts. They add requirements and source leads but do not close CLONE-TASK-024. No new task IDs created.
+
+
+## 2026-12-09 — CLONE-TASK-025 current checkpoint after full PR/issue body capture
+
+- Current branch head before this register update: `cfac593ca7f0b0fc382f1634355ceb6ebbd76723`.
+- Captured full text of all **153 PR descriptions** and all **15 actual issue bodies** in separate read-back-verified audit files. Metadata inventories include exact PR/issue refs, states, labels, branch heads/bases and update times.
+- Full branch-head snapshots: 160 refs at the starting inventory and a refreshed 160-ref inventory after documentation commits. Ancestry: 159/159 compared against the starting Clone SHA; 136 diverged, 23 behind, none identical. Four duplicate-tip pairs identified. Zero GitHub releases and no tag refs were returned.
+- Conversation-history recovery now includes partial excerpts from Dec 2–9, including Clone-only scope, secure-site blueprint, step-completion rule, $300 ceiling/no-spend approval, no Master/main promotion, 12-stage worker logic, 1,000 simulated (not live) coordinator jobs, historical PR dependency chains, and CLONE-TASK-020 save point. Full seven-day transcripts remain unavailable.
+- PR review scope: all descriptions captured; priority changed-file/dependency review performed for #121/#125/#126/#127/#139/#142/#143/#145/#146/#147/#148/#150/#151/#154/#157/#159/#160/#162/#163/#164/#166/#167/#168. The other PRs still need changed-file/diff/review/workflow/task crosswalk.
+- Exact historical PR checks: #121 member-acceptance failed at PostgreSQL coordinator work-order capability tests; #125/#126/#127 listed checks passed; #168 regression and CodeQL passed at its exact old head. None proves current runtime acceptance.
+- Current active Clone workflows at checkpoint: regression on `5ae20a58b17002e0ff2d46784114adb1b3d11b32` was still in progress; component auto-connect on that SHA passed. Both workflows passed on prior docs-only checkpoint `5d0ea17f687158c1834b525e8911aec2a6869a9e`. Regression on `6a120f1673fd5a0da35f14d1d712e797cba91e8f` was cancelled and component auto-connect was still in progress. Latest head `cfac593...` had no completed exact-head checks at last read. Do not claim the current candidate fully passed CI.
+- **CLONE-TASK-025 remains IN PROGRESS.** Remaining: full transcripts/source enumeration; changed-file/review/workflow crosswalk for remaining PRs; branch content conflict/supersession review; private mirror/backup and restore evidence; per-task exact source/CI/security/runtime/rollback/approval mapping. **CLONE-TASK-024 remains OPEN.** No task closed.
