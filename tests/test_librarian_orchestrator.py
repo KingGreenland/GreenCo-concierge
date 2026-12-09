@@ -33,7 +33,7 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(item["payload"]["requested_by"], "clone_concierge")
         self.assertFalse(item["requires_approval"])
         self.assertEqual(item["payload"]["operation"], "orchestrate_request")
-        self.assertIn("knowledge_matrix_index", item["required_capabilities"])
+        self.assertIn("filing_catalog_index", item["required_capabilities"])
 
     @patch.object(librarian, "get_agent_knowledge")
     @patch.object(librarian, "submit_request")
