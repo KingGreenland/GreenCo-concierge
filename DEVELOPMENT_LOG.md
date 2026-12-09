@@ -1450,3 +1450,12 @@ Fetched and preserved the complete bodies for all 15 actual GitHub issues in `do
 Highest-risk confirmed issue-level constraints: #156 Clone/Master database identity is unproven and blocks DB writes/Matrix ingestion; #118 explicitly records NO-GO for expanded/unsupervised Evolver night service; #120 is read-only only; #155 research worker is not deployed and external ingestion is disabled; #153 MCP bridge is staged but not connected/verified; #165 build order is a plan, not evidence of live queue insertion or agent acknowledgement. All operational states are dated issue reports and require current read-only revalidation before action.
 
 CLONE-TASK-025 remains in progress: full issue-body retrieval is complete for 15/15; PR full-body/review/comment/changed-file/workflow crosswalk and remaining transcript/branch/backup/acceptance evidence remain open. No operational actions were performed.
+
+
+## 2026-12-09 — full PR body preservation and priority changed-file crosswalk
+
+Preserved all 153 GitHub PR descriptions with exact head/base refs and SHAs, state/draft/merge status, changed-file counts and update times in `docs/GITHUB_PULL_REQUEST_BODY_AUDIT_2026-12-09.md` (commit `d9a606718aaaf6cd16a2aa40268d65ac0827c160`); read-back verified. There are 79 open PRs including drafts.
+
+Priority changed-file review records #139 as a 218-file broad integration diff based on historical `feature/concierge-evolution-coordinator`; #142→#143→#145→#146 as an internal-testing/tester/Librarian/logging dependency chain with #143/#146 closed-unmerged; #147/#148 command gateway closed-unmerged; #150 English volume, #151 source maintenance, #154 MCP bridge, #160 tester isolation, #162/#163/#164 Matrix/language/ledger and #168 test coverage all remain unmerged and based on older Clone revisions. #166 targets main and is not a safe integration path. Full crosswalk and task mapping are recorded in CLONE_TASK_EXECUTION_REGISTER.md.
+
+No PR was merged, rebased, retargeted or closed. CLONE-TASK-025 remains in progress pending full content/review/CI mapping for remaining PRs and exact task acceptance evidence.
