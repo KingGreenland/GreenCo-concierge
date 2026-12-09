@@ -44,19 +44,23 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
                 conversation=[],
                 response=dict(self.response),
             )
-        draw.assert_called_once_with(
-            "greenco-concierge-evolution-test",
-            "Find the network administration reference",
-            limit=3,
-            queue_gaps=True,
-        )
+        self.assertEqual(draw.call_count, 2)
+        self.assertEqual(draw.call_args_list[0].args[:2], (
+            "greenco-concierge-evolution-test", "Find the network administration reference"
+        ))
+        self.assertEqual(draw.call_args_list[0].kwargs, {"limit": 3, "queue_gaps": True})
+        self.assertEqual(draw.call_args_list[1].args[:2], (
+            "greenco-reasoning-core", "Find the network administration reference"
+        ))
+        self.assertEqual(draw.call_args_list[1].kwargs, {"limit": 5, "queue_gaps": False})
         self.assertEqual(len(result["knowledge_sources"]), 2)
         self.assertEqual(result["knowledge_sources"][0]["title"], "English language foundation")
         report = result["intelligence_blend"]
         self.assertEqual(report["knowledge_backend"], "clone_postgres_full_text")
         self.assertTrue(report["knowledge_database_configured"])
         self.assertIn("postgres_knowledge_retrieval", report["active_layers"])
-        self.assertEqual(report["knowledge_references"][0]["authority_level"], "primary")
+        network_reference = next(ref for ref in report["knowledge_references"] if ref["title"] == "Network Administration")
+        self.assertEqual(network_reference["authority_level"], "primary")
         self.assertEqual(report["knowledge_state"], "drawn")
         self.assertTrue(report["language_foundation_available"])
         self.assertEqual(report["language_foundation_references"][0]["title"], "English language foundation")
@@ -100,7 +104,8 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
                 conversation=[],
                 response=dict(self.response),
             )
-        self.assertEqual(draw.call_args.kwargs["queue_gaps"], True)
+        self.assertEqual(draw.call_args_list[0].kwargs["queue_gaps"], True)
+        self.assertEqual(draw.call_args_list[1].kwargs["queue_gaps"], False)
         report = result["intelligence_blend"]
         self.assertEqual(report["knowledge_gap_request"], gap)
         self.assertIn("librarian_research_gap_pipeline", report["active_layers"])
