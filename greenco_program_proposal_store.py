@@ -6,11 +6,12 @@ patches, commits source, executes code, or starts a worker.
 from __future__ import annotations
 
 import hashlib
-import os
+import json
 import re
 import uuid
 
 MAX_DURABLE_DIFF_BYTES = 48_000
+MAX_DURABLE_PAYLOAD_BYTES = 60_000
 
 
 class ProposalPersistenceError(ValueError):
@@ -46,6 +47,10 @@ def persist_proposal(proposal: dict, agent_id: str, *, store=None) -> dict:
     for row in files:
         if not isinstance(row, dict) or not isinstance(row.get("path"), str):
             raise ProposalPersistenceError("Proposal file metadata is invalid.")
+        path = row["path"]
+        if (not path or len(path) > 240 or path.startswith(("/", "\\\\"))
+                or any(part in {"", ".", ".."} for part in path.replace("\\\\", "/").split("/"))):
+            raise ProposalPersistenceError("Proposal file path is unsafe.")
         for field in ("proposed_sha256",):
             if not isinstance(row.get(field), str) or not re.fullmatch(r"[0-9a-f]{64}", row[field]):
                 raise ProposalPersistenceError("Proposal file hashes must be valid SHA-256 values.")
@@ -88,6 +93,18 @@ def persist_proposal(proposal: dict, agent_id: str, *, store=None) -> dict:
         "execution_allowed": False,
         "deployment_allowed": False,
     }
+    try:
+        encoded_payload_size = len(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    except (TypeError, ValueError):
+        raise ProposalPersistenceError("Proposal payload is not JSON serializable.") from None
+    if encoded_payload_size > MAX_DURABLE_PAYLOAD_BYTES:
+        return {
+            "status": "blocked",
+            "reason": "proposal_exceeds_durable_queue_payload_limit",
+            "persisted": False,
+            "source_mutated": False,
+        }
+
     result = target_store.enqueue({
         "idempotency_key": "program-change-proposal:" + proposal_id,
         "source": agent_id,
