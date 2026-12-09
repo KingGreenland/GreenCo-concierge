@@ -335,7 +335,7 @@ No source list is discarded. The following crosswalk preserves their scope and p
 **Branch:** `fix/librarian-retrieval-observability-and-gap-gating`.  
 **Acceptance:**
 - [x] Identified repository task lists, architecture gates, product catalogue entries, historical completion ledger items and development-log workstreams are mapped into this sequence.
-- [x] All 41 existing unique task IDs (CLONE-TASK-000–040) are preserved; the historical 021/022 collision is explicitly reconciled without losing either requirement.
+- [x] All 47 unique task IDs (CLONE-TASK-000–046) are preserved; the historical 021/022 collision is explicitly reconciled, and six additional historical requirements have unique IDs.
 - [ ] Each requirement has a phase/dependency, acceptance evidence and truthful current status in the register or its linked technical evidence.
 - [x] Supporting documents are clearly designated as specifications/evidence, not competing active backlogs; README points to this register as the single source of truth.
 - [x] The updated register is fetched back from the canonical Clone branch and exact content/commit verified.
