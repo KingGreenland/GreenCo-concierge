@@ -72,3 +72,6 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Independent tester isolation assertions corrected to compare against the actual roster length (commit `32762ffc87bccffa58e4479a3caa296237fb5454`).
 - Readiness inventory reconciled to the 14-entry core registry (commit `9c66c41f343cf89de4185d4aa8e38680c20a63c0`).
 - Exact-head CI remains pending; no new Render deployment or worker activation has been performed.
+
+
+| CLONE-TASK-018 | 100 | Execute the unified Concierge–Matrix–Librarian–agent architecture build order; obtain support assessments from every Clone program and implement/test the common shared-learning and work-order cycle. | clone-concierge / knowledge / software / engineering / operations | `CLONE_UNIFIED_ARCHITECTURE_BUILD_ORDER.md`; agent support acknowledgements; Matrix read/write and provenance tests; per-agent capability tests; Clone-only end-to-end order evidence. | OPEN — architecture order committed to Clone branch; live queue insertion and agent acknowledgements not yet verified |
