@@ -1664,6 +1664,46 @@ class ConciergeHTTPTests(unittest.TestCase):
         finish_workload.assert_called_once()
         generate.assert_not_called()
 
+
+    def test_clone_member_chat_surfaces_durable_approval_gated_work_order(self):
+        payload = {"message": "Build a website for a recycling business.", "history": []}
+        assignment = {
+            "status": "queued_for_owner_review", "queued": True,
+            "requires_approval": True, "execution_performed": False,
+            "work_order_id": "22222222-2222-4222-8222-222222222222",
+        }
+        expected = {
+            "reply": "I have prepared the request for owner review.",
+            "status": "ok",
+            "clone_control": {
+                "status": "advisory_plan_only",
+                "coordinator_assignment": assignment,
+                "dispatch_status": "queued_for_owner_review",
+            },
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "member_id", return_value="member-test"),
+            patch.object(app.member_accounts, "initialize"),
+            patch("greenco_conversation_ai.respond", return_value=expected),
+            patch.object(app.concierge_coordination_ai, "route_workload") as master_route,
+            patch.object(app.coordinator_governance, "finish_workload") as finish_workload,
+            patch.object(app.model_gateway, "generate_concierge_reply") as generate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/member/concierge/chat", payload)
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["coordination"]["coordinator_assignment"], assignment)
+        self.assertFalse(result["coordination"]["ephemeral"])
+        self.assertEqual(result["coordination"]["dispatch_status"], "queued_for_owner_review")
+        self.assertEqual(result["coordination"]["work_order_id"], assignment["work_order_id"])
+        self.assertFalse(result["coordination"]["master_remains_final_answer_authority"])
+        master_route.assert_not_called()
+        finish_workload.assert_not_called()
+        generate.assert_not_called()
+
     def test_admin_can_run_coordinator_with_specialist_handoff(self):
         package = {"package_id": "coord-test", "kind": "greenco_master_concierge_intelligence_package"}
         payload = {
