@@ -80,7 +80,7 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 | CLONE-TASK-019 | 100 | Reconcile and implement the full Clone capability/program/knowledge catalog: universal readers, writing/language, coding/build tools, Matrix volumes, training curricula, program factory and tests. | knowledge / software / engineering / testing | `CLONE_CAPABILITY_PROGRAM_AND_KNOWLEDGE_CATALOG.md`; P-001–P-035 inventory; K-001–K-022 coverage; per-agent capability evidence; Clone-only acceptance tests. | OPEN — catalog specification committed; source inventory, implementation and runtime acceptance remain outstanding |
 
 
-| CLONE-TASK-020 | 100 | Populate the Clone knowledge library with original GreenCo-authored foundations for language, software/program building, reasoning, testing, data/API integration, and safe agent coordination; index and verify access. | knowledge / Librarian / testing | `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md`; six authored volumes; Matrix ingestion run; read-after-write retrieval; per-agent access and denial tests. | IN PROGRESS — nine knowledge documents and volume index committed to the isolated feature branch; Matrix ingestion, per-agent runtime retrieval, and unattended worker verification remain outstanding |
+| CLONE-TASK-020 | 100 | Populate the Clone knowledge library with original GreenCo-authored foundations for language, software/program building, reasoning, testing, data/API integration, and safe agent coordination; index and verify access. | knowledge / Librarian / testing | `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md`; 15 authored volumes; Matrix ingestion run; read-after-write retrieval; per-agent access and denial tests. | IN PROGRESS — 15 original GreenCo-authored knowledge volumes and volume index committed to the isolated feature branch; Matrix ingestion, per-agent runtime retrieval, and unattended worker verification remain outstanding |
 
 
 ## Knowledge-library and runtime verification checkpoint — 2026-12-09
@@ -175,3 +175,12 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Added `tests/test_specialist_knowledge_context.py` for Clone Matrix gating, role-aware retrieval, and context attachment across the integrated specialist workflows. Existing shared-knowledge tests cover all 12 active Clone draw-point identities.
 - These changes are source-level only. Matrix remains gated; no live index, retrieval or interpretation proof exists yet. The knowledge library volumes are authored and indexed in the source catalogue, not proven installed in PostgreSQL Matrix.
 - **CLONE-TASK-020 remains OPEN** until all 15 volumes are ingested, every active Clone agent completes a read-after-write retrieval test under its own identity, citations/provenance are checked, and a representative program creation task demonstrates the agents can interpret and apply the knowledge correctly.
+
+
+## Standing instructions and register seed binding — 2026-12-09
+
+- Added `CLONE_STANDING_OPERATING_INSTRUCTIONS.md` with version `clone-standing-instructions:v1`, Clone-only authority boundaries, startup gates, registered-adapter policy, completion standard and the explicit register-to-queue seed allowlist.
+- Updated `clone_operating_cycle.py` to seed only `CLONE-TASK-020` (Librarian local-library indexing), with a stable idempotency key tied to `clone-operating-cycle:v2` and the standing-instructions version. The order is not created outside Clone scope.
+- The seeder does not translate arbitrary register prose into executable jobs. New register tasks require an explicit safe adapter operation, bounded schema, idempotency key and acceptance test before being added to the allowlist.
+- Added regression assertions that the seed payload carries the standing-instructions version and exact register task ID. Unknown queue ownership scopes now fail the readiness gate.
+- This connects the approved standing instructions and one safe ordered-register task to the durable queue at source level. Actual seeding, worker startup, heartbeat and indexing remain unverified because the Clone worker stays disabled and exact-head CI is pending.
