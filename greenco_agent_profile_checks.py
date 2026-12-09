@@ -26,8 +26,11 @@ def _check_evolution():
     import evolver_training
     report = evolver_training.assess_synthetic_assignment()
     return _result(
-        report.get("status") == "passed",
-        "Evolution rubric detects known-good and incomplete evidence and keeps upgrades supervised.",
+        report.get("status") == "passed"
+        and report.get("case_count") == 100
+        and report.get("passed_cases") == 100
+        and report.get("failed_cases") == 0,
+        "Evolution rubric passes 100 deterministic evidence-diagnosis cases and keeps upgrades supervised.",
         status=report.get("status"),
         case_count=report.get("case_count"),
         passed_cases=report.get("passed_cases"),
