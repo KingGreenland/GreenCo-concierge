@@ -42,12 +42,30 @@ class ResearchWorkerTests(unittest.TestCase):
             yield connections.pop(0)
 
         with (
+            patch.dict("os.environ", {
+                "RENDER_SERVICE_ID": worker.CLONE_SERVICE_ID,
+                "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+                "GREENCO_CLONE_MATRIX_ENABLED": "true",
+            }),
             patch.object(worker.matrix, "ensure_schema"),
             patch.object(worker.database, "connection", side_effect=connection),
             patch.object(worker.matrix, "search", return_value=evidence),
         ):
             result = worker.process_one_task()
         return result, statements
+
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        "GREENCO_CLONE_MATRIX_ENABLED": "false",
+    })
+    @patch("greenco_knowledge_research_worker.database.connection")
+    def test_worker_refuses_queue_writes_when_matrix_access_gate_is_closed(self, connection):
+        result = worker.process_one_task()
+        self.assertEqual(result, {
+            "processed": False, "reason": "clone_matrix_access_gate_disabled"
+        })
+        connection.assert_not_called()
 
     def test_evidence_routes_task_to_human_review_not_completed(self):
         result, statements = self._run([{
@@ -72,7 +90,11 @@ class ResearchWorkerTests(unittest.TestCase):
         @contextmanager
         def connection():
             yield Connection(None, statements)
-        with patch.object(worker.matrix, "ensure_schema"), patch.object(
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": worker.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+            "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        }), patch.object(worker.matrix, "ensure_schema"), patch.object(
             worker.database, "connection", side_effect=connection
         ):
             result = worker.process_one_task()
