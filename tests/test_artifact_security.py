@@ -99,10 +99,43 @@ class ArtifactSecurityTests(unittest.TestCase):
         fake = FakeConnection()
         with (
             patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "getaddrinfo", return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.20.30.40", 3310))
+            ]),
+            patch.object(guard.socket, "getaddrinfo", return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.20.30.40", 3310))
+            ]),
             patch.object(guard.socket, "create_connection", return_value=fake),
         ):
             with self.assertRaises(guard.MalwareDetected):
                 guard.scan_with_clamd(b"synthetic-test")
+
+
+    def test_public_or_mixed_dns_targets_are_rejected_before_connect(self):
+        for addresses in (
+            [("8.8.8.8", 3310)],
+            [("10.0.0.8", 3310), ("203.0.113.20", 3310)],
+        ):
+            rows = [
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", address)
+                for address in addresses
+            ]
+            with self.subTest(addresses=addresses), patch.dict(
+                os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}
+            ), patch.object(guard.socket, "getaddrinfo", return_value=rows), patch.object(
+                guard.socket, "create_connection"
+            ) as connect:
+                with self.assertRaises(guard.ScannerUnavailable):
+                    guard.scan_with_clamd(b"must not leave private network")
+                connect.assert_not_called()
+
+    def test_unresolvable_scanner_host_fails_closed(self):
+        with patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}), patch.object(
+            guard.socket, "getaddrinfo", side_effect=OSError("dns")
+        ), patch.object(guard.socket, "create_connection") as connect:
+            with self.assertRaises(guard.ScannerUnavailable):
+                guard.scan_with_clamd(b"sample")
+            connect.assert_not_called()
 
     def test_scanner_status_reports_fail_closed_when_unconfigured(self):
         with patch.dict(os.environ, {"CLAMD_HOST": ""}, clear=False):
@@ -138,6 +171,9 @@ class ArtifactSecurityTests(unittest.TestCase):
     def test_scanner_status_reports_unreachable_daemon(self):
         with (
             patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "getaddrinfo", return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.20.30.40", 3310))
+            ]),
             patch.object(guard.socket, "create_connection", side_effect=OSError("offline")),
         ):
             status = guard.scanner_status()
