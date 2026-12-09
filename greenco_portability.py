@@ -95,13 +95,19 @@ def inspect_package(root: str | Path | None = None,
         if not isinstance(item, str) or not (package_root / item).is_file()
     ]
     identity = _clone_identity_status(env)
-    required_keys = ("DATABASE_URL", "GREENCO_CLONE_INTERFACE_TOKEN", "GREENCO_MATRIX_OWNER", "GREENCO_CLONE_MATRIX_ISOLATED", "GREENCO_INTERNAL_PROGRESS_LOG_PATH")
+    required_keys = (
+        "DATABASE_URL", "GREENCO_CLONE_INTERFACE_TOKEN", "GREENCO_MATRIX_OWNER",
+        "GREENCO_CLONE_MATRIX_ISOLATED", "GREENCO_INTERNAL_PROGRESS_LOG_PATH",
+        "GREENCO_CLONE_PUBLIC_HOST", "GREENCO_CLONE_ALLOWED_ORIGINS",
+    )
     missing_keys = [key for key in required_keys if not str(env.get(key, "")).strip()]
     matrix_owner_ready = str(env.get("GREENCO_MATRIX_OWNER", "")).strip().lower() == "clone"
     database_isolation_declared = str(env.get("GREENCO_CLONE_MATRIX_ISOLATED", "")).strip().lower() == "true"
     progress_path_configured = bool(str(env.get("GREENCO_INTERNAL_PROGRESS_LOG_PATH", "")).strip())
     storage_persistent_declared = str(env.get("GREENCO_STORAGE_PERSISTENT", "")).strip().lower() == "true"
     storage_restart_verified = str(env.get("GREENCO_STORAGE_PERSISTENCE_VERIFIED", "")).strip().lower() == "true"
+    website_origin_ready = bool(str(env.get("GREENCO_CLONE_ALLOWED_ORIGINS", "")).strip())
+    public_host_ready = bool(str(env.get("GREENCO_CLONE_PUBLIC_HOST", "")).strip())
 
     blockers = []
     if missing_files:
@@ -157,6 +163,8 @@ def inspect_package(root: str | Path | None = None,
             "progress_path_configured": progress_path_configured,
             "storage_persistent_declared": storage_persistent_declared,
             "storage_restart_verified": storage_restart_verified,
+            "public_host_ready": public_host_ready,
+            "website_origin_ready": website_origin_ready,
             "secret_values_returned": False,
         },
         "migration_ready": False,
