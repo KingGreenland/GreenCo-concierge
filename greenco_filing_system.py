@@ -12,6 +12,7 @@ from typing import Any
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 SYSTEM_ID = "greenco-filing-system-clone"
 SYSTEM_NAME = "GreenCo Clone Filing System"
+VERSION = "greenco-filing-system/1.0.0"
 
 
 class FilingSystemAccessError(PermissionError):
@@ -24,6 +25,29 @@ class FilingSystemRequestError(ValueError):
 
 # Compatibility name for existing HTTP error handling during the transition.
 LibrarianRequestError = FilingSystemRequestError
+
+
+def self_report() -> dict:
+    from greenco_ai_self_reporting import submit
+    return submit(
+        SYSTEM_ID,
+        operational_state="active",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="greenco_filing_system.py",
+        current_activity="Managing the Clone-owned filing, catalog, document retrieval, and research intake boundary.",
+        evidence="Clone-only Filing System facade with Master-runtime denial and compatibility adapters.",
+        registration={
+            "ai_id": SYSTEM_ID,
+            "name": SYSTEM_NAME,
+            "role": "Clone Concierge filing, cataloging, document retrieval, and records ownership",
+            "working_as": "Owns filing operations for the Clone Concierge; indexes approved local materials and routes bounded research intake without Master fallback.",
+            "domain": "knowledge",
+            "version": VERSION,
+            "module_ref": "greenco_filing_system.py",
+            "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks"],
+        },
+    )
 
 
 def require_clone_owner() -> None:
