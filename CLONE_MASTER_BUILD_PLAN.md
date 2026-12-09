@@ -40,7 +40,7 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 - Confirm canonical branch, service ID, hostname, deployment SHA and Master suspension.
 - Inventory every service, agent, idle worker, scheduled job, integration, queue, registry row, knowledge table and operating-log stream.
 - Establish non-reversible database identity fingerprints for Master and Clone without exposing credentials.
-- Enforce service-scope isolation for registry, Matrix/catalog/documents/chunks, work orders, operating logs, files and background jobs.
+- Enforce service-scope isolation for registry, Matrix/catalog/documents/chunks, work orders, operating logs, files and background jobs. Until the exact Clone database identity is proven, agent operational logs must remain local ephemeral files; database-backed log writes require `GREENCO_CLONE_DB_ISOLATED=true` and the exact Clone service ID.
 - Prove both positive Clone access and negative cross-scope denial.
 - Preserve Master records and data; no wholesale merge or deletion.
 
