@@ -1455,6 +1455,18 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("application/x-ndjson", export_headers.get("Content-Type", ""))
         self.assertEqual(export_headers.get("Cache-Control"), "no-store")
         self.assertIn(b"agent.progress_reported", export_body)
+    def test_clone_status_degrades_gracefully_when_language_catalog_is_unavailable(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch("greenco_language_intelligence.clone_language_catalog_status",
+                  side_effect=RuntimeError("catalog unavailable")),
+        ):
+            status, _, body = self.get("/api/clone-interface/status")
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["language_volume"]["catalog_runtime"]["status"], "unavailable")
+        self.assertFalse(result["language_volume"]["agent_acknowledgements_verified"])
+
     def test_language_context_endpoint_requires_clone_token(self):
         with (
             patch.object(app, "is_clone_deployment", return_value=True),
