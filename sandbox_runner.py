@@ -42,7 +42,7 @@ def status() -> dict:
     if sdk_installed:
         try:
             sdk_version = metadata.version("render")
-            match = re.match(r"^(\\d+)\\.(\\d+)\\.(\\d+)", sdk_version)
+            match = re.match(r"^(\d+)\.(\d+)\.(\d+)", sdk_version)
             if match:
                 sdk_version_tuple = tuple(int(part) for part in match.groups())
         except metadata.PackageNotFoundError:
