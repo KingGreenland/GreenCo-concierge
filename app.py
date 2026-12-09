@@ -346,12 +346,12 @@ def _register_clone_site_acceptance_checks():
             return {"passed": not not_ready, "detail": "All independent testers are ready." if not not_ready else "Agents not ready: " + ",".join(not_ready[:20])}
 
         def check_workbench_access(context):
-            required = {"allowlisted_source_read", "static_multi_file_review", "hash_pinned_change_proposals", "portable_bundle_integrity_verification"}
+            required = {"allowlisted_program_source_read", "static_project_review", "hash_pinned_change_proposals", "portable_bundle_integrity_verification"}
             missing = []
             for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
                 try:
                     caps = facade.program_workbench_capabilities()
-                    if not required.issubset(set(caps.get("available", []))) or "repository_write" not in caps.get("not_available", []):
+                    if not required.issubset(set(caps.get("capabilities", []))) or "repository_write" not in caps.get("unavailable_capabilities", []):
                         missing.append(ai_id)
                 except Exception:
                     missing.append(ai_id)
