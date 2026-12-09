@@ -444,15 +444,58 @@ def component_evolver_second_pass(payload: dict, *, evolver_adapter: Callable,
         review.get("evolution_pass", {}).get("second_pass_completed")
         and review.get("research", {}).get("coverage_complete")
     )
-    return {
+    run_id = review.get("evolution_pass", {}).get("evolver_run_id")
+    decision = review.get("decision")
+    result = {
         "completed": completed,
-        "accepted": completed and review.get("decision") in {
-            "retain_and_monitor", "upgrade_existing", "create_new_program"
-        },
-        "run_id": review.get("evolution_pass", {}).get("evolver_run_id"),
-        "decision": review.get("decision"),
+        "accepted": completed and decision == "retain_and_monitor",
+        "run_id": run_id,
+        "decision": decision,
         "review": review,
+        "upgrade_applied": False,
     }
+    if not completed:
+        return result
+    if decision == "create_new_program":
+        result["requires_owner_decision"] = True
+        result["accepted"] = False
+        return result
+    if decision == "upgrade_existing":
+        request = payload.get("request")
+        if not isinstance(request, dict) or not isinstance(payload.get("files"), dict):
+            result["accepted"] = False
+            result["reason"] = "upgrade_requires_original_request_and_complete_files"
+            return result
+        if payload.get("provider_processing_approved") is not True or payload.get("model_usage_cost_approved") is not True:
+            result["accepted"] = False
+            result["reason"] = "provider_processing_and_cost_approval_required_for_upgrade"
+            return result
+        if payload.get("data_sensitivity") != "public":
+            result["accepted"] = False
+            result["reason"] = "external_project_upgrade_requires_public_data_classification"
+            return result
+        proposal = review.get("proposed_change")
+        if not isinstance(proposal, dict):
+            result["accepted"] = False
+            result["reason"] = "evolution_proposal_missing"
+            return result
+        generated = program_creation_ai.lifecycle_project_generator({
+            "operation": "repair",
+            "request": request,
+            "existing_files": payload["files"],
+            "findings": [{
+                "code": "EVOLUTION_UPGRADE",
+                "detail": proposal.get("description", "Apply the evidence-supported evolution proposal."),
+                "proposal": proposal,
+                "research": review.get("research", {}).get("sources", []),
+            }],
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        })
+        result["files"] = generated["files"]
+        result["upgrade_applied"] = True
+        result["accepted"] = True
+    return result
 
 
 
