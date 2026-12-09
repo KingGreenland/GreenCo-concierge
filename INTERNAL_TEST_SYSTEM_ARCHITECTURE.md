@@ -15,6 +15,7 @@ The installed development-branch foundation is deliberately offline and side-eff
 - app.py exposes owner-authenticated GET endpoints at /api/admin/internal-testing/assessment and /api/admin/internal-testing/run-offline.
 - owner-console.html provides the Internal Testing panel with inventory refresh and offline test execution controls.
 - tests/test_internal_test_system.py, tests/test_app.py, and tests/test_owner_app.py cover the registry, policy gates, endpoint authorization, side-effect boundaries, and console integration.
+- tests/test_greenco_program_workbench.py covers the existing source workbench's read-only access, secret/path protections, static review, and hash-pinned proposal behavior.
 
 This is an operational offline plus fake-adapter simulation tier in development code, not yet a deployed clone-local runtime service or a complete network/AI/Matrix test suite. The source-coverage gate covers discovered Python source only; it does not prove route, database-table, worker-schedule, runtime, or external-integration coverage.
 
