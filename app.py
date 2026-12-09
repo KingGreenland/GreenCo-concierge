@@ -236,6 +236,7 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 import internal_test_system
+import internal_test_result_ledger
 import clone_qualification_campaign
 import internal_test_access as internal_test_access_service
 import greenco_agent_tester
@@ -497,6 +498,10 @@ def run_clone_site_acceptance():
         "repository_root": Path(__file__).resolve().parent,
     }
     report = CLONE_SITE_ACCEPTANCE_TESTER.run(context)
+    report["test_ledger"] = internal_test_result_ledger.record_test_run(
+        "site_acceptance", report,
+        context={"service_id": context["service_id"], "profile": "clone_site_acceptance"},
+    )
     operational_log.record_event(
         "greenco-clone-site-acceptance", "site_acceptance.completed",
         metadata={"accepted": report.get("accepted"), "summary": report.get("summary")},
