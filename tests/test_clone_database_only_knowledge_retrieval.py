@@ -27,7 +27,7 @@ class CloneDatabaseOnlyRetrievalTests(unittest.TestCase):
     }])
     def test_agent_reads_from_clone_database(self, search, ping, database_url, db_gate):
         result = draws.get_agent_knowledge(
-            "greenco-librarian", "database retrieval test", limit=3
+            "greenco-filing-system-clone", "database retrieval test", limit=3
         )
         self.assertEqual(result["retrieval_mode"], "clone_postgres_full_text")
         self.assertEqual(result["results"][0]["excerpt"], "Verified database passage")
@@ -43,7 +43,7 @@ class CloneDatabaseOnlyRetrievalTests(unittest.TestCase):
         self, ping, database_url, db_gate
     ):
         result = draws.get_agent_knowledge(
-            "greenco-librarian", "database retrieval test", limit=3
+            "greenco-filing-system-clone", "database retrieval test", limit=3
         )
         self.assertEqual(result["retrieval_mode"], "unavailable")
         self.assertEqual(result["result_count"], 0)
