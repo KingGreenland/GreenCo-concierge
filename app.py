@@ -1,10 +1,10 @@
-# Clone-only early listener: bind Render's public port before loading the full runtime.
+# Clone-only early listener: bind the host's public port before loading the full runtime.
 # The child hosts the complete application on loopback; this parent only proxies HTTP.
 import os as _clone_bootstrap_os
-_clone_bootstrap_service_id = _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip()
-_clone_bootstrap_is_render_clone = _clone_bootstrap_service_id == "srv-dc9j8jou01pc73a9sa10"
+import greenco_runtime_identity as _clone_bootstrap_identity
+_clone_bootstrap_is_clone = _clone_bootstrap_identity.is_clone_runtime()
 if (__name__ == "__main__"
-        and _clone_bootstrap_is_render_clone
+        and _clone_bootstrap_is_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") != "1"):
     import http.client as _clone_http_client
     import subprocess as _clone_subprocess
@@ -98,12 +98,12 @@ if (__name__ == "__main__"
 
 import asyncio
 
-# In the clone child, bind a lightweight liveness/interface listener before importing
+# In the Clone child, bind a lightweight liveness/interface listener before importing
 # the full application. Once imports finish, the live server swaps to Handler.
 _CLONE_CHILD_SERVER = None
 _CLONE_CHILD_SERVER_THREAD = None
 if (__name__ == "__main__"
-        and _clone_bootstrap_is_render_clone
+        and _clone_bootstrap_is_clone
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") == "1"):
     from http.server import BaseHTTPRequestHandler as _CloneStartupBaseHandler, ThreadingHTTPServer as _CloneStartupHTTPServer
     from pathlib import Path as _CloneStartupPath
