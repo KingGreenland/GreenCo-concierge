@@ -235,6 +235,35 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "duplicate"):
                 matrix._expected_library_volume_paths(root)
 
+    def test_matrix_connection_check_uses_read_only_session(self):
+        class Connection:
+            def execute(self, sql):
+                self.sql = sql
+                return {
+                    "knowledge_sources": True,
+                    "knowledge_documents": True,
+                    "knowledge_chunks": True,
+                    "knowledge_research_tasks": True,
+                    "knowledge_test_cases": True,
+                }
+
+        fake = Connection()
+
+        @contextmanager
+        def read_only_connection():
+            yield fake
+
+        with (
+            patch.object(matrix.database, "read_only_connection", side_effect=read_only_connection) as read_only,
+            patch.object(matrix.database, "connection") as writable,
+        ):
+            result = matrix.matrix_connection_check()
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["read_only"])
+        self.assertTrue(fake.sql.strip().upper().startswith("SELECT"))
+        read_only.assert_called_once_with()
+        writable.assert_not_called()
+
     def test_worker_rejects_unknown_operation(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.build_worker_adapter()({"work_order_id":"x","payload":{"operation":"execute_shell"}})
