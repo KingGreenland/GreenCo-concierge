@@ -121,9 +121,14 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
-        expected_agents = len(AGENT_DRAW_POINTS)
-        self.assertEqual(result["agent_drawpoint_smoke"]["total"], expected_agents)
-        self.assertEqual(result["agent_drawpoint_smoke"]["passed"], expected_agents)
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+        expected_agents = set(SERVICE_TESTER_PROFILES)
+        self.assertEqual(len(expected_agents), 12)
+        self.assertEqual(set(AGENT_DRAW_POINTS), expected_agents)
+        self.assertNotIn("greenco-master-control", AGENT_DRAW_POINTS)
+        self.assertNotIn("greenco-coordination-ai", AGENT_DRAW_POINTS)
+        self.assertEqual(result["agent_drawpoint_smoke"]["total"], len(expected_agents))
+        self.assertEqual(result["agent_drawpoint_smoke"]["passed"], len(expected_agents))
         self.assertEqual(result["catalog_diagnostics"]["uncategorized_documents"], [])
         self.assertEqual(result["external_ingestion"], "not_enabled")
 
