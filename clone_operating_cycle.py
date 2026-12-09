@@ -5,10 +5,12 @@ never imports prose tasks as executable work and never grants protected authorit
 """
 from __future__ import annotations
 
-SEED_VERSION = "clone-operating-cycle:v1"
+SEED_VERSION = "clone-operating-cycle:v2"
+OPERATING_INSTRUCTIONS_VERSION = "clone-standing-instructions:v1"
+REGISTER_TASK_ID = "CLONE-TASK-020"
 CLONE_SCOPE = "clone"
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
-SEED_IDEMPOTENCY_KEY = SEED_VERSION + ":librarian-local-library-index"
+SEED_IDEMPOTENCY_KEY = SEED_VERSION + ":" + REGISTER_TASK_ID + ":librarian-local-library-index"
 
 SAFE_SEED = {
     "source": "clone_operating_cycle",
@@ -21,6 +23,8 @@ SAFE_SEED = {
         "operation": "index_local_library",
         "requested_by": "greenco-concierge-evolution-test",
         "seed_version": SEED_VERSION,
+        "operating_instructions_version": OPERATING_INSTRUCTIONS_VERSION,
+        "register_task_id": REGISTER_TASK_ID,
         "scope": "clone",
     },
     "requires_approval": False,
@@ -49,6 +53,8 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
     return {
         "status": "accepted",
         "seed_version": SEED_VERSION,
+        "operating_instructions_version": OPERATING_INSTRUCTIONS_VERSION,
+        "register_task_id": REGISTER_TASK_ID,
         "work_order": order,
         "seeded": True,
         "idempotency_key": SEED_IDEMPOTENCY_KEY,
