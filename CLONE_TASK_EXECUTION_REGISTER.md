@@ -26,6 +26,321 @@ The worker may only execute registered adapters. It must never interpret task te
 - Keep concurrency low (maximum two active tasks per worker) and use bounded polling/backoff.
 - If the database or Librarian is unavailable, preserve the task and record a blocker; do not silently mark it complete.
 
+## Unified chronological master build sequence — controlling list
+
+**Consolidation date:** 2026-12-09  
+**Control ID:** CLONE-TASK-025 (existing task; no duplicate task ID created)  
+**Canonical scope:** GreenCo Clone Concierge and Clone-owned agents only.  
+**Canonical branch:** `fix/librarian-retrieval-observability-and-gap-gating`  
+**Branch head at consolidation:** `65c04ac38a58860f27889636bd5d6da90956a405`  
+**Last recorded live Clone deployment:** `3eabcf51a3fb4c38f86e16e41f1634a424376e60` — older than the source head; later source changes are not live-verified.  
+**Status:** Consolidation recorded in source; full historical conversation extraction and runtime acceptance remain open.
+
+### 1. Single source of truth
+
+This file is the **one controlling task register and execution order** for the Clone. Every owner request, correction, approved feature, defect, dependency, test requirement and future workstream must map to an existing task ID here or receive a new unique ID here. Do not create another active task register.
+
+The following documents are retained as specifications, design references, evidence ledgers or historical records—not as competing task lists:
+
+- `CLONE_MASTER_BUILD_PLAN.md` — Clone architecture layers and Gates A–G.
+- `CLONE_UNIFIED_ARCHITECTURE_BUILD_ORDER.md` — initiative lifecycle, Matrix/agent architecture, knowledge population and Phases A–G.
+- `CLONE_CAPABILITY_PROGRAM_AND_KNOWLEDGE_CATALOG.md` — capability IDs P-001–P-035 and knowledge IDs K-001–K-022.
+- `CLONE_MASTER_COMPLETION_LEDGER.md` — historical G-001–G-023 assignments and their evidence.
+- `CLONE_AGENT_CAPABILITY_AUDIT.md`, `CLONE_CROSS_TRAINING_AND_COLLABORATION.md`, `CLONE_STANDING_OPERATING_INSTRUCTIONS.md` — role contracts and execution rules.
+- `CLONE_FAILURE_REGISTER.md`, `CLONE_OWNERSHIP_TRANSFER_LOG_2026-12-08.md`, `docs/CLONE_EXECUTION_RUNTIME_RECONCILIATION_2026-12-09.md` — failure, ownership and runtime evidence.
+- `MASTER_IMPLEMENTATION_BACKLOG.md`, `FINAL_PROGRAM_COMPLETION_AUDIT.md`, `MASTER_PROGRAM_RECONCILIATION.md`, `MASTER_PRODUCT_INDEX.md`, `MASTER_AUDIT_DISCREPANCY_RULE.md` — earlier whole-GreenCo requirements, product inventory, P0–P8 release plan and five-way evidence rule.
+- `DEVELOPMENT_LOG.md`, `CURRENT_RELEASE_STATUS.md`, `CONVERSATION_TO_PROGRAM_AUDIT_ADDENDUM_2026-12-04.md`, `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md`, `PERSONAL_DEVICE_COMMAND_CENTER.md`, and `GreenCo_Fluid_Distributed_Architecture_Master_Reference_v1.3.md` — dated work history, acceptance requirements and long-range architecture.
+
+Keep these source documents intact for provenance and detailed technical specifications. If a source document contains a checklist, its unique items are mapped into the sequence below; it is not a second execution queue. Do not delete or silently rewrite historical evidence.
+
+### 2. Chronological history — oldest requirements first
+
+This timeline preserves when the work entered the project. It is provenance, not permission to skip dependencies.
+
+**2026-12-02 — initial website and service foundation**
+- Establish the GreenCo Concierge project/repository and isolated development process.
+- Build the initial Python website/service, homepage, service information, health/status endpoints, privacy/terms and basic security behavior.
+- Establish a durable development log, test instructions, deployment identity and truthful distinction between source, CI, deployment and live behavior.
+- Identify the first real Concierge workflow, durable task storage, authentication and role boundaries before collecting private user information.
+- Preserve the $300 initial capital ceiling; no paid plan, purchase or provider commitment without explicit approval.
+
+**2026-12-03 — identity, business workflow and first product expansion**
+- Add owner/member identity, login protections, session revocation, account recovery and private member/business workspaces.
+- Develop Business Operations project intake, Creator Agent and program-planning foundations; distinguish planning from actual code generation/execution.
+- Record the product catalogue and ordered P0–P8 implementation backlog.
+- Add Game Creator and Advanced Bidding foundations, Greenmail/email concept, Business Matrix, Plant Automation planning and secure company-side federation.
+- Establish that public/main deployment is not the same as feature-branch acceptance.
+
+**2026-12-04 — integrated program and safety foundations**
+- Reconcile feature branches and pull-request ancestry without blind merges.
+- Add central federation client/worker foundations, governed self-improvement, member identity/licensing, Program Studio, browser policy, artifact scanning and recovery specifications.
+- Record native device command-center, media/video and standalone Concierge requirements as separate staged workstreams.
+- Establish the five-way audit rule: owner conversation, specification, source implementation, verification evidence and runtime/deployment evidence must agree.
+
+**2026-12-05 — coordinator, workforce and Librarian foundations**
+- Add coordinator authority, worker lifecycle, bounded assignments, heartbeats, leases, retries and dead-letter governance.
+- Build the knowledge taxonomy/catalog, file registry, provenance, duplicate/missing-file detection and non-destructive maintenance.
+- Verify the first internal knowledge bootstrap and retrieval only for the exact historical deployed revision; preserve those counts as dated evidence, not current acceptance.
+- Record that source/catalog presence does not prove current Matrix ingestion or live worker execution.
+
+**2026-12-06 — language, adaptive Concierge and oversight**
+- Add per-agent speech/communication and language-evolution requirements.
+- Record Master/Concierge oversight, Evolver evidence loops, business knowledge, KJV morality-reference request, owner sign-in audit and clone-vs-site reconciliation.
+- Add Integration & Deployment specialization, individual operating logs and explicit advancement/adjacent-build rules.
+
+**2026-12-07 — distributed architecture and controlled testing**
+- Adopt the Fluid Distributed Intelligence and Hosting Architecture v1.3 as the long-range architecture reference: authority/security, Matrix/Concierge, knowledge, specialist workforce, creation/verification, Fluid evolution, Ghost Network and applications.
+- Register the three started workstreams: (1) Matrix/Concierge repair and evolution, (2) Information Library population, (3) Video Developer/evolved Video Creator. Work one at a time; populate the broad Library after the systems that will use and test it are complete.
+- Establish the internal testing-system foundation and its staged rollout; the first offline registry is not the complete live test system.
+- Preserve the per-volume compression and on-demand retrieval requirement.
+
+**2026-12-08 — Clone ownership, workbench and portability**
+- Redirect Clone handoffs and agent operations away from Master; preserve Master suspended and untouched.
+- Build the Clone AI engineering workbench, per-agent read/static-review/hash-pinned proposal facades, portable runtime manifest, bundle verifier and packager.
+- Continue the ownership-transfer, database-scope, file ownership, operating-log and recovery audits.
+- Treat source bundle integrity as separate from clean installation, full tests and runtime acceptance.
+
+**2026-12-09 — language volumes, safety gates and full reconciliation**
+- Repair the knowledge-volume manifest and author the missing engineering curriculum volumes; add English vocabulary and slang/idiom starter references.
+- Harden path validation, database identity/host checks, Matrix read-only diagnostics, queue readiness, startup imports and tester coverage.
+- Add optional user-triggered browser speech controls; do not imply universal device/provider support.
+- Record the 100-case Program Creation/Evolution campaign as 0/100 actual program-execution cases until a Clone-owned isolation boundary is proven.
+- Record Connection Checker/temporary Internet-gate requirements, emergency hold/stop controls, per-volume compression, KJV reference, System Monitor and seven-day historical audit requirements.
+- Keep the worker, Matrix writes, external ingestion, generated-code execution and deployment disabled until their own prerequisites pass.
+
+### 3. Dependency-ordered build sequence — execute in this order
+
+The phases below combine the older P0–P8 backlog, G-001–G-023 completion ledger, Clone Gates A–G, the unified architecture phases, the product index and the later CLONE-TASK-000–040 assignments. Work one active package at a time. A later phase cannot be used to bypass an earlier open prerequisite.
+
+#### Phase 0 — founder authority, scope and project control
+**Origin:** 2026-12-02 onward.  
+- Preserve founder authority, owner approvals, the emergency hold/stop concept, audit history, least privilege and a visible pause/resume procedure.
+- Keep the old Master/public Concierge suspended and excluded; do not use it as a fallback, merge target, registry owner, task source or deployment target.
+- Keep the Clone as the only active development target. Matrix is the only intended shared infrastructure connection, and only after its identity and scope are verified.
+- Keep paid services, purchases, API spend, plan upgrades, public release, payment collection, payouts, live trading, external commitments and physical-system actions off without explicit approval.
+- Preserve member, tenant, company, project, file and agent data boundaries; never place secrets or confidential customer/invention data in public source.
+- Keep one active work card, one controlling task register, dated progress/evidence records and a rollback point.
+**Mapped tasks:** CLONE-TASK-009, 024, 025, 027, 037, 038; G-001, G-023; P0/P1/P7 controls.
+
+#### Phase 1 — source-of-truth, repository and Clone/Master isolation
+**Architecture dependency:** Clone Master Build Plan Gate A; Fluid WP-001.  
+- Reconcile every repository branch, commit, PR, issue, file, service, worker, scheduled job, queue, registry row, database table, knowledge volume and operating-log stream.
+- Establish the canonical Clone branch and compare it with the actual Clone service configuration and last deployed SHA. Preserve divergent branches; no wholesale merge/cherry-pick.
+- Reconcile all Master references: classify each as forbidden active dependency, deliberate denylist/audit reference, or safe Clone-owned component. Prove no Master task, agent, registry row or queue item is claimable by Clone.
+- Verify Clone database host/name identity and service scope using approved private read-only methods. Do not reveal credentials or widen the PostgreSQL IP allowlist. Prove positive Clone access and negative Master/cross-scope denial before any Matrix schema or data write.
+- Reconcile ingress security separately from outbound Internet-gate policy; restrict access only through an approved, tested Clone path.
+- Preserve data and history; no destructive cleanup or unreviewed migration.
+- Complete backup inventory, encrypted backup, non-production restore, retention and migration plan before the recorded 2027-01-01 free-database expiry; recheck the actual expiry before acting.
+**Acceptance:** exact branch/service/commit inventory; verified database identity; cross-scope read/write/queue denial; backup checksum and successful restore; no Master dependency or unauthorized exposure.
+**Mapped tasks:** CLONE-TASK-001, 009, 024, 025, 027, 037; G-001, G-003, G-017, G-020; P0, P1; audit discrepancy rule.
+
+#### Phase 2 — portable, self-contained Clone foundation and internal test system
+**Architecture dependency:** Clone Master Build Plan Gate B; Internal Test System rollout stages 1–4.  
+- Close the full Python import/dependency closure in `CLONE_RUNTIME_MANIFEST.json`; include every Clone runtime module, test, migration and required knowledge source; exclude Master-only modules, secrets, customer data and environment-specific artifacts.
+- Verify the offline bundle checker and source-only packager; perform a clean isolated install/build and startup test without hidden Master resources.
+- Keep provider-specific integrations behind explicit optional adapters and feature flags. No secret values in bundles, logs, manifests or test fixtures.
+- Complete internal test inventory across application, identity, security, networking, database/Matrix, coordinator, AI registry, Concierge, Program Creation, Evolver, Coder, Librarian, logic/training, sandbox gates, monitoring and recovery.
+- Complete static checks: syntax/AST, dependency/license/security checks, import-side-effect audit, route/worker/table/manifest reconciliation and secret/path checks.
+- Complete synthetic contract tests with fake adapters, deterministic queue, fake Matrix and fault injection. Keep synthetic tests distinct from real runtime/program-execution tests.
+- Complete per-component, cross-component, browser/interface, recovery and site-level test profiles. Record run ID, exact SHA, environment, profile, outcome, evidence digest and rollback.
+- Clone-local protected read-only diagnostics and actual isolated execution are separate later gates; no Render-based development/testing is authorized by this register.
+**Acceptance:** reproducible bundle, clean install, full exact-head tests, independent site tester, no secret leakage, no network/DB side effects from offline tests, evidence and rollback.
+**Mapped tasks:** CLONE-TASK-010, 012, 013, 019, 027, 040; G-010, G-016, G-020; Internal Test System stages 1–4; P0/P1.
+
+#### Phase 3 — Matrix, Librarian, knowledge filing and information integrity
+**Architecture dependency:** Clone Master Build Plan Gate C; unified architecture Phase B.  
+- Prove the Clone Matrix database identity, schema/role scope, read-only diagnostics, write gate and service-scope separation before any initialization, ingestion or worker access.
+- Reconcile the filing-system ownership decision: Matrix owns persistent knowledge records and catalog schema; Librarian orchestrates admission, taxonomy, ingestion, retrieval, maintenance and governed proposals. Do not recreate a parallel filing backend.
+- Validate every indexed knowledge path, supported file type, hash, duplicate, version, source identity and portable-manifest entry. Preserve the 22 indexed developer-volume acceptance target and separately reconcile the 48 curated developer reference files in the standing instructions; do not silently treat 22 and 48 as equivalent counts.
+- Complete taxonomy/domain/category/subcategory lifecycle, source/document/chunk links, provenance, authority, jurisdiction, license, version, retrieval date, quality review and confidence.
+- Compare before deduplication; retain distinct editions, perspectives and conflicting evidence. Use non-destructive maintenance, soft retirement and reversible corrections. No automatic physical deletion or silent canonical overwrite.
+- Implement idempotent/resumable indexing, chunking, retrieval, search ranking, citations, gap reports, duplicate/missing detection, maintenance events and read-after-write verification.
+- Keep external acquisition closed until the owner-controlled Connection Checker, DNS/IP/TLS/redirect/size/MIME controls, quarantine, malware scanning, source rights review and Librarian admission are independently accepted. A link-only source is not copied content.
+- After core systems and tests are complete, populate every approved Information Library section with high-quality, relevant, rights-cleared information and use the populated Library as a real system test workload.
+**Acceptance:** verified Clone DB identity; every intended volume indexed; provenance and rights complete; all retrieval probes pass; no unapproved source stored; all authorized agents retrieve only permitted material; restart/idempotency and rollback proven.
+**Mapped tasks:** CLONE-TASK-004, 005, 008, 018, 019, 020, 024, 025, 026, 027, 035, 036; G-003, G-004, G-005, G-006, G-021; K-001–K-022; P-009–P-012, P-030, P-033, P-034.
+
+#### Phase 4 — language, writing, reading and common agent capability
+**Architecture dependency:** Gate C and unified architecture Phases B–C.  
+- Complete English foundations: reading, comprehension, grammar, spelling, syntax, punctuation, vocabulary, sentence construction, editing, technical explanation and plain-language communication.
+- Complete writing formats: reports, plans, instructions, emails, proposals, specifications, summaries, manuals, work orders and structured/schema-validated outputs.
+- Expand vocabulary, synonyms, antonyms, pronunciation, idioms, slang and regional/register notes with context and rights-aware sources. Webster 1913 entries remain historical/link-only until edition and electronic-text rights are reviewed; X–Z coverage is not assumed.
+- Implement multilingual language/script identification and translation with confidence, uncertainty, fallback and named-entity preservation. Do not imply a general translation provider exists until one is configured and tested.
+- Keep speech-to-text and text-to-speech optional, user-initiated, load-limited and provider/cost-gated. Browser speech controls are progressive enhancement, not universal speech infrastructure.
+- Give every Clone role the common language, writing, reasoning, retrieval, provenance, work-order, heartbeat, operating-log, tester and verification contract, while retaining role-specific capabilities and permissions.
+- Require all 13 independent tester profiles to be reconciled: 12 service-level roles plus the knowledge-research worker. Do not confuse tester profiles with active worker processes or the older 12-role shorthand.
+**Acceptance:** per-role reading/writing/comprehension tests; citations and source references; language-ID/translation suite; permission-denial tests; optional speech device tests; exact roster parity.
+**Mapped tasks:** CLONE-TASK-003, 004, 005, 006, 007, 008, 012, 013, 017, 019, 020; G-005, G-014; P-005–P-008, P-011, P-025.
+
+#### Phase 5 — agent workforce, independent testers and cross-training
+**Architecture dependency:** Clone Master Build Plan Gate D; unified architecture Phases C–D.  
+- Audit every registered Clone AI and tool for identity, role, capability, limits, adapter, dependencies, data scope, permissions, health, version and evidence.
+- Ensure each service-level agent and knowledge-research worker has its own independent tester, lock/state/history and operating-log identity; provide a separate site-level acceptance tester.
+- Reconcile the exact roster across source, runtime registry, tester profiles, workbench facades and logs.
+- Implement primary capabilities, cross-trained support capabilities, shared foundations and explicit uncovered learning gaps. Do not invent competence.
+- Select one accountable lead and only useful helpers. Create distinct support work orders; the lead waits for helper evidence. Never preempt active work or select stale/offline/busy/unregistered agents.
+- Train with bounded synthetic work orders, scored rubrics, held-out examples, remediation and retesting. Distinguish workflow/curriculum training from model-weight training.
+- Keep Integration & Deployment and reserve AI roles as capabilities/specifications until a real worker is inventoried, tested and assigned; do not fabricate parked agents.
+**Acceptance:** 13-profile parity; per-agent tests and logs; live heartbeat where runtime is approved; role limits and denied actions pass; cross-training and helper dependencies verified.
+**Mapped tasks:** CLONE-TASK-003, 012, 013, 017, 019, 021, 023, 027; G-007, G-012, G-013; P-014, P-020, P-021.
+
+#### Phase 6 — Clone Concierge orchestration and durable operating cycle
+**Architecture dependency:** Clone Master Build Plan Gate E; unified architecture Phases D and G.  
+- Complete Clone-only intake, intent preservation, task decomposition, dependency graph, priority, assignment, approvals, progress, handoff, cancellation and owner reporting.
+- Wire this register to idempotent, versioned Clone-scoped work-order seeding; do not blindly enqueue prose tasks or protected actions. Every seeded operation must map to a registered adapter, bounded schema, idempotency key, approval requirement and acceptance test.
+- Prove queue scope, atomic claims, lease/heartbeat, bounded retries/backoff, dead-letter handling, restart recovery, dependency gates, concurrency limits and evidence readback.
+- Route only to registered safe adapters using fresh Clone roster/heartbeat and capability matching. Record actual lead/helper IDs, worker notes, source draws, result, completion kind and evidence reference.
+- Complete Concierge→queue→lead/helper→adapter→worker note→evidence→status readback with harmless synthetic orders.
+- Activate the Clone coordinator worker only after exact-head CI, DB identity, queue ownership, Matrix scope, worker opt-in and owner authorization pass. The worker remains disabled until then.
+- Keep the System Monitor bounded, single-instance, stoppable, Clone-only and write-gated. Its source/CI success does not prove live metrics, alert delivery, heartbeat or recovery.
+**Acceptance:** one harmless end-to-end work order; queue seed is duplicate-free across restart; Clone-only claim proof; heartbeat/lease/retry/dead-letter evidence; Concierge sees truthful completion/blocker; no Master or unscoped work is claimed.
+**Mapped tasks:** CLONE-TASK-000, 001, 002, 003, 014, 015, 016, 018, 021, 022, 023, 037, 040; G-008, G-009, G-011, G-021; P-015, P-021, P-022, P-023, P-024.
+
+#### Phase 7 — governed Evolver, Coder and program factory
+**Architecture dependency:** Clone Master Build Plan Gate F; program-creation pipeline; Fluid evolution lifecycle.  
+- Complete the Creator/Program Creation→Orchestrator→Coder→independent Tester→evidence pipeline.
+- Build source in isolated workspaces; preserve originals; generate versioned artifacts, manifests, dependencies/SBOM, license notes, tests, documentation, run instructions and rollback.
+- Keep coding agents on static review and hash-pinned change proposals until a Clone-owned execution boundary is proven. No direct protected-branch writes, self-approval, self-deployment or permission expansion.
+- Research authoritative examples through a separately authorized reference-acquisition path; retain source/date/license/provenance and treat retrieved material as untrusted reference data.
+- Establish a Clone-owned execution boundary with independently verified isolation, deny-all network, no secrets, bounded CPU/memory/processes/disk/time/output, cancellation, cleanup, immutable artifact hashes and independent test oracles. Ordinary subprocesses, Python isolated mode, an unverified container, Render Sandboxes, or this chat's Python runtime are not accepted substitutes under the current no-Render Clone direction.
+- Run the 100-case campaign only after the execution Gate 0 is satisfied. Count only actual program execution plus independent oracle verification. Repair and rerun regressions; preserve artifacts and rollback.
+- Evolver observes evidence, identifies gaps, proposes versioned changes, assesses risks/costs, and supports supervised training. It does not silently patch, merge, deploy, expand permissions or claim foundation-model training.
+**Acceptance:** verified runtime boundary; end-to-end create/diagnose/repair/retest/independent-verify cases; 100 distinct logged cases; rollback and defect-rate report; human approvals preserved.
+**Mapped tasks:** CLONE-TASK-003, 010, 017, 019, 022, 027, 039; G-009, G-012, G-016, G-023; P-013, P-016–P-020, P-027–P-029, P-035.
+
+#### Phase 8 — Clone interface, owner console and secure website foundation
+**Architecture dependency:** product backlog P1/P2 and shared-product integration rule.  
+- Complete the authenticated Clone chat/management interface, Owner Console, owner identity, session/history controls, role/permission management, agent/service status, work-order progress, evidence, approvals and emergency hold.
+- Complete responsive website/service pages, privacy/terms, accessible controls, inquiry intake and verified delivery/inbox path.
+- Complete member accounts, recovery, roles, private projects/files/history/preferences/approvals, consent, export/correction/deletion and retention.
+- Replace or isolate unconfigured Google/Firebase/OAuth dependencies only through a reviewed, tested independent authentication design. Do not store confidential customer records until authentication, authorization and storage controls pass.
+- Keep public site/customer intake disabled or clearly prototype-only until its own release gates pass. Do not change the suspended public Master.
+**Acceptance:** authenticated browser round-trip, role/tenant isolation, no secret leakage, accessibility and responsive checks, secure inquiry/project flow, backup/restore and owner stop controls.
+**Mapped tasks:** CLONE-TASK-028, 038; G-010, G-018, G-019; P1, P2; product-index groups A–O.
+
+#### Phase 9 — separate Video Developer / Video Evolution project
+**Origin:** project explicitly registered 2026-12-07; issue references #90/#91.  
+- Keep Video Developer/Video Evolution isolated as its own major project with its own source, test profile, benchmark and completion evidence.
+- Begin with authorized/licensed real live-action reference footage; record rights, provenance and attribution.
+- Build the sequence: practical effects/editing; live-action plus CGI; human-made 3D; 2D animation; original comparison scenes and measurable iteration.
+- Validate real rendered frames/sequences with FFmpeg/ffprobe, inspectable artifacts, baseline metrics, defect fixes and before/after measurements. Do not count still-image assembly with pan/zoom as natural-motion or text-to-video.
+- Preserve source material and do not copy protected expression; no paid media providers or publishing without approval.
+**Acceptance:** real inspectable playable renders, source rights, independent recreation, measured improvements, artifact integrity and honest capability limits.
+**Mapped tasks:** CLONE-TASK-027, 033; product-index media/video groups; P4.
+
+#### Phase 10 — Individual Concierge, social, health, communication and device products
+**Origin:** requirements accumulated 2026-12-03 to 2026-12-07; personal-device stages 1–7.  
+- Individual Concierge: user-controlled preferences, avatar/personality, language/voice, private adaptation, reset/pause/delete and clear Master/individual hierarchy.
+- Social/community/discovery: profiles, feed, posts, follow/connect, comments, groups, messaging, notifications, blocking, reporting, moderation, jobs and consent-first human connection.
+- Open Discovery Initiative: keep separate until explicit identity/API/ownership/data-sync integration is designed and tested.
+- Health/wellness and critical-event features: privacy, clinical validation and emergency-service boundaries; no diagnostic or guaranteed detection claims.
+- Device Command Center: capability contracts, native mobile shells, secure pairing, owner-visible sessions, task worker, remote view/approved input, revocation and security pilot.
+- Piggyback: authorized telemetry, timed performance mode with restoration, multi-link verified transfer, encrypted opt-in relay and native voice activation. No covert bandwidth use, carrier-policy evasion or unauthorized device access.
+- Standalone phone/tablet/desktop Concierge: secure storage, authentication, offline queue, signed updates, revocation and supported platform testing.
+- Greenmail: domain/mailbox ownership, provider, authentication, deliverability and legal/brand checks before promising @greenmail.com service.
+**Acceptance:** native/platform tests, user consent, device revocation, tenant privacy, safe commands, moderation, health/legal reviews and signed package/update verification.
+**Mapped tasks:** CLONE-TASK-007, 027, 034, 038; G-014, G-018, G-019; P3, P4, P5; product-index groups S–V; Personal Device Command Center stages 1–7.
+
+#### Phase 11 — IP, licensing, payments, 5% participation and marketplace
+**Architecture dependency:** P6/P7 and product release gates.  
+- Deploy and independently test the least-privilege IP reviewer only after owner-approved provider/data/spend setup.
+- Build private IP case/evidence registry, contributors/rights holders, product links, provenance, reviewer findings and counsel status.
+- Integrate one fail-closed release gate across publishing, production, manufacturing, vendor handoff and marketplace release. AI review is advisory; qualified legal review and human approval remain required.
+- Complete Stripe merchant verification and test-mode hosted checkout, signed webhooks, idempotency, refunds, disputes/chargebacks, append-only commission ledger, reconciliation and connected-account settlement/payout design.
+- Link the agreed 5% participation only to qualifying products/transactions and accepted product-specific agreements; define proceeds basis, taxes, refunds, processor fees, seller rights and termination.
+- Complete customer terms, licensing, account ownership and role enforcement. Keep real charges, payouts and money movement disabled until all provider/legal/accounting/security gates and explicit approval pass.
+**Acceptance:** synthetic IP-gated release negative/positive tests; qualified legal review; sandbox payment/refund/reconciliation round-trip; no live funds without approval.
+**Mapped tasks:** CLONE-TASK-029, 034; G-022; P6, P7; product-index groups L/M.
+
+#### Phase 12 — finance, vendors, supply chain, manufacturing and future R&D
+**Architecture dependency:** P8 and product-index groups N/W.  
+- Finance: sourced research, watchlists, investor material, risk controls and synthetic/paper simulation with run IDs, timestamps, inputs, checkpoints, stop conditions and reconciliation. No live trading, custody, transfer, deposit, withdrawal or paid market feed.
+- Vendors/suppliers: country/category profiles, verified capabilities, capacity, quotes, compliance, insurance, quality, continuity and delivery records.
+- Manufacturing handoff: product specifications, BOMs, cost traceability, quality plans, inspections, provenance, change approvals and supplier/production tracking.
+- Sales/distribution: licensing, orders, inventory, fulfillment, carrier/shipping, returns, disputes and vendor reconciliation only after payment/IP gates.
+- 12,000-acre recycling/materials-recovery campus: feasibility, material-flow/capacity modelling, sorting/disassembly/preparation, recycling/smelting lines, robotics families, maintenance robots, parts/robotics lab and autonomous assembly concepts. Distinguish concept, engineering design, permitting, financing and operational facility; no land purchase/construction/capital commitment.
+- Open Discovery, science, jobs and long-range R&D remain separate staged initiatives with explicit integration and ownership boundaries.
+**Acceptance:** verified data and traceability, independently reconciled simulations, supplier evidence, safety/environmental/legal feasibility, no unapproved purchasing or physical control.
+**Mapped tasks:** CLONE-TASK-030, 031, 032, 036; G-022; P8; product-index groups T, W.
+
+#### Phase 13 — Fluid distributed hosting, Ghost Network and controlled migration
+**Architecture dependency:** Fluid Architecture v1.3, Phases 1–6; this is long-range infrastructure, not a shortcut around Clone acceptance.  
+- Evaluate technologies and costs before selection: peer networking, secure tunnels, orchestration, distributed storage, isolation, observability, identity and infrastructure-as-code.
+- Enroll only authorized owner-operated or consenting partner nodes; verify identity, consent, resource limits, signed software, permissions and revocation.
+- Build two-node secure prototype first; then trusted network, distributed non-critical hosting, revenue-producing hosting, dedicated regional farms and global federation.
+- Implement multi-path networking, NAT/relay, service discovery, encrypted transport, trust-aware scheduling, quotas, data classification, replication, integrity, backup and recovery.
+- Add regional autonomy and explicit connected/degraded/partition/isolated-safe/reconnection modes. Local physical safety controls never depend on remote AI or the internet.
+- Add hierarchical delegation and independent, AI-non-bypassable emergency containment: workload/node/region isolation, credential revocation, safe shutdown and human reauthorization.
+- Test node loss, carrier/cloud/power/DNS/certificate/satellite path failures, split-brain, corruption, compromise and recovery in authorized controlled environments.
+- Migrate the Concierge only after backup/restore, independent replacement operation, security, performance, data reconciliation and owner-approved cutover; preserve rollback.
+**Acceptance:** two independently controlled nodes, consent/revocation, encrypted communication, trust-aware scheduling, verified storage/restore, failure recovery, emergency stop and owner-approved migration.
+**Mapped tasks:** CLONE-TASK-027, 037; Fluid WP-001, ADR-NET-001, ADR-AUTH-001, ADR-SEC-001; distributed-hosting Phases 1–6.
+
+### 4. Complete capability catalogue included in this master sequence
+
+The capability catalogue is now part of the execution scope, not a separate backlog. Each capability is built or verified only when its phase above is active and its dependencies are met.
+
+**Program/tool capabilities (P-001–P-035):**
+- P-001 Universal Document Reader; P-002 OCR/Image Reader; P-003 Code/Repository Reader; P-004 Web/API Reader Gateway.
+- P-005 Universal Writing Engine; P-006 Language/Editorial Engine; P-007 Translation/Language ID; P-008 optional Speech Gateway.
+- P-009 Matrix Knowledge API; P-010 Knowledge Ingestion/Curation; P-011 Vocabulary/Ontology Service; P-012 Retrieval/Citation Engine.
+- P-013 Reasoning/Task Planner; P-014 Agent Capability Registry; P-015 Work-Order/Orchestration Service; P-016 Program Registry/Contract Gateway.
+- P-017 Code Authoring/Patch Builder; P-018 isolated Sandboxed Build/Execution Runner; P-019 Test/Evaluation Harness; P-020 Training/Curriculum Manager.
+- P-021 Operating Log/Audit Service; P-022 Monitoring/Recovery Service; P-023 Memory/Context Manager; P-024 Security/Permission Broker.
+- P-025 User Interface Layer; P-026 Data/Format Converter; P-027 Workflow/Integration Builder; P-028 GreenCo Program Factory/SDK.
+- P-029 Documentation Generator; P-030 Data Quality/Reconciliation; P-031 Backup/Snapshot/Rollback; P-032 Cost/Resource Guard.
+- P-033 Knowledge Gap/Research Planner; P-034 Conflict/Review Resolver; P-035 Release Evidence Manager.
+
+**Knowledge domains (K-001–K-022):**
+- K-001 English Language Foundation; K-002 Vocabulary and Usage; K-003 Slang/Idioms/Regional English; K-004 Technical/Computing Language.
+- K-005 Writing and Communication Formats; K-006 Reading/Document Interpretation; K-007 Multilingual Library; K-008 Mathematics/Quantitative Reasoning.
+- K-009 Logic/General Reasoning; K-010 Research/Source Evaluation; K-011 AI/Agent Operations; K-012 GreenCo Architecture/Product.
+- K-013 Programming/Software Engineering; K-014 Databases/Data Engineering; K-015 Cybersecurity/Privacy; K-016 Science/Engineering.
+- K-017 Business/Finance/Operations; K-018 Law/Policy/Compliance; K-019 Media/Creative Production; K-020 Safety/Ethics/Quality.
+- K-021 GreenCo Mission/Governance; K-022 Extensible Domain Packs.
+
+### 5. Crosswalk of older registers into this one
+
+No source list is discarded. The following crosswalk preserves their scope and prevents separate checklists from competing:
+
+- **Clone tasks:** CLONE-TASK-000–040 remain the stable individual task IDs. Their phase is determined by Section 3 above. Source-integrated tasks remain open if runtime, security, independent or rollback acceptance is missing.
+- **Historical completion ledger G-001–G-023:** G-001→Phase 0/1; G-002→Phase 1/2; G-003–G-006→Phase 3; G-007→Phase 5; G-008/G-009→Phase 6; G-010→Phase 8; G-011/G-020→Phases 2/6; G-012/G-013→Phase 5; G-014→Phases 4/10; G-015→all phases as architecture; G-016→Phase 2; G-017→Phase 1; G-018/G-019→Phase 8; G-021→Phase 3/6; G-022→Phase 11/12; G-023→Phase 0/7/11.
+- **Whole-product backlog P0–P8:** P0→Phases 1/2; P1→Phases 0/1/8; P2→Phases 6/7; P3→Phases 5/10; P4→Phases 9/10; P5→Phase 10; P6/P7→Phase 11; P8→Phase 12. All listed acceptance criteria remain in force.
+- **Clone Master Build Plan Gates A–G:** Gate A→Phase 1; B→Phase 2; C→Phases 3/4; D→Phase 5; E→Phase 6; F→Phases 7/8; G→all release/operations gates.
+- **Unified architecture Phases A–G:** inventory→Phase 1; Matrix/language→Phases 3/4; common agent contract→Phase 5; Concierge management→Phase 6/8; supervised learning→Phase 7; speech→Phase 4/10; integrated acceptance→Phase 2 and every phase close.
+- **Internal Testing System rollout 1–8:** inventory; static suite; synthetic contracts; integration simulator; Clone-local read-only diagnostics; isolated execution; AI-assisted triage; release acceptance. These are all Phase 2/6/7 acceptance work and must remain separately evidenced.
+- **Personal Device Command Center stages 1–7:** capability contracts, mobile shell, secure enrollment, laptop task worker, remote view/approved input, orchestration, security pilot; all Phase 10.
+- **Fluid distributed hosting Phases 1–6:** foundation, trusted network, distributed hosting, revenue-producing services, dedicated regional farms, global federation; all Phase 13.
+- **Master product index A–W and its workspace/program inventory:** mapped into Phases 8–12. Prototype routes and source modules are not live acceptance.
+- **Development log, failure register, ownership transfer and pause logs:** remain evidence/provenance sources. Every defect gets a stable failure ID, regression test, exact source revision, runtime result where applicable and closure evidence.
+
+### 6. Historical task-ID collision and status normalization
+
+- Earlier saved task ID CLONE-TASK-021 meant per-volume compression/on-demand retrieval. The current task register later used CLONE-TASK-021 for cross-trained specialist assignment. Preserve the current 021 meaning; the older compression requirement is uniquely tracked as CLONE-TASK-035.
+- Earlier saved task ID CLONE-TASK-022 meant Librarian/Matrix/language upgrade. The current task register uses 022 for the automatic operating cycle. Preserve the current 022 meaning; the language/Matrix work remains mapped to CLONE-TASK-004–008, 018–020 and 027.
+- Repeated status rows for CLONE-TASK-004, 005, 008 and 010 in older checkpoints are progress notes, not new tasks. The stable task row plus the newest dated evidence controls.
+- The 12 service-level agent shorthand and 13 independent tester profiles are not interchangeable. The current source roster is 12 service-level roles plus one knowledge-research worker; runtime execution must still be verified.
+- Historical CI counts, deployments and Matrix document/chunk counts are snapshots tied to their exact commit/time. Never reuse them as current evidence.
+- A passing source test is not live runtime verification; a live web process is not proof of a worker; a database connection is not proof of Clone/Master isolation; a source file is not proof of an enabled capability.
+
+### 7. Current active work card — CLONE-TASK-025
+
+**Objective:** Finish the historical list reconciliation and keep this single master sequence as the sole active task register.  
+**Authority:** Owner instruction to compile every list oldest-to-newest and complete all tasks without skipping; standing Clone-only and no-Master restrictions remain in force.  
+**Branch:** `fix/librarian-retrieval-observability-and-gap-gating`.  
+**Acceptance:**
+- [ ] All identified task lists, architecture gates, product catalogue entries, historical completion ledger items, development log workstreams and recovered conversation requirements are mapped into this sequence.
+- [ ] All existing unique task IDs are preserved; duplicates/collisions are explicitly reconciled without losing the original requirement.
+- [ ] Each requirement has a phase/dependency, acceptance evidence and truthful current status in the register or its linked technical evidence.
+- [ ] Supporting documents are clearly designated as specifications/evidence, not competing active backlogs.
+- [ ] The updated register is fetched back from the canonical Clone branch and exact content/commit verified.
+**Status:** IN PROGRESS. This consolidation does not claim that any mapped software feature is complete or live.
+
+### 8. Advancement rule
+
+Only one phase/work card is active. Finish the active item through identify → investigate → specify → implement → test → independently verify → record/close. If blocked, record the exact blocker and next action; do not jump to a later phase. New requests are captured in this register immediately and do not displace active work unless the owner explicitly changes priority.
+
+
 ## Ordered task list
 
 | ID | Priority | Task | Assigned capability | Acceptance evidence | Status |
