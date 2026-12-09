@@ -399,7 +399,7 @@ def matrix_connection_check():
         "knowledge_sources", "knowledge_documents", "knowledge_chunks",
         "knowledge_research_tasks", "knowledge_test_cases",
     )
-    with database.connection() as conn:
+    with database.read_only_connection() as conn:
         row = conn.execute("""
             SELECT
                 to_regclass('public.knowledge_sources') IS NOT NULL AS knowledge_sources,
