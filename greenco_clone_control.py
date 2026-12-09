@@ -238,6 +238,8 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
         raise ValueError("payload must be a JSON object.")
     queued_payload = dict(safe_payload)
     queued_payload["operation"] = "clone_specialist_work_handoff"
+    # The queue's existing per-AI concurrency gate now protects the assigned lead.
+    queued_payload["ai_id"] = lead_id
     queued_payload["assignment"] = {
         "planner": "greenco-clone-control",
         "lead_ai_id": lead_id,
