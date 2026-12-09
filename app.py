@@ -236,6 +236,7 @@ import coordinator_intake
 import concierge_ai_bridge
 import program_evolution_ai
 import internal_test_system
+import clone_qualification_campaign
 import internal_test_access as internal_test_access_service
 import greenco_agent_tester
 import greenco_site_acceptance_tester
@@ -1431,6 +1432,7 @@ class Handler(BaseHTTPRequestHandler):
                     "source_module_count": assessment.get("source_module_count"),
                     "unclassified_source_modules": assessment.get("unclassified_source_modules", []),
                     "recovery_snapshot": recovery,
+                    "qualification_campaign": clone_qualification_campaign.preflight(ROOT),
                     "network_probe_enabled": False,
                     "database_probe_enabled": False,
                     "project_code_execution_enabled": False,
