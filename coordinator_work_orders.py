@@ -983,7 +983,7 @@ def enqueue_work_order(*, source: str, domain: str, objective: str, priority: in
 
 
 def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
-    """Register the first safe training adapter: evidence-linked discrepancy triage."""
+    """Build the explicit, bounded adapter registry for Clone specialist work."""
     import concierge_evolution_coordinator
 
     def assess_research_job(job: dict) -> dict:
