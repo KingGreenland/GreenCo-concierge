@@ -40,6 +40,7 @@ class ClonePortabilityTests(unittest.TestCase):
                 "GREENCO_CLONE_INTERFACE_TOKEN": "secret-token",
                 "GREENCO_MATRIX_OWNER": "clone",
                 "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+                "GREENCO_CLONE_DATABASE_NAME": "greenco_concierge_clone_db",
                 "GREENCO_INTERNAL_PROGRESS_LOG_PATH": "/persistent/clone/progress.jsonl",
                 "GREENCO_STORAGE_PERSISTENT": "false",
                 "GREENCO_CLONE_PUBLIC_HOST": "greenco-concierge-evolution-test.onrender.com",
@@ -51,6 +52,7 @@ class ClonePortabilityTests(unittest.TestCase):
             self.assertTrue(result["runtime_identity"]["recognized"])
             self.assertFalse(result["migration_ready"])
             self.assertFalse(result["configuration"]["database_isolation_declared"])
+            self.assertTrue(result["configuration"]["clone_database_name_configured"])
             self.assertFalse(result["configuration"]["storage_persistent_declared"])
             self.assertFalse(result["configuration"]["storage_restart_verified"])
             self.assertTrue(result["configuration"]["public_host_ready"])
@@ -82,6 +84,7 @@ class ClonePortabilityTests(unittest.TestCase):
                 "GREENCO_CLONE_INTERFACE_TOKEN": "redacted-test-token",
                 "GREENCO_MATRIX_OWNER": "clone",
                 "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+                "GREENCO_CLONE_DATABASE_NAME": "greenco_concierge_clone_db",
                 "GREENCO_INTERNAL_PROGRESS_LOG_PATH": "/clone/progress.jsonl",
                 "GREENCO_STORAGE_PERSISTENT": "false",
                 "GREENCO_STORAGE_PERSISTENCE_VERIFIED": "false",
@@ -125,6 +128,8 @@ class ClonePortabilityTests(unittest.TestCase):
         self.assertIn("GREENCO_CLONE_MATRIX_ISOLATED", render_config)
         self.assertIn('value: "false"', render_config)
         self.assertIn("greenco-concierge-clone-db", render_config)
+        self.assertIn("GREENCO_CLONE_DATABASE_NAME", render_config)
+        self.assertIn("greenco_concierge_clone_db", render_config)
         self.assertNotIn("name: greenco-concierge-db", render_config)
 
     def test_docker_adapter_is_provider_neutral_and_excludes_secrets(self):
