@@ -69,6 +69,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
             service_id=cycle.CLONE_SERVICE_ID,
             database_ping=lambda: True,
             scope_inventory=lambda: inventory,
+            matrix_enabled=True,
         )
         self.assertTrue(ok["ready"])
         self.assertFalse(ok["master_claims_allowed"])
@@ -89,6 +90,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
                 "read_only": True,
                 "entries": [{"service_scope": "unclassified"}],
             },
+            matrix_enabled=True,
         )
         self.assertFalse(result["ready"])
         self.assertEqual(result["reason"], "unexpected_queue_scope")
@@ -99,14 +101,31 @@ class CloneOperatingCycleTests(unittest.TestCase):
             service_id=cycle.CLONE_SERVICE_ID,
             database_ping=lambda: False,
             scope_inventory=lambda: inventory,
+            matrix_enabled=True,
         )
         self.assertEqual(no_db["reason"], "database_unavailable")
         no_audit = cycle.verify_clone_queue_readiness(
             service_id=cycle.CLONE_SERVICE_ID,
             database_ping=lambda: True,
             scope_inventory=lambda: {},
+            matrix_enabled=True,
         )
         self.assertEqual(no_audit["reason"], "scope_audit_unavailable")
+
+
+    def test_readiness_refuses_matrix_access_until_explicit_gate_is_enabled(self):
+        ping = Mock(return_value=True)
+        audit = Mock(return_value={"read_only": True, "entries": []})
+        result = cycle.verify_clone_queue_readiness(
+            service_id=cycle.CLONE_SERVICE_ID,
+            database_ping=ping,
+            scope_inventory=audit,
+            matrix_enabled=False,
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["reason"], "clone_matrix_gate_disabled")
+        ping.assert_not_called()
+        audit.assert_not_called()
 
 
 if __name__ == "__main__":
