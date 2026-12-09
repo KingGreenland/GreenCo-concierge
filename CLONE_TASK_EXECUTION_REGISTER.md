@@ -30,6 +30,7 @@ The worker may only execute registered adapters. It must never interpret task te
 
 | ID | Priority | Task | Assigned capability | Acceptance evidence | Status |
 |---|---:|---|---|---|---|
+| CLONE-TASK-000 | 100 | Wire this register to idempotent queue seeding, task-status reporting, and worker-note evidence so the Clone can read and execute its own ordered list after restart. | software / operations | Exact task IDs appear in Clone-scoped PostgreSQL queue; repeated startup creates no duplicates; status and evidence are queryable. | OPEN — register committed; executable seeding and status integration not yet wired |
 | CLONE-TASK-001 | 100 | Verify Clone-only task queue ownership and confirm no Master/legacy work is claimable. | operations / clone coordination | Scope inventory shows Clone-only eligible work; Master remains untouched. | BLOCKED — requires live database/worker verification |
 | CLONE-TASK-002 | 95 | Audit worker activation, heartbeat, lease recovery, retry, and dead-letter visibility. | operations / runtime monitor | Worker heartbeat and recent runtime events; retry/lease tests pass. | OPEN — worker runtime not verified |
 | CLONE-TASK-003 | 95 | Verify each registered specialist has a reachable task adapter and truthful capability declaration. | engineering / capability audit | Adapter-to-agent matrix; unsupported domains remain visibly blocked. | OPEN — adapter inventory exists; end-to-end execution unverified |
