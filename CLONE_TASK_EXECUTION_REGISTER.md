@@ -165,3 +165,13 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - No worker opt-in, environment change, deployment, live queue write, Matrix ingestion or Master change has occurred.
 - **CLONE-TASK-023 remains OPEN** until exact-head tests pass and the end-to-end live Clone test proves queue creation, owner approval, worker claim, adapter execution, heartbeat/lease, specialist attribution, evidence readback and restart safety. Helper participation remains a separate subtask.
 - **CLONE-TASK-022 remains OPEN** until the same runtime operating-cycle evidence is proven, including the approved local-library indexing order.
+
+
+## Specialist knowledge access integration checkpoint — 2026-12-09
+
+- Added `greenco_agent_knowledge.py`, a shared role-aware, bounded knowledge retrieval helper. It accepts registered AI IDs, requests no more than five reference excerpts, avoids automatic gap-order flooding, and explicitly labels retrieved content as untrusted reference-only data.
+- The helper fails closed in the Clone unless `GREENCO_CLONE_MATRIX_ENABLED=true`; it does not use an unverified database path or silently substitute external knowledge.
+- Integrated reference context into Reasoning Core, Program Creation AI, Fix Coding AI source review, Creator Agent planning, Video Evolution planning, and Integration & Deployment validation. Conversation Blend already has a gated retrieval layer; Program Evolution already performs a read-only Librarian diagnostic. The Coordinator worker also performs a bounded pre-task knowledge draw for non-knowledge jobs and records lead specialist identity in worker notes.
+- Added `tests/test_specialist_knowledge_context.py` for Clone Matrix gating, role-aware retrieval, and context attachment across the integrated specialist workflows. Existing shared-knowledge tests cover all 12 active Clone draw-point identities.
+- These changes are source-level only. Matrix remains gated; no live index, retrieval or interpretation proof exists yet. The knowledge library volumes are authored and indexed in the source catalogue, not proven installed in PostgreSQL Matrix.
+- **CLONE-TASK-020 remains OPEN** until all 15 volumes are ingested, every active Clone agent completes a read-after-write retrieval test under its own identity, citations/provenance are checked, and a representative program creation task demonstrates the agents can interpret and apply the knowledge correctly.
