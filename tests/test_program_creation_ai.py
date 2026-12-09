@@ -17,6 +17,28 @@ class ProgramCreationAITests(unittest.TestCase):
         })
         self.assertEqual(request.category, "inventory")
 
+    def test_classifies_broad_program_domains_and_avoids_substring_false_matches(self):
+        examples = {
+            "Create an Android app for field workers.": "mobile_application",
+            "Build a Windows desktop application.": "desktop_application",
+            "Create a video game with accessible controls.": "game",
+            "Build a robotic arm controller.": "robotics",
+            "Design a production line monitoring system.": "manufacturing",
+            "Automate nightly file processing.": "automation",
+            "Build a data pipeline for sensor readings.": "data_pipeline",
+            "Create an e-commerce checkout.": "e_commerce",
+            "Build a multi-agent research assistant.": "ai_agent",
+            "Create a defensive vulnerability assessment tool.": "cybersecurity_defense",
+            "Build an audio production editor.": "creative_media",
+            "Create a responsive web app.": "web_application",
+            "Build a simulation of fluid dynamics.": "simulation",
+            "Design a scientific experiment tracker.": "scientific",
+        }
+        for description, expected in examples.items():
+            with self.subTest(description=description):
+                self.assertEqual(build_program_request({"description": description}).category, expected)
+        self.assertEqual(build_program_request({"description": "Create a rapid dashboard."}).category, "custom")
+
     def test_accepts_cross_platform_integration_brief(self):
         request = build_program_request({
             "title": "Bridge",
