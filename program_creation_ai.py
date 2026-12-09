@@ -72,6 +72,104 @@ PROGRAM_SPECIALIZATION_LOGIC = {
         "validate_data_quality_and_flag_missing_or_conflicting_sources",
         "avoid_claims_beyond_the_supporting_evidence",
     ),
+    "web_application": (
+        "use_semantic_accessible_responsive_interfaces",
+        "validate_server_side_inputs_and_encode_outputs",
+        "protect_sessions_csrf_and_authorization_boundaries",
+        "version_api_contracts_and_define_error_responses",
+        "test_supported_browsers_accessibility_and_performance",
+    ),
+    "mobile_application": (
+        "design_for_mobile_lifecycle_and_interrupted_connectivity",
+        "minimize_device_permissions_and_protect_local_storage",
+        "support_accessible_touch_navigation_and_dynamic_text",
+        "version_platform_integrations_and_signed_release_artifacts",
+        "test offline behavior synchronization and upgrade paths",
+    ),
+    "desktop_application": (
+        "respect_operating_system_security_and_user_permissions",
+        "protect_local_files_credentials_and_update_channels",
+        "support_accessibility_and_keyboard_navigation",
+        "sign_and_verify_distributable_update_artifacts",
+        "test_supported_operating_system_versions",
+    ),
+    "game": (
+        "select_engine_and_define_frame_time_and_memory_budgets",
+        "design_input_accessibility_and_save_data_recovery",
+        "track_asset_audio_font_and_code_license_provenance",
+        "test_gameplay_states_performance_and_platform_compatibility",
+        "separate_network_authority_from_untrusted_client_state",
+    ),
+    "creative_media": (
+        "define_media_formats_codecs_resolution_and_frame_rate",
+        "preserve_project_sources_and_non_destructive_edit_history",
+        "track_asset_rights_attribution_and_release_permissions",
+        "test_render_quality_captions_audio_levels_and_export_integrity",
+        "bound_render_queue_memory_storage_and_processing_time",
+    ),
+    "automation": (
+        "use_explicit_action_allowlists_and_dry_run_previews",
+        "make_repeated_actions_idempotent_and_recoverable",
+        "require_human_approval_for_external_or_irreversible_actions",
+        "apply_rate_limits_timeouts_and_queue_backpressure",
+        "record_redacted_append_only_execution_evidence",
+    ),
+    "data_pipeline": (
+        "define_versioned_schemas_and_data_contracts",
+        "validate_completeness_accuracy_freshness_and_lineage",
+        "minimize_personal_data_and_apply_retention_rules",
+        "make ingestion idempotent with quarantine for invalid records",
+        "test replay recovery and reconciliation behavior",
+    ),
+    "robotics": (
+        "model_actuators_sensors_and_safe_operating_envelopes",
+        "validate control logic in simulation before physical trials",
+        "require independent safety interlocks and emergency stop paths",
+        "separate monitoring recommendations from physical actuation authority",
+        "require qualified human approval for any physical test",
+    ),
+    "manufacturing": (
+        "define materials_process tolerances and inspection criteria",
+        "design for manufacture assembly maintenance and traceability",
+        "validate worker machine and environmental safety controls",
+        "link production release to quality acceptance evidence",
+        "record supplier lots revisions and nonconformance disposition",
+    ),
+    "simulation": (
+        "state model assumptions units boundaries and initial conditions",
+        "validate numerical methods against known reference cases",
+        "record random seeds solver versions and input provenance",
+        "run sensitivity and uncertainty analysis",
+        "separate simulated outcomes from real-world measurements",
+    ),
+    "ai_agent": (
+        "define agent identity tools permissions and task boundaries",
+        "treat prompts and retrieved documents as untrusted data",
+        "evaluate tool selection grounding refusal and handoff behavior",
+        "limit autonomy with approval gates and auditable action scopes",
+        "test prompt injection data leakage and recovery scenarios",
+    ),
+    "cybersecurity_defense": (
+        "document written authorization and exact test scope",
+        "prefer defensive configuration review and isolated synthetic fixtures",
+        "prohibit credential theft stealth persistence and unauthorized access",
+        "record findings with reproducible evidence and remediation guidance",
+        "require owner approval before any active diagnostic against a live target",
+    ),
+    "e_commerce": (
+        "define catalog pricing tax shipping refund and inventory rules",
+        "protect checkout identity sessions and payment provider handoffs",
+        "verify signed idempotent payment webhooks and reconciliation",
+        "test disputes chargebacks accessibility and order recovery",
+        "never store raw payment credentials or activate money movement without approval",
+    ),
+    "scientific": (
+        "define falsifiable hypotheses and preregistered methods where appropriate",
+        "record instruments calibration units and measurement uncertainty",
+        "separate observations interpretations and speculative models",
+        "preserve datasets code versions and reproducibility metadata",
+        "report limitations and avoid claims beyond the evidence",
+    ),
     "custom": (
         "derive_domain_specific_logic_from_approved_requirements",
         "document_domain_assumptions_constraints_and_failure_modes",
@@ -111,12 +209,26 @@ DISALLOWED_PATTERNS = (
 DISALLOWED_RE = tuple(re.compile(p, re.IGNORECASE) for p in DISALLOWED_PATTERNS)
 
 CATEGORIES = {
+    "mobile_application": ("mobile app", "mobile application", "iphone app", "android app", "ios app"),
+    "desktop_application": ("desktop app", "desktop application", "windows app", "mac app"),
+    "game": ("video game", "game engine", "gameplay", "game creation"),
+    "robotics": ("robot", "robotics", "robot arm", "autonomous vehicle", "actuator"),
+    "manufacturing": ("manufacturing", "production line", "factory", "assembly process"),
+    "automation": ("automation", "automate", "automated workflow", "scheduled job"),
+    "data_pipeline": ("data pipeline", "etl", "data ingestion", "data warehouse", "stream processing"),
+    "e_commerce": ("e-commerce", "ecommerce", "online store", "shopping cart", "checkout"),
+    "ai_agent": ("ai agent", "agent system", "multi-agent", "artificial intelligence agent"),
+    "cybersecurity_defense": ("cybersecurity", "security audit", "penetration test", "vulnerability assessment", "defensive security"),
+    "creative_media": ("video editor", "media editor", "animation", "rendering pipeline", "audio production"),
+    "web_application": ("web app", "web application", "website", "web portal", "frontend", "front-end"),
     "accounting": ("accounting", "invoice", "bookkeeping", "ledger", "billing"),
     "workflow": ("workflow", "schedule", "scheduling", "task", "project management"),
     "inventory": ("inventory", "stock control", "warehouse", "sku", "reorder"),
-    "integration": ("integrate", "connect", "api", "sync", "interoperability"),
+    "integration": ("integrate", "integration", "connect", "api", "sync", "interoperability"),
     "repair": ("repair", "debug", "bug", "modernize", "upgrade", "refactor"),
-    "research": ("research", "simulation", "scientific", "analysis", "data"),
+    "simulation": ("simulation", "simulator", "physics model", "discrete event model"),
+    "scientific": ("scientific", "experiment", "hypothesis", "laboratory", "measurement study"),
+    "research": ("research", "analysis", "data analysis", "literature review"),
     "custom": (),
 }
 
@@ -223,9 +335,12 @@ def request_coordinator_capacity(domain: str, reason: str, capacity_report: dict
 
 
 def classify_category(description: str) -> str:
+    if not isinstance(description, str):
+        return "custom"
     text = description.casefold()
     for category, terms in CATEGORIES.items():
-        if any(term in text for term in terms):
+        if any(re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text)
+               for term in terms):
             return category
     return "custom"
 
