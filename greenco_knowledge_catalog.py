@@ -279,7 +279,12 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
         if existing:
             conn.execute("UPDATE knowledge_catalog_nodes SET title=%s,description=%s,status=%s,updated_at=NOW() WHERE node_id=%s::uuid",
                          (title.strip(), description, "active" if approve else existing["status"], existing["node_id"]))
-            row = dict(existing, title=title.strip())
+            row = dict(
+                existing,
+                title=title.strip(),
+                description=description,
+                status="active" if approve else existing["status"],
+            )
         else:
             row = conn.execute(
                 "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status,created_by) "
@@ -288,7 +293,7 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
                 (str(uuid.uuid4()), parent_id, node_type, _slug(title), title.strip(),
                  description, "active" if approve else "proposed", requested_by),
             ).fetchone()
-        _event(conn, "category_created" if approve else "category_proposed", row["node_id"],
+        _event(conn, ("category_activated" if existing else "category_created") if approve else "category_proposed", row["node_id"],
                {"title": title, "parent_slug": parent_slug, "requested_by": requested_by,
              "approved_by": approved_by if approve else None,
              "approval_ref": approval_ref if approve else None})
