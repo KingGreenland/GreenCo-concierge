@@ -49,7 +49,7 @@ The following documents are retained as specifications, design references, evide
 - `CLONE_AGENT_CAPABILITY_AUDIT.md`, `CLONE_CROSS_TRAINING_AND_COLLABORATION.md`, `CLONE_STANDING_OPERATING_INSTRUCTIONS.md` — role contracts and execution rules.
 - `CLONE_FAILURE_REGISTER.md`, `CLONE_OWNERSHIP_TRANSFER_LOG_2026-12-08.md`, `docs/CLONE_EXECUTION_RUNTIME_RECONCILIATION_2026-12-09.md` — failure, ownership and runtime evidence.
 - `MASTER_IMPLEMENTATION_BACKLOG.md`, `FINAL_PROGRAM_COMPLETION_AUDIT.md`, `MASTER_PROGRAM_RECONCILIATION.md`, `MASTER_PRODUCT_INDEX.md`, `MASTER_AUDIT_DISCREPANCY_RULE.md` — earlier whole-GreenCo requirements, product inventory, P0–P8 release plan and five-way evidence rule.
-- `DEVELOPMENT_LOG.md`, `CURRENT_RELEASE_STATUS.md`, `CONVERSATION_TO_PROGRAM_AUDIT_ADDENDUM_2026-12-04.md`, `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md`, `PERSONAL_DEVICE_COMMAND_CENTER.md`, and `GreenCo_Fluid_Distributed_Architecture_Master_Reference_v1.3.md` — dated work history, acceptance requirements and long-range architecture.
+- `DEVELOPMENT_LOG.md`, `CURRENT_RELEASE_STATUS.md`, `CONVERSATION_TO_PROGRAM_AUDIT_ADDENDUM_2026-12-04.md`, `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md`, `PERSONAL_DEVICE_COMMAND_CENTER.md`, and the **Fluid Distributed Intelligence and Hosting Architecture v1.3** (Library reference, not a repository file) — dated work history, acceptance requirements and long-range architecture.
 
 Keep these source documents intact for provenance and detailed technical specifications. If a source document contains a checklist, its unique items are mapped into the sequence below; it is not a second execution queue. Do not delete or silently rewrite historical evidence.
 
@@ -332,8 +332,8 @@ No source list is discarded. The following crosswalk preserves their scope and p
 - [x] Identified repository task lists, architecture gates, product catalogue entries, historical completion ledger items and development-log workstreams are mapped into this sequence.
 - [x] All 41 existing unique task IDs (CLONE-TASK-000–040) are preserved; the historical 021/022 collision is explicitly reconciled without losing either requirement.
 - [ ] Each requirement has a phase/dependency, acceptance evidence and truthful current status in the register or its linked technical evidence.
-- [ ] Supporting documents are clearly designated as specifications/evidence, not competing active backlogs.
-- [ ] The updated register is fetched back from the canonical Clone branch and exact content/commit verified.
+- [x] Supporting documents are clearly designated as specifications/evidence, not competing active backlogs; README points to this register as the single source of truth.
+- [x] The updated register is fetched back from the canonical Clone branch and exact content/commit verified.
 **Status:** IN PROGRESS — source-list consolidation is committed and read-back verified. Exhaustive conversation-by-conversation audit, per-item source/CI/runtime evidence reconciliation and all implementation work remain open. This consolidation does not claim that any mapped software feature is complete or live.
 
 ### 8. Advancement rule
