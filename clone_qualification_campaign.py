@@ -80,7 +80,11 @@ def preflight(repository_root: str | Path | None = None, sandbox_status: dict | 
     isolation = sandbox_status.get("isolation_controls", {})
     clone_owned = provider == "clone_owned" and isinstance(isolation, dict)
     missing_controls = [key for key in _REQUIRED_ISOLATION if isolation.get(key) is not True] if clone_owned else list(_REQUIRED_ISOLATION)
-    gate_open = clone_owned and not missing_controls and sandbox_status.get("execution_enabled") is True
+    gate_ready = (
+        clone_owned and not missing_controls
+        and sandbox_status.get("isolation_attestation_verified") is True
+        and sandbox_status.get("execution_enabled") is True
+    )
     checked = sum(item["catalog_state"] == "catalog_checked" for item in cases)
     return {
         "campaign": "clone_program_creation_and_evolution_qualification",
@@ -89,8 +93,10 @@ def preflight(repository_root: str | Path | None = None, sandbox_status: dict | 
         "catalog_checked": checked,
         "end_to_end_cases_executed": 0,
         "end_to_end_cases_passed": 0,
-        "gate": "ready" if gate_open else "blocked",
-        "execution_authorized": bool(gate_open),
+        "gate": "ready_for_per_run_owner_approval" if gate_ready else "blocked",
+        "execution_gate_ready": bool(gate_ready),
+        "execution_authorized": False,
+        "per_run_owner_approval_required": True,
         "sandbox_provider": provider or "unknown",
         "missing_isolation_controls": missing_controls,
         "safety": {
@@ -115,6 +121,11 @@ def validate_case_evidence(case_id: str, evidence: dict, sandbox_status: dict) -
     isolation = sandbox_status.get("isolation_controls", {})
     if not isinstance(isolation, dict) or any(isolation.get(key) is not True for key in _REQUIRED_ISOLATION):
         raise QualificationCampaignError("All required sandbox isolation controls must be independently verified.")
+    if evidence.get("per_run_owner_approval") is not True:
+        raise QualificationCampaignError("A specific owner approval is required for each execution run.")
+    approval_ref = evidence.get("approval_ref")
+    if not isinstance(approval_ref, str) or not approval_ref.strip() or len(approval_ref) > 300:
+        raise QualificationCampaignError("A bounded per-run owner approval reference is required.")
     if evidence.get("execution_mode") != "exact_artifact_in_clone_sandbox":
         raise QualificationCampaignError("Mocked, static, or host-subprocess evidence cannot qualify an end-to-end case.")
     if evidence.get("independent_oracle_passed") is not True:
@@ -131,5 +142,6 @@ def validate_case_evidence(case_id: str, evidence: dict, sandbox_status: dict) -
         "case_status": "awaiting_independent_review",
         "case_marked_passed": False,
         "persisted": False,
-        "owner_approval_granted": False,
+        "per_run_owner_approval_verified": True,
+        "final_owner_acceptance_approved": False,
     }
