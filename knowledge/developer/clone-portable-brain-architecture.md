@@ -157,3 +157,12 @@ The archive includes an `EXPORT-MANIFEST.json` with SHA-256 checksums. It exclud
 ## 12. Complete writing-capable identity roster
 
 The communication contract retains the 11 specialist-agent IDs in `CLONE_AGENT_IDS` and adds four Clone-owned system components in `CLONE_SYSTEM_COMPONENT_IDS`: Clone Control, System Maintenance, Knowledge Research Worker, and Coordinator Worker. The combined `CLONE_WRITING_CAPABLE_IDS` roster is 15 identities. All 15 are registered in the in-memory language service, receive the same plain-language writing contract, and have an independent tester profile/component assignment. This does not mean the agents are running or trained; each tester must pass and each component must acknowledge its runtime identity after the database and deployment gates are cleared.
+
+
+## 13. Database identity gate — strengthened
+
+The Clone database boundary now has two independent checks:
+1. `GREENCO_CLONE_MATRIX_ISOLATED=true` must be explicitly configured.
+2. `GREENCO_CLONE_DATABASE_NAME` must identify the dedicated Clone database. Every ordinary and read-only connection checks PostgreSQL `current_database()` before any application query. A mismatch closes the connection immediately and is not retried.
+
+The candidate Render Blueprint points to the distinct `greenco_concierge_clone_db` resource and sets the expected name to that exact value. Its isolation flag remains `false`, so no database connection is attempted. This configuration has not been applied; the existing running service has not been switched to the new database.
