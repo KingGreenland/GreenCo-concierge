@@ -171,14 +171,8 @@ def _index_local_library_document(path: Path, content: str) -> dict:
     url="greenco://clone/library/"+rel
     content_digest=hashlib.sha256(content.encode()).hexdigest()
     source_version="sha256-"+content_digest[:16]
-    # Keep prior versions for provenance, but remove them from active retrieval
-    # before registering the exact new content version.
-    with database.connection() as c:
-        c.execute(
-            "UPDATE knowledge_sources SET review_status='superseded',updated_at=NOW() "
-            "WHERE canonical_url=%s AND version_label<>%s AND review_status='approved'",
-            (url, source_version),
-        )
+    # Register and ingest the replacement before superseding the old version.
+    # If ingestion fails, the previously approved source remains retrievable.
     src=register_source(
         canonical_url=url,
         title=path.stem.replace("-"," ").replace("_"," "),
@@ -197,6 +191,12 @@ def _index_local_library_document(path: Path, content: str) -> dict:
         src["source_id"], content, title=path.stem,
         metadata={"repository_path":rel,"sha256":content_digest},
     )
+    with database.connection() as c:
+        c.execute(
+            "UPDATE knowledge_sources SET review_status='superseded',updated_at=NOW() "
+            "WHERE canonical_url=%s AND version_label<>%s AND review_status='approved'",
+            (url, source_version),
+        )
     return {**result, "repository_path": rel, "source_version": source_version,
             "content_sha256": content_digest}
 
