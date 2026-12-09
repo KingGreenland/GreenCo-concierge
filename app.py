@@ -598,6 +598,29 @@ def _initialize_clone_agent_testers():
                     )
 
                 tester.register_check("assigned_component_test_plan", assigned_component_plan)
+
+                def agent_profile_contract(context, ai_id=ai_id, profile=profile):
+                    import greenco_agent_profile_checks
+                    result = greenco_agent_profile_checks.run_profile_check(ai_id)
+                    try:
+                        operational_log.record_event(
+                            ai_id,
+                            "agent_profile_contract.completed",
+                            severity="info" if result.get("passed") is True else "error",
+                            metadata={
+                                "profile": profile,
+                                "passed": result.get("passed") is True,
+                                "detail": result.get("detail", "")[:220],
+                                "evidence": result.get("evidence", {}),
+                                "source_execution": False,
+                                "deployment_performed": False,
+                            },
+                        )
+                    except Exception:
+                        pass
+                    return result.get("detail", "agent profile contract failed") if result.get("passed") is True else False
+
+                tester.register_check("agent_profile_contract", agent_profile_contract)
                 CLONE_AGENT_TESTERS[ai_id] = tester
                 CLONE_AGENT_TEST_ACCESS[ai_id] = internal_test_access_service.create_agent_access(ai_id)
 
