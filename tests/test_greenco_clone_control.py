@@ -213,5 +213,69 @@ class CloneControlTests(unittest.TestCase):
         self.assertEqual(result["reason"], "not_clone_scope")
 
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.enqueue_work_order", return_value={
+        "work_order_id": "00000000-0000-4000-8000-000000000099", "status": "queued"
+    })
+    @patch("coordinator_work_orders.capability_report", return_value={
+        "configured_adapter_domains": ["software"],
+        "adapter_capabilities": {"software": ["code_diagnostics", "code_repair_proposal"]},
+    })
+    @patch("coordinator_work_orders.active_work_order_for_ai", return_value=None)
+    @patch("greenco_ai_registry.discover_ais")
+    def test_live_clone_roster_plan_becomes_approval_gated_work_order(
+        self, discover, active, capabilities, enqueue
+    ):
+        discover.return_value = [
+            {"ai_id": "greenco-fix-coding-ai-clone", "availability": "available",
+             "current_status": {"operational_state": "idle"}, "signal_fresh": True},
+            {"ai_id": "greenco-librarian-clone", "availability": "available",
+             "current_status": {"operational_state": "idle"}, "signal_fresh": True},
+        ]
+        result = greenco_clone_control.submit_coordinated_work_order({
+            "domain": "software",
+            "objective": "Review a small isolated code change",
+            "required_capabilities": ["code_diagnostics", "knowledge_curation"],
+            "payload": {"change_id": "synthetic-test"},
+        })
+        self.assertEqual(result["status"], "queued_for_owner_review")
+        self.assertEqual(result["assigned_lead_ai_id"], "greenco-fix-coding-ai-clone")
+        self.assertEqual(result["assigned_helper_ai_ids"], ["greenco-librarian-clone"])
+        self.assertTrue(result["requires_approval"])
+        self.assertFalse(result["execution_performed"])
+        queued = enqueue.call_args.kwargs
+        self.assertTrue(queued["requires_approval"])
+        self.assertEqual(queued["payload"]["ai_id"], "greenco-fix-coding-ai-clone")
+        self.assertEqual(
+            queued["payload"]["assignment"]["helper_ai_ids"], ["greenco-librarian-clone"]
+        )
+        self.assertEqual(queued["source"], "clone_concierge")
+        active.assert_any_call("greenco-fix-coding-ai-clone")
+        active.assert_any_call("greenco-librarian-clone")
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.enqueue_work_order")
+    @patch("greenco_ai_registry.discover_ais", return_value=[
+        {"ai_id": "greenco-fix-coding-ai-clone", "availability": "available",
+         "current_status": {"operational_state": "idle"}, "signal_fresh": False},
+    ])
+    def test_stale_or_incomplete_live_roster_fails_closed(self, discover, enqueue):
+        result = greenco_clone_control.submit_coordinated_work_order({
+            "domain": "software", "objective": "Test", "required_capabilities": ["code_diagnostics"]
+        })
+        self.assertEqual(result["status"], "unassigned")
+        self.assertFalse(result["queued"])
+        enqueue.assert_not_called()
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"})
+    @patch("coordinator_work_orders.enqueue_work_order")
+    def test_coordinated_submission_refuses_master_service(self, enqueue):
+        result = greenco_clone_control.submit_coordinated_work_order({
+            "domain": "software", "objective": "Test", "required_capabilities": ["code_diagnostics"]
+        })
+        self.assertEqual(result["reason"], "not_clone_scope")
+        enqueue.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
