@@ -188,6 +188,40 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertIn("bearer token", json.loads(body)["error"])
 
+    def test_clone_surface_inventory_route_requires_bearer_auth(self):
+        path = "/api/clone-interface/internal-testing/surface-inventory"
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+            patch.object(app.internal_runtime_surface_inventory, "discover_runtime_surface_inventory") as discover,
+        ):
+            status, _, body = self.get(path)
+        self.assertEqual(status, 401)
+        discover.assert_not_called()
+
+    def test_clone_surface_inventory_route_returns_static_route_table_worker_report(self):
+        path = "/api/clone-interface/internal-testing/surface-inventory"
+        report = {
+            "inventory_status": "complete",
+            "coverage_status": "test_mapping_gaps",
+            "counts": {"routes": 10, "database_tables": 8, "worker_surfaces": 4},
+            "safety": {"project_code_executed": False, "database_accessed": False},
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.internal_runtime_surface_inventory, "discover_runtime_surface_inventory", return_value=report) as discover,
+        ):
+            status, headers, body = self.get(path)
+        result = json.loads(body)
+        self.assertEqual(status, 200, body.decode("utf-8"))
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(result["runtime_surface_inventory"], report)
+        self.assertFalse(result["master_included"])
+        discover.assert_called_once_with(app.ROOT)
+
     def test_clone_qualification_preflight_route_requires_bearer_auth(self):
         path = "/api/clone-interface/internal-testing/qualification"
         with (
@@ -260,6 +294,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             app._register_clone_site_acceptance_checks()
         names = {name for name, _ in registered}
         self.assertIn("qualification_campaign_gate", names)
+        self.assertIn("runtime_surface_static_test_mapping", names)
         self.assertIn("component_catalog", names)
 
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
