@@ -747,6 +747,38 @@ class ConciergeHTTPTests(unittest.TestCase):
         save.assert_called_once()
         self.assertEqual(save.call_args.args[0]["owner_email"], "owner@example.com")
 
+
+    def test_program_sandbox_worker_records_hash_pinned_execution_evidence(self):
+        run_id = "22222222-2222-4222-8222-222222222222"
+        artifact_id = "11111111-1111-4111-8111-111111111111"
+        source = "print('hello')\\n"
+        sandbox_result = {
+            "status": "passed", "sandbox_id": "sbx-test",
+            "exit_code": 0, "output": "hello",
+        }
+        with (
+            patch.object(app.sandbox_runner, "execute_python", return_value=sandbox_result),
+            patch.object(app.database, "get_program_sandbox_run", return_value={"status": "running"}),
+            patch.object(app.database, "update_program_sandbox_run") as update_run,
+            patch.object(app.internal_test_result_ledger, "record_test_run", return_value={
+                "recorded": True, "durable": False,
+            }) as record,
+        ):
+            app.run_program_sandbox_job(run_id, "owner@example.com", artifact_id, source)
+        self.assertTrue(update_run.called)
+        record.assert_called_once()
+        args, kwargs = record.call_args
+        self.assertEqual(args[0], "program_sandbox_execution")
+        self.assertEqual(args[1]["status"], "passed")
+        self.assertTrue(args[1]["safety"]["project_code_executed"])
+        self.assertFalse(args[1]["safety"]["deployment_performed"])
+        self.assertEqual(kwargs["context"]["approval_ref"], run_id)
+        self.assertEqual(kwargs["context"]["sandbox_id"], "sbx-test")
+        self.assertEqual(
+            kwargs["context"]["artifact_sha256"],
+            app.hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        )
+
     def test_program_sandbox_execution_requires_explicit_user_approval(self):
         with (
             patch.object(Handler, "authorized", return_value=True),
