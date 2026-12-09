@@ -668,6 +668,38 @@ class PostgresWorkOrderStore:
                     "oldest_pending_age_seconds": float(oldest["age_seconds"] or 0)}
 
 
+    def get_work_order(self, work_order_id: str) -> dict | None:
+        """Return one work order and its bounded worker-note evidence in this service scope."""
+        work_id = _uuid(work_order_id)
+        scope = current_service_scope()
+        scope_filter = scope if scope in {"clone", "master"} else None
+        with database.connection() as conn:
+            row = conn.execute("""
+                SELECT work_order_id::text AS work_order_id, source, domain, objective,
+                       priority, required_capabilities, payload, service_scope, status,
+                       requires_approval, attempts, max_attempts, lease_owner,
+                       lease_expires_at, heartbeat_at, result, evidence_ref,
+                       last_error_code, created_at, updated_at, started_at, completed_at
+                FROM concierge_work_orders
+                WHERE work_order_id=%s::uuid
+                  AND (%s::text IS NULL OR service_scope=%s)
+            """, (work_id, scope_filter, scope_filter)).fetchone()
+            if row is None:
+                return None
+            notes = conn.execute("""
+                SELECT worker_id, specialist_ai_id, event_type, domain, summary,
+                       evidence_ref, details, created_at
+                FROM greenco_ai_worker_notes
+                WHERE work_order_id=%s::uuid
+                ORDER BY created_at ASC
+                LIMIT 50
+            """, (work_id,)).fetchall()
+        result = dict(row)
+        result["worker_notes"] = [dict(note) for note in notes]
+        result["service_scope_enforced"] = scope_filter is not None
+        return result
+
+
 class CoordinatorWorker:
     """Dispatches only to explicitly registered adapters; payload is always untrusted data."""
 
