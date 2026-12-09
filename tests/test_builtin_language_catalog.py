@@ -80,6 +80,10 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
             context = get_agent_language_context(component_id, "en-us", "1.0.0")
             self.assertTrue(context["read_access"])
             self.assertEqual(context["agent_id"], component_id)
+            from greenco_agent_communication import english_reference_for
+            reference = english_reference_for(component_id, "Purpose")
+            self.assertTrue(reference["read_only"])
+            self.assertIn("shared, readable English baseline", reference["content"])
 
     def test_communication_contract_exposes_shared_language_context(self):
         from greenco_agent_communication import language_context_for
