@@ -75,6 +75,68 @@ class KnowledgeCatalogTests(unittest.TestCase):
             matrix.build_worker_adapter()({"work_order_id": "bad", "payload": {"operation": "delete_all_files"}})
 
 
+    def test_category_activation_requires_owner_identity_and_approval_reference(self):
+        with self.assertRaisesRegex(ValueError, "approving owner"):
+            catalog.create_category("New language section", approve=True)
+        with self.assertRaisesRegex(ValueError, "approval reference"):
+            catalog.create_category("New language section", approve=True, approved_by="owner")
+
+    def test_category_activation_requires_matching_work_order_audit(self):
+        class Cursor:
+            def fetchone(self):
+                return None
+        class Connection:
+            def execute(self, sql, args=None):
+                if "FROM concierge_work_order_approval_audit" in sql:
+                    return Cursor()
+                raise AssertionError("category writes must not run without an approval record")
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "ensure_schema"), patch.object(
+            catalog.database, "connection", side_effect=connection
+        ):
+            with self.assertRaisesRegex(PermissionError, "approved work-order audit"):
+                catalog.create_category(
+                    "New language section", approve=True, approved_by="owner",
+                    approval_ref="00000000-0000-4000-8000-000000000001",
+                )
+
+    def test_category_proposal_stays_proposed_without_owner_approval(self):
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+            def fetchone(self):
+                return self.row
+        class Connection:
+            def execute(self, sql, args=None):
+                if "WHERE slug=%s AND status='active'" in sql:
+                    return Cursor()
+                if "WHERE parent_id IS NOT DISTINCT FROM" in sql:
+                    return Cursor()
+                if "INSERT INTO knowledge_catalog_nodes" in sql:
+                    return Cursor({
+                        "node_id": "node-2", "slug": "language-tools",
+                        "title": "Language Tools", "node_type": "category",
+                        "status": "proposed",
+                    })
+                raise AssertionError("unexpected SQL in category proposal test")
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "ensure_schema"), patch.object(
+            catalog.database, "connection", side_effect=connection
+        ), patch.object(catalog, "_event") as event:
+            result = catalog.create_category(
+                "Language Tools", requested_by="greenco-librarian"
+            )
+        self.assertEqual(result["status"], "proposed")
+        self.assertEqual(result["slug"], "language-tools")
+        event.assert_called_once()
+        self.assertEqual(event.call_args.args[1], "category_proposed")
+
     def test_retire_category_requires_owner_approval_reference(self):
         with self.assertRaisesRegex(ValueError, "approving owner"):
             catalog.retire_category("ai-agent-engineering", approved_by="", approval_ref="approval-1")
