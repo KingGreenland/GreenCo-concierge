@@ -186,5 +186,32 @@ class CloneControlTests(unittest.TestCase):
         record_event.assert_called_once()
 
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.PostgresWorkOrderStore.get_work_order", return_value={
+        "work_order_id": "00000000-0000-4000-8000-000000000001",
+        "status": "completed", "service_scope": "clone",
+        "worker_notes": [{"event_type": "completed", "evidence_ref": "test:evidence"}],
+    })
+    def test_concierge_can_read_clone_work_order_status_and_evidence(self, get_order):
+        result = greenco_clone_control.work_order_status(
+            "00000000-0000-4000-8000-000000000001"
+        )
+        self.assertEqual(result["status"], "available")
+        self.assertEqual(result["owner_identity"], "greenco-concierge-evolution-test")
+        self.assertEqual(result["work_order"]["status"], "completed")
+        self.assertEqual(result["work_order"]["worker_notes"][0]["evidence_ref"], "test:evidence")
+        self.assertFalse(result["master_control_invoked"])
+        self.assertFalse(result["authority_granted"])
+        get_order.assert_called_once()
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"})
+    def test_concierge_status_readback_refuses_master_scope(self):
+        result = greenco_clone_control.work_order_status(
+            "00000000-0000-4000-8000-000000000001"
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "not_clone_scope")
+
+
 if __name__ == "__main__":
     unittest.main()
