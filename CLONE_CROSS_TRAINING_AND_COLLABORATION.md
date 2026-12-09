@@ -87,7 +87,15 @@ The Coordinator now has local, bounded adapters that match the accountable speci
 | `research` | Reasoning Core | `analyze_request`, `assess_discrepancies` | Structured analysis and evidence triage |
 | `engineering` | Integration & Deployment AI | `validate_component_contracts`, `prepare_reproducible_release` | Metadata/evidence validation; no deployment |
 | `operations` | Clone Control | Existing approved advisory handoffs | Coordination evidence and owner review only |
+| `support` | Any selected cross-trained helper | `cross_trained_support_review` | Separate approval-gated role-specific knowledge/reasoning review; no arbitrary action |
 
 The live-roster planner refuses to queue a request when its selected lead does not match the specialist that owns the selected domain adapter. This prevents a coding worker from receiving a task attributed to Program Creation, or another mismatched specialist. The queue still records the actual Clone lead ID, applies per-AI concurrency protection and stores the bounded support-candidate plan.
 
 Only allow-listed operations are accepted. A generic arbitrary operation string is rejected before enqueue. The queue still requires owner approval for coordinated submissions.
+
+
+## Separate helper subtasks and dependency evidence — 2026-12-09
+
+For every selected helper, Clone Control now creates a distinct approval-gated `support` work order carrying that helper's actual Clone AI ID and the capabilities it contributes. The accountable lead work order depends on those support orders, so the lead cannot be claimed until helper evidence is complete. The support adapter uses the helper's own knowledge draw point and a bounded Reasoning Core review, records the helper identity in worker notes, and returns a compact support report. A Matrix-unavailable draw is explicitly marked partial; it is not reported as a successful knowledge retrieval.
+
+The queue rechecks a specialist's last-seen heartbeat at claim time, enforces per-AI active-work protection, and requires all dependency orders to be completed in the same Clone scope. The lead receives the completed helper evidence bundle before its domain adapter executes. Each helper and the lead remain separately owner-approval-gated.
