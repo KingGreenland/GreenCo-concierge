@@ -376,6 +376,9 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             helper_work_id = helper_order.get("work_order_id") if isinstance(helper_order, dict) else None
             if not isinstance(helper_work_id, str) or not helper_work_id:
                 raise ValueError("helper_work_order_id_missing")
+            helper_status = helper_order.get("status")
+            if helper_status not in {"queued", "processing", "retry_wait", "completed"}:
+                raise ValueError("helper_work_order_not_eligible:" + str(helper_status))
             helper_order_ids.append(helper_work_id)
             queued_helper_ai_ids.append(helper_id)
             helper_work_orders.append(helper_order)
