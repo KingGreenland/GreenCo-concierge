@@ -1223,3 +1223,12 @@ The owner has asked that the three separately started projects be tracked as **I
 - Audited the active feature branch's recursive Git tree: 590 tracked file paths, no truncation; all 204 required manifest paths exist; no missing required files. Every local `app.py` import is now represented in the manifest.
 - Added an explicit `GREENCO_CLONE_MATRIX_ENABLED=true` requirement to knowledge bootstrap, maintenance, and research-worker startup in addition to the existing exact Clone service, isolation, database identity, and separate opt-in gates. Tests were updated to cover the new fail-closed behavior.
 - The knowledge bootstrap and per-agent/command tests remain unexecuted because the exact-head GitHub Actions runner has not completed. Source inventory success is not a runtime pass.
+
+
+## 2026-12-09 — Additional Clone startup and roster checks
+
+- Added the explicit Matrix access gate to the existing Librarian bootstrap, maintenance loop, and research-worker start path. Bootstrap now refuses to initialize/index when `GREENCO_CLONE_MATRIX_ENABLED` is not true; maintenance and worker startup have the same separate gate.
+- Added/updated regression tests for bootstrap, maintenance, and research-worker Matrix gate denials. The existing bootstrap integration test fixture now explicitly supplies both Matrix isolation and Matrix enable flags.
+- Added a per-agent module-binding test that checks every non-concierge entry in `CLONE_AGENT_MODULES` resolves to a source file, while the Concierge itself is correctly bound to `__main__`.
+- Added the missing test files and authenticated video worker module to the portable runtime manifest. The latest manifest source count remains below the verifier's 500-file cap; exact tree audit and exact-head CI still required after these final additions.
+- Current Actions evidence for the latest agent-roster test commit: regression workflow `48223507212` is pending with no job records. No test execution result is available.
