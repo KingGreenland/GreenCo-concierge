@@ -451,6 +451,7 @@ def coordinator_worker_control_status():
 
 
 def coordinator_worker_loop():
+    global _CLONE_OPERATING_CYCLE_SEED
     worker = None
     service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME") or "greenco-local"
     instance_id = os.environ.get("RENDER_INSTANCE_ID") or str(os.getpid())
