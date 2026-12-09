@@ -16,6 +16,18 @@ from typing import Any
 SCHEMA_VERSION = "greenco.clone-runtime-manifest.v1"
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
 
+_EMBEDDED_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(r"\\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\\b"),
+    re.compile(r"""(?i)\\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret[_-]?key|password)\\s*[:=]\\s*['"][^'"]{24,}['"]"""),
+    re.compile(r"""(?i)authorization\\s*[:=]\\s*['"]?bearer\\s+[A-Za-z0-9._~+/-]{24,}"""),
+)
+
+
+def _contains_embedded_credentials(content: str) -> bool:
+    return any(pattern.search(content) for pattern in _EMBEDDED_SECRET_PATTERNS)
+
+
 
 def _safe_relative_path(value: Any) -> str | None:
     if not isinstance(value, str) or not value or len(value) > 300:
@@ -168,6 +180,14 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
             missing_files.append(relative if _safe_relative_path(relative) else "<invalid-path>")
             continue
         raw = target.read_bytes()
+        try:
+            decoded = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            errors.append("required_file_not_utf8:" + relative)
+            continue
+        if _contains_embedded_credentials(decoded):
+            errors.append("embedded_credential_detected:" + relative)
+            continue
         verified_files.append({
             "path": relative,
             "size_bytes": len(raw),
