@@ -239,7 +239,11 @@ def review_component(*, profile: dict, evidence: list[dict],
 
     by_control = {}
     for control in CONTROL_DOMAINS:
-        group = [row for row in sources if row["control"] == control]
+        group = [
+            row for row in sources
+            if row["control"] == control
+            and row["status"] not in ("draft", "withdrawn", "superseded")
+        ]
         domains = {row["domain"] for row in group}
         best_weight = max((row["evidence_weight"] for row in group), default=0.0)
         corroboration = min(1.0, len(domains) / 2.0)
