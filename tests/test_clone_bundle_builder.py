@@ -7,7 +7,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import scripts.build_clone_bundle as builder
-import scripts.verify_clone_bundle as verifier
 
 
 ROOT = Path(__file__).resolve().parents[1]
