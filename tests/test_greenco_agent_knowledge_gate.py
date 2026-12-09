@@ -58,6 +58,20 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
     @patch.dict("os.environ", {
         "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+    })
+    @patch("greenco_knowledge_client.retrieve_for_agent")
+    def test_enabled_matrix_flag_alone_does_not_open_agent_retrieval(self, retrieve):
+        result = greenco_agent_knowledge.draw_for_agent(
+            "greenco-program-creation-ai", "Design a modular application"
+        )
+        self.assertEqual(result["knowledge_state"], "matrix_access_not_verified")
+        self.assertEqual(result["result_count"], 0)
+        retrieve.assert_not_called()
+
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
     @patch("greenco_knowledge_matrix.submit_knowledge_proposal", return_value={
@@ -107,6 +121,7 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
     @patch.dict("os.environ", {
         "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
     @patch("greenco_knowledge_client.retrieve_for_agent", return_value={
         "ai_id": "greenco-program-creation-ai",
