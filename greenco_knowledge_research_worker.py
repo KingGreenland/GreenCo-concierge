@@ -17,11 +17,17 @@ import greenco_knowledge_matrix as matrix
 BATCH_SIZE = 1
 POLL_SECONDS = 60
 STALE_MINUTES = 15
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+CLONE_REQUESTER = "greenco-knowledge-population-clone"
 _worker_stop = threading.Event()
 
 
 def process_one_task() -> dict:
     """Claim one queued task safely across workers and triage local evidence."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
+        return {"processed": False, "reason": "isolated_clone_only"}
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {"processed": False, "reason": "clone_matrix_isolation_not_verified"}
     matrix.ensure_schema()
     with database.connection() as conn:
         row = conn.execute(
@@ -29,8 +35,10 @@ def process_one_task() -> dict:
             WITH candidate AS (
                 SELECT task_id
                 FROM knowledge_research_tasks
-                WHERE status='queued'
-                   OR (status='researching' AND updated_at < NOW() - (%s * INTERVAL '1 minute'))
+                WHERE requested_by=%s AND (
+                    status='queued'
+                    OR (status='researching' AND updated_at < NOW() - (%s * INTERVAL '1 minute'))
+                )
                 ORDER BY priority DESC, created_at ASC
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
@@ -42,7 +50,7 @@ def process_one_task() -> dict:
             RETURNING task.task_id::text AS task_id, task.query_text,
                       task.jurisdiction_code, task.requested_by, task.priority
             """,
-            (STALE_MINUTES,),
+            (CLONE_REQUESTER, STALE_MINUTES),
         ).fetchone()
     if not row:
         return {"processed": False, "reason": "queue_empty"}
@@ -81,9 +89,9 @@ def process_one_task() -> dict:
                 """
                 UPDATE knowledge_research_tasks
                 SET status=%s, result_summary=%s, evidence=%s::jsonb, updated_at=NOW()
-                WHERE task_id=%s::uuid AND status='researching'
+                WHERE task_id=%s::uuid AND requested_by=%s AND status='researching'
                 """,
-                (status, summary, json.dumps(evidence_refs), task["task_id"]),
+                (status, summary, json.dumps(evidence_refs), task["task_id"], CLONE_REQUESTER),
             )
             conn.execute(
                 """
@@ -111,7 +119,7 @@ def process_one_task() -> dict:
                     updated_at=NOW()
                 WHERE task_id=%s::uuid AND status='researching'
                 """,
-                ("Transient local triage error: " + type(exc).__name__, task["task_id"]),
+                ("Transient local triage error: " + type(exc).__name__, task["task_id"], CLONE_REQUESTER),
             )
         raise
 
