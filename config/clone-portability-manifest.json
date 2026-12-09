@@ -132,7 +132,8 @@
     "knowledge/developer/clone-internal-progress-ledger-and-migration.md",
     "knowledge/developer/clone-audit-and-migration-control-register-2026-12-08.md",
     "docs/CLONE_CONCIERGE_INTERFACE.md",
-    "docs/VIRTUAL_ACCEPTANCE_TEST_1.md"
+    "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
+    "greenco_clone_export.py"
   ],
   "knowledge_roots": [
     "knowledge/"
