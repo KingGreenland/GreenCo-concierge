@@ -22,6 +22,10 @@ class FilingSystemRequestError(ValueError):
     """Raised for invalid filing-system requests."""
 
 
+# Compatibility name for existing HTTP error handling during the transition.
+LibrarianRequestError = FilingSystemRequestError
+
+
 def require_clone_owner() -> None:
     service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
     if service_id != CLONE_SERVICE_ID:
@@ -61,6 +65,9 @@ def submit_request(**kwargs) -> dict:
 
 
 def build_worker_adapter():
-    require_clone_owner()
     import librarian_orchestrator as legacy
-    return legacy.build_worker_adapter()
+    delegate = legacy.build_worker_adapter()
+    def clone_owned_adapter(job):
+        require_clone_owner()
+        return delegate(job)
+    return clone_owned_adapter
