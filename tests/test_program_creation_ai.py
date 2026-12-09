@@ -39,6 +39,9 @@ class ProgramCreationAITests(unittest.TestCase):
             "data_sensitivity": "confidential",
         })
         self.assertEqual(plan.status, "draft_for_review")
+        self.assertIn("use_typed_requirements_and_explicit_acceptance_criteria", plan.logic_contract["universal_logic"])
+        self.assertEqual(plan.logic_contract["specialization_category"], "accounting")
+        self.assertIn("maintain_auditable_balanced_transaction_records", plan.logic_contract["specialization_logic"])
         self.assertFalse(plan.execution_enabled)
         self.assertFalse(plan.deployment_enabled)
         self.assertIn(
@@ -132,6 +135,9 @@ class ProgramCreationAITests(unittest.TestCase):
         self.assertFalse(result["deployment_enabled"])
         self.assertTrue(result["human_review_required"])
         self.assertEqual(result["adjacent_build_rule"]["rule_id"], "greenco-adjacent-build-v1")
+        self.assertEqual(result["logic_contract"]["specialization_category"], "custom")
+        self.assertIn("use_typed_requirements_and_explicit_acceptance_criteria", result["logic_contract"]["universal_logic"])
+        self.assertEqual(provider.call_args.args[0]["logic_contract"], result["logic_contract"])
         self.assertEqual(result["commercial_terms"]["participation_rate_bps"], 500)
         self.assertFalse(result["commercial_terms"]["collection_enabled"])
 
