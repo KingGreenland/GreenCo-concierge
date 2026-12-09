@@ -64,7 +64,32 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("clone_bundle_verifier", reader["inputSchema"]["properties"]["document_key"]["enum"])
         self.assertIn("clone_bundle_builder", reader["inputSchema"]["properties"]["document_key"]["enum"])
         names = {item["name"] for item in tools}
-        self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}.issubset(names))
+        self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes", "submit_program_change_proposal", "qualification_campaign_preflight"}.issubset(names))
+
+    def test_qualification_preflight_checks_clone_identity_before_read(self):
+        report = {"case_count": 100, "gate": "blocked", "execution_authorized": False}
+        with (
+            patch.object(bridge, "_request", return_value=GOOD_STATUS) as request,
+            patch("clone_qualification_campaign.preflight", return_value=report),
+        ):
+            result = bridge._call_tool("qualification_campaign_preflight", {})
+        self.assertEqual(result["structuredContent"], report)
+        request.assert_called_once_with("/api/clone-interface/status")
+
+    def test_durable_program_proposal_tool_uses_agent_access_after_clone_check(self):
+        changes = [{"path": "src/example.py", "content": "value = 2"}]
+        expected = {"persistence": {"status": "blocked", "persisted": False}}
+        facade = type("Facade", (), {
+            "submit_program_change_proposal": lambda self, submitted: expected
+        })()
+        with (
+            patch.object(bridge, "_request", return_value=GOOD_STATUS) as request,
+            patch("internal_test_access.create_agent_access", return_value=facade) as create_access,
+        ):
+            result = bridge._call_tool("submit_program_change_proposal", {"changes": changes})
+        self.assertEqual(result["structuredContent"], expected)
+        request.assert_called_once_with("/api/clone-interface/status")
+        create_access.assert_called_once_with("greenco-clone-mcp-bridge")
 
     def test_clone_internal_test_status_verifies_identity_before_read(self):
         payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 12}
