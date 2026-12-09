@@ -389,7 +389,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
             report = capability_report()
         self.assertTrue(report["required_capabilities_enforced_before_claim"])
         self.assertTrue(report["adapter_minimum_capabilities_enforced"])
-        self.assertEqual(report["configured_adapter_domains"], ["creator", "engineering", "knowledge", "operations", "program_creation", "research", "software", "video"])
+        self.assertEqual(report["configured_adapter_domains"], ["creator", "engineering", "knowledge", "operations", "program_creation", "research", "software", "support", "video"])
         self.assertEqual(
             report["adapter_capabilities"]["engineering"],
             ["component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"],
@@ -418,6 +418,10 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertEqual(
             report["adapter_capabilities"]["video"],
             ["video_production", "media_quality", "storyboarding"],
+        )
+        self.assertEqual(
+            report["adapter_capabilities"]["support"],
+            ["shared_knowledge_review", "reasoning_support", "role_capability_review"],
         )
         self.assertFalse(report["worker_runtime_verified"])
         from coordinator_work_orders import build_default_adapters
