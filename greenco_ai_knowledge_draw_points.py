@@ -192,7 +192,7 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
         diagnostics["postgres_attempted"] = True
         import greenco_knowledge_matrix
         language_rows = greenco_knowledge_matrix.search(
-            LANGUAGE_FOUNDATION_QUERY, limit=5, jurisdiction_code=None
+            LANGUAGE_FOUNDATION_QUERY, limit=20, jurisdiction_code=None
         )
         def _language_title_key(value):
             return re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")
