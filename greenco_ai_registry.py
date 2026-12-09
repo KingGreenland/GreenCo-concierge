@@ -606,12 +606,27 @@ CORE_AI_COMPONENTS = (
 )
 
 
+MASTER_BOUND_AI_IDS = frozenset({
+    "greenco-master-concierge",
+    "greenco-master-control",
+    "greenco-coordination-ai",
+})
+
+
+def components_for_runtime():
+    """Return only identities owned by the current runtime."""
+    if greenco_runtime_identity.is_clone_runtime():
+        return tuple(item for item in CORE_AI_COMPONENTS if item["ai_id"] not in MASTER_BOUND_AI_IDS)
+    return CORE_AI_COMPONENTS
+
+
 def register_core_components():
-    """Seed core identities without overwriting live state or mislabeling refreshes as creations."""
+    """Seed only runtime-owned identities without overwriting live state."""
     ensure_schema()
+    components = components_for_runtime()
     inserted = []
     with _database().connection() as conn:
-        for item in CORE_AI_COMPONENTS:
+        for item in components:
             row = conn.execute("""
                 INSERT INTO greenco_ai_registry
                     (ai_id,name,role,working_as,domain,version,module_ref,capabilities,availability,availability_note)
@@ -643,4 +658,8 @@ def register_core_components():
                     item.get("version"), item["module_ref"], json.dumps(item["capabilities"]),
                     item["ai_id"],
                 ))
-    return {"registered": [item["ai_id"] for item in CORE_AI_COMPONENTS], "new_entries": inserted}
+    return {
+        "registered": [item["ai_id"] for item in components],
+        "new_entries": inserted,
+        "master_excluded_count": len(CORE_AI_COMPONENTS) - len(components),
+    }
