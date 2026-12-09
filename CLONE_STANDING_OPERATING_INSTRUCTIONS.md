@@ -64,3 +64,23 @@ Update the version when the allowlist, worker conditions or authority boundaries
 ## Startup source-manifest verification
 
 Before seeding the approved register task, the seeder reads this instructions file and the task execution register from the application source tree. It verifies the exact instructions version, the presence of the approved register task ID and the approved operation name. Missing or mismatched files block seeding.
+
+
+## AI engineering workbench and portable runtime
+
+Every in-repository Clone service-level AI, plus the Clone knowledge-research worker, receives its own non-privileged `internal_test_access` facade. For program work, agents must use these methods rather than attempting arbitrary filesystem or shell access:
+
+1. `program_workbench_capabilities()` — inspect allowed and blocked operations.
+2. `program_source_inventory()` — obtain the bounded Clone source inventory and hashes.
+3. `read_program_source(path)` — read only allowlisted Clone source/document files.
+4. `review_program_project(files)` — perform bounded multi-file static review.
+5. `propose_program_changes(changes)` — return a hash-pinned unified diff; never write source directly.
+6. `verify_portable_bundle()` — check the runtime manifest and required source inventory.
+
+Connected AI clients use the authenticated Clone MCP equivalents: `verify_clone_bundle`, `program_source_inventory`, `read_program_source`, `review_program_project`, and `propose_program_changes`. Each request must first verify the exact Clone ID/service ID and `master_concierge_connected=false`.
+
+The canonical portable source inventory is `CLONE_RUNTIME_MANIFEST.json`. Run `python scripts/verify_clone_bundle.py` for offline integrity checks and `python -m scripts.build_clone_bundle --output /tmp/greenco-clone-source-bundle.zip` to package only manifest-listed source, tests and documentation. Bundle creation must occur outside the repository and must not include credentials, customer data, database contents or Git history.
+
+A bundle integrity pass is not a clean-install, full-test or runtime acceptance pass. Keep those gates open until each has its own evidence reference. Source-change proposals are currently in-memory only; no agent may commit, merge, deploy or modify Matrix data through the workbench. Durable proposal storage and protected feature-branch/pull-request writes require verified Clone database isolation and owner approval. Sandbox execution remains separately gated by the sandbox runner, deny-all egress, explicit group selection and per-run owner approval.
+
+These capabilities never grant Master access, production authority, spending authority, secret access or unattended external-action authority.
