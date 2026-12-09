@@ -21,6 +21,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
         }, clear=True):
             self.assertTrue(database.database_writes_enabled())
 
@@ -38,16 +39,39 @@ class DatabaseAccessGateTests(unittest.TestCase):
                 connector.assert_not_called()
 
     def test_normal_database_connection_opens_only_after_exact_clone_approval(self):
-        fake_connection = object()
+        class FakeConnection:
+            def execute(self, sql):
+                self.query = sql
+                return type("Row", (), {"__getitem__": lambda self, key: "greenco_clone_matrix", "get": lambda self, key: "greenco_clone_matrix"})()
+        fake_connection = FakeConnection()
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
         }, clear=True), patch.object(database, "database_url", return_value="postgresql://synthetic.invalid/db"), patch.object(
             database.component_autoconnect, "database_connection", return_value=nullcontext(fake_connection)
         ) as connector:
             with database.connection() as conn:
                 self.assertIs(conn, fake_connection)
         connector.assert_called_once_with("postgresql://synthetic.invalid/db")
+
+    def test_clone_database_access_requires_expected_database_name(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True):
+            self.assertFalse(database.database_writes_enabled())
+
+    def test_database_identity_mismatch_is_rejected(self):
+        class FakeConnection:
+            def execute(self, sql):
+                return {"database_name": "master_database"}
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+        }, clear=True):
+            self.assertFalse(database.database_identity_matches(FakeConnection()))
 
     def test_schema_initialization_is_deferred_until_clone_database_isolation(self):
         with patch.dict(os.environ, {
