@@ -181,10 +181,11 @@ def plan_specialist_collaboration(*, required_capabilities: list[str],
 
 
 def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dict:
-    """Plan against the live Clone roster, then queue a reviewed Concierge assignment.
+    """Plan against the live Clone roster and queue a dependency-gated work package.
 
-    Assignment is not execution: the durable work order remains approval-gated and
-    carries the roster snapshot so a later worker can revalidate it before dispatch.
+    Bounded helper reference/reasoning tasks are non-protected internal work. The
+    accountable lead order remains owner-approval-gated and cannot run until helper
+    evidence is complete. No source write, spending or protected action is granted.
     """
     if not isinstance(payload, dict):
         raise ValueError("A structured coordinated work order is required.")
