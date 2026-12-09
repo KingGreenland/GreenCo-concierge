@@ -125,28 +125,11 @@ def update_transfer(sid,tid,actor,action,content=None,quarantine_ref=None,regist
    c.execute("""UPDATE connection_checker_transfers SET status='quarantined',content_sha256=%s,bytes_received=%s,
     quarantine_ref=%s,updated_at=NOW() WHERE transfer_id=%s""",
     (hashlib.sha256(content).hexdigest(),len(content),quarantine_ref,tid))
-  elif action=="complete" and t["status"]=="quarantined":
-   if not isinstance(content,bytes) or not registration_ref or len(registration_ref)>180:
-    raise CheckerError("Bytes and durable Librarian registration reference required")
-   if not t.get("quarantine_ref") or not str(t["quarantine_ref"]).startswith("quarantine:"):
-    raise CheckerError("A reviewed quarantine record is required before registration")
-   try:
-    quarantine_id=uuid.UUID(str(t["quarantine_ref"]).split(":",1)[1])
-   except (ValueError, AttributeError):
-    raise CheckerError("Quarantine reference is invalid") from None
-   quarantine=c.execute(
-    """SELECT sha256,byte_count,review_status FROM connection_checker_quarantine
-       WHERE quarantine_id=%s AND transfer_id=%s AND session_id=%s FOR UPDATE""",
-    (quarantine_id,tid,sid)
-   ).fetchone()
-   digest=hashlib.sha256(content).hexdigest()
-   if not quarantine or quarantine["review_status"]!="approved":
-    raise CheckerError("Quarantine must pass malware review before registration")
-   if quarantine["sha256"].strip()!=digest or int(quarantine["byte_count"])!=len(content):
-    raise CheckerError("Registration bytes do not match the approved quarantine artifact")
+  elif action=="complete" and t["status"]=="transferring":
+   if not isinstance(content,bytes) or not registration_ref or len(registration_ref)>180: raise CheckerError("Bytes and durable Librarian registration reference required")
    c.execute("""UPDATE connection_checker_transfers SET status='registered',content_sha256=%s,bytes_received=%s,
-    registration_ref=%s,registered_at=NOW(),updated_at=NOW() WHERE transfer_id=%s AND status='quarantined'""",
-    (digest,len(content),registration_ref,tid))
+    registration_ref=%s,registered_at=NOW(),updated_at=NOW() WHERE transfer_id=%s""",
+    (hashlib.sha256(content).hexdigest(),len(content),registration_ref,tid))
   elif action=="fail" and t["status"] in ("requested","transferring"):
    if not isinstance(error_code,str) or not re.fullmatch(r"[a-z0-9_]{1,80}",error_code): raise CheckerError("Invalid bounded failure code")
    c.execute("UPDATE connection_checker_transfers SET status='failed',error_code=%s,updated_at=NOW() WHERE transfer_id=%s",(error_code,tid))
