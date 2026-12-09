@@ -508,6 +508,7 @@ def coordinator_worker_loop():
 
 def register_runtime_ai_status():
     """Seed known components and collect one self-report from each loaded module."""
+    global _CLONE_QUEUE_READINESS, _AUTO_START_DECISION
     try:
         import greenco_ai_registry
         is_test_deployment = is_clone_deployment()
