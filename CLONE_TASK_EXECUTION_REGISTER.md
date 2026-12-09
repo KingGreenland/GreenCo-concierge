@@ -608,3 +608,11 @@ The seven-day conversation retrieval also surfaced the following approved produc
 - Added two focused regression tests: unhashable status values must be safely normalized and flagged as errors; inconsistent supplied summary totals must not override actual failing rows.
 - Latest source head: `404d1938b7e77918d3fc9c96e798e2e71d0dc569`. The previous exact head `5c1ae10881de5d26cd90e1897cbf4246f8a6b0c4` passed 1,650 regression tests (39 skipped) and CodeQL. The new head's CI has not yet been triggered/observed, so the new tests are OPEN pending execution.
 - The full Concierge-to-testing system remains incomplete: real Clone deployment/health, verified database identity/isolation, live Matrix read/write round-trip, worker heartbeat/restart recovery, durable operational-log persistence, sandbox qualification, and 100 end-to-end program repair cases are not verified. Do not count the previous CI suite as proof of those runtime capabilities.
+
+
+
+## 2026-12-09 — Exact-head test and security verification
+
+- Verified current branch head `d6e8969fc9061861381b17d47acc608c8f280dfc` with regression run `48385674660`: 1,652 tests passed, 39 skipped, zero failures. Both newly added evidence-ledger tests executed and passed.
+- CodeQL run `48385674643` completed successfully on the same exact head.
+- Runtime acceptance remains separate and open: no deployment, live Matrix/database round-trip, durable DB log persistence, worker heartbeat/restart test, or isolated program execution has been established. The 100-case program-evolution campaign remains 0/100 end-to-end.
