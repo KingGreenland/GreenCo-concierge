@@ -35,7 +35,7 @@ class ProgramWorkbenchTests(unittest.TestCase):
         self.assertEqual(result["access"], "read_only")
 
     def test_read_source_blocks_traversal_hidden_and_sensitive_paths(self):
-        for path in ("../app.py", ".env", "secrets/token.py", ".git/config", "app.exe", "/etc/passwd"):
+        for path in ("../app.py", ".env", "secrets/token.py", ".git/config", "app.exe", "/etc/passwd", "C:/Windows/win.ini"):
             with self.subTest(path=path), self.assertRaises(workbench.WorkbenchError):
                 workbench.read_source("greenco-librarian", path, ROOT)
 
@@ -103,6 +103,17 @@ class ProgramWorkbenchTests(unittest.TestCase):
     def test_agent_identity_is_attribution_not_privilege(self):
         with self.assertRaises(workbench.WorkbenchError):
             workbench.inventory("../owner", ROOT)
+
+    def test_review_and_proposal_reject_embedded_credentials(self):
+        with self.assertRaises(workbench.WorkbenchError):
+            workbench.review_project("greenco-fix-coding-ai", [
+                {"path": "src/config.py", "source": "password = 'abcdefghijklmnopqrstuvwx1234'\\n"}
+            ])
+        with self.assertRaises(workbench.WorkbenchError):
+            workbench.propose_changes("greenco-fix-coding-ai", [{
+                "path": "tests/new_safe_fixture.py",
+                "content": "OPENAI_API_KEY = 'sk-abcdefghijklmnopqrstuvwxyz0123456789'\\n",
+            }], ROOT)
 
 
 if __name__ == "__main__":
