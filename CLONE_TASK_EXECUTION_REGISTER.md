@@ -1476,3 +1476,20 @@ Important remaining limitations in the same startup evidence: external ingestion
 - Test window remains PREPARED/CLOSED. No gate activation, public Internet request, Render service mutation, deployment, database migration/write, credential read, Master/production action or paid action occurred.
 - Blocking source findings remain: the current fetch adapter is application-level and does not prove deny-by-default egress or prevent direct-client bypass; PostgreSQL and in-memory state machines still permit direct transferring-to-registered completion; source-rights and Librarian admission are not yet enforced by the quarantine promotion path. CC-T2 cannot pass until network-level egress denial is independently verified. CC-T3 must reject direct completion and require scanner, rights and Librarian admission before promotion.
 - Next: harden source and add deterministic mock tests for the three groups; rerun exact-head CI; then prove Clone-only DB/service isolation and Render egress policy before any bounded test window is opened. PR #140 remains draft/unmerged/undeployed; no task closed.
+
+
+## 2026-12-09 — Corrected scope: completed Clone work awaiting Render runtime testing
+
+Founder clarified that the requested Render preparation concerns **implemented/completed Clone system work awaiting operational tests**, not the Connection Checker acceptance suite. Created and read-back verified `docs/CLONE_RENDER_RUNTIME_TEST_QUEUE_2026-12-09.md` (commit `e760cb20b67de1f248961de0e3bdefbf85b7d029`). It maps the current deployed Clone revision and 13 ordered Render test groups to the existing completion ledger, with pass/blocked criteria and no-go boundaries.
+
+Fresh Render inspection:
+- Clone service `srv-dc9j8jou01pc73a9sa10`, slug `greenco-concierge-evolution-test`, configured branch `fix/librarian-retrieval-observability-and-gap-gating`; latest observed live deploy `dep-dccamrom7kps73esem90`, deployed SHA `3eabcf51a3fb4c38f86e16e41f1634a424376e60`; auto-deploy OFF.
+- Current deployed logs at 2026-12-09 01:18Z: protected read-only diagnostics passed (5 loopback 200s, two read-only DB queries, six required tables; no DDL/DML/Matrix writes/external scan); knowledge retrieval passed 12/12 agent drawpoint probes and 21/21 subject probes, PostgreSQL full-text mode with no local fallback.
+- Matrix snapshot: 150 documents, 1,037 chunks, 199 sources, 130 approved, 69 pending; 21 research tasks queued; research worker not deployed; external ingestion disabled; zero Matrix test cases.
+- Internal offline/synthetic suite latest at 01:16Z: 5/5 checks and synthetic recovery drill passed; no project code, network, DB or Matrix mutation; recovery state remains degraded; 127 modules discovered, 31 unclassified; 12/12 tester profiles ready on that run.
+- Operating-log audit regressed after prior pass: latest startup attempts at 01:13Z and 01:15Z returned `ProgrammingError` / unavailable. Treat as OPEN regression; diagnose before further acceptance.
+- Video synthetic preview connection smoke passed at 01:15Z with quality pass and `published=false`; this is not full user-project workflow acceptance.
+- Coordinator worker remains intentionally not started. Environment key inventory contains generic `GREENCO_COORDINATOR_WORKER_ENABLED`, but not `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED`; do not set flags or dispatch jobs.
+- Render metrics query returned empty data series; no capacity inference. Environment variable names only were inspected; no secret values read.
+
+No Render deploy, restart, environment change, database write/DDL, queue dispatch, external acquisition, paid action, or Master action occurred. Test queue is PREPARED, not executed. The user-authorized Render testing scope now means operational tests of the deployed Clone modules. Keep Connection Checker CLONE-TASK-026 separate. Existing completion ledger G-003–G-021 statuses remain authoritative; a historical pass is not current runtime acceptance.
