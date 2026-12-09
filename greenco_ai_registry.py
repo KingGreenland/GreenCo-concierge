@@ -603,8 +603,48 @@ CORE_AI_COMPONENTS = (
         "module_ref": "video_evolution.py",
         "capabilities": ["video_request_detection", "production_brief_planning", "feedback_revision_proposals"],
     },
+    {
+        "ai_id": "greenco-clone-control",
+        "name": "GreenCo Clone Control",
+        "role": "Clone-only coordination, authority boundaries, routing and operating records",
+        "working_as": "Owns Clone-scoped intake, work-order routing, safety boundaries, conflict resolution and verified handoffs without Master fallback.",
+        "domain": "operations",
+        "version": "greenco-clone-control/1.0.0",
+        "module_ref": "greenco_clone_control.py",
+        "capabilities": ["clone_only_coordination", "work_order_routing", "authority_boundaries", "operating_records"],
+    },
+    {
+        "ai_id": "greenco-system-maintenance",
+        "name": "GreenCo System Maintenance",
+        "role": "Clone system maintenance, health and recovery coordination",
+        "working_as": "Reviews Clone health evidence, coordinates bounded maintenance checks, records failures and prepares reversible recovery actions for owner approval.",
+        "domain": "operations",
+        "version": "greenco-system-maintenance/1.0.0",
+        "module_ref": "greenco_system_maintenance.py",
+        "capabilities": ["health_audit", "maintenance_planning", "recovery_coordination", "tester_synchronization"],
+    },
+    {
+        "ai_id": "greenco-knowledge-research-worker",
+        "name": "GreenCo Knowledge Research Worker",
+        "role": "Bounded knowledge research and source evidence preparation",
+        "working_as": "Runs approved research tasks, records source provenance and quality, and prepares candidate reference material for Librarian review before indexing.",
+        "domain": "knowledge",
+        "version": "greenco-knowledge-research-worker/1.0.0",
+        "module_ref": "greenco_knowledge_research_worker.py",
+        "capabilities": ["bounded_research", "source_quality_review", "provenance_capture", "librarian_handoff"],
+    },
+    {
+        "ai_id": "greenco-coordinator-worker",
+        "name": "GreenCo Coordinator Worker",
+        "role": "Clone-scoped work-order execution and lease management",
+        "working_as": "Claims only eligible Clone-scoped work orders, enforces dependencies and idempotency, and reports evidence-backed completion or blockers.",
+        "domain": "operations",
+        "version": "greenco-coordinator-worker/1.0.0",
+        "module_ref": "coordinator_work_orders.py",
+        "capabilities": ["work_order_claims", "dependency_checks", "idempotent_execution", "lease_recovery", "completion_evidence"],
+    },
 )
-
+ 
 
 MASTER_BOUND_AI_IDS = frozenset({
     "greenco-master-concierge",
