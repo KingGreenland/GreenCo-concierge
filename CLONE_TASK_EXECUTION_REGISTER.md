@@ -1263,3 +1263,15 @@ Rechecked PRs #121, #125, #126 and #127 after recovering their references from t
 - These PRs' historical CI/CodeQL pass claims do not prove live Matrix, DB isolation, heartbeat, Find Me or emergency runtime behavior. No PR was merged, rebased, retargeted or closed.
 
 **Stage:** PR dependency chain and major changed-file scope now recorded. Full diff/review/check/artifact review and task-by-task mapping remain open under CLONE-TASK-025.
+
+
+## 2026-12-09 — exact-head CI check review for historical PR chain
+
+Read exact commit check-runs for PR #121/#125/#126/#127:
+
+- **#121** head `c142d93a4d137aa2573eca3b41c938cdc730b874`: general test check passed, but `member-acceptance` failed. Job detail identifies the failing step as **Run PostgreSQL coordinator work-order capability tests**; member acceptance scenarios were skipped. This contradicts any blanket statement that all checks passed for #121. The failure needs source/log-level diagnosis before any component is considered.
+- **#125** head `14ee6e40ae1afa8f36e7dad880cad75f5b8f2d31`: CodeQL, test and member-acceptance checks passed.
+- **#126** head `758dcc74b94a4dc041cbeea98ac5f304748dc85e`: CodeQL, test and Analyze Python checks passed.
+- **#127** head `5bb22add88c924c9efd15dc4c7458ed4b1cb9bc6`: CodeQL, test, KJV knowledge acceptance and PostgreSQL acceptance checks passed.
+
+These are checks on their exact historical PR heads. They do not prove those changes are on the current Clone head, and do not substitute for live shared-database identity, Clone/Master isolation, Matrix retrieval, heartbeat, Find Me, emergency runtime or end-to-end verification. #121 failure remains open; #125/#126/#127 remain unmerged, branch-dependent candidates requiring selective source review.
