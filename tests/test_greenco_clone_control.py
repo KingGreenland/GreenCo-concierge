@@ -456,7 +456,8 @@ class CloneControlTests(unittest.TestCase):
             "Build a website for a recycling business", response=response
         )
         self.assertEqual(result["dispatch_status"], "queued_for_owner_review")
-        self.assertTrue(result["assignment_dispatch_enabled"])
+        self.assertFalse(result["assignment_dispatch_enabled"])
+        self.assertTrue(result["work_order_queued_for_owner_review"])
         self.assertTrue(result["coordinator_assignment"]["requires_approval"])
         self.assertFalse(result["coordinator_assignment"]["execution_performed"])
         payload = submit.call_args.args[0]
