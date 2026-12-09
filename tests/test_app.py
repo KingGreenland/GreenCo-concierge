@@ -224,7 +224,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         )
 
     def test_owner_can_read_knowledge_matrix_status(self):
-        expected = {"version": "greenco-knowledge-matrix/0.1.0", "database_schema": "initialized", "sources": 0, "system_id": "greenco-filing-system-clone", "system_name": "GreenCo Clone Filing System", "owner": "clone_concierge", "master_connected": False}
+        expected = {"version": "greenco-knowledge-matrix/0.1.0", "database_schema": "initialized", "sources": 0, "system_id": "greenco-filing-system-clone", "system_name": "GreenCo Clone Filing and Knowledge System", "owner": "clone_concierge", "master_connected": False}
         with (
             patch.object(Handler, "authorized", return_value=True),
             patch.object(app.database, "database_url", return_value="postgresql://configured"),
