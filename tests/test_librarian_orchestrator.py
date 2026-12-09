@@ -119,9 +119,10 @@ class LibrarianOrchestratorTests(unittest.TestCase):
 
 
 
+    @patch.object(librarian.matrix, "get_source_by_canonical_url", return_value=None)
     @patch.object(librarian.matrix, "register_source")
     @patch("scripts.seed_us_business_knowledge.fetch_page")
-    def test_research_candidate_registers_pending_link_only_without_ingestion(self, fetch_page, register):
+    def test_research_candidate_registers_pending_link_only_without_ingestion(self, fetch_page, register, lookup):
         source = {"source_id": "candidate-1", "review_status": "pending", "license_status": "link_only"}
         register.return_value = source
         fetch_page.return_value = ("Official guidance text. " * 30, "www.sba.gov")
