@@ -1380,3 +1380,12 @@ Read the current active Clone files and PR #142 head for the modules named by is
 - PR #168 contains a separate `internal_test_result_ledger.py` (not present on current active Clone). It is a different design from PR #142's `internal_test_ledger.py`; compare schema/persistence semantics and the existing hash-chained operational logs before choosing either. Do not add DB schema until isolation is proven.
 
 **Correction to issue #158:** its claim that `internal_test_simulator.py` is absent is stale/incorrect for the current active Clone. The other three modules are absent as stated. CLONE-TASK-010/013/016/040 remain open; no module was ported, scheduler enabled, DB schema changed or startup altered.
+
+
+## 2026-12-09 — latest task 025 evidence checkpoint
+
+- Current active Clone head before this register update: `664f1d50c43ad93bf81f8cf09f35cd65fa21a0c7`.
+- Latest exact-head Actions: security/regression run `48424380662` pending; component auto-connect run `48424380739` queued. On previous head `5f9d68b3e647a2ec340e756add01abe8905fa17e`, both security/regression and component auto-connect workflows passed. On head `a6b310c4317616e35e1c32dcfc5f2d0881c5c173`, both were still in progress. Do not claim latest head CI complete.
+- PR #139 full 219-file list is preserved; it remains a broad diff against historical `feature/concierge-evolution-coordinator`. PR #166 full 547-file list is preserved; it targets `main` and remains prohibited from merge/retarget.
+- PR #142 source comparison corrected issue #158: active Clone already has a different `internal_test_simulator.py`; PR #142's PostgreSQL ledger, optional scheduler and bootstrap are absent and remain unported. PR #168's separate result ledger is also absent. No DDL, scheduler activation or startup migration.
+- **CLONE-TASK-025 remains IN PROGRESS; CLONE-TASK-024 remains OPEN.** Full PR/issue descriptions and full issue bodies are captured, but full seven-day transcript exports, remaining PR changed-file/diff/review/workflow mapping, branch content conflict/supersession, mirror/restore verification and per-task acceptance evidence remain incomplete.
