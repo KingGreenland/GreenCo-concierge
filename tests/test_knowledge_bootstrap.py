@@ -80,7 +80,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             database_url=lambda: "configured", ping=lambda: True, connection=fake_connection
         )
         def fake_search(query, limit=5, jurisdiction_code=None):
-            expected = dict(bootstrap.VOLUME_RETRIEVAL_QUERIES).get(query)
+            expected = {query: title for title, query in bootstrap.VOLUME_RETRIEVAL_QUERIES}.get(query)
             if expected:
                 return [{"title": expected}]
             return [{"title": "test"}]
