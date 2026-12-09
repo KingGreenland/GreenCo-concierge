@@ -67,6 +67,7 @@ def main() -> int:
     checks.append("local_conversation_engine_available")
 
     scanner = (data.get("security") or {}).get("artifact_scanner") or {}
+    gate_blockers = []
     gate_ready = scanner.get("configured") is True and scanner.get("reachable") is True
     if gate_ready:
         checks.append("connection_checker_malware_scanner_ready")
@@ -96,15 +97,12 @@ def main() -> int:
         "database_ping_policy": "suppressed_for_clone_until_database_isolation_is_attested",
         "connection_checker_route_status": checker_route_status,
         "gate_prerequisites_passed": gate_ready and checker_route_status in (401, 403),
-        "gate_blockers": (gate_blockers if not gate_ready else []) + (
-            ["Connection Checker route is not deployed"] if checker_route_status == 404 else []
-        ),
+        "gate_blockers": gate_blockers,
     }
     print(json.dumps(report, sort_keys=True))
     if not gate_ready or checker_route_status == 404:
         raise AssertionError("External Clone liveness checks passed, but Connection Checker gate prerequisites are not ready")
 
-    return 0
     return 0
 
 
