@@ -1140,3 +1140,17 @@ This is a priority subset, not the complete 157-branch SHA inventory. It confirm
 - The inventory update itself changed only the active Clone branch by adding the branch-head inventory document. The resulting branch head is `689a420e1a5ebaf3aa63f0c0d2998602ae4280af`; no other branch ref, PR, issue, service, database, worker, gate, or deployment was modified.
 - **CLONE-TASK-042 remains OPEN:** all 160 branch names and exact head SHAs are now recorded; ancestry/merge bases for the full set, tags, complete PR/issue-to-file/task crosswalk, verified mirror/backup, object-integrity and restore tests, and conflict/supersession analysis remain outstanding.
 - **CLONE-TASK-025 remains IN PROGRESS:** the current repository API inventory is now quantified (160 branches, 153 PRs, 15 actual issues), but exhaustive seven-day conversation source exports and per-item source/CI/security/runtime/rollback/approval reconciliation remain outstanding. The available prior-conversation context is summarized, not a full transcript export.
+
+
+## 2026-12-09 — conversation-context and PR/issue inventory continuation (CLONE-TASK-024/025)
+
+- Re-ran available personal-context retrieval for 2026-12-02 through 2026-12-09. It returned a limited set of dated excerpts, not full conversation exports. Newly recovered constraints:
+  - 2026-12-06: development clone/feature branch is the sole target; main must remain shut down until rollout authorization.
+  - 2026-12-07: apply all upgrades to active Clone only; disable/suspend Master Concierge; never promote without authorization.
+  - 2026-12-08: requested a direct ChatGPT↔Clone bridge for site building, ground-up structure familiarity, training and collaboration; prior context says no authenticated tool exchange has been verified.
+  - 2026-12-09: accepted save point CLONE-TASK-020 for independent program creation/GreenCo language; resume after Clone integration/regression; no production, deployment or spending changes authorized.
+- These excerpts are now available for CLONE-TASK-024/025 mapping, but do not satisfy the full seven-day transcript audit. The remaining source gap is still explicit: complete conversation text/exports and per-message source references are unavailable in the retrieved context.
+- Enumerated and committed the full PR/issue metadata inventory: **153 PRs and 15 actual issues**. File: `docs/GITHUB_PR_ISSUE_INVENTORY_2026-12-09.md`; commit `05e5e911d7be8d8810f42841b7675d8fbdd5d9ca`. Read-back verified after commit. This captures title, state, draft/merged marker, head/base refs and exact SHAs, labels, plus actual issue titles/states/labels/URLs. It is metadata evidence only; bodies, changed files, comments, reviews, workflow logs and task-by-task mapping remain outstanding.
+- Corrected the inventory count: the register currently contains task IDs **000–047 (48 IDs)**, not “47 task IDs.” Do not renumber or create duplicates.
+- **CLONE-TASK-024 remains OPEN:** partial dated excerpts recovered; complete transcript enumeration, full request extraction and acceptance mapping remain outstanding.
+- **CLONE-TASK-025 remains IN PROGRESS:** current GitHub metadata inventory is recorded; detailed PR/issue content and changed-file crosswalk, all-branch ancestry/mirror integrity, and task-by-task CI/security/runtime/rollback/approval evidence remain outstanding.
