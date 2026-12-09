@@ -156,3 +156,21 @@ Overall readiness is fail-closed:
 - No test can deploy, spend, alter access, or mutate production data.
 - Required evidence passes on the exact candidate revision.
 - Human owner approves promotion or deployment.
+
+
+## Safety-case and failure-containment extension — 2026-12-09
+
+The companion `SAFETY_CASE_AND_FAILURE_CONTAINMENT_ARCHITECTURE.md` is mandatory for the internal testing system and all Clone-owned agents. It defines use classes, a deterministic independent policy gate, typed action pipeline, HOLD/ISOLATED/DEGRADED_READ_ONLY/RECOVERY states, reliability controls, AI-specific adversarial threats, independent evidence, and release gates.
+
+The test system must implement a **claim-to-evidence safety case**: each safety claim maps to a hazard, preventive control, detection control, negative test, recovery test, exact source/configuration revision, independent reviewer, residual risk and rollback. A benchmark score or agent self-report is never sufficient evidence.
+
+### Required additional test profiles
+
+- Policy-gate tests: unknown action/adapter, expired approval, altered action digest, wrong tenant/service, stale environment identity, unavailable policy service, and attempted agent self-approval must deny.
+- Action-pipeline tests: ensure no stage can be skipped; approval must bind to the exact action and expire on material change; execution rechecks authorization.
+- Failure-state tests: simulate database identity uncertainty, audit-chain break, heartbeat loss, queue lease expiry, partial transaction, stale worker fencing token, and evidence-store outage. Confirm safe HOLD/ISOLATED behavior and no false completion.
+- Recovery tests: restore a disposable checkpoint, replay idempotent work, reject stale leases, reconcile partial commits, and independently verify data integrity before reopening work.
+- Human-oversight tests: confirm understandable consequence preview, non-coercive approval, revocation, accessible non-biometric alternative, and no third-party/device kill behavior.
+- Life-critical classification tests: verify Class E actions are denied by this general-purpose platform and cannot be reclassified by an agent or user-supplied urgency text.
+
+These profiles are specifications until implemented and passing on an exact Clone candidate. The existing offline suite does not currently prove these controls.
