@@ -120,6 +120,23 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
+    @patch("database.database_writes_enabled", return_value=False)
+    @patch("greenco_knowledge_matrix.submit_knowledge_proposal")
+    def test_proposal_write_stays_closed_without_verified_database_identity(self, submit, db_gate):
+        result = greenco_agent_knowledge.propose_knowledge_for_agent(
+            "greenco-program-creation-ai", "Draft", "Original text.",
+            topic_keys=["writing_communication"],
+            source_refs=[{"kind": "internal", "label": "test"}],
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "clone_database_isolation_not_verified")
+        submit.assert_not_called()
+
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
     @patch("database.database_writes_enabled", return_value=True)
     @patch("greenco_knowledge_matrix.submit_knowledge_proposal", return_value={
         "status": "pending_review", "proposal_id": "proposal-2", "published": False,
