@@ -267,6 +267,7 @@ def review_source(payload):
         "project_context": project_context,
         "file_manifest": safe_manifest,
         "findings": findings,
+        "shared_knowledge_context": shared_knowledge,
         "instructions": repair_instructions,
         "constraints": [
             "Preserve approved requirements and existing public interfaces unless a finding requires a documented change.",
@@ -304,6 +305,12 @@ def review_source(payload):
             "detail": "No supported static-review findings were detected. This is not proof of runtime correctness; parser, integration, dependency, security and acceptance tests remain necessary.",
             "impact": 2, "urgency": 1, "confidence": 3, "effort": 1,
         })
+    import greenco_agent_knowledge
+    shared_knowledge = greenco_agent_knowledge.draw_for_agent(
+        "greenco-fix-coding-ai",
+        "Secure source review and diagnostics for " + title + " in " + language + ". " + project_context[:700],
+        limit=5,
+    )
     return {
         "kind": "greenco_fix_coding_review",
         "status": "repair_recommended" if repair_needed else (
