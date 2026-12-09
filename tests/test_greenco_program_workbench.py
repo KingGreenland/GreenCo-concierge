@@ -108,12 +108,12 @@ class ProgramWorkbenchTests(unittest.TestCase):
     def test_review_and_proposal_reject_embedded_credentials(self):
         with self.assertRaises(workbench.WorkbenchError):
             workbench.review_project("greenco-fix-coding-ai", [
-                {"path": "src/config.py", "source": "password = 'abcdefghijklmnopqrstuvwx1234'\\n"}
+                {"path": "src/config.py", "source": "password = '" + ("x" * 32) + "'\\n"}
             ])
         with self.assertRaises(workbench.WorkbenchError):
             workbench.propose_changes("greenco-fix-coding-ai", [{
                 "path": "tests/new_safe_fixture.py",
-                "content": "OPENAI_API_KEY = 'sk-abcdefghijklmnopqrstuvwxyz0123456789'\\n",
+                "content": "OPENAI_API_KEY = 'sk-' + '" + ("x" * 40) + "'\\n",
             }], ROOT)
 
     def test_source_reader_blocks_files_with_embedded_credentials(self):
@@ -121,7 +121,7 @@ class ProgramWorkbenchTests(unittest.TestCase):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as directory:
             secret_file = Path(directory) / "source.py"
-            secret_file.write_text("password = 'abcdefghijklmnopqrstuvwx1234'\\n", encoding="utf-8")
+            secret_file.write_text("password = '" + ("x" * 32) + "'\\n", encoding="utf-8")
             with patch.object(workbench, "_safe_file", return_value=secret_file):
                 with self.assertRaises(workbench.WorkbenchError):
                     workbench.read_source("greenco-librarian", "safe.py", ROOT)
