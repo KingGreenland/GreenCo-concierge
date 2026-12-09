@@ -21,7 +21,9 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertEqual(kwargs["payload"]["operation"], "index_local_library")
         self.assertEqual(kwargs["idempotency_key"], cycle.SEED_IDEMPOTENCY_KEY)
         self.assertFalse(kwargs["requires_approval"])
-        self.assertEqual(kwargs["required_capabilities"], [\n            "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"\n        ])
+        self.assertEqual(kwargs["required_capabilities"], [
+            "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"
+        ])
 
     def test_queue_error_is_reported_without_claiming_success(self):
         result = cycle.seed_approved_operating_cycle(
