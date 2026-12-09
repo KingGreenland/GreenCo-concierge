@@ -102,9 +102,6 @@ class ArtifactSecurityTests(unittest.TestCase):
             patch.object(guard.socket, "getaddrinfo", return_value=[
                 (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.20.30.40", 3310))
             ]),
-            patch.object(guard.socket, "getaddrinfo", return_value=[
-                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.20.30.40", 3310))
-            ]),
             patch.object(guard.socket, "create_connection", return_value=fake),
         ):
             with self.assertRaises(guard.MalwareDetected):
@@ -114,7 +111,7 @@ class ArtifactSecurityTests(unittest.TestCase):
     def test_public_or_mixed_dns_targets_are_rejected_before_connect(self):
         for addresses in (
             [("8.8.8.8", 3310)],
-            [("10.0.0.8", 3310), ("203.0.113.20", 3310)],
+            [("10.0.0.8", 3310), ("1.1.1.1", 3310)],
         ):
             rows = [
                 (socket.AF_INET, socket.SOCK_STREAM, 6, "", address)
@@ -160,6 +157,9 @@ class ArtifactSecurityTests(unittest.TestCase):
         fake = FakeConnection()
         with (
             patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
+            patch.object(guard.socket, "getaddrinfo", return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.20.30.40", 3310))
+            ]),
             patch.object(guard.socket, "create_connection", return_value=fake),
         ):
             status = guard.scanner_status()
