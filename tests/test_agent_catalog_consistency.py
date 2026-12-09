@@ -24,5 +24,23 @@ class AgentCatalogConsistencyTests(unittest.TestCase):
                 self.assertEqual(draw_point["ai_id"], ai_id)
 
 
+    def test_every_core_agent_profile_has_the_shared_operating_and_verification_contract(self):
+        required_stages = {
+            "intake", "context", "decompose", "constrain",
+            "reason", "delegate", "verify", "learn",
+        }
+        for agent in greenco_ai_registry.CORE_AI_COMPONENTS:
+            with self.subTest(ai_id=agent["ai_id"]):
+                profile = greenco_ai_logic_profiles.build_logic_profile(agent)
+                stages = {row["stage"] for row in profile["decision_pipeline"]}
+                self.assertTrue(required_stages.issubset(stages))
+                self.assertEqual(profile["knowledge_access"]["client_module"], "greenco_knowledge_client")
+                self.assertEqual(profile["handoff_contract"]["completion_rule"],
+                                 "verified_evidence_and_acceptance_criteria")
+                self.assertFalse(profile["model_weight_training"])
+                self.assertFalse(profile["execution_authorized"])
+                self.assertFalse(profile["deployment_authorized"])
+
+
 if __name__ == "__main__":
     unittest.main()
