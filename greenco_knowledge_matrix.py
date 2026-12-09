@@ -340,7 +340,7 @@ def create_research_task(query,*,jurisdiction_code=None,requested_by="system",pr
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES(%s,'research_task_create','research_task',%s,%s::jsonb)",(requested_by,tid,json.dumps({"jurisdiction_code":jurisdiction_code,"priority":priority})))
     return dict(row)
 
-KNOWLEDGE_PROPOSAL_REVIEWERS = frozenset({"greenco-librarian", "greenco-clone-control"})
+KNOWLEDGE_PROPOSAL_REVIEWERS = frozenset({"greenco-filing-system-clone", "greenco-clone-control"})
 MAX_KNOWLEDGE_PROPOSAL_CHARS = 50000
 _KNOWLEDGE_SECRET_RE = re.compile(r"(?i)(?:api[_-]?key|secret|password|access[_-]?token|refresh[_-]?token)\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{12,}")
 
@@ -435,7 +435,7 @@ def submit_knowledge_proposal(agent_id, title, body, *, topic_keys, source_refs)
 
 
 def list_knowledge_proposals(requester_id, *, limit=20):
-    """Agents see their own drafts; Librarian and Clone Control may review all drafts."""
+    """Agents see their own drafts; Filing System and Clone Control may review all drafts."""
     requester_id = _text(requester_id, "requester_id", 160)
     if requester_id not in _registered_clone_agent_ids():
         raise KnowledgeMatrixError("Only registered Clone agents may access knowledge proposals.")
