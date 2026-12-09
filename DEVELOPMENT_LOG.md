@@ -1411,3 +1411,14 @@ Reviewed PR metadata and changed-file metadata for priority PRs #160, #162, #163
 Read full issue bodies for #156, #158 and #165. #156 confirms that Master and Clone both have a DATABASE_URL key but their actual database identity is unproven; no secret values were read. The database allowlist remains closed, and no DB writes, backups, migrations or credential changes were performed. #158 prohibits stale app/database snapshot replacement and requires DB isolation before DDL/scheduler activation. #165 explicitly says the build order is not proven to be in the live work queue or accepted by agents.
 
 **CLONE-TASK-025 remains IN PROGRESS.** The full transcript export, all-PR content/review/workflow crosswalk, all-issue body/history mapping, branch content conflicts/supersession, mirror/restore evidence and per-task acceptance evidence remain outstanding. No task is marked complete by metadata or ancestry alone.
+
+
+## 2026-12-09 — CLONE-TASK-025 duplicate refs and PR #168 validation review
+
+The 159-branch ancestry report now records four pairs of branch names with identical tips and 43 branches at least 100 commits ahead of the starting Clone head. Identical tips are not grounds for deletion; branch/PR/tag/backup intent must be checked. Large ahead counts are not merge approval.
+
+Reviewed PR #168's 31 changed files, reviews/comments, commit checks and exact-head workflows. The security/regression workflow and CodeQL both passed at exact head `bf724d0e8946825e8420fc3c7dd30f88da3bad3c`. No reviews or PR comments were present. The PR's base is 44 commits behind the current starting Clone comparison point. Its 100-case rubric test does not execute generated programs; static runtime-surface inventory is not behavioral coverage; synthetic agent-profile tests do not prove live agents. Keep it open for selective review only.
+
+PR #166 remains an open draft targeting `main`, not the Clone branch, despite its head tracking the active Clone branch. It is not safe to merge or retarget.
+
+CLONE-TASK-025 remains in progress. No source merge, branch deletion, deployment, database operation, worker activation, Matrix gate change or Master/main modification occurred.
