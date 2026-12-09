@@ -13,7 +13,9 @@ class ProgramWorkbenchTests(unittest.TestCase):
         result = workbench.capabilities()
         self.assertIn("bounded_source_inventory", result["available"])
         self.assertIn("repository_write", result["not_available"])
-        self.assertFalse(result["repository_mutated"])\n        self.assertFalse(result["execution_performed"])\n        self.assertIn("durable_proposal_storage", result["not_available"])
+        self.assertFalse(result["repository_mutated"])
+        self.assertFalse(result["execution_performed"])
+        self.assertIn("durable_proposal_storage", result["not_available"])
 
     def test_inventory_is_clone_root_scoped_and_returns_hashes_not_source(self):
         result = workbench.inventory("greenco-program-creation-ai", ROOT)
