@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 115 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 130 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -137,3 +137,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `feature/virtual-acceptance-test-1-verify` | `6982e47acb7234a88eaee5878bbd1fc10bbda625` | diverged | 7 | 2467 | `n/a` | 7 |
 | `fix/audit-regression-status-report` | `abc17a543fce7d1f16907e746b5b2aef49d6a8f7` | diverged | 1 | 2774 | `n/a` | 1 |
 | `fix/ci-branch-coverage-2026-12-08` | `7770cd1933f73a03c889240df547738eff0a4971` | diverged | 143 | 3175 | `n/a` | 143 |
+
+| `fix/clone-internal-testing-coverage-2026-12-09` | `bf724d0e8946825e8420fc3c7dd30f88da3bad3c` | diverged | 141 | 44 | `n/a` | 141 |
+| `fix/clone-mcp-bridge-hardening-2026-12-08` | `a182b65d2e938db50a734142d0f36322fddd4e73` | diverged | 9 | 908 | `n/a` | 9 |
+| `fix/clone-only-tester-isolation-2026-12-08` | `bd127ab1d4f30509b3a20226c4922e1ffa325f14` | diverged | 6 | 908 | `n/a` | 6 |
+| `fix/coordinator-librarian-result-serialization` | `448b777f8ec2bdc65451c23b64856da547acd7eb` | diverged | 2 | 1562 | `n/a` | 2 |
+| `fix/dependabot-psycopg-ci-alignment` | `2554e88cd35cfbd49b816102bea51ab7587e5efe` | diverged | 3 | 3235 | `n/a` | 3 |
+| `fix/librarian-routing-lossless-ingestion-2026-12-06` | `c142d93a4d137aa2573eca3b41c938cdc730b874` | diverged | 124 | 1339 | `n/a` | 124 |
+| `fix/paper-market-selector` | `707258abea5184c0240538d7ff09a6fccf4796ab` | diverged | 77 | 2774 | `n/a` | 77 |
+| `fix/postgres-acceptance-timeouts-2026-12-08` | `f3faf78d6b01c19941db0d18386934083c300509` | diverged | 6 | 1202 | `n/a` | 6 |
+| `fix/render-startup-port-binding-2026-12-07` | `6c5fdc13afb01dc73d9536c96c674912d4562ec3` | diverged | 4 | 1081 | `n/a` | 4 |
+| `fix/source-inventory-classification-2026-12-08` | `eb3587e88a20cf4a15462c03b6bfa814ab760130` | diverged | 24 | 908 | `n/a` | 24 |
+| `fix/terms-policy-test-regression` | `767f57b9561abe80b55fee3d030b8dac97f0b0f2` | diverged | 1 | 3182 | `n/a` | 1 |
+| `ghost-space-launch` | `9f348850b30509a9e0c58eac22ddb25f1d003d7a` | diverged | 15 | 3175 | `n/a` | 15 |
+| `greenco-global-core-v1` | `d18fb26cd6c80bd769b8d30fb84e15af868d1cc5` | diverged | 57 | 1995 | `n/a` | 57 |
+| `growth/ai-collaboration-revenue` | `671453690a6759180ae734ab521846aa6e9bf6d8` | diverged | 6 | 3553 | `n/a` | 6 |
+| `infra/render-postgres-connection` | `2e2e4aa66c1e31041f3471cbe05d20bfaba4936a` | diverged | 2 | 3553 | `n/a` | 2 |
