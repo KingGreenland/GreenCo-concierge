@@ -1822,19 +1822,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Recovery authorization rejected"}); return
             try:
                 with database.connection() as conn:
-                    conn.execute("""
-                        CREATE TABLE IF NOT EXISTS break_glass_recovery_events (
-                            id BIGSERIAL PRIMARY KEY,
-                            token_jti VARCHAR(80) NOT NULL UNIQUE,
-                            action VARCHAR(40) NOT NULL,
-                            outcome VARCHAR(20) NOT NULL,
-                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                        )
-                    """)
-                    conn.execute(
-                        "INSERT INTO break_glass_recovery_events (token_jti, action, outcome) VALUES (%s, %s, %s)",
-                        (claims["jti"], action, "authorized"),
-                    )
+                    break_glass_recovery.record_token_use(conn, claims, action)
                 if action == "diagnostics":
                     result = {"service": "GreenCo Concierge", "version": VERSION,
                         "process_uptime_seconds": max(0, int(time.time() - STARTED_AT)),
