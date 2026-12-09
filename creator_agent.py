@@ -296,6 +296,7 @@ def generate_openscad(payload: dict[str, Any]) -> dict[str, str]:
     safe_stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", plan.title).strip("-")[:80] or "greenco-model"
     return {"filename": safe_stem + ".scad",
             "media_type": "application/x-openscad", "source": source,
+            "knowledge_context": plan.knowledge_context,
             "notice": "Starter geometry only. Not a certified engineering drawing or manufacturing-ready file."}
 
 
