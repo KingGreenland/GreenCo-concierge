@@ -4,7 +4,7 @@ import types
 import unittest
 import uuid
 from contextlib import contextmanager
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import greenco_knowledge_bootstrap as bootstrap
 import greenco_knowledge_matrix as matrix
@@ -105,7 +105,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         fake_database = types.SimpleNamespace(database_url=lambda: "configured", ping=lambda: True)
         fake_matrix = types.SimpleNamespace(
             validate_local_library_manifest=lambda: {"valid": False, "expected_volumes": 0, "paths": []},
-            ensure_schema=unittest.mock.Mock(),
+            ensure_schema=Mock(),
         )
         fake_catalog = types.SimpleNamespace(ensure_schema=unittest.mock.Mock())
         modules = {
