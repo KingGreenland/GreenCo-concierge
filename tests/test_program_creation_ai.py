@@ -109,9 +109,19 @@ class ProgramCreationAITests(unittest.TestCase):
             "status": "static_review_passed", "repair_required": False,
             "findings": [], "validation_level": "parser_validated",
         }
-        with patch("model_gateway.generate_source", return_value=generated) as provider:
-            with patch("fix_coding_ai.review_source", return_value=reviewed) as coding:
-                result = generate_program_source({
+        reference_context = {
+            "knowledge_state": "available",
+            "results": [{
+                "title": "Python architecture reference",
+                "source_id": "fixture:python-architecture",
+                "excerpt": "Prefer explicit interfaces and deterministic tests.",
+            }],
+            "authority": "reference_only",
+        }
+        with patch("greenco_agent_knowledge.draw_for_agent", return_value=reference_context):
+            with patch("model_gateway.generate_source", return_value=generated) as provider:
+                with patch("fix_coding_ai.review_source", return_value=reviewed) as coding:
+                    result = generate_program_source({
                     "title": "Safe tool",
                     "description": "Create a small safe Python helper.",
                     "category": "custom",
@@ -120,8 +130,13 @@ class ProgramCreationAITests(unittest.TestCase):
                     "provider_processing_approved": True,
                     "model_usage_cost_approved": True,
                     "constraints": ["Use standard library"],
-                })
+                    })
         provider.assert_called_once()
+        self.assertEqual(
+            provider.call_args.args[0]["reference_context"][0]["source_id"],
+            "fixture:python-architecture",
+        )
+        self.assertEqual(result["shared_knowledge_context"]["knowledge_state"], "available")
         self.assertTrue(provider.call_args.args[0]["provider_processing_approved"])
         self.assertTrue(provider.call_args.args[0]["model_usage_cost_approved"])
         coding.assert_called_once()
