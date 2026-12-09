@@ -262,3 +262,14 @@ The Master service is NOT ready for deletion. It is already suspended and its ru
 - No Render deployment was performed. Master remains suspended; Clone worker remains disabled.
 - Database target identity and PostgreSQL role/schema isolation remain unverified. The code guard is not proof of physical database separation.
 - Targeted CI and full regression must pass before release. Existing outstanding full-suite failures remain open; this consolidation is not marked release-complete.
+
+
+### Consolidation verification update — 2026-12-09 16:40 UTC
+- The first post-deletion regression run exposed the remaining default-adapter import in `coordinator_work_orders.py`; this was redirected to `librarian_orchestrator.build_worker_adapter()`.
+- A stale source assertion in `tests/test_internal_test_access_bootstrap.py` was updated to expect the new authoritative module mapping.
+- Exact-head Python compilation passed.
+- Targeted tests passed in the full run: Clone ownership boundary (7 tests), admin Matrix status and request routes, coordinator knowledge adapter construction and downstream advisory/software/video adapters, knowledge client, Librarian orchestration, and Clone module/component roster mapping. No remaining test attempted to import the deleted facade.
+- Component auto-connect workflow run `48351883529`: passed.
+- Full regression workflow run `48351883404`: still failed at 1,590 tests with 13 failures, 11 errors, and 39 skipped. The remaining failures/errors are in evolution campaign, portable bundle integrity/transitive imports, coordinator training/control, database-access test harnesses, admin approval, widget branding, and governance allowlist alignment. The prior pre-consolidation run also had 13 failures and 11 errors; the filing-system deletion introduced no remaining failures in the targeted paths.
+- The Render PostgreSQL read-only query was blocked because the database's external IP allowlist is empty. No allowlist changes were made. The database is retained because the Matrix backend and catalog depend on its tables and the knowledge/research functions; no database or records were deleted. Physical database target equality and role/schema isolation remain unverified.
+- Source consolidation is complete; release/runtime acceptance is not. Keep Master suspended, Clone worker disabled, and do not deploy until the database boundary and remaining release gates are verified.
