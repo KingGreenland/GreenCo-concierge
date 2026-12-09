@@ -55,6 +55,10 @@ class CloneBundleManifestTests(unittest.TestCase):
                 source, flags=re.MULTILINE,
             )
             for name in imported:
+                # Master Control is imported only by the non-Clone branch of
+                # Conversation AI and must remain excluded from the Clone bundle.
+                if manifest.get("service_scope") == "clone" and name == "greenco_master_control":
+                    continue
                 module_file = ROOT / (name + ".py")
                 package_file = ROOT / name / "__init__.py"
                 if module_file.is_file():
