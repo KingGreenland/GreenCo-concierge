@@ -344,9 +344,56 @@ def _register_clone_site_acceptance_checks():
             return {"passed": passed, "detail": "Expected %d independent testers; found %d testers and %d access facades." % (len(expected), len(actual), len(access))}
 
         def check_agent_readiness(context):
-            not_ready = sorted(ai_id for ai_id, agent_tester in CLONE_AGENT_TESTERS.items()
-                               if agent_tester.state != greenco_agent_tester.READY)
-            return {"passed": not not_ready, "detail": "All independent testers are ready." if not not_ready else "Agents not ready: " + ",".join(not_ready[:20])}
+            try:
+                overlay_reports = greenco_system_maintenance.synchronize_registered_testers()
+            except Exception as exc:
+                return {
+                    "passed": False,
+                    "detail": "Agent tester overlay synchronization failed: " + type(exc).__name__,
+                    "evidence": {"agents_run": 0, "overlay_sync": "error"},
+                }
+            overlay_pending = sorted(
+                row.get("ai_id") for row in overlay_reports if row.get("upgrade_pending")
+            )
+            reports = {}
+            not_ready = []
+            for ai_id, agent_tester in sorted(CLONE_AGENT_TESTERS.items()):
+                report = agent_tester.run(synchronize=False)
+                reports[ai_id] = {
+                    "state": report.get("state"),
+                    "accepted": report.get("accepted") is True,
+                    "passed": report.get("passed", 0),
+                    "failed": report.get("failed", 0),
+                    "profile_check": next(
+                        (item.get("status") for item in report.get("results", [])
+                         if item.get("check") == "agent_profile_contract"),
+                        "missing",
+                    ),
+                }
+                if (
+                    report.get("accepted") is not True
+                    or report.get("state") != greenco_agent_tester.READY
+                    or report.get("failed", 0) != 0
+                ):
+                    not_ready.append(ai_id)
+            passed = not not_ready and not overlay_pending and len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            return {
+                "passed": passed,
+                "detail": (
+                    "All %d independent Clone agents passed their domain-specific profile checks."
+                    % len(reports)
+                ) if passed else "Agent profile checks or overlay synchronization failed: " +
+                    ",".join((not_ready + overlay_pending)[:20]),
+                "evidence": {
+                    "agents_expected": len(greenco_agent_tester.SERVICE_TESTER_PROFILES),
+                    "agents_run": len(reports),
+                    "agents_passed": sum(row["state"] == greenco_agent_tester.READY and row["failed"] == 0 for row in reports.values()),
+                    "overlay_pending": overlay_pending,
+                    "agent_reports": reports,
+                    "source_execution": False,
+                    "deployment_performed": False,
+                },
+            }
 
         def check_workbench_access(context):
             required = {"allowlisted_program_source_read", "static_project_review", "hash_pinned_change_proposals", "portable_bundle_integrity_verification"}
