@@ -246,6 +246,7 @@ class AgentTestAccess:
         result = knowledge.draw_for_agent(self.agent_id, task, limit=limit)
         _record_agent_event(self.agent_id, "agent_knowledge.draw_completed", {
             "result_count": result.get("result_count", 0),
+            "language_foundation_count": len(result.get("language_foundation", [])) if isinstance(result.get("language_foundation"), list) else 0,
             "retrieval_mode": result.get("retrieval_mode"),
             "knowledge_state": result.get("knowledge_state"),
         })
