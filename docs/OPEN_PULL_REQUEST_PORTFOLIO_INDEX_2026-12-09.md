@@ -142,3 +142,33 @@ The failed suite reported failures in speech curriculum coverage, Master/Coordin
 ### CI review rule
 
 A PR is not accepted solely because CodeQL passes or because another PR on a related branch passed. Each candidate must pass its own exact-head regression, browser (where relevant), PostgreSQL, KJV/knowledge, security, and specialized acceptance checks. Cancelled checks are `not_run`, not pass. Failed test logs need a repair commit and a fresh exact-head run.
+
+
+## Core PR overlap and consolidation findings
+
+A changed-file overlap analysis was run for the 16 highest-priority Clone/Matrix PRs (#166, #164, #163, #162, #160, #159, #157, #154, #151, #150, #149, #145, #142, #140, #139, #138). The strongest overlaps are:
+
+| PR pair | Shared changed files | Interpretation |
+|---|---:|---|
+| #164 / #162 | 45 | #164 is a broader portable-brain candidate that substantially overlaps the writing/language/communications branch. Do not merge both independently. |
+| #164 / #139 | 25 | #164 modifies many of the active Clone baseline's core runtime/DB/Matrix/agent files. Needs full semantic diff review and migration compatibility check. |
+| #164 / #163 | 19 | #164 substantially overlaps the internal progress-ledger/migration branch. |
+| #166 / #139 | 17 | Same Clone source branch is being presented through separate PRs to different bases; #166 explicitly says review-only and must not merge/deploy. |
+| #162 / #139 | 13 | Writing/language branch overlaps active Clone app, registry, self-report, MCP, and Matrix integration. |
+| #142 / #139 | 13 | Internal testing foundation overlaps active Clone app, DB, registry, test-access, and system files. |
+| #164 / #145 | 12 | Portable-brain candidate overlaps Librarian/Matrix/research worker/admission code. |
+| #162 / #145 | 11 | Writing/language and Librarian changes overlap Matrix/research code. |
+| #145 / #139 | 10 | Librarian completion branch modifies active Clone Matrix/catalog/worker/bootstrap and tests. |
+
+Additional smaller overlaps exist across #163/#162/#142/#145/#154/#160. The exact shared path lists were computed from GitHub changed-file inventories; a path overlap does not by itself establish whether the code is identical or conflicting.
+
+### Integration decision
+
+- Treat #139's `fix/librarian-retrieval-observability-and-gap-gating` as the current Render-configured Clone source branch, but note that live Render is behind its head and auto-deploy is off.
+- Treat #164 as a consolidation candidate, not an approved replacement. It is not accepted because its exact-head regression and browser checks fail.
+- Treat #162 and #163 as overlapping partials; do not merge both independently into #139 or #164.
+- Treat #142 and #145 as distinct functional foundations with overlapping core files; compare their latest versions against #139/#164 before selecting any source.
+- PR #166 is review-only and explicitly prohibits merge/deploy.
+- No merge order can be approved until issue #156 database isolation/backup and branch/runtime divergence are resolved.
+
+This overlap map is an initial dependency warning, not a completed semantic diff review. Each changed file still requires code-level review and test evidence.
