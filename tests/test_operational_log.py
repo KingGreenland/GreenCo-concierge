@@ -56,9 +56,9 @@ class OperationalLogTests(unittest.TestCase):
         self.assertNotIn("private-password", str(safe))
         self.assertIn("[REDACTED]", str(safe))
 
-    def test_metadata_size_is_bounded(self):
-        with self.assertRaises(logs.OperationalLogError):
-            logs.sanitize_metadata({"payload": "x" * 17000})
+    def test_metadata_strings_are_bounded_before_serialization(self):
+        safe = logs.sanitize_metadata({"payload": "x" * 17000})
+        self.assertLessEqual(len(safe["payload"]), 1000)
 
     def test_invalid_system_identity_is_rejected(self):
         with self.assertRaises(logs.OperationalLogError):
@@ -69,7 +69,10 @@ class OperationalLogTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": logs.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
-        }, clear=True), patch.object(logs.database, "database_url", return_value="postgresql://test"), \
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "test",
+            "DATABASE_URL": "postgresql://user:pass@test/greenco_clone_matrix",
+        }, clear=True), patch.object(logs.database, "database_url", return_value="postgresql://user:pass@test/greenco_clone_matrix"), \
              patch.object(logs.database, "connection", return_value=fake):
             result = logs.record_event(
                 "greenco-test-agent", "agent_test.completed",
@@ -141,7 +144,10 @@ class OperationalLogTests(unittest.TestCase):
         ), patch.dict(os.environ, {
             "RENDER_SERVICE_ID": logs.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
-        }, clear=True), patch.object(logs.database, "database_url", return_value=""):
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "test",
+            "DATABASE_URL": "postgresql://user:pass@test/greenco_clone_matrix",
+        }, clear=True), patch.object(logs.database, "database_url", return_value="postgresql://user:pass@test/greenco_clone_matrix"), patch.object(logs.database, "connection", side_effect=RuntimeError("synthetic unavailable")):
             result = logs.record_event("greenco-test-agent", "system.started")
         self.assertTrue(result["recorded"])
         self.assertFalse(result["durable"])
@@ -185,6 +191,9 @@ class OperationalLogTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": logs.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "test",
+            "DATABASE_URL": "postgresql://user:pass@test/greenco_clone_matrix",
         }, clear=True):
             self.assertTrue(logs.database_logging_enabled())
         with patch.dict(os.environ, {
