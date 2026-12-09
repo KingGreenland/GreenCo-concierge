@@ -1176,3 +1176,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Added standalone project testing, per-agent and cross-agent acceptance, staged rollout, dependency tracking, and a separate Librarian/Library task register. Existing source components are starting assets, not proof of a complete live system.
 - Status: scope and acceptance requirements recorded only. No Librarian runtime, Matrix schema/data, volume, language toolchain, speech service, or production component was changed by this documentation update.
 - Resume order: complete current clone integration/regression work first; then inspect current Matrix runtime/schema and create the detailed Librarian subtask register before implementation. Keep clone-only isolation and all existing no-merge/no-deploy/no-spend restrictions.
+
+
+### 2026-12-09 — Mandatory Concierge identity and safe language-migration checkpoint
+- Owner asked that the concern about the Concierge retaining a reliable understanding of itself during a future GreenCo-language upgrade be placed somewhere that is checked before the work happens.
+- Added mandatory checkpoint `CLONE-GATE-LANGUAGE-MIGRATION-001` to `CLONE_CAPABILITY_INTEGRATION_PLAN.md`. It requires a language-independent system blueprint, verified component registry, versioned compatibility boundaries, independent language/toolchain testing, one-component-at-a-time migration, independent review, owner approval, tested rollback, human-readable migration records, and protection against self-modification of the recovery and governance mechanisms.
+- Made this a preflight requirement for every task/session that changes Concierge architecture, language, runtime, program interfaces, or migration logic. Agents must consult the checkpoint and record its completion before implementation.
+- Explicitly prohibits a big-bang rewrite. The existing Concierge remains the operational reference until a staged, reversible migration has passed acceptance and received owner approval.
+- Status: documented in the isolated clone integration plan and development log only. No code, runtime, Matrix data, production/master branch, deployment, or migration was changed by this checkpoint.
