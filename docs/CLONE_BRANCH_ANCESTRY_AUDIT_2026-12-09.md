@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 25 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 40 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -41,3 +41,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `feature/clone-command-allowlist-integration-2026-12-08` | `d8983a372402dc745b3fa1eb5307d5f133278e26` | diverged | 15 | 908 | `n/a` | 15 |
 | `feature/clone-internal-progress-ledger-migration-2026-12-08` | `6522f6b72ce1ecaf33664fefb010665526750fd8` | diverged | 53 | 808 | `n/a` | 53 |
 | `feature/clone-only-command-interface` | `7049f6d73675cc49fe5b96ac223b4a19641ca68e` | diverged | 12 | 1079 | `n/a` | 12 |
+
+| `feature/clone-universal-language-writing-speech-2026-12-08` | `ce83d4d57305cac19fa8470dd338e7668a39afa4` | diverged | 97 | 908 | `n/a` | 97 |
+| `feature/concierge-avatar-studio` | `39abb897ad876cf862679894a6f72a9adb390cf5` | behind | 0 | 3261 | `n/a` | 0 |
+| `feature/concierge-character-skins-studio-v1` | `74266b5fb47a0c11830c6095065d7d482c547f72` | diverged | 357 | 2781 | `n/a` | 357 |
+| `feature/concierge-evolution-coordinator` | `d6aaed5ebbec720133e3cf44ac19b3d4e7673790` | diverged | 2 | 1202 | `n/a` | 2 |
+| `feature/concierge-recovery-runtime` | `91d553c29dd0f3226503c2f18b501b929b709a59` | diverged | 20 | 2550 | `n/a` | 20 |
+| `feature/connection-checker-live-feed` | `da9065fac78e5bf72f9c9a8c5ad52943f4027d56` | diverged | 72 | 1202 | `n/a` | 72 |
+| `feature/continuous-concierge-navigation` | `2a5267b81a3a08e2d6da34b50bb4c04017091430` | behind | 0 | 3198 | `n/a` | 0 |
+| `feature/coordinator-runtime-heartbeat-checkpoint-v1` | `5bd0bb25d5d7167900738e68aee6a70a21e715a7` | diverged | 25 | 1563 | `n/a` | 25 |
+| `feature/creator-agent-global-automation` | `f3447421b277033704769e4944ebf57a3f54ab4f` | diverged | 25 | 2929 | `n/a` | 25 |
+| `feature/creator-studio-preview-v1` | `24d649038cf03361befa531560252b990f73d009` | diverged | 256 | 2781 | `n/a` | 256 |
+| `feature/critical-health-event-detection` | `f204a9c30333cbafb6de30cc47d187fd7aa72a16` | behind | 0 | 3138 | `n/a` | 0 |
+| `feature/currency-monetization-and-cash-digital-ramp` | `5c622cb5d687a325476ab52450e646d530ced8f4` | diverged | 18 | 2774 | `n/a` | 18 |
+| `feature/dead-letter-oversight-2026-12-06` | `b3e69ba2b79df0a5f70229a503c2f727a2c583c7` | diverged | 10 | 1335 | `n/a` | 10 |
+| `feature/delivery-ip-release-integration` | `ecdeee616820c510e05b3a0aa9390754f8b8f2e5` | diverged | 239 | 2781 | `n/a` | 239 |
+| `feature/delivery-ip-release-integration-ci` | `5926bb589c472db8c13525074818f72e2f656e20` | diverged | 246 | 2781 | `n/a` | 246 |
