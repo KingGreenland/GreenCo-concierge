@@ -1,0 +1,231 @@
+"""Offline integrity verifier for a portable GreenCo Clone source bundle.
+
+This checks only the source bundle and runtime declaration. It does not install
+packages, access networks/databases, read secrets, execute project code, or deploy.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = "greenco.clone-runtime-manifest.v1"
+DEFAULT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _safe_relative_path(value: Any) -> str | None:
+    if not isinstance(value, str) or not value or len(value) > 300:
+        return None
+    if "\x00" in value or "\\" in value or value.startswith("/"):
+        return None
+    parts = value.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        return None
+    if re.match(r"^[A-Za-z]:", value):
+        return None
+    return value
+
+
+def _version_tuple(value: str) -> tuple[int, ...] | None:
+    if not isinstance(value, str):
+        return None
+    match = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?", value.strip())
+    if not match:
+        return None
+    return tuple(int(part or 0) for part in match.groups())
+
+
+def _contained_file(root: Path, relative: str) -> Path | None:
+    safe = _safe_relative_path(relative)
+    if safe is None:
+        return None
+    candidate = root.joinpath(*safe.split("/"))
+    cursor = root
+    for part in safe.split("/"):
+        cursor = cursor / part
+        if cursor.is_symlink():
+            return None
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError:
+        return None
+    if root not in resolved.parents or not resolved.is_file():
+        return None
+    return resolved
+
+
+def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
+                  manifest_path: str | Path | None = None) -> dict:
+    root = Path(repository_root).resolve()
+    manifest_file = Path(manifest_path).resolve() if manifest_path else root / "CLONE_RUNTIME_MANIFEST.json"
+    errors: list[str] = []
+    warnings: list[str] = []
+    if root.is_symlink() or not root.is_dir():
+        return {
+            "schema_version": "greenco.clone-bundle-verification.v1",
+            "integrity_passed": False,
+            "errors": ["repository_root_invalid"],
+            "warnings": [],
+            "network_accessed": False,
+            "database_accessed": False,
+            "project_code_executed": False,
+        }
+    if root not in manifest_file.parents or manifest_file.is_symlink() or not manifest_file.is_file():
+        return {
+            "schema_version": "greenco.clone-bundle-verification.v1",
+            "integrity_passed": False,
+            "errors": ["manifest_missing_or_outside_bundle"],
+            "warnings": [],
+            "network_accessed": False,
+            "database_accessed": False,
+            "project_code_executed": False,
+        }
+    try:
+        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {
+            "schema_version": "greenco.clone-bundle-verification.v1",
+            "integrity_passed": False,
+            "errors": ["manifest_invalid_json_or_encoding"],
+            "warnings": [],
+            "network_accessed": False,
+            "database_accessed": False,
+            "project_code_executed": False,
+        }
+
+    if not isinstance(manifest, dict):
+        errors.append("manifest_root_must_be_object")
+        manifest = {}
+    if manifest.get("schema_version") != SCHEMA_VERSION:
+        errors.append("manifest_schema_version_mismatch")
+    if manifest.get("service_scope") != "clone":
+        errors.append("service_scope_not_clone")
+    if manifest.get("entrypoint") != "app.py":
+        errors.append("entrypoint_mismatch")
+
+    authority = manifest.get("authority") or {}
+    required_true = ("no_master_fallback", "secrets_included")
+    if authority.get("no_master_fallback") is not True:
+        errors.append("master_fallback_must_be_disabled")
+    if authority.get("master_resources_included") is not False:
+        errors.append("master_resources_must_be_excluded")
+    if authority.get("secrets_included") is not False:
+        errors.append("secrets_must_be_excluded")
+    if authority.get("production_deployment_authorized") is not False:
+        errors.append("production_deployment_must_remain_disabled")
+    if authority.get("paid_infrastructure_authorized") is not False:
+        errors.append("paid_infrastructure_must_remain_disabled")
+
+    required_files = manifest.get("required_files")
+    if not isinstance(required_files, list) or not required_files:
+        errors.append("required_files_missing")
+        required_files = []
+    if any(not isinstance(item, str) for item in required_files):
+        errors.append("required_files_must_be_strings")
+        required_files = [item for item in required_files if isinstance(item, str)]
+    if len(required_files) != len(set(required_files)):
+        errors.append("required_files_contains_duplicates")
+
+    verified_files = []
+    missing_files = []
+    for relative in required_files:
+        target = _contained_file(root, relative)
+        if target is None:
+            missing_files.append(relative if _safe_relative_path(relative) else "<invalid-path>")
+            continue
+        raw = target.read_bytes()
+        verified_files.append({
+            "path": relative,
+            "size_bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        })
+    if missing_files:
+        errors.append("required_files_missing_or_unsafe")
+
+    runtime = manifest.get("python_runtime") or {}
+    minimum = _version_tuple(runtime.get("minimum", "3.11"))
+    recommended = runtime.get("recommended")
+    runtime_compatible = minimum is not None and tuple(sys.version_info[:2]) >= minimum[:2]
+    if not runtime_compatible:
+        errors.append("current_python_runtime_below_minimum")
+    version_file = runtime.get("version_file", ".python-version")
+    version_path = _contained_file(root, version_file)
+    if version_path is None:
+        errors.append("python_version_file_missing_or_unsafe")
+    else:
+        pinned_python = version_path.read_text(encoding="utf-8").strip()
+        if recommended and pinned_python != recommended:
+            errors.append("python_version_pin_mismatch")
+
+    dependency_manifest = manifest.get("dependency_manifest", "requirements.txt")
+    dependency_path = _contained_file(root, dependency_manifest)
+    if dependency_path is None:
+        errors.append("dependency_manifest_missing_or_unsafe")
+    else:
+        dependency_text = dependency_path.read_text(encoding="utf-8")
+        for package, version in (manifest.get("required_dependency_pins") or {}).items():
+            if not isinstance(package, str) or not isinstance(version, str):
+                errors.append("dependency_pin_invalid")
+                continue
+            if not re.search(
+                r"(?im)^\\s*" + re.escape(package) + r"\\s*==\\s*" + re.escape(version) + r"\\s*$",
+                dependency_text,
+            ):
+                errors.append("dependency_pin_mismatch:" + package)
+
+    portability = manifest.get("portability") or {}
+    acceptance = {
+        "clean_install_test": portability.get("clean_install_test", "pending"),
+        "full_test_suite": portability.get("full_test_suite", "pending"),
+        "runtime_acceptance": portability.get("runtime_acceptance", "pending"),
+    }
+    if any(value != "passed" for value in acceptance.values()):
+        warnings.append("bundle_integrity_is_not_clean_install_or_runtime_acceptance")
+
+    integrity_passed = not errors
+    release_ready = integrity_passed and all(value == "passed" for value in acceptance.values())
+    return {
+        "schema_version": "greenco.clone-bundle-verification.v1",
+        "service_scope": manifest.get("service_scope"),
+        "service_id": manifest.get("service_id"),
+        "source_branch": manifest.get("source_branch"),
+        "integrity_passed": integrity_passed,
+        "release_ready": release_ready,
+        "required_file_count": len(required_files),
+        "verified_file_count": len(verified_files),
+        "missing_or_unsafe_files": missing_files,
+        "verified_files": verified_files,
+        "runtime": {
+            "current_python": ".".join(str(part) for part in sys.version_info[:3]),
+            "minimum_python": runtime.get("minimum"),
+            "recommended_python": recommended,
+            "compatible": runtime_compatible,
+        },
+        "acceptance": acceptance,
+        "errors": errors,
+        "warnings": warnings,
+        "network_accessed": False,
+        "database_accessed": False,
+        "secrets_read": False,
+        "project_code_executed": False,
+        "repository_mutated": False,
+        "deployment_performed": False,
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Verify the GreenCo Clone source bundle without executing project code.")
+    parser.add_argument("--root", default=str(DEFAULT_ROOT), help="Path to the extracted Clone source bundle.")
+    parser.add_argument("--manifest", default=None, help="Optional manifest path inside the bundle.")
+    args = parser.parse_args(argv)
+    report = verify_bundle(args.root, args.manifest)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if report["integrity_passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
