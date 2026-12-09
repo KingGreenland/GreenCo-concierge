@@ -24,7 +24,12 @@ CLONE_SERVICE_ID = (
 CLONE_BASE = (
     os.environ.get("GREENCO_CLONE_BASE_URL")
     or os.environ.get("GREENCO_CLONE_PUBLIC_URL")
-    or "https://greenco-concierge-evolution-test.onrender.com"
+    or os.environ.get("GREENCO_CLONE_CONCIERGE_URL")
+    or (
+        "https://" + os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip()
+        if os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip()
+        else "https://greenco-concierge-evolution-test.onrender.com"
+    )
 ).strip().rstrip("/")
 CLONE_PUBLIC_HOST = (
     os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip().lower()
