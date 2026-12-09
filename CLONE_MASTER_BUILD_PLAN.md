@@ -69,7 +69,7 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 **Acceptance:** each in-scope Clone agent passes reading, writing, interpretation, vocabulary retrieval, source citation and permitted write-proposal tests. Matrix-wide readiness is not declared until every in-scope agent acknowledges and passes.
 
 ### Gate D — individual testing and quality control
-- One independent tester per Clone service-level AI, with its own checks, lock, state and bounded history.
+- One independent tester per Clone service-level AI and the Clone knowledge-research worker, each with its own checks, lock, state and bounded history.
 - A separate site-level acceptance tester evaluates the complete Clone system.
 - Each tester reports ready, busy, offline or degraded truthfully.
 - Testers validate identity, assigned component, contracts, data boundaries, error handling, permissions, and regression cases. The program workbench is a first-class component in the independent test catalog with static and synthetic checks only.
