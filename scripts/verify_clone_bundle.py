@@ -6,6 +6,7 @@ packages, access networks/databases, read secrets, execute project code, or depl
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import re
