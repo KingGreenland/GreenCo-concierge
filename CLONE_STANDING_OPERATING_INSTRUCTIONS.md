@@ -84,3 +84,8 @@ The canonical portable source inventory is `CLONE_RUNTIME_MANIFEST.json`. Run `p
 A bundle integrity pass is not a clean-install, full-test or runtime acceptance pass. Keep those gates open until each has its own evidence reference. Source-change proposals are currently in-memory only; no agent may commit, merge, deploy or modify Matrix data through the workbench. Durable proposal storage and protected feature-branch/pull-request writes require verified Clone database isolation and owner approval. Sandbox execution remains separately gated by the sandbox runner, deny-all egress, explicit group selection and per-run owner approval.
 
 These capabilities never grant Master access, production authority, spending authority, secret access or unattended external-action authority.
+
+
+## Local-first operating logs
+
+Each agent's operating-log facade writes to its own local JSONL file by default. Do not write operational events to the database until the Clone database has been independently verified as Clone-owned and isolated. Database-backed logging is enabled only when `RENDER_SERVICE_ID` equals the exact Clone service ID and `GREENCO_CLONE_DB_ISOLATED=true`. This flag is not the Matrix isolation flag and must not be enabled merely to make a log read/write work. Local logs are ephemeral and are not a substitute for verified durable storage.
