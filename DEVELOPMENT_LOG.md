@@ -1352,3 +1352,13 @@ The owner has asked that the three separately started projects be tracked as **I
 - Recovered the user's 2026-12-03 request for a self-contained secure website, secure sensitive-information storage, avoidance of Google/Firebase, GreenCo-controlled owner-only administration and minimal data collection. Passkeys/FIDO2, TOTP, recovery codes, encryption/key management, role separation, encrypted backup/restore, audit trails and protected sessions remain acceptance requirements, not verified capabilities.
 - Recovered the user's 2026-12-05 request for GreenCo-owned/controlled hosting and a completely free hosting foundation, without spending authorization. Prior assistant-suggested providers are not treated as approved or implemented.
 - Mapped the requirements to CLONE-TASK-028/038/043; preserved the $300 ceiling and no-spend rule.
+
+
+## 2026-12-09 — Human autonomy and neural-device safety foundation
+
+- Added `HUMAN_AUTONOMY_AND_DEVICE_RECOVERY_CHARTER.md` to the canonical Clone branch and linked it from the README.
+- Registered CLONE-TASK-047 in `CLONE_TASK_EXECUTION_REGISTER.md` as a Phase 0, system-wide requirement spanning all relevant modules and agents.
+- The charter requires consent, data minimization, least privilege, revocation, auditability, independent verification, non-neural alternatives, and fail-closed behavior.
+- Explicitly prohibits covert neural/biometric collection, unauthorized stimulation, AI self-authorization, device takeover, firmware exploitation, signal injection, jamming, and improvised shutdown of medical/assistive devices.
+- This is a committed policy/architecture foundation, not a completed enforcement implementation. Data-flow inventory, shared enforcement middleware, module integration, adversarial tests, independent review, and runtime verification remain open. No device connector or neural-device control capability is claimed.
+- Master/main was not modified. No deployment, external device access, spending, or live testing was performed.
