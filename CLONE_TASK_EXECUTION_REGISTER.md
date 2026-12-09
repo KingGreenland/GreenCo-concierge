@@ -81,3 +81,26 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 
 
 | CLONE-TASK-020 | 100 | Populate the Clone knowledge library with original GreenCo-authored foundations for language, software/program building, reasoning, testing, data/API integration, and safe agent coordination; index and verify access. | knowledge / Librarian / testing | `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md`; six authored volumes; Matrix ingestion run; read-after-write retrieval; per-agent access and denial tests. | IN PROGRESS — nine knowledge documents and volume index committed to the isolated feature branch; Matrix ingestion, per-agent runtime retrieval, and unattended worker verification remain outstanding |
+
+
+## Knowledge-library and runtime verification checkpoint — 2026-12-09
+
+- Nine original GreenCo-authored foundation documents and the volume index are present in the isolated Clone branch.
+- The Librarian adapter contains a Clone-scope check for `index_local_library`; its worker returns partial/failure status rather than claiming success when indexing reports errors.
+- Live Render logs from the currently running Clone show a previous library bootstrap indexed 45 documents / 302 chunks with zero indexing errors; Matrix reported 94 documents / 677 chunks. This proves the existing live library path works, but does **not** prove the nine latest branch additions were loaded.
+- The same previous bootstrap reported 13/13 draw-point retrieval passes. Review found this smoke test was incorrectly iterating the draw-point dictionary, which included the legacy `greenco-master-control` and `greenco-coordination-ai` identities while omitting active Clone role `greenco-clone-control`.
+- Corrected the source smoke test to use `greenco_agent_tester.SERVICE_TESTER_PROFILES` as the authoritative active Clone roster; added the missing Clone Control draw point; removed the two non-Clone identities from the active draw-point catalog; added assertions for exactly 12 active Clone agents and Master/legacy exclusion. New exact-head CI is pending.
+- Clone-only worker remains intentionally stopped. Live startup log says assignment routing must be verified before dispatch; the service environment does not contain the separate `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED` opt-in. Existing unit tests assert Clone work orders are tagged and claimed with `service_scope='clone'`, and that the legacy worker flag cannot enable the Clone worker. Do not enable the worker until exact-head CI and a live Clone-scope routing/queue check pass.
+- Direct Render Postgres inspection was blocked because the database external IP allowlist is empty. That security boundary was preserved; no IPs were added. Use the Clone's private in-service path for live queue and Matrix verification.
+- Latest observed deployment for commit `2a97d0e07a3f0eb60c7e1e3f24b33c76a1f72674` is `update_failed`; the prior deploy remains marked `live`. Do not treat app logs from the surviving process as proof the failed candidate was deployed.
+- Latest test workflow for corrected roster commit `e91efae14ca2159760ee78295d9ff3b0d28a89d7` is queued/pending. No CI pass has yet been observed.
+
+### Remaining acceptance work
+
+1. Wait for exact-head automated tests; inspect job logs and fix any failures.
+2. Deploy the exact passing feature-branch commit to the isolated Clone service only (auto-deploy remains off); diagnose the prior failed deployment before retrying if needed.
+3. Confirm the latest nine documents appear in the new indexing run, then run targeted read-after-write retrieval for each volume.
+4. Run retrieval for all 12 active Clone roles, including Clone Control, and assert no Master/legacy identity is included.
+5. Verify authorized Librarian write proposal/index operations, denied delete/rights approval/admin operations, and per-agent operating-log evidence.
+6. Verify queue scope, worker heartbeat, lease recovery, restart behavior, and resource limits before considering the Clone-only worker opt-in.
+7. Keep external ingestion, public release, Master changes, paid services, and production deployment gated.
