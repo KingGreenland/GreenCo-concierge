@@ -75,8 +75,10 @@ def draw_for_agent(ai_id: str, task: str, *, limit: int = 5) -> dict:
     if not isinstance(task, str) or not task.strip():
         return {"knowledge_state": "not_requested", "results": [],
                 "result_count": 0, "authority": "reference_only"}
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
-        if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID:
+        matrix_enabled = os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
+        matrix_isolated = os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+        if not (matrix_enabled and matrix_isolated):
             return {
                 "ai_id": ai_id,
                 "knowledge_state": "matrix_access_not_verified",
