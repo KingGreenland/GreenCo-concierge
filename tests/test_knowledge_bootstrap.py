@@ -197,12 +197,12 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
-        self.assertEqual(result["volume_retrieval_smoke"]["total"], 9)
-        self.assertEqual(result["volume_retrieval_smoke"]["passed"], 9)
+        self.assertEqual(result["volume_retrieval_smoke"]["total"], 22)
+        self.assertEqual(result["volume_retrieval_smoke"]["passed"], 22)
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
         from greenco_agent_tester import SERVICE_TESTER_PROFILES
         expected_agents = set(SERVICE_TESTER_PROFILES)
-        self.assertEqual(len(expected_agents), 12)
+        self.assertEqual(len(expected_agents), 13)
         self.assertEqual(set(AGENT_DRAW_POINTS), expected_agents)
         self.assertNotIn("greenco-master-control", AGENT_DRAW_POINTS)
         self.assertNotIn("greenco-coordination-ai", AGENT_DRAW_POINTS)
