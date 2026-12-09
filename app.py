@@ -375,7 +375,7 @@ def _register_clone_site_acceptance_checks():
 
         def check_component_catalog(context):
             errors = internal_test_system.validate_registry()
-            required = {"program_workbench", "clone_portable_bundle", "clone_bundle_packager", "knowledge_research_worker"}
+            required = {"program_workbench", "clone_portable_bundle", "clone_bundle_packager", "knowledge_research_worker", "clone_site_acceptance_tester"}
             present = {row.get("id") for row in internal_test_system.COMPONENTS}
             missing = sorted(required - present)
             passed = not errors and not missing
