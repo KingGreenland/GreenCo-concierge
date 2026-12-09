@@ -791,15 +791,16 @@ class CoordinatorWorker:
                 execution_job = dict(job)
                 if job.get("domain") != "knowledge":
                     try:
+                        import greenco_agent_knowledge
                         import greenco_knowledge_client
                         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-                        execution_job["knowledge_context"] = greenco_knowledge_client.retrieve_for_domain(
-                            job.get("domain", "general"),
+                        specialist_id = payload.get("ai_id") or greenco_knowledge_client.DOMAIN_AGENT_DEFAULTS.get(
+                            job.get("domain", "general"), "greenco-concierge-evolution-test"
+                        )
+                        execution_job["knowledge_context"] = greenco_agent_knowledge.draw_for_agent(
+                            specialist_id,
                             job.get("objective", "work order"),
-                            requested_ai_id=payload.get("ai_id"),
-                            jurisdiction_code=payload.get("jurisdiction_code"),
                             limit=5,
-                            queue_gaps=True,
                         )
                         # Keep the same bounded context at both levels so current
                         # adapters and future specialist modules can consume it.
