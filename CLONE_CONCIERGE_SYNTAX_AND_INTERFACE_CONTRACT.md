@@ -306,3 +306,11 @@ A source-change proposal is not an edit:
 Existing-file proposals must supply the exact current SHA-256; a mismatch is rejected as stale. New files may only be proposed inside an existing, non-symlinked directory. Paths must be normalized relative paths and must use allowlisted file types. The workbench excludes secrets, credential files, hidden/private/generated directories, symlinks and unsupported file types. Current limits: 500 inventory entries, 4 MB inventory budget, 256 KB per file, 20 files per proposal, 1 MB proposed source aggregate, and 300 KB generated diff.
 
 The workbench does not commit changes or execute code. A separate future repository adapter must create a protected feature branch and pull request, retain the base SHA and proposal evidence, and require owner approval before merge. The separate sandbox runner must be explicitly configured and approved for each execution. Deployment remains a distinct owner-controlled release gate.
+
+## 11. Portable Clone bundle manifest and integrity result
+
+The source bundle is described by `CLONE_RUNTIME_MANIFEST.json`. It records the Clone service scope, entrypoint, Python/dependency requirements, required source/test/document files, excluded secret/private paths, optional adapters, and authority boundaries. It contains no credentials, user data, database contents, or paid resource identifiers beyond the Clone service identity.
+
+The offline verifier `scripts/verify_clone_bundle.py` checks manifest schema, Clone-only authority flags, required-file presence and containment, symlink/path exclusions, Python runtime floor, pinned dependency versions, and acceptance state. It never installs packages, executes project code, accesses a network/database, reads secret files, writes repository files, or deploys.
+
+A successful integrity report is not a clean-install, full-test, or runtime acceptance pass. The report must keep `release_ready=false` until all three are independently marked passed with evidence. Agents may invoke the verifier through their workbench facade or the authenticated Clone MCP `verify_clone_bundle` tool.
