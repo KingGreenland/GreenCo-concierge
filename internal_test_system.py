@@ -258,8 +258,23 @@ def build_system_assessment(root):
     source_inventory = discover_source_inventory(root)
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
     import_time_findings = audit_import_time_side_effects(root)
+    registered_modules = {row["module"] for row in COMPONENTS}
+    unregistered = [
+        row for row in source_inventory
+        if row["path"] not in registered_modules
+    ]
+    dependency_gaps = []
+    for component in COMPONENTS:
+        for dependency in component.get("dependencies", []):
+            candidate = (base / dependency).resolve()
+            if base not in candidate.parents or not candidate.is_file():
+                dependency_gaps.append({
+                    "component_id": component["id"],
+                    "dependency": dependency,
+                    "reason": "dependency_file_missing_or_outside_repository",
+                })
     overall_status = inventory["status"]
-    if overall_status == "inventory_valid" and unclassified:
+    if overall_status == "inventory_valid" and (unclassified or unregistered or dependency_gaps):
         overall_status = "inventory_incomplete"
     elif overall_status == "inventory_valid" and import_time_findings:
         overall_status = "review_required"
@@ -272,7 +287,10 @@ def build_system_assessment(root):
         "source_module_count":len(source_inventory),
         "source_modules":source_inventory,
         "unclassified_source_modules":unclassified,
-        "source_inventory_complete":not unclassified,
+        "unregistered_source_modules":unregistered,
+        "unregistered_source_module_count":len(unregistered),
+        "dependency_gaps":dependency_gaps,
+        "source_inventory_complete":not unclassified and not unregistered and not dependency_gaps,
         "import_time_side_effect_findings":import_time_findings,
         "import_time_side_effect_review_required":bool(import_time_findings),
         "test_modes":TEST_MODES,
