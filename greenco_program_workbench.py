@@ -134,6 +134,7 @@ def capabilities() -> dict:
         "not_available": [
             "repository_write",
             "git_commit_or_pull_request",
+            "durable_proposal_storage",
             "source_execution",
             "sandbox_execution",
             "network_access",
@@ -146,7 +147,6 @@ def capabilities() -> dict:
         "deployment_performed": False,
         "network_accessed": False,
         "database_accessed": False,
-        "execution_performed": False,
         "owner_review_required_for_changes": True,
     }
 
