@@ -1,5 +1,6 @@
 import hashlib
 import os
+from urllib.parse import urlsplit
 import re
 import threading
 from datetime import datetime, timezone
@@ -22,6 +23,24 @@ def expected_clone_database_name() -> str:
     return value if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}", value) else ""
 
 
+def expected_clone_database_host() -> str:
+    """Return the owner-configured exact database hostname; never infer it."""
+    value = os.environ.get("GREENCO_CLONE_DATABASE_HOST", "").strip().lower().rstrip(".")
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", value) or ".." in value:
+        return ""
+    return value
+
+
+def database_url_host_matches(url: str) -> bool:
+    """Check the configured URL host before opening any connection."""
+    expected = expected_clone_database_host()
+    try:
+        actual = urlsplit(url).hostname
+    except (TypeError, ValueError):
+        return False
+    return bool(expected and actual and actual.lower().rstrip(".") == expected)
+
+
 def database_identity_matches(conn) -> bool:
     """Verify the connected PostgreSQL database against the owner-configured Clone name."""
     expected = expected_clone_database_name()
@@ -38,6 +57,7 @@ def database_writes_enabled() -> bool:
         os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
         and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
         and bool(expected_clone_database_name())
+        and bool(expected_clone_database_host())
     )
 
 
@@ -465,6 +485,8 @@ def connection():
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
+    if not database_url_host_matches(url):
+        raise RuntimeError("Configured database host does not match the owner-verified Clone database host.")
     with component_autoconnect.database_connection(url) as conn:
         if not database_identity_matches(conn):
             raise RuntimeError("Connected database does not match the owner-configured Clone database identity.")
@@ -479,6 +501,8 @@ def read_only_connection():
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
+    if not database_url_host_matches(url):
+        raise RuntimeError("Configured database host does not match the owner-verified Clone database host.")
     with psycopg.connect(
         url,
         row_factory=dict_row,
