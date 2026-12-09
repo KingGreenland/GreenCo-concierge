@@ -212,3 +212,19 @@ The planner:
 - never executes work or grants authority.
 
 This planner is advisory until connected to the Clone's authoritative PostgreSQL work-order dispatch and live agent availability/heartbeat data. Queue idempotency, atomic claims, leases, dependencies, approval gates, and adapter capability checks remain mandatory. Each agent's curriculum should expand adjacent support skills while retaining specialist depth. A capability should be marked demonstrated only after evidence-linked evaluation, not merely because a knowledge volume was read.
+
+
+## Specialist-wide program knowledge access — 2026-12-09
+
+A shared helper, `greenco_agent_knowledge.py`, now provides bounded role-aware Librarian retrieval for specialist entry points. It:
+- accepts only registered AI draw-point identities through the existing knowledge client;
+- requests at most five excerpts and does not automatically create a research-gap work order from every specialist call;
+- returns provenance-bearing reference data and an explicit reference-only instruction boundary;
+- fails closed in the Clone when `GREENCO_CLONE_MATRIX_ENABLED` is not explicitly true, rather than treating an unverified Matrix connection as usable;
+- reports unavailable state without taking down the specialist's baseline function.
+
+Integrated entry points now attach shared knowledge context to reasoning analysis, program-creation plans and source review, Fix Coding source review, Creator Agent plans, Video Evolution production plans, and Integration & Deployment validation jobs. The Conversation Blend already had a gated Librarian retrieval path; Program Evolution already performs a read-only Librarian diagnostic. The Coordinator worker also performs a bounded pre-task knowledge draw for non-knowledge work orders and records the selected lead AI identity in worker notes.
+
+The knowledge client and draw-point catalogue include all 12 active Clone roles. A direct per-agent retrieval contract test verifies that every active role can request a draw under its own identity. A new specialist workflow test verifies context attachment across the integrated module entry points and that the Clone Matrix gate blocks access until verified.
+
+**Not yet proven:** Matrix is still not enabled in the Clone runtime, and no live ingestion/read-after-write test has run. Synthetic tests prove the interface contract only; they do not prove the 15 volumes are present, searchable or correctly interpreted by live agents.
