@@ -49,3 +49,25 @@ Every specialist maintains a deep primary specialty while learning enough shared
 ## Implementation boundaries
 
 greenco_agent_cross_training.py provides the current static capability map and deterministic, non-preemptive collaboration planner. Tests cover specialist leadership, fallback participation, helper coverage, busy/active protection, duplicate roster entries, and Master/legacy rejection. The planner is exposed through the Clone Control entrypoint plan_specialist_collaboration and writes an operating-log event. It still does not read live heartbeats or dispatch to the queue. That integration remains blocked until exact-head CI passes and the Clone's live queue scope/worker health are verified.
+
+
+## Live-roster Concierge queue integration — 2026-12-09
+
+The Clone Control now has an approval-gated submission path that:
+1. Requires the exact Clone service scope.
+2. Reads the live Clone AI registry and rejects stale heartbeat signals.
+3. Maps Clone-suffixed registry identities to the cross-training skill catalogue without changing the real registry IDs.
+4. Checks active work orders so busy agents are not selected.
+5. Selects one accountable lead and up to the requested number of support candidates only when all requested specialist capabilities are covered.
+6. Requires a registered, allow-listed operation for the selected worker adapter; unsupported operations are rejected before queue insertion.
+7. Stores the actual Clone lead identity in the work-order payload so existing per-AI concurrency checks and specialist worker-note attribution apply.
+8. Stores helper candidates and the roster snapshot as planning metadata. Helpers are not represented as executing or reserved; a later multi-agent subtask protocol must create and verify distinct helper work before that can be claimed.
+9. Queues the order with explicit owner approval required. Queueing is not execution, approval is not deployment permission, and the worker must still pass Clone-only readiness and adapter capability checks.
+
+The authenticated Clone work-order intake endpoint routes requests containing `required_capabilities` through this path. A separate authenticated Clone-only status endpoint returns the durable work-order state, bounded result/evidence and worker notes.
+
+### Remaining acceptance evidence
+- Exact-head CI must pass.
+- The live Clone registry must contain fresh find-me signals for the selected specialists.
+- A synthetic supported software or knowledge operation must be queued, approved by the owner, claimed by the Clone worker, completed by the registered domain adapter, and read back with the correct lead identity and evidence.
+- Helper participation remains advisory until distinct helper subtasks and their own evidence are implemented.
