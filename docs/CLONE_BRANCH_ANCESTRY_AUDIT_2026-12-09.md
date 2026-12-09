@@ -195,3 +195,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 - Several workstream branches contain substantial unique histories (for example, the portable-brain/language integration branch is 369 commits ahead and 790 behind; the internal-testing coverage branch is 141 ahead and 44 behind). These figures identify review candidates only; they do not establish that commits are desirable, secure, or conflict-free.
 - Because many branches are deeply divergent, a branch-by-branch source/diff and task mapping is required before selecting individual commits. No merge-base result authorizes a merge.
 - This comparison is a point-in-time snapshot using the exact base and head SHAs recorded in this document. Re-run comparisons if any branch head moves.
+
+
+## Duplicate branch-head and supersession signals
+
+Four pairs of differently named refs point to the exact same commit SHA at the inventory snapshot:
+
+| Exact shared SHA | Branch refs |
+|---|---|
+| `b58e61a3cea5a6c2a0bcaa7ae11184ebca285dfe` | `backup/clone-writing-language-2026-12-08-b58e61a`; `review/clone-writing-language-communications-2026-12-08` |
+| `c142d93a4d137aa2573eca3b41c938cdc730b874` | `feature/adaptive-ai-workspaces-2026-12-06`; `fix/librarian-routing-lossless-ingestion-2026-12-06` |
+| `020f7ad82714454f6d53e4d2ec19d39eff7b35aa` | `feature/delivery-ip-release-test-coverage-v2`; `feature/delivery-ui-validated-form` |
+| `e9b24ac8b69b26a48a7855711b47f6b94c057328` | `feature/portable-knowledge-routing-2026-12-06`; `safety/pre-founder-policy-baseline-e9b24ac` |
+
+These are duplicate names for identical branch tips at the observed moment, not proof that their historical purpose, PR associations, or retention value is identical. Do not delete one without reviewing PR/issue references, tags, and backup intent.
+
+Forty-three branches have at least 100 commits ahead of the starting Clone SHA. The largest ahead counts include `integration/repair-union-2026-12-06` (391), `integration/clone-portable-brain-language-2026-12-08` (369), `feature/concierge-character-skins-studio-v1` (357), `feature/find-me-emergency-discovery-2026-12-06` (354), and `feature/librarian-routing-reconciliation-2026-12-06` (353). These are high-priority candidates for content/requirement reconciliation, not merge candidates by count alone.
