@@ -1248,3 +1248,5 @@ The owner has asked that the three separately started projects be tracked as **I
 - Expanded `VOLUME_RETRIEVAL_QUERIES` to 22 entries, one for every indexed volume, including the two English vocabulary/idiom references and all 11 newly authored engineering volumes.
 - Added a dedicated knowledge draw point for `greenco-knowledge-research-worker`; the 13 draw points now match the 13 independent tester profiles.
 - Updated bootstrap acceptance tests to require all 22 volume retrieval probes and all 13 agent draw-point probes to pass. A source-level count audit confirms 22 volume queries and 13 draw points; the tests remain unexecuted.
+
+- Audited every one of the 22 retrieval-smoke query strings against its corresponding authored Markdown file. Corrected three queries that used terms absent from the source text; the current 22 queries now use vocabulary actually present in each document. This reduces false-negative smoke failures but still requires live Matrix retrieval evidence.
