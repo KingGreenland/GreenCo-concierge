@@ -251,6 +251,10 @@ def run_program_lifecycle(
         "validation": validation,
         "independent_review": reviewer,
         "objective": "Identify evidence-supported improvements beyond baseline without weakening requirements.",
+        "request": request.__dict__ if hasattr(request, "__dict__") else {},
+        "provider_processing_approved": payload.get("provider_processing_approved") is True,
+        "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
+        "data_sensitivity": request.data_sensitivity,
         "execution_authorized": False,
         "deployment_authorized": False,
     })
