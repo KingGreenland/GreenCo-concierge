@@ -145,6 +145,150 @@ def plan_specialist_collaboration(*, required_capabilities: list[str],
 
 
 
+def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dict:
+    """Plan against the live Clone roster, then queue a reviewed Concierge assignment.
+
+    Assignment is not execution: the durable work order remains approval-gated and
+    carries the roster snapshot so a later worker can revalidate it before dispatch.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError("A structured coordinated work order is required.")
+    import coordinator_work_orders
+    if coordinator_work_orders.current_service_scope() != "clone":
+        return {"status": "blocked", "reason": "not_clone_scope", "queued": False}
+    domain = payload.get("domain")
+    objective = payload.get("objective")
+    required = payload.get("required_capabilities")
+    if not isinstance(domain, str) or not domain.strip():
+        raise ValueError("domain is required.")
+    if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 1800:
+        raise ValueError("objective must be non-empty text of at most 1,800 characters.")
+    if not isinstance(required, list) or not required or len(required) > 24:
+        raise ValueError("required_capabilities must contain 1 to 24 capabilities.")
+    if any(not isinstance(x, str) or not x.strip() or len(x) > 80 for x in required):
+        raise ValueError("Every required capability must be non-empty text of at most 80 characters.")
+    if len(set(required)) != len(required):
+        raise ValueError("required_capabilities cannot contain duplicates.")
+    if isinstance(max_helpers, bool) or not isinstance(max_helpers, int) or not 0 <= max_helpers <= 8:
+        raise ValueError("max_helpers must be an integer from 0 to 8.")
+
+    import greenco_ai_registry
+    import greenco_agent_cross_training
+    roster = greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=200)
+    agent_states, active_assignments, identity_map = [], [], {}
+    for item in roster:
+        raw_id = item.get("ai_id")
+        if not isinstance(raw_id, str):
+            continue
+        base_id = raw_id[:-6] if raw_id.endswith("-clone") else raw_id
+        if base_id not in greenco_agent_cross_training.AGENT_SKILLS:
+            continue
+        identity_map[base_id] = raw_id
+        state = item.get("availability")
+        if item.get("signal_fresh") is not True:
+            state = "offline"
+        elif state not in {"idle", "ready", "busy", "offline", "degraded"}:
+            state = "degraded"
+        agent_states.append({
+            "ai_id": base_id,
+            "state": state,
+            "active_work_order_id": item.get("active_work_order_id"),
+        })
+        active_id = coordinator_work_orders.active_work_order_for_ai(raw_id)
+        if active_id:
+            active_assignments.append({
+                "ai_id": base_id, "work_order_id": active_id, "status": "processing",
+            })
+    plan = greenco_agent_cross_training.plan_collaboration(
+        required_capabilities=required,
+        agent_states=agent_states,
+        active_assignments=active_assignments,
+        max_helpers=max_helpers,
+    )
+    if plan.get("status") != "planned" or not plan.get("lead_ai_id"):
+        return {
+            "status": "unassigned",
+            "reason": "live_clone_roster_does_not_cover_required_capabilities",
+            "plan": plan,
+            "queued": False,
+            "execution_performed": False,
+        }
+
+    capabilities = coordinator_work_orders.capability_report()
+    available_domains = capabilities.get("configured_adapter_domains", [])
+    if domain not in available_domains:
+        raise ValueError("No verified Clone worker adapter is configured for that domain.")
+    adapter_capabilities = capabilities.get("adapter_capabilities", {}).get(domain, [])
+    if not adapter_capabilities:
+        raise ValueError("The selected Clone worker adapter has no declared capabilities.")
+
+    lead_id = identity_map[plan["lead_ai_id"]]
+    helper_ids = [identity_map[x] for x in plan.get("helper_ai_ids", [])]
+    safe_payload = payload.get("payload", {})
+    if not isinstance(safe_payload, dict):
+        raise ValueError("payload must be a JSON object.")
+    queued_payload = dict(safe_payload)
+    queued_payload["operation"] = "clone_specialist_work_handoff"
+    queued_payload["assignment"] = {
+        "planner": "greenco-clone-control",
+        "lead_ai_id": lead_id,
+        "helper_ai_ids": helper_ids,
+        "required_specialist_capabilities": sorted(required),
+        "roster_snapshot": [
+            {"ai_id": identity_map.get(row["ai_id"]), "state": row["state"]}
+            for row in agent_states
+        ],
+        "assignment_policy": "non_preemptive; revalidate heartbeat and availability before dispatch",
+        "execution_performed": False,
+        "authority_granted": False,
+    }
+    idempotency_key = payload.get("idempotency_key")
+    if idempotency_key is None:
+        material = json.dumps(
+            {"domain": domain, "objective": objective.strip(),
+             "required_capabilities": sorted(required), "assignment": queued_payload["assignment"]},
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        )
+        idempotency_key = "clone-coordinated-work:v1:" + hashlib.sha256(material.encode("utf-8")).hexdigest()
+    order = coordinator_work_orders.enqueue_work_order(
+        source="clone_concierge",
+        domain=domain,
+        objective=objective.strip(),
+        priority=payload.get("priority", 60),
+        payload=queued_payload,
+        idempotency_key=idempotency_key,
+        required_capabilities=adapter_capabilities,
+        requires_approval=True,
+    )
+    result = {
+        "status": "queued_for_owner_review",
+        "work_order": order,
+        "assignment_plan": plan,
+        "assigned_lead_ai_id": lead_id,
+        "assigned_helper_ai_ids": helper_ids,
+        "durably_queued": True,
+        "requires_approval": True,
+        "execution_performed": False,
+        "authority_granted": False,
+        "service_scope": "clone",
+    }
+    try:
+        import greenco_operational_log
+        greenco_operational_log.record_event(
+            AI_ID, "concierge.coordinated_work_order_queued",
+            metadata={
+                "work_order_id": order.get("work_order_id"),
+                "lead_ai_id": lead_id,
+                "helper_count": len(helper_ids),
+                "approval_required": True,
+            },
+        )
+        result["audit_log_status"] = "recorded"
+    except Exception:
+        result["audit_log_status"] = "unavailable"
+    return result
+
+
 def coordinate_request(payload: dict, *, persist: bool = True) -> dict:
     """Create a clone-owned, advisory-only discrepancy assessment."""
     if not isinstance(payload, dict):
