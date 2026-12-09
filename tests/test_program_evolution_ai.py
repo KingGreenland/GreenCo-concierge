@@ -128,5 +128,20 @@ class ProgramEvolutionAITests(unittest.TestCase):
         enabled.assert_not_called()
 
 
+    def test_cycle_is_completed_only_after_summary_is_persisted(self):
+        self.assertEqual(
+            evolution._cycle_completion_state({"cycle_summary_persisted": True}),
+            "completed",
+        )
+        self.assertEqual(
+            evolution._cycle_completion_state({"cycle_summary_persisted": False}),
+            "completed_unpersisted",
+        )
+        self.assertEqual(
+            evolution._cycle_completion_state({}),
+            "completed_unpersisted",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
