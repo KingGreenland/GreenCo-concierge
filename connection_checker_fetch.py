@@ -118,6 +118,76 @@ def fetch_to_quarantine(session_id,transfer_id,actor):
   if isinstance(exc,FetchError): raise
   raise FetchError("fetch_failed") from exc
 
+def fetch_to_librarian_staging(session_id,transfer_id,actor):
+ """Fetch bounded HTTPS into quarantine but keep transfer in 'transferring'.
+
+ The Librarian must scan, review source rights, and durably register the Matrix
+ source before calling the intentional transferring->registered transition.
+ This is deliberately distinct from the generic quarantine-only fetch route.
+ """
+ require_malware_scanner()
+ state=store.status(session_id)
+ item=next((x for x in state["transfers"] if x["transfer_id"]==str(transfer_id)),None)
+ if not item or item["status"]!="requested":
+  raise FetchError("transfer_not_requested")
+ store.update_transfer(session_id,transfer_id,actor,"start")
+ current=item["url"]
+ try:
+  for hop in range(MAX_REDIRECTS+1):
+   conn,response,host=_one(current)
+   try:
+    if response.status in (301,302,303,307,308):
+     loc=response.getheader("Location")
+     response.read(1024)
+     if not loc or hop==MAX_REDIRECTS:
+      raise FetchError("redirect_limit_or_invalid_location")
+     current=urljoin(current,loc)
+     store.validate_url(current)
+     continue
+    if response.status!=200:
+     raise FetchError("http_status_"+str(response.status))
+    mime=(response.getheader("Content-Type") or "").split(";",1)[0].strip().lower()
+    if mime not in ALLOWED_TYPES:
+     raise FetchError("content_type_not_allowed")
+    length=response.getheader("Content-Length")
+    if length and int(length)>MAX_BYTES:
+     raise FetchError("response_too_large")
+    chunks=[]; total=0
+    while True:
+     part=response.read(min(65536,MAX_BYTES+1-total))
+     if not part: break
+     total+=len(part)
+     if total>MAX_BYTES:
+      raise FetchError("response_too_large")
+     chunks.append(part)
+    body=b"".join(chunks)
+    if not body:
+     raise FetchError("empty_response")
+    qid=uuid.uuid4()
+    digest=hashlib.sha256(body).hexdigest()
+    with database.connection() as db:
+     db.execute("""INSERT INTO connection_checker_quarantine
+       (quarantine_id,session_id,transfer_id,requested_url,final_url,content_type,byte_count,sha256,content,review_status)
+       VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending')""",
+       (qid,session_id,transfer_id,item["url"],current,mime,len(body),digest,body))
+    return {"quarantine_id":str(qid),"transfer_id":str(transfer_id),
+            "status":"quarantined_pending_librarian_review","sha256":digest,
+            "bytes":len(body),"content_type":mime,"final_url":current,"content":body}
+   finally:
+    conn.close()
+  raise FetchError("redirect_limit")
+ except Exception as exc:
+  code=str(exc)[:80].lower().replace("-","_").replace(" ","_")
+  try:
+   store.update_transfer(session_id,transfer_id,actor,"fail",
+                         error_code=code if code.replace("_","").isalnum() else "fetch_failed")
+  except Exception:
+   pass
+  if isinstance(exc,FetchError):
+   raise
+  raise FetchError("fetch_failed") from exc
+
+
 def quarantine_review(quarantine_id,decision,actor,*,scanner=None):
  if decision not in {"approved","rejected"}: raise FetchError("invalid_review_decision")
  if decision=="approved" and not callable(scanner):
