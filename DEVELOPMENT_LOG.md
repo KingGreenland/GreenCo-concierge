@@ -1195,3 +1195,5 @@ The owner has asked that the three separately started projects be tracked as **I
 - This deliberately fails closed until the correct Clone database name is verified and configured by an authorized owner. It does not inspect or reveal connection strings, and no Render environment variables or credentials were changed.
 - Exact source commits for this gate and its tests: `5ef8a58e88e487fa9085f73095f7a7def9f97f7f`, `a14d287b7caeb362c3dd62530237d2fbc8dd03d6`, and `6b4d57ad59c60f69500fdaeef3a9e985478d670a`.
 - Tests remain authored but unexecuted; GitHub Actions has not supplied a completed runner. The live database identity is not verified.
+
+- Added an additional negative connection test: even with Clone service identity and both Clone flags present, a connection reporting the Master database name is refused before the connection is yielded. This is a synthetic unit test only; the real database identity still requires owner-confirmed Render inspection and exact-name configuration.
