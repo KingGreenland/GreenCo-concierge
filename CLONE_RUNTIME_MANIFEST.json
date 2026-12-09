@@ -220,7 +220,10 @@
     "tests/test_signal_command_contract.py",
     "tests/test_signal_finder.py",
     "tests/test_site_acceptance_tester.py",
+    "tests/test_video_evolution.py",
+    "tests/test_video_worker_client.py",
     "video_evolution.py",
+    "video_worker_client.py",
     "workforce_role_adapter.py"
   ],
   "excluded_paths": [
