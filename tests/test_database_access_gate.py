@@ -1,0 +1,73 @@
+import os
+import unittest
+from contextlib import nullcontext
+from unittest.mock import patch
+
+import database
+
+
+class DatabaseAccessGateTests(unittest.TestCase):
+    def test_database_access_requires_exact_clone_service_and_isolation_flag(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-not-clone",
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True):
+            self.assertFalse(database.database_writes_enabled())
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "false",
+        }, clear=True):
+            self.assertFalse(database.database_writes_enabled())
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True):
+            self.assertTrue(database.database_writes_enabled())
+
+    def test_normal_database_connection_is_blocked_without_clone_isolation(self):
+        for service_id, enabled in (("srv-not-clone", "true"), (database.CLONE_SERVICE_ID, "false")):
+            with self.subTest(service_id=service_id, enabled=enabled), patch.dict(os.environ, {
+                "RENDER_SERVICE_ID": service_id,
+                "GREENCO_CLONE_DB_ISOLATED": enabled,
+            }, clear=True), patch.object(database, "database_url", return_value="postgresql://synthetic.invalid/db"), patch.object(
+                database.component_autoconnect, "database_connection"
+            ) as connector:
+                with self.assertRaisesRegex(RuntimeError, "database access is disabled"):
+                    with database.connection():
+                        self.fail("database connection must not open")
+                connector.assert_not_called()
+
+    def test_normal_database_connection_opens_only_after_exact_clone_approval(self):
+        fake_connection = object()
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(database, "database_url", return_value="postgresql://synthetic.invalid/db"), patch.object(
+            database.component_autoconnect, "database_connection", return_value=nullcontext(fake_connection)
+        ) as connector:
+            with database.connection() as conn:
+                self.assertIs(conn, fake_connection)
+        connector.assert_called_once_with("postgresql://synthetic.invalid/db")
+
+    def test_schema_initialization_is_deferred_until_clone_database_isolation(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-not-clone",
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(database, "connection") as connection:
+            self.assertFalse(database.initialize())
+            self.assertFalse(database.initialize_once())
+        connection.assert_not_called()
+
+    def test_read_only_database_diagnostics_require_clone_owner_approval(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-not-clone",
+            "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true",
+        }, clear=True), patch.object(database.psycopg, "connect") as connect:
+            with self.assertRaisesRegex(RuntimeError, "Protected database diagnostics require"):
+                with database.read_only_connection():
+                    self.fail("diagnostic connection must not open")
+        connect.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
