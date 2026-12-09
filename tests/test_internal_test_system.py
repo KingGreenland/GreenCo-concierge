@@ -54,6 +54,11 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertEqual(report["status"], "passed", report["tests"])
         self.assertGreater(report["summary"]["source_modules_parsed"], 50)
         self.assertEqual(report["summary"]["failed"], 0)
+        self.assertGreaterEqual(report["summary"]["simulation_tests_run"], 9)
+        self.assertEqual(report["summary"]["simulation_tests_failed"], 0)
+        self.assertEqual(report["simulation"]["status"], "passed")
+        self.assertFalse(report["simulation"]["production_modules_imported"])
+        self.assertFalse(report["simulation"]["production_code_executed"])
         self.assertTrue(all(value is False for value in report["safety"].values()))
         self.assertIn("network_probe", report["next_profiles_blocked_until_separate_gates"])
 
