@@ -480,6 +480,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(result["support_ai_id"], "greenco-librarian-clone")
         self.assertEqual(result["support_report"]["support_status"], "partial_reference_unavailable")
+        self.assertEqual(result["support_report"]["knowledge_authority"], "reference_only")
         self.assertEqual(result["support_report"]["contributes"], ["knowledge_curation"])
         self.assertFalse(result["authority_granted"])
         self.assertFalse(result["execution_performed"])
