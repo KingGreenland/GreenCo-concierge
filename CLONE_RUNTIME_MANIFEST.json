@@ -69,7 +69,8 @@
     "tests/test_independent_agent_testers.py",
     "scripts/build_clone_bundle.py",
     "tests/test_clone_bundle_builder.py",
-    "scripts/__init__.py"
+    "scripts/__init__.py",
+    "tests/test_database_access_gate.py"
   ],
   "excluded_paths": [
     ".git/",
