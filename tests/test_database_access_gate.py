@@ -23,6 +23,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
             "GREENCO_CLONE_DATABASE_HOST": "synthetic.invalid",
+            "DATABASE_URL": "postgresql://user:pass@synthetic.invalid/greenco_clone_matrix",
         }, clear=True):
             self.assertTrue(database.database_writes_enabled())
 
@@ -40,17 +41,21 @@ class DatabaseAccessGateTests(unittest.TestCase):
                 connector.assert_not_called()
 
     def test_normal_database_connection_opens_only_after_exact_clone_approval(self):
+        class Cursor:
+            def fetchone(self):
+                return {"database_name": "greenco_clone_matrix"}
         class FakeConnection:
             def execute(self, sql):
                 self.query = sql
-                return {"database_name": "greenco_clone_matrix"}
+                return Cursor()
         fake_connection = FakeConnection()
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
             "GREENCO_CLONE_DATABASE_HOST": "synthetic.invalid",
-        }, clear=True), patch.object(database, "database_url", return_value="postgresql://synthetic.invalid/db"), patch.object(
+            "DATABASE_URL": "postgresql://user:pass@synthetic.invalid/greenco_clone_matrix",
+        }, clear=True), patch.object(database, "database_url", return_value="postgresql://user:pass@synthetic.invalid/greenco_clone_matrix"), patch.object(
             database.component_autoconnect, "database_connection", return_value=nullcontext(fake_connection)
         ) as connector:
             with database.connection() as conn:
@@ -65,9 +70,12 @@ class DatabaseAccessGateTests(unittest.TestCase):
             self.assertFalse(database.database_writes_enabled())
 
     def test_database_identity_mismatch_is_rejected(self):
+        class Cursor:
+            def fetchone(self):
+                return {"database_name": "master_database"}
         class FakeConnection:
             def execute(self, sql):
-                return {"database_name": "master_database"}
+                return Cursor()
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
