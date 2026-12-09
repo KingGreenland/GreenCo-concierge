@@ -244,7 +244,7 @@ class CloneControlTests(unittest.TestCase):
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order", side_effect=[
-        {"work_order_id": "00000000-0000-4000-8000-000000000091", "status": "blocked_approval"},
+        {"work_order_id": "00000000-0000-4000-8000-000000000091", "status": "queued"},
         {"work_order_id": "00000000-0000-4000-8000-000000000099", "status": "blocked_approval"},
     ])
     @patch("coordinator_work_orders.capability_report", return_value={
