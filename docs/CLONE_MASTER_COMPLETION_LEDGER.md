@@ -269,3 +269,7 @@ These are real repository work packages discovered while reconstructing the user
 - Protected read-only diagnostics require exact Clone service identity and separate owner approval.
 - Global operational logging uses local hash-chained JSONL by default, preventing direct app/agent code from bypassing the isolation gate.
 - Added automated tests for the connection gate; Matrix writes remain independently gated.
+
+## 2026-12-08 — legacy deployment blueprint excluded
+
+- The root `render.yaml` references a historical branch and named database, so it is excluded from the portable Clone bundle. No Render blueprint or service was created or changed. A Clone-only deployment specification remains a later owner-approved task.
