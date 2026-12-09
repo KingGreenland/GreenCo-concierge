@@ -129,6 +129,8 @@ def capabilities() -> dict:
             "deployment",
         ],
         "repository_mutated": False,
+        "execution_performed": False,
+        "deployment_performed": False,
         "network_accessed": False,
         "database_accessed": False,
         "execution_performed": False,
