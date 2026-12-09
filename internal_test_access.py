@@ -277,6 +277,17 @@ class AgentTestAccess:
         })
         return result
 
+    def verify_portable_bundle(self, repository_root=None) -> dict:
+        from scripts.verify_clone_bundle import verify_bundle
+        root = repository_root or Path(__file__).resolve().parent
+        report = verify_bundle(root)
+        _record_agent_event(self.agent_id, "program_workbench.bundle_integrity_checked", {
+            "integrity_passed": report.get("integrity_passed"),
+            "release_ready": report.get("release_ready"),
+            "verified_file_count": report.get("verified_file_count"),
+        })
+        return report
+
     def recovery_snapshot(self, repository_root=None) -> dict:
         import internal_recovery_controller as recovery
         return recovery.build_recovery_snapshot(repository_root, requester=self.agent_id)
