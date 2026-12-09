@@ -16,7 +16,7 @@ from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowle
 MAX_SUBJECTS = 40
 MAX_SUBJECT_CHARS = 240
 MAX_OBJECTIVE_CHARS = 1800
-LIBRARIAN_CAPABILITIES = ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"]
+LIBRARIAN_CAPABILITIES = ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake", "connection_checker_control", "bounded_external_research"]
 
 
 class LibrarianRequestError(ValueError):
@@ -153,6 +153,14 @@ def build_worker_adapter():
         operation = payload.get("operation") if isinstance(payload, dict) else None
         if operation == "orchestrate_request":
             return plan_request(payload, work_order_id=job["work_order_id"])
+        if operation == "connection_checker_batch":
+            import librarian_connection_checker
+            result = librarian_connection_checker.run_bounded_batch(
+                objective=_clean(payload.get("objective"), "objective", 500),
+                candidates=payload.get("candidates"),
+                requested_by=_clean(payload.get("requested_by", "greenco-librarian"), "requested_by", 160),
+            )
+            return result
         if operation == "completion_draw":
             ai_id = _clean(payload.get("ai_id", "greenco-master-concierge"), "ai_id", 120)
             task = _clean(payload.get("task"), "task", MAX_OBJECTIVE_CHARS)
@@ -188,7 +196,7 @@ def self_report():
             "domain": "knowledge",
             "version": "greenco-librarian/0.2.0",
             "module_ref": "librarian_orchestrator.py",
-            "capabilities": ["research_task_intake","knowledge_matrix_index","knowledge_retrieval","knowledge_coverage_checks"],
+            "capabilities": ["research_task_intake","knowledge_matrix_index","knowledge_retrieval","knowledge_coverage_checks","connection_checker_control","bounded_external_research"],
         },
     )
 
