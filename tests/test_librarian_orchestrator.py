@@ -52,7 +52,7 @@ class LibrarianOrchestratorTests(unittest.TestCase):
             "result_count": 0, "results": [], "retrieval_mode": "unavailable",
             "retrieval_diagnostics": {
                 "postgres_error_code": "OperationalError",
-                "local_error_code": "OSError",
+                "filesystem_fallback": "disabled_database_is_source_of_truth",
             },
         }
         result = librarian.draw_for_task("greenco-conversation-ai", "dialogue state management")
@@ -139,6 +139,25 @@ class LibrarianOrchestratorTests(unittest.TestCase):
     def test_research_candidate_rejects_unlisted_external_urls(self):
         with self.assertRaises(librarian.LibrarianRequestError):
             librarian.research_candidate(url="https://example.com/guide")
+    @patch.object(librarian.matrix, "get_source_by_canonical_url")
+    @patch("scripts.seed_us_business_knowledge.fetch_page")
+    def test_research_candidate_uses_clone_database_before_external_fetch(self, fetch_page, lookup):
+        lookup.return_value = {
+            "source_id": "stored-source",
+            "document_id": "stored-document",
+            "title": "Existing SBA guidance",
+            "review_status": "approved",
+            "license_status": "internal",
+            "content_text": "Already stored in the Clone database.",
+        }
+        result = librarian.research_candidate(
+            url="https://www.sba.gov/counseling/plan-your-business/"
+        )
+        self.assertEqual(result["status"], "already_in_clone_library")
+        self.assertEqual(result["source_id"], "stored-source")
+        self.assertFalse(result["external_fetch_performed"])
+        fetch_page.assert_not_called()
+        lookup.assert_called_once()
 
     @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
     def test_submit_research_candidate_queues_only_manifest_url(self, enqueue):
