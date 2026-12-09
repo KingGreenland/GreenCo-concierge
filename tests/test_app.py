@@ -1,4 +1,5 @@
 import json
+import os
 import app
 import http.client
 import threading
@@ -45,6 +46,26 @@ class ConciergeHTTPTests(unittest.TestCase):
         result = response.status, response.headers, response.read()
         connection.close()
         return result
+
+    def test_clone_widget_allows_only_configured_website_frame_origins(self):
+        with patch.object(app, "is_clone_deployment", return_value=True), \
+             patch.dict(os.environ, {
+                 "GREENCO_CLONE_ALLOWED_ORIGINS": "https://greenco-global-website-client.onrender.com",
+             }):
+            status, headers, body = self.get("/concierge-widget")
+        self.assertEqual(status, 200)
+        self.assertIn("frame-ancestors 'self' https://greenco-global-website-client.onrender.com",
+                      headers.get("Content-Security-Policy", ""))
+        self.assertIsNone(headers.get("X-Frame-Options"))
+        self.assertIn(b"SpeechRecognition", body)
+
+    def test_clone_widget_remains_same_origin_only_without_allowlist(self):
+        with patch.object(app, "is_clone_deployment", return_value=True), \
+             patch.dict(os.environ, {"GREENCO_CLONE_ALLOWED_ORIGINS": ""}):
+            status, headers, _ = self.get("/concierge-widget")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("X-Frame-Options"), "SAMEORIGIN")
+        self.assertIn("frame-ancestors 'self'", headers.get("Content-Security-Policy", ""))
 
     def test_ai_registry_diagnostic_is_safe_and_actionable(self):
         self.assertEqual(
