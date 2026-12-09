@@ -72,6 +72,11 @@ class SiteAcceptanceTester:
             }
         try:
             with self._state_lock:
+                if self._state == OFFLINE:
+                    return {
+                        "tester_id": self.tester_id, "state": OFFLINE, "accepted": False,
+                        "error": "site_acceptance_tester_offline",
+                    }
                 self._state = BUSY
             run_id = str(uuid.uuid4())
             started_at = datetime.now(timezone.utc).isoformat()
