@@ -75,6 +75,26 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
     profile = context.get("profile")
     if profile is not None and (not isinstance(profile, str) or len(profile) > 80):
         raise TestResultLedgerError("profile is invalid.")
+    artifact_sha256 = context.get("artifact_sha256")
+    if artifact_sha256 is not None and (
+        not isinstance(artifact_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", artifact_sha256)
+    ):
+        raise TestResultLedgerError("artifact_sha256 must be a full lowercase SHA-256 hash.")
+    approval_ref = context.get("approval_ref")
+    if approval_ref is not None and (
+        not isinstance(approval_ref, str) or not approval_ref.strip() or len(approval_ref) > 120
+    ):
+        raise TestResultLedgerError("approval_ref is invalid.")
+    sandbox_id = context.get("sandbox_id")
+    if sandbox_id is not None and (
+        not isinstance(sandbox_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", sandbox_id)
+    ):
+        raise TestResultLedgerError("sandbox_id is invalid.")
+    exit_code = context.get("exit_code")
+    if exit_code is not None and (
+        not isinstance(exit_code, int) or isinstance(exit_code, bool) or not -255 <= exit_code <= 255
+    ):
+        raise TestResultLedgerError("exit_code is invalid.")
 
     rows = _result_rows(report)
     counts = Counter(row["status"] for row in rows)
@@ -111,6 +131,10 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
         "commit_sha": commit_sha,
         "service_id": service_id,
         "profile": profile,
+        "artifact_sha256": artifact_sha256,
+        "approval_ref": approval_ref,
+        "sandbox_id": sandbox_id,
+        "exit_code": exit_code,
         "summary": summary,
         "result_status_counts": dict(counts),
         "result_count": len(rows),
@@ -131,7 +155,13 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
         or counts.get("error", 0) > 0
         or counts.get("unknown", 0) > 0
     )
-    severity = "error" if failed_report else "info"
+    warning_report = (
+        report_status in {"blocked", "cancelled", "inconclusive", "not_run"}
+        or counts.get("blocked", 0) > 0
+        or counts.get("not_run", 0) > 0
+        or counts.get("inconclusive", 0) > 0
+    )
+    severity = "error" if failed_report else ("warning" if warning_report else "info")
     try:
         import greenco_operational_log
         recorded = greenco_operational_log.record_event(
