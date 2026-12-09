@@ -198,7 +198,7 @@ ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' T
         if not matched: continue
         authority_bonus={"primary":5,"official_guidance":4,"standards":3,"secondary":1,"community":0}.get(r["authority_level"],0)
         score=sum(min(counts[t],4) for t in matched)+2*len(matched)/len(terms)+authority_bonus
-        ranked.append({"title":r["title"],"excerpt":r["chunk_text"][:1200],"source":r["canonical_url"],"publisher":r["publisher"],"authority_level":r["authority_level"],"jurisdiction_code":r["jurisdiction_code"],"version":r["version_label"],"retrieved_at":r["retrieved_at"].isoformat(),"source_id":r["source_id"],"chunk_id":r["chunk_id"],"score":round(score,3),"matched_terms":matched})
+        ranked.append({"title":r["title"],"excerpt":r["chunk_text"][:1200],"source":r["canonical_url"],"publisher":r["publisher"],"authority_level":r["authority_level"],"jurisdiction_code":r["jurisdiction_code"],"version":r["version_label"],"published_at":r["published_at"].isoformat() if r["published_at"] else None,"retrieved_at":r["retrieved_at"].isoformat(),"source_id":r["source_id"],"chunk_id":r["chunk_id"],"score":round(score,3),"matched_terms":matched})
     ranked.sort(key=lambda x:(-x["score"],x["source"]))
     return ranked[:limit]
 
