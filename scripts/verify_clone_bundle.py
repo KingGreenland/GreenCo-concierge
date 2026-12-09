@@ -18,9 +18,9 @@ DEFAULT_ROOT = Path(__file__).resolve().parents[1]
 
 _EMBEDDED_SECRET_PATTERNS = (
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
-    re.compile(r"\\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\\b"),
-    re.compile(r"""(?i)\\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret[_-]?key|password)\\s*[:=]\\s*['"][^'"]{24,}['"]"""),
-    re.compile(r"""(?i)authorization\\s*[:=]\\s*['"]?bearer\\s+[A-Za-z0-9._~+/-]{24,}"""),
+    re.compile(r"\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b"),
+    re.compile(r"""(?i)\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret[_-]?key|password)\s*[:=]\s*['"][^'"]{24,}['"]"""),
+    re.compile(r"""(?i)authorization\s*[:=]\s*['"]?bearer\s+[A-Za-z0-9._~+/-]{24,}"""),
 )
 
 
