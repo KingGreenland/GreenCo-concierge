@@ -30,6 +30,11 @@ class SharedKnowledgeAccessContractTests(unittest.TestCase):
                 "software", "greenco-fix-coding-ai-clone"
             )
 
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
     @patch("librarian_orchestrator.draw_for_task", return_value={
         "knowledge_state": "available",
         "retrieval_mode": "hybrid",
