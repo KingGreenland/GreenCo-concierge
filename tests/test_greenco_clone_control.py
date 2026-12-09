@@ -205,6 +205,34 @@ class CloneControlTests(unittest.TestCase):
         self.assertFalse(result["authority_granted"])
         get_order.assert_called_once()
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.PostgresWorkOrderStore.get_work_order", side_effect=[
+        {
+            "work_order_id": "00000000-0000-4000-8000-000000000002",
+            "status": "queued", "service_scope": "clone",
+            "dependencies": ["00000000-0000-4000-8000-000000000001"],
+            "worker_notes": [],
+        },
+        {
+            "work_order_id": "00000000-0000-4000-8000-000000000001",
+            "status": "retry_wait", "service_scope": "clone",
+            "evidence_ref": None, "last_error_code": "adapter_unavailable",
+        },
+    ])
+    def test_concierge_status_exposes_blocked_helper_dependency(self, get_order):
+        result = greenco_clone_control.work_order_status(
+            "00000000-0000-4000-8000-000000000002"
+        )
+        self.assertEqual(result["status"], "available")
+        self.assertEqual(
+            result["work_order"]["dependency_statuses"][0]["status"], "retry_wait"
+        )
+        self.assertEqual(
+            result["work_order"]["dependency_statuses"][0]["last_error_code"],
+            "adapter_unavailable",
+        )
+        self.assertEqual(get_order.call_count, 2)
+
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"})
     def test_concierge_status_readback_refuses_master_scope(self):
         result = greenco_clone_control.work_order_status(
