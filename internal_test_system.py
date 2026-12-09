@@ -260,9 +260,13 @@ def build_system_assessment(root):
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
     import_time_findings = audit_import_time_side_effects(root)
     registered_modules = {row["module"] for row in COMPONENTS}
+    declared_dependency_modules = {
+        dependency for row in COMPONENTS for dependency in row.get("dependencies", [])
+    }
+    covered_modules = registered_modules | declared_dependency_modules
     unregistered = [
         row for row in source_inventory
-        if row["path"] not in registered_modules
+        if row["path"] not in covered_modules
     ]
     dependency_gaps = []
     for component in COMPONENTS:
@@ -288,6 +292,7 @@ def build_system_assessment(root):
         "source_module_count":len(source_inventory),
         "source_modules":source_inventory,
         "unclassified_source_modules":unclassified,
+        "declared_dependency_modules":sorted(declared_dependency_modules),
         "unregistered_source_modules":unregistered,
         "unregistered_source_module_count":len(unregistered),
         "dependency_gaps":dependency_gaps,
