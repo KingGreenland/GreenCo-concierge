@@ -88,6 +88,15 @@ class QuarantineReviewTests(unittest.TestCase):
             )
         self.assertEqual(result["review_status"], "approved")
 
+
+    def test_gate_readiness_requires_healthy_clamav_self_test(self):
+        with patch("artifact_security.scanner_self_test", return_value={"ready": True, "reason": "eicar_signature_detected"}):
+            result = fetch.require_malware_scanner()
+        self.assertTrue(result["ready"])
+        with patch("artifact_security.scanner_self_test", return_value={"ready": False, "reason": "scanner_unavailable"}):
+            with self.assertRaisesRegex(fetch.FetchError, "malware_scanner_unavailable"):
+                fetch.require_malware_scanner()
+
     def test_rejection_does_not_require_scanner(self):
         fake = _FakeDatabase()
         with patch.object(fetch.database, "connection", return_value=fake):
