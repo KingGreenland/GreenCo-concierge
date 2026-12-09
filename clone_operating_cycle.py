@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SEED_VERSION = "clone-operating-cycle:v4"
-OPERATING_INSTRUCTIONS_VERSION = "clone-standing-instructions:v3"
+SEED_VERSION = "clone-operating-cycle:v5"
+OPERATING_INSTRUCTIONS_VERSION = "clone-standing-instructions:v4"
 REGISTER_TASK_ID = "CLONE-TASK-020"
 CLONE_SCOPE = "clone"
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
