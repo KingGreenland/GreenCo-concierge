@@ -57,6 +57,9 @@ def service_capabilities() -> dict:
             "static_project_review",
             "hash_pinned_change_proposals",
             "portable_bundle_integrity_verification",
+            "agent_knowledge_retrieval",
+            "agent_knowledge_pending_review_proposals",
+            "agent_knowledge_proposal_review_queue",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
@@ -231,6 +234,46 @@ class AgentTestAccess:
             raise AgentTestAccessError("The Evolver snapshot adapter is reserved for the Evolver test identity.")
         return evolver_test_snapshot(repository_root)
 
+
+    def knowledge_capabilities(self) -> dict:
+        """Describe this agent's bounded read/propose-only Matrix interface."""
+        import greenco_agent_knowledge as knowledge
+        return knowledge.knowledge_write_capabilities(self.agent_id)
+
+    def draw_knowledge(self, task: str, *, limit: int = 5) -> dict:
+        """Retrieve bounded, reference-only excerpts for this agent from the Clone Matrix."""
+        import greenco_agent_knowledge as knowledge
+        result = knowledge.draw_for_agent(self.agent_id, task, limit=limit)
+        _record_agent_event(self.agent_id, "agent_knowledge.draw_completed", {
+            "result_count": result.get("result_count", 0),
+            "retrieval_mode": result.get("retrieval_mode"),
+            "knowledge_state": result.get("knowledge_state"),
+        })
+        return result
+
+    def propose_knowledge(self, title: str, body: str, *, topic_keys, source_refs) -> dict:
+        """Submit a text-only knowledge draft; Librarian review is required before publication."""
+        import greenco_agent_knowledge as knowledge
+        result = knowledge.propose_knowledge_for_agent(
+            self.agent_id, title, body, topic_keys=topic_keys, source_refs=source_refs,
+        )
+        _record_agent_event(self.agent_id, "agent_knowledge.proposal_submitted", {
+            "status": result.get("status"),
+            "proposal_id": result.get("proposal_id"),
+            "published": result.get("published", False),
+        })
+        return result
+
+    def list_knowledge_proposals(self, *, limit: int = 20) -> dict:
+        """List this agent's own drafts; Librarian and Clone Control can review all."""
+        import greenco_agent_knowledge as knowledge
+        result = knowledge.list_knowledge_proposals_for_agent(self.agent_id, limit=limit)
+        _record_agent_event(self.agent_id, "agent_knowledge.proposals_listed", {
+            "status": result.get("status"),
+            "result_count": len(result.get("proposals", [])),
+            "review_scope": result.get("review_scope"),
+        })
+        return result
 
     def program_workbench_capabilities(self) -> dict:
         import greenco_program_workbench as workbench
