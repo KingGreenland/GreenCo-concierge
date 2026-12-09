@@ -39,9 +39,13 @@ class CloneQualificationCampaignTests(unittest.TestCase):
         report = campaign.preflight(sandbox_status={
             "provider": "clone_owned",
             "execution_enabled": True,
+            "isolation_attestation_verified": True,
             "isolation_controls": {key: True for key in campaign._REQUIRED_ISOLATION},
         })
-        self.assertEqual(report["gate"], "ready")
+        self.assertEqual(report["gate"], "ready_for_per_run_owner_approval")
+        self.assertTrue(report["execution_gate_ready"])
+        self.assertFalse(report["execution_authorized"])
+        self.assertTrue(report["per_run_owner_approval_required"])
         self.assertEqual(report["end_to_end_cases_passed"], 0)
 
     def test_mocked_execution_evidence_is_rejected(self):
@@ -70,7 +74,8 @@ class CloneQualificationCampaignTests(unittest.TestCase):
         self.assertEqual(result["case_status"], "awaiting_independent_review")
         self.assertFalse(result["case_marked_passed"])
         self.assertFalse(result["persisted"])
-        self.assertFalse(result["owner_approval_granted"])
+        self.assertTrue(result["per_run_owner_approval_verified"])
+        self.assertFalse(result["final_owner_acceptance_approved"])
 
     def test_qualification_campaign_is_registered_in_internal_test_catalog(self):
         import internal_test_system
