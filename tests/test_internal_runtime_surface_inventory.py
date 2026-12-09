@@ -66,6 +66,17 @@ def test_alpha():
         self.assertIn("synthetic", component["safe_tests"])
         self.assertEqual(component["protected_tests"], [])
 
+    def test_current_repository_surface_report_fits_clone_bridge_response_limit(self):
+        import json
+        root = Path(__file__).resolve().parents[1]
+        report = inventory.discover_runtime_surface_inventory(root)
+        self.assertEqual(report["inventory_status"], "complete", report["errors"])
+        self.assertGreater(report["counts"]["routes"], 0)
+        self.assertGreater(report["counts"]["database_tables"], 0)
+        self.assertGreater(report["counts"]["worker_surfaces"], 0)
+        self.assertLessEqual(len(json.dumps(report).encode("utf-8")), 128000)
+        self.assertFalse(report["safety"]["project_code_executed"])
+
     def test_missing_app_or_schema_definitions_are_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
