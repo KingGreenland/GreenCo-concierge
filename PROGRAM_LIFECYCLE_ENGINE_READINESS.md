@@ -14,6 +14,7 @@ This work extends the existing GreenCo components; it does not replace them:
 - `program_creation_workbench.py`: content-addressed project manifests, semantic versioning and upgrade comparisons.
 - `sandbox_runner.py`: owner-approved, deny-all-egress disposable Python sandbox and multi-file project compile/regression runner.
 - `program_independent_reviewer.py`: separate manifest-verifying static QA reviewer.
+- `librarian_matrix_research_adapter`: read-only bridge from approved, dated, trust-registered Matrix sources into the component evolution evidence review.
 - `program_project_storage.py`: owner-scoped immutable multi-file version storage with checksums and retention.
 - `program_evolution_ai.py`: runtime observations, diagnostic work orders, research staging and evolution cycles.
 - `component_evolution_review.py`: evidence-backed comparison to researched standards and Evolver improvement proposals.
@@ -61,7 +62,7 @@ The existing `/api/programs/fix-generate` response incorrectly marked generated 
 - Add owner-visible project version history, before/after project diffs, rollback retrieval and cleanup verification to the UI/API. The new multi-file storage is implemented but has not yet been exercised against the live clone database.
 - Verify the new multi-file sandbox runner against the configured Render sandbox group with explicit per-run approval. No live sandbox run has been performed in this checkpoint.
 - Connect the independent reviewer identity to the Concierge QA authority registry and durable review ledger. The new static reviewer is a distinct module, but its live agent identity and audit record have not yet been verified.
-- Connect the Evolver adapter to the existing Librarian research and component-evolution review path using verified, dated sources. A queued research request is not completed research.
+- Supply a real Evolver proposal adapter that produces evidence-cited candidate improvements and a durable run receipt. The Librarian Matrix adapter now supplies only approved, dated sources from trusted publishers; missing evidence leaves the review blocked. A queued research request is not completed research.
 - Persist each lifecycle stage, adapter identity, source digest, test output, reviewer decision, Evolver run ID, rollback point and failure state in a durable append-only work ledger.
 - Add authenticated, rate-limited clone API/UI entry points and end-to-end tests for the complete lifecycle.
 - Verify the actual clone runtime, database persistence, sandbox provisioning, cancellation/cleanup, and full repair/retest loop. CI simulations do not substitute for live runtime acceptance.
