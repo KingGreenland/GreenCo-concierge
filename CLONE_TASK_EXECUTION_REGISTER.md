@@ -1367,3 +1367,16 @@ Fetched all three GitHub file pages for PR #139 and preserved all **219/219 chan
 ## 2026-12-09 — PR #166 main-targeting full changed-file inventory
 
 Fetched all pages for PR #166 and preserved the complete **547/547 changed-file list** with status/additions/deletions in `docs/PR_166_MAIN_TARGET_CHANGED_FILE_INVENTORY_2026-12-09.md` (commit `f33c23b7060802efe48ac653379355574113354b`); read-back verified 547 rows. The PR head follows the active Clone branch, but the base is `main`; the file count changes as the Clone head advances. This is a hard target conflict, not a promotion path. No merge, retarget or main modification.
+
+
+## 2026-12-09 — validate issue #158 unique-module claims against exact source
+
+Read the current active Clone files and PR #142 head for the modules named by issue #158:
+
+- `internal_test_simulator.py` **does exist on the active Clone** (blob `65e988929a2861e49d538ee81780f6d0a42bd14d`, 12,638 chars) and also exists on PR #142 head (blob `3eae4e82992b6a2b67b6473af7b5021c322f5005`, 10,811 chars). The contents differ; do not treat it as absent or identical. Current active version is larger; behavior-level diff review remains open.
+- `internal_test_ledger.py` does **not** exist on active Clone; PR #142 contains it (blob `d28897f7e2a6469070945de1b3f042a760f34b27`). Its header says it persists to existing PostgreSQL and its table is created by `database.initialize()`, so schema/DDL and data writes must remain blocked until issue #156's Clone/Master database identity/isolation and backup/restore prerequisites are satisfied.
+- `internal_test_scheduler.py` does **not** exist on active Clone; PR #142 contains it (blob `7d8dd276c8096b5e68cbd221dc692559e5d76aaf`). It starts an optional background scheduler; do not activate or port it before singleton, resource limits, idempotency, database isolation and durable evidence are verified.
+- `greenco_bootstrap.py` does **not** exist on active Clone; PR #142 contains it (blob `14a453a73e1394cba7c9fea4df281f5acf38e0f3`). It changes startup/listener initialization and requires a disposable-service startup migration test; do not replace the active app startup path.
+- PR #168 contains a separate `internal_test_result_ledger.py` (not present on current active Clone). It is a different design from PR #142's `internal_test_ledger.py`; compare schema/persistence semantics and the existing hash-chained operational logs before choosing either. Do not add DB schema until isolation is proven.
+
+**Correction to issue #158:** its claim that `internal_test_simulator.py` is absent is stale/incorrect for the current active Clone. The other three modules are absent as stated. CLONE-TASK-010/013/016/040 remain open; no module was ported, scheduler enabled, DB schema changed or startup altered.
