@@ -1400,3 +1400,14 @@ Inspected current Clone source before implementing safety enforcement. The exist
 **Status:** These are confirmed source-stage gaps, not hypothetical. CLONE-TASK-037, 002 and 001 remain open/blocked as applicable; approval binding and independent verification remain under existing acceptance tasks. No runtime state, worker, Matrix, database, deployment or Master/main resource was changed.
 
 **Next:** Implement durable Clone-wide HOLD, adapter-class-specific in-flight behavior, exact-action approval binding and independent postcondition verification; then add negative, restart, fault-injection and recovery tests. No worker activation or live gate opening until separately authorized and independently verified.
+
+
+## 2026-12-09 — CLONE-TASK-025 branch ancestry and issue reconciliation
+
+Completed exact-SHA ancestry comparisons for all 159 non-active branch refs against Clone starting head `1e1a4eb5780d7a8cc34287ac8e3b9ce0897aaa55`: 136 diverged, 23 behind, 0 identical. Main is divergent (147 ahead / 3,175 behind). Full comparison evidence is in `docs/CLONE_BRANCH_ANCESTRY_AUDIT_2026-12-09.md`; no branch was merged or changed.
+
+Reviewed PR metadata and changed-file metadata for priority PRs #160, #162, #163, #164, #166, #167 and #168. PR #166 remains a draft targeting main with 543 changed files; it is not a safe Clone integration path. Other candidates are based on stale Clone heads or different feature branches and require selective source review. No PR was merged or retargeted.
+
+Read full issue bodies for #156, #158 and #165. #156 confirms that Master and Clone both have a DATABASE_URL key but their actual database identity is unproven; no secret values were read. The database allowlist remains closed, and no DB writes, backups, migrations or credential changes were performed. #158 prohibits stale app/database snapshot replacement and requires DB isolation before DDL/scheduler activation. #165 explicitly says the build order is not proven to be in the live work queue or accepted by agents.
+
+**CLONE-TASK-025 remains IN PROGRESS.** The full transcript export, all-PR content/review/workflow crosswalk, all-issue body/history mapping, branch content conflicts/supersession, mirror/restore evidence and per-task acceptance evidence remain outstanding. No task is marked complete by metadata or ancestry alone.
