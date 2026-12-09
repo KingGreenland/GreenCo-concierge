@@ -1213,3 +1213,13 @@ The owner has asked that the three separately started projects be tracked as **I
 - Added a unit test asserting the checker uses the read-only context and never opens the writable connection path.
 - Updated the portable manifest to document that this protected diagnostic requires `GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED=true` and the exact expected database name.
 - This can make readiness report blocked until the owner-approved read-only diagnostic flag and Clone database identity are correctly configured. No Render settings were changed.
+
+
+## 2026-12-09 — Complete Clone runtime import closure in portable manifest
+
+- Audited every Python module imported by `app.py`. The portable manifest previously omitted a large portion of the actual application import closure, which would have produced an incomplete self-contained bundle even though selected core files were listed.
+- Added the existing local runtime modules and relevant test modules to `CLONE_RUNTIME_MANIFEST.json`, including component auto-connect, account/identity boundaries, health and member modules, business/game/creator modules, coordinator readiness, knowledge bootstrap, signal/piggyback contracts, video worker, and their tests.
+- Added a bundle-manifest regression test that parses `app.py` imports and requires every local Python module/package imported by the app to be present in `required_files`.
+- Audited the active feature branch's recursive Git tree: 590 tracked file paths, no truncation; all 204 required manifest paths exist; no missing required files. Every local `app.py` import is now represented in the manifest.
+- Added an explicit `GREENCO_CLONE_MATRIX_ENABLED=true` requirement to knowledge bootstrap, maintenance, and research-worker startup in addition to the existing exact Clone service, isolation, database identity, and separate opt-in gates. Tests were updated to cover the new fail-closed behavior.
+- The knowledge bootstrap and per-agent/command tests remain unexecuted because the exact-head GitHub Actions runner has not completed. Source inventory success is not a runtime pass.
