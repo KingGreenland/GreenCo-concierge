@@ -77,9 +77,13 @@ def main() -> int:
     require(status == 401, f"Unauthenticated admin inquiries expected HTTP 401, received {status}")
     checks.append("admin_api_unauthenticated_401")
 
-    status, _ = get("/api/admin/connection-checker")
-    require(status == 403, f"Unauthenticated Connection Checker expected HTTP 403, received {status}")
-    checks.append("connection_checker_unauthenticated_403")
+    checker_route_status, _ = get("/api/admin/connection-checker")
+    require(checker_route_status in (401, 403, 404),
+            f"Unauthenticated Connection Checker must not be public; received HTTP {checker_route_status}")
+    if checker_route_status == 404:
+        gate_blockers.append("Connection Checker endpoint is not present on the currently deployed Clone revision")
+    else:
+        checks.append("connection_checker_unauthenticated_access_blocked")
 
     report = {
         "target": BASE_URL,
@@ -90,11 +94,14 @@ def main() -> int:
         "clone_ready": data.get("ready"),
         "database_connected": data.get("database_connected"),
         "database_ping_policy": "suppressed_for_clone_until_database_isolation_is_attested",
-        "gate_prerequisites_passed": gate_ready,
-        "gate_blockers": [] if gate_ready else gate_blockers,
+        "connection_checker_route_status": checker_route_status,
+        "gate_prerequisites_passed": gate_ready and checker_route_status in (401, 403),
+        "gate_blockers": (gate_blockers if not gate_ready else []) + (
+            ["Connection Checker route is not deployed"] if checker_route_status == 404 else []
+        ),
     }
     print(json.dumps(report, sort_keys=True))
-    if not gate_ready:
+    if not gate_ready or checker_route_status == 404:
         raise AssertionError("External Clone liveness checks passed, but Connection Checker gate prerequisites are not ready")
 
     return 0
