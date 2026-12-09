@@ -137,6 +137,15 @@ class DatabaseReconnectController:
                     with self._lock:
                         self._pending_events = pending + [event] + self._pending_events
                 return conn
+            except greenco_database_identity.CloneDatabaseIdentityError:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                with self._lock:
+                    self._last_failure = "clone_database_identity_mismatch"
+                raise
             except Exception as exc:
                 if conn is not None:
                     try:
