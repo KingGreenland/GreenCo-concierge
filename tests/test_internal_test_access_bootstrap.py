@@ -7,6 +7,7 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         self.assertIn("import internal_test_access", source)
         self.assertIn("_greenco_agent_module.internal_test_access = internal_test_access", source)
+        self.assertIn("_greenco_agent_module.language_intelligence = greenco_language_intelligence", source)
         for module in (
             "program_evolution_ai", "program_creation_ai", "fix_coding_ai",
             "coordinator_work_orders", "concierge_coordination_ai",
