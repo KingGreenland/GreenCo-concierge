@@ -45,7 +45,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
     def test_backend_failures_are_reported_without_fabricating_empty_success(self):
-        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True, database_writes_enabled=lambda: True)
         fake_matrix = types.SimpleNamespace(
             search=lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("db unavailable"))
         )
