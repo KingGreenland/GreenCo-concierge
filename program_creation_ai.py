@@ -209,6 +209,11 @@ DISALLOWED_PATTERNS = (
 DISALLOWED_RE = tuple(re.compile(p, re.IGNORECASE) for p in DISALLOWED_PATTERNS)
 
 CATEGORIES = {
+    # Existing business domains stay ahead of presentation/platform hints so a
+    # web interface for accounting is still classified as accounting.
+    "accounting": ("accounting", "invoice", "bookkeeping", "ledger", "billing"),
+    "workflow": ("workflow", "schedule", "scheduling", "task", "project management"),
+    "inventory": ("inventory", "stock control", "warehouse", "sku", "reorder"),
     "mobile_application": ("mobile app", "mobile application", "iphone app", "android app", "ios app"),
     "desktop_application": ("desktop app", "desktop application", "windows app", "mac app"),
     "game": ("video game", "game engine", "gameplay", "game creation"),
@@ -221,9 +226,6 @@ CATEGORIES = {
     "cybersecurity_defense": ("cybersecurity", "security audit", "penetration test", "vulnerability assessment", "defensive security"),
     "creative_media": ("video editor", "media editor", "animation", "rendering pipeline", "audio production"),
     "web_application": ("web app", "web application", "website", "web portal", "frontend", "front-end"),
-    "accounting": ("accounting", "invoice", "bookkeeping", "ledger", "billing"),
-    "workflow": ("workflow", "schedule", "scheduling", "task", "project management"),
-    "inventory": ("inventory", "stock control", "warehouse", "sku", "reorder"),
     "integration": ("integrate", "integration", "connect", "api", "sync", "interoperability"),
     "repair": ("repair", "debug", "bug", "modernize", "upgrade", "refactor"),
     "simulation": ("simulation", "simulator", "physics model", "discrete event model"),
