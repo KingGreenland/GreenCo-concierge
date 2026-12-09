@@ -85,7 +85,7 @@ class ProgramProjectStorageTests(unittest.TestCase):
             result = storage.create_project_version(self.data)
         self.assertEqual(result["artifact_id"], self.data["artifact_id"])
         self.assertEqual(len(calls), 1)
-        self.assertIn("UNIQUE(owner_email, project_id, version)", calls[0][0])
+        self.assertIn("INSERT INTO program_project_versions", calls[0][0])
         self.assertIn("owner_email", calls[0][0])
         self.assertEqual(calls[0][1][1], "owner@example.test")
 
