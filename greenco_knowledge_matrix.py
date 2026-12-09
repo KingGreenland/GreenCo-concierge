@@ -40,8 +40,12 @@ def _text(value, field, maximum, required=True):
 
 def _url(value):
     value=_text(value,"canonical_url",2000); p=urlparse(value)
+    if p.scheme == "greenco":
+        if p.netloc != "clone" or not p.path.startswith("/library/") or ".." in p.path.split("/"):
+            raise KnowledgeMatrixError("Internal knowledge URI must use greenco://clone/library/<safe-path>.")
+        return value
     if p.scheme not in {"https","http"} or not p.netloc or p.username or p.password:
-        raise KnowledgeMatrixError("canonical_url must be HTTP(S), without embedded credentials.")
+        raise KnowledgeMatrixError("canonical_url must be HTTP(S) or a valid internal Clone knowledge URI.")
     return value
 
 def _tokens(value):
@@ -155,8 +159,8 @@ def index_local_library():
             out["documents_seen"]+=1
             try:
                 content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                source_ref=os.environ.get("GREENCO_KNOWLEDGE_SOURCE_REF","fix/librarian-retrieval-observability-and-gap-gating").strip() or "fix/librarian-retrieval-observability-and-gap-gating"; url="https://github.com/KingGreenland/GreenCo-concierge/blob/"+source_ref+"/"+rel
-                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
+                url="greenco://clone/library/"+rel
+                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="clone_internal_library",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest(),"repository_ref":os.environ.get("GREENCO_KNOWLEDGE_SOURCE_REF","feature-branch-provenance-only")})
                 result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
                 try:
                     import greenco_knowledge_catalog
