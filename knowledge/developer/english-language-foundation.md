@@ -133,3 +133,8 @@ A file existing in the repository is not proof that an agent can read it. Accept
 ## 9. Optional speech interfaces
 
 Speech is an alternate input/output method, not a replacement for text. A browser speech-recognition feature may convert a user-initiated microphone session into a transcript. The user must review and explicitly send that transcript; recognition must not silently submit commands. Browser support varies, so the interface must detect capability and leave typed text available when unsupported or denied. The browser or its speech provider may process audio; disclose this before microphone use and do not claim audio stays local unless the platform guarantees it. Read-aloud must be user initiated, cancellable, and disabled gracefully when speech synthesis is unavailable. Never record or retain raw audio by default.
+
+
+## 10. Historical dictionary references
+
+The Librarian source catalog now records the known Project Gutenberg sections of the 1913 Webster's Revised Unabridged Dictionary (A through W) as link-only references. The sections are not copied into this repository or Matrix. The [Project Gutenberg catalog entry for section I–L](https://www.gutenberg.org/ebooks/664) identifies the 1913 edition and labels the eBook as copyrighted, directing readers to the notice inside the book. Therefore, rights review is required for each section before any copying, conversion, or ingestion. The 1913 material is a historical aid for spelling, etymology, pronunciation, and older usage; it is not the final authority for modern meanings. Verify contemporary usage with current reputable references. Coverage for X–Z has not yet been verified.
