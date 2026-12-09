@@ -79,6 +79,12 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         database = types.SimpleNamespace(
             database_url=lambda: "configured", ping=lambda: True, connection=fake_connection
         )
+        def fake_search(query, limit=5, jurisdiction_code=None):
+            expected = dict(bootstrap.VOLUME_RETRIEVAL_QUERIES).get(query)
+            if expected:
+                return [{"title": expected}]
+            return [{"title": "test"}]
+
         fake_matrix = types.SimpleNamespace(
             TOPICS=topics,
             JURISDICTIONS=jurisdictions,
@@ -86,7 +92,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             register_source=lambda **kwargs: {"source_id": str(uuid.uuid4())},
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
             matrix_status=lambda: {"database_schema": "initialized", "documents": 2},
-            search=lambda query, limit=5, jurisdiction_code=None: [{"title": "test"}],
+            search=fake_search,
             create_research_task=lambda query, jurisdiction_code=None, requested_by="system", priority=50: {"task_id": "test-task", "status": "queued"},
         )
         catalog = types.SimpleNamespace(
@@ -120,6 +126,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
+        self.assertEqual(result["volume_retrieval_smoke"]["total"], 9)
+        self.assertEqual(result["volume_retrieval_smoke"]["passed"], 9)
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
         from greenco_agent_tester import SERVICE_TESTER_PROFILES
         expected_agents = set(SERVICE_TESTER_PROFILES)
