@@ -149,7 +149,12 @@
     "clean_install_test": "pending",
     "full_test_suite": "pending",
     "runtime_acceptance": "pending",
-    "note": "This manifest describes the source bundle. It does not include credentials, user data, database contents, paid provider resources, or a deployed runtime."
+    "note": "This manifest describes the source bundle. It does not include credentials, user data, database contents, paid provider resources, or a deployed runtime.",
+    "evidence_refs": {
+      "clean_install_test": [],
+      "full_test_suite": [],
+      "runtime_acceptance": []
+    }
   },
   "required_dependency_pins": {
     "render": "1.13.0"
