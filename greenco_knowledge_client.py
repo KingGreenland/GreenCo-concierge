@@ -46,7 +46,8 @@ def resolve_agent_id(domain: str, requested_ai_id: str | None = None) -> str:
 
     if requested_ai_id:
         candidate = requested_ai_id
-        if (os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        if (candidate not in AGENT_DRAW_POINTS
+                and os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
                 and candidate.endswith("-clone")):
             candidate = candidate[:-6]
         if candidate not in AGENT_DRAW_POINTS:
