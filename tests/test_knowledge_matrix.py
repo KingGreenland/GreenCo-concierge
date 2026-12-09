@@ -189,7 +189,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             outside.write_text("# outside", encoding="utf-8")
             try:
                 (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
-                    "| Volume | File |\n|---|---|\n| K-001 | `../outside-volume.md` |\n",
+                    "| Volume | File |\n|---|---|\n| K-001 | `../../outside-volume.md` |\n",
                     encoding="utf-8",
                 )
                 with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "escapes"):
