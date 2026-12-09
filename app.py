@@ -2165,6 +2165,25 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, self_improvement.list_proposals())
                 except self_improvement.EvolutionRequestError as exc:
                     self.json_response(503, {"error": str(exc)})
+        elif path == "/api/admin/coordination/work-order-status":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+            elif not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            elif not is_clone_deployment():
+                self.json_response(403, {"error": "Work-order status readback is Clone-only"})
+            else:
+                try:
+                    params = parse_qs(parsed.query)
+                    work_order_id = (params.get("work_order_id") or [""])[0]
+                    import greenco_clone_control
+                    result = greenco_clone_control.work_order_status(work_order_id)
+                    status_code = 200 if result.get("status") == "available" else 404
+                    if result.get("status") == "unavailable":
+                        status_code = 503
+                    self.json_response(status_code, result)
+                except Exception:
+                    self.json_response(503, {"error": "Clone work-order status is unavailable"})
         elif path == "/api/admin/coordination/work-orders":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
