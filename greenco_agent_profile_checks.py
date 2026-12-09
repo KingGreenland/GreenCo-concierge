@@ -1,4 +1,4 @@
-"""Deterministic, offline-safe contract checks for every Clone service AI.
+"""Deterministic, non-mutating contract checks for every Clone service AI.
 
 These checks exercise each agent's own domain logic with synthetic inputs. They
 never publish knowledge, enqueue work, call external model providers, execute
