@@ -81,6 +81,8 @@ class CloneQualificationCampaignTests(unittest.TestCase):
         }
         result = campaign.validate_case_evidence("001", {
             "execution_mode": "exact_artifact_in_clone_sandbox",
+            "per_run_owner_approval": True,
+            "approval_ref": "owner-approval://test-run-001",
             "independent_oracle_passed": True,
             "artifact_sha256": "a" * 64,
             "oracle_sha256": "b" * 64,
