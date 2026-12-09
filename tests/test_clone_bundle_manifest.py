@@ -39,6 +39,34 @@ class CloneBundleManifestTests(unittest.TestCase):
         self.assertTrue(local_modules, "Expected app.py to have local Python modules")
         self.assertEqual(local_modules - required, set())
 
+    def test_manifest_includes_transitive_local_python_imports(self):
+        manifest = json.loads((ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
+        required = set(manifest["required_files"])
+        missing = set()
+        for relative in required:
+            if not relative.endswith(".py"):
+                continue
+            source_path = ROOT / relative
+            if not source_path.is_file():
+                continue
+            source = source_path.read_text(encoding="utf-8")
+            imported = re.findall(
+                r"^\\s*(?:import|from)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                source, flags=re.MULTILINE,
+            )
+            for name in imported:
+                module_file = ROOT / (name + ".py")
+                package_file = ROOT / name / "__init__.py"
+                if module_file.is_file():
+                    target = module_file.relative_to(ROOT).as_posix()
+                elif package_file.is_file():
+                    target = package_file.relative_to(ROOT).as_posix()
+                else:
+                    continue
+                if target not in required:
+                    missing.add(relative + " -> " + target)
+        self.assertEqual(missing, set())
+
     def test_path_policy_rejects_traversal_secrets_and_private_data(self):
         for value in ("../app.py", "/etc/passwd", "C:/Windows/win.ini",
                       ".env", "secrets/key.py", "data/customer.json",
