@@ -1423,3 +1423,17 @@ The preserved inventory documents show that PR #139 and PR #166 both use the sam
 - PR #166 compares that same Clone branch against `main` and its recorded inventory has 547 changed files (while the PR body and an earlier register snapshot report 505 and 541 respectively).
 
 These are not two independent feature branches whose contents should be merged into the Clone. They are two different proposed merge comparisons for the same accumulated Clone branch. The different changed-file counts reflect different base histories and snapshots; they do not prove that the branch is mergeable or release-ready. The latest task-register update itself advances the shared Clone head to `b6441fa59e36a32b603064263631d968fc01e442`; neither PR was merged, retargeted, or deployed. Keep both PRs unmerged while the current head/base and exact diff inventories are refreshed. Do not use either PR as a shortcut to main or production.
+
+
+## 2026-12-09 — Founder authorization: gate-pinned Clone testing
+
+The founder explicitly authorized pinning the Connection Checker onto the Clone outbound connection path for testing while internal systems/agents are not yet ready or trained. Scope is **gate enforcement testing**, not unrestricted Internet access or production activation.
+
+Required safe sequence and acceptance:
+1. Enforce the Connection Checker as the sole Clone outbound path; fail closed if gate state/checker is absent, stale, unhealthy, or disabled. Prove direct-egress bypass is blocked and Master/production identities cannot use the path.
+2. Start with deterministic mock/local endpoints. Test default-deny, owner activation, allowlist, DNS resolution and pinned-IP TLS, redirect revalidation, response MIME/size/time limits, per-request accounting, transfer lifecycle, audit events, and manual close/drain behavior.
+3. Keep downloads quarantined. No execution, parsing as instructions, indexing, searchable-library promotion, Matrix ingestion, or agent instruction until malware scanning, rights review, and Librarian admission are independently ready and tested.
+4. A narrowly scoped live HTTPS test may be considered only after the mock gate tests pass and the owner explicitly activates a bounded session. Keep requests queued/transferring under the gate; close only after queue empty, transfers complete, registrations reconciled, and closure audited. Manual close remains available.
+5. Keep the gate closed outside an approved test session. No Master/production exposure, deployment, Render mutation, secrets read/rotation, paid resource, or unrestricted outbound egress is authorized.
+
+This is an authorization and acceptance specification, not a claim that the gate is currently enforced at runtime or that any external session has been opened. PR #140 remains unmerged/undeployed pending exact-head CI/CodeQL and isolated acceptance. CLONE-TASK-026 remains OPEN until source enforcement, bypass tests, lifecycle tests, and Clone-only runtime proof are recorded.
