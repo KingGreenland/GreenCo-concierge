@@ -168,6 +168,18 @@ class ArtifactSecurityTests(unittest.TestCase):
         self.assertEqual(status["status"], "healthy")
         self.assertEqual(fake.command, b"zPING\0")
 
+
+    def test_scanner_status_rejects_public_dns_target_without_connecting(self):
+        rows = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 3310))]
+        with patch.dict(os.environ, {"CLAMD_HOST": "scanner.example", "CLAMD_PORT": "3310"}), patch.object(
+            guard.socket, "getaddrinfo", return_value=rows
+        ), patch.object(guard.socket, "create_connection") as connect:
+            status = guard.scanner_status()
+        self.assertTrue(status["configured"])
+        self.assertFalse(status["reachable"])
+        self.assertTrue(status["fail_closed"])
+        connect.assert_not_called()
+
     def test_scanner_status_reports_unreachable_daemon(self):
         with (
             patch.dict(os.environ, {"CLAMD_HOST": "scanner.internal", "CLAMD_PORT": "3310"}),
