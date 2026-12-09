@@ -94,6 +94,41 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(module.internal_test_access.agent_id, "greenco-module-sample_module")
         self.assertEqual(events[0]["event_type"], "module.bound")
 
+
+    def test_agent_facade_runs_only_its_own_profile_contract(self):
+        facade = access.AgentTestAccess("greenco-program-creation-ai")
+        expected = {
+            "ai_id": "greenco-program-creation-ai",
+            "profile": "program_creation",
+            "passed": True,
+            "detail": "Program plan is review-only.",
+            "evidence": {"execution_enabled": False},
+        }
+        with (
+            patch("greenco_agent_profile_checks.run_profile_check", return_value=expected) as run_profile,
+            patch.object(facade, "record_operational_event") as record,
+        ):
+            result = facade.run_agent_profile_check()
+        run_profile.assert_called_once_with("greenco-program-creation-ai")
+        self.assertEqual(result, expected)
+        record.assert_called_once()
+        self.assertEqual(record.call_args.args[0], "agent_profile_contract.completed")
+        self.assertEqual(record.call_args.kwargs["severity"], "info")
+
+    def test_agent_facade_records_failed_profile_contract(self):
+        facade = access.AgentTestAccess("greenco-fix-coding-ai")
+        failed = {
+            "ai_id": "greenco-fix-coding-ai", "profile": "fix_coding",
+            "passed": False, "detail": "Syntax defect not detected.", "evidence": {},
+        }
+        with (
+            patch("greenco_agent_profile_checks.run_profile_check", return_value=failed),
+            patch.object(facade, "record_operational_event") as record,
+        ):
+            result = facade.run_agent_profile_check()
+        self.assertFalse(result["passed"])
+        self.assertEqual(record.call_args.kwargs["severity"], "error")
+
     def test_each_agent_facade_is_scoped_to_its_own_operating_log(self):
         evolver = access.create_agent_access("greenco-program-evolution-ai")
         librarian = access.create_agent_access("greenco-librarian")
