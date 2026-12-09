@@ -1187,6 +1187,8 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     # Video Evolution builds a local production plan; rendering/publishing is a
     # separate provider workflow and never runs from this plan operation.
     import video_evolution
+    video_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip()
+    video_secret = os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")
 
     def video_worker(job: dict) -> dict:
         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
