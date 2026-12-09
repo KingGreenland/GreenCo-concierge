@@ -599,3 +599,12 @@ The seven-day conversation retrieval also surfaced the following approved produc
 - Internal integration simulator ported from PR #142 to the active Clone branch; ten fake-adapter contracts are now executed by the existing offline suite and owner-authenticated test endpoint. Source/CI verified; no live queue, DB, network, sandbox or production module is touched.
 - System Monitor now requires exact Clone service identity and `database.database_writes_enabled()` before it can start or collect metrics. It uses one thread, robust interval clamping, a bounded stop operation and a 12-target maximum. Exact-head CI run #8782 passed 1,602 tests (39 skipped).
 - The worker remains disabled. No Render deployment, environment change, database migration, live work-order seed, or Internet-gate activation was performed.
+
+
+
+## 2026-12-09 — Test evidence ledger hardening continuation
+
+- On Clone-only branch `fix/clone-internal-testing-coverage-2026-12-09`, fixed malformed status handling in the test evidence ledger and made pass/fail totals derive from normalized result rows rather than caller-provided totals.
+- Added two focused regression tests: unhashable status values must be safely normalized and flagged as errors; inconsistent supplied summary totals must not override actual failing rows.
+- Latest source head: `404d1938b7e77918d3fc9c96e798e2e71d0dc569`. The previous exact head `5c1ae10881de5d26cd90e1897cbf4246f8a6b0c4` passed 1,650 regression tests (39 skipped) and CodeQL. The new head's CI has not yet been triggered/observed, so the new tests are OPEN pending execution.
+- The full Concierge-to-testing system remains incomplete: real Clone deployment/health, verified database identity/isolation, live Matrix read/write round-trip, worker heartbeat/restart recovery, durable operational-log persistence, sandbox qualification, and 100 end-to-end program repair cases are not verified. Do not count the previous CI suite as proof of those runtime capabilities.
