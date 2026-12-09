@@ -683,6 +683,42 @@ class ConciergeHTTPTests(unittest.TestCase):
 
 
 
+
+    def test_site_acceptance_requires_agent_retrieval_and_text_proposal_methods(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeFacade:
+            def knowledge_capabilities(self):
+                return {"registered_clone_agent": True, "mode": "pending_review_proposal_only",
+                        "publishing_allowed": False, "direct_ingestion_allowed": False,
+                        "catalog_categories": {"proposal_allowed": True,
+                            "activation_requires_owner_approved_work_order": True,
+                            "retirement_requires_owner_approved_work_order": True,
+                            "physical_delete_allowed": False}}
+            def draw_knowledge(self, task, *, limit=5):
+                return {"status": "ok", "results": []}
+            def propose_knowledge(self, title, body, *, topic_keys, source_refs):
+                return {"status": "proposal_only", "published": False}
+
+        import greenco_agent_tester
+        expected = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        facades = {ai_id: FakeFacade() for ai_id in expected}
+        facades[expected[0]].propose_knowledge = None
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", facades),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["agent_knowledge_access"]({})
+        self.assertFalse(result["passed"])
+        self.assertIn(expected[0], result["detail"])
+
     def test_site_acceptance_requires_language_volumes_for_every_clone_agent(self):
         class FakeSiteTester:
             def __init__(self):
