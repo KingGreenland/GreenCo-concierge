@@ -420,6 +420,9 @@ class CoordinatorWorkerTests(unittest.TestCase):
             ["video_production", "media_quality", "storyboarding"],
         )
         self.assertFalse(report["worker_runtime_verified"])
+        from coordinator_work_orders import build_default_adapters
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(sorted(build_default_adapters()), report["configured_adapter_domains"])
 
     def test_program_creator_video_and_reasoning_adapters_return_reviewable_outputs(self):
         from coordinator_work_orders import build_default_adapters
