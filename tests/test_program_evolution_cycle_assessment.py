@@ -17,7 +17,7 @@ class ProgramEvolutionCycleAssessmentTests(unittest.TestCase):
         baseline.assert_called_once_with()
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["scenario_count"], 10)
-        self.assertEqual(result["test_scope"], "Master Concierge cross-sector logic baseline")
+        self.assertEqual(result["test_scope"], "Clone Concierge cross-sector logic baseline")
         self.assertFalse(result["source_execution"])
         self.assertFalse(result["external_provider_calls"])
 
