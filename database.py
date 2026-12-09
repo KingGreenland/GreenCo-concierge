@@ -35,7 +35,10 @@ def database_url_host_matches(url: str) -> bool:
     """Check the configured URL host before opening any connection."""
     expected = expected_clone_database_host()
     try:
-        actual = urlsplit(url).hostname
+        parsed = urlsplit(url)
+        if parsed.scheme.lower() not in {"postgres", "postgresql"}:
+            return False
+        actual = parsed.hostname
     except (TypeError, ValueError):
         return False
     return bool(expected and actual and actual.lower().rstrip(".") == expected)
