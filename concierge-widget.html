@@ -39,7 +39,7 @@ if(SpeechRecognitionAPI){
    engine.lang=navigator.language||"en-US";
    engine.interimResults=false;
    engine.maxAlternatives=1;
-   engine.onstart=()=>{voiceButton.textContent="■";hint.textContent="Listening… Review the transcript before sending.";};
+   engine.onstart=()=>{voiceButton.textContent="■";voiceButton.setAttribute("aria-label","Stop voice input");hint.textContent="Listening… Review the transcript before sending.";};
    engine.onresult=event=>{
     const transcript=event.results&&event.results[0]&&event.results[0][0]&&event.results[0][0].transcript;
     if(typeof transcript==="string"&&transcript.trim())input.value=transcript.trim().slice(0,1200);
@@ -48,10 +48,10 @@ if(SpeechRecognitionAPI){
     const reason=event&&event.error==="not-allowed"?"Microphone permission was not granted.": "Voice input is unavailable right now.";
     hint.textContent=reason+" You can continue typing.";
    };
-   engine.onend=()=>{recognition=null;voiceButton.textContent="🎙";};
+   engine.onend=()=>{recognition=null;voiceButton.textContent="🎙";voiceButton.setAttribute("aria-label","Start voice input");};
    recognition=engine;
    engine.start();
-  }catch(_){recognition=null;voiceButton.textContent="🎙";hint.textContent="Voice input could not start. You can continue typing.";}
+  }catch(_){recognition=null;voiceButton.textContent="🎙";voiceButton.setAttribute("aria-label","Start voice input");hint.textContent="Voice input could not start. You can continue typing.";}
  });
 }
 if("speechSynthesis" in window && typeof window.SpeechSynthesisUtterance==="function"){
