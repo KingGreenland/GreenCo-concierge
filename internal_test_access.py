@@ -289,6 +289,9 @@ class AgentTestAccess:
 
     def propose_knowledge_category(self, title: str, *, parent_slug=None, description: str = "") -> dict:
         """Propose a taxonomy section; proposals do not activate or move documents."""
+        import database
+        if not database.database_writes_enabled():
+            return {"status": "blocked", "reason": "clone_database_isolation_not_verified", "activated": False}
         import greenco_knowledge_catalog as catalog
         result = catalog.create_category(
             title, parent_slug=parent_slug, description=description,
@@ -304,6 +307,9 @@ class AgentTestAccess:
         """Librarian-only activation backed by a matching owner-approved work order."""
         if self.agent_id != "greenco-librarian":
             return {"status": "blocked", "reason": "librarian_role_required", "activated": False}
+        import database
+        if not database.database_writes_enabled():
+            return {"status": "blocked", "reason": "clone_database_isolation_not_verified", "activated": False}
         import greenco_knowledge_catalog as catalog
         result = catalog.create_category(
             title, parent_slug=parent_slug, description=description,
@@ -320,6 +326,9 @@ class AgentTestAccess:
         """Retire (never physically delete) a section after owner approval and child reconciliation."""
         if self.agent_id != "greenco-librarian":
             return {"status": "blocked", "reason": "librarian_role_required", "physical_delete": False}
+        import database
+        if not database.database_writes_enabled():
+            return {"status": "blocked", "reason": "clone_database_isolation_not_verified", "physical_delete": False}
         import greenco_knowledge_catalog as catalog
         result = catalog.retire_category(
             slug, approved_by=approved_by, approval_ref=approval_ref,
