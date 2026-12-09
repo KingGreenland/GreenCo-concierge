@@ -1,7 +1,7 @@
 """Clone-wide writing and human-language communication contract.
 
-This module supplies readable, auditable text structures to the 11 Clone-owned
-agents. It is deliberately stateless: durable memory and database writes remain
+This module supplies readable, auditable text structures to the 11 Clone-owned specialist agents and four Clone system
+components. It is deliberately stateless: durable memory and database writes remain
 owned by the verified Clone Matrix adapter, not this helper.
 """
 from __future__ import annotations
