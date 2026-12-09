@@ -435,3 +435,15 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Current qualification: **0/100 end-to-end cases executed; 0/100 passed**. The available runner identifies as Render Sandboxes, not a verified Clone-owned isolated runner. Gate 0 remains blocked.
 - No deployment, merge, database write/migration, Matrix write, external network probe, Internet-gate change, secret change, paid resource, or Master/public Concierge action occurred.
 - Remaining immediate work: obtain exact-head CI results; fix any failures; implement durable proposal/evidence persistence through a reviewed Clone-scoped store; build or provision a genuinely Clone-owned isolated execution boundary and independently prove its controls; only then run approved qualification cases. Do not represent static, mocked, or fake-adapter checks as generated-program execution.
+
+## 2026-12-09 — durable proposal handoff added; regression defects under repair
+
+- Added `greenco_program_proposal_store.py` as a durable proposal adapter over the existing Clone-scoped coordinator work-order queue. Proposals are stored only as `software` work orders with `requires_approval=true`; this does not apply source changes or dispatch a worker.
+- The adapter requires `current_service_scope() == "clone"` and `database.database_writes_enabled() == True` before any store call. It rejects unsafe paths, invalid hashes, and oversized serialized payloads. No DDL/schema initialization is performed by the adapter.
+- Added `AgentTestAccess.submit_program_change_proposal()` so Clone agents can create a workbench diff and request durable owner review. The existing proposal-only method remains available. If the Clone DB write gate is closed, the new method reports blocked and performs no database call.
+- Added focused fake-store tests for Clone scope, closed-gate behavior, approval-blocked work-order metadata, oversized payloads, idempotent existing status, and path traversal. Added agent-facade integration coverage.
+- Added the proposal adapter to the internal component registry and Clone runtime bundle manifest.
+- Regression defects found and corrected during CI: the first run exposed missing bundle-manifest entries for the qualification module; the next run exposed a stale `gate_open` variable after hardening the preflight. Both were source-fixed. These failed runs are not acceptance evidence.
+- The exact-head regression workflow for the latest changes is still pending/running; no pass is claimed. Earlier intermediate commits have failed or been cancelled and must not be counted as green.
+- No Clone database write was attempted because the write gate remains closed. No migration, live work-order enqueue, worker dispatch, Matrix write, source mutation, execution, merge, or deployment occurred.
+- Open blockers remain: exact-head CI success; actual durable queue acceptance with the verified Clone DB identity (only after gate prerequisites pass); durable independent test-result ledger; Clone-owned execution sandbox; protected read-only runtime integration; 100-case end-to-end qualification (still 0/100); and all-agent runtime acceptance.
