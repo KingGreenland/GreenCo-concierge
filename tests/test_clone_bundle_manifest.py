@@ -98,9 +98,9 @@ class CloneBundleManifestTests(unittest.TestCase):
     def test_passed_acceptance_without_evidence_cannot_make_bundle_release_ready(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / ".python-version").write_text("3.12.10\\n", encoding="utf-8")
-            (root / "requirements.txt").write_text("render==1.13.0\\n", encoding="utf-8")
-            (root / "app.py").write_text("# synthetic entrypoint\\n", encoding="utf-8")
+            (root / ".python-version").write_text("3.12.10\n", encoding="utf-8")
+            (root / "requirements.txt").write_text("render==1.13.0\n", encoding="utf-8")
+            (root / "app.py").write_text("# synthetic entrypoint\n", encoding="utf-8")
             manifest = {
                 "schema_version": verifier.SCHEMA_VERSION,
                 "service_scope": "clone",
