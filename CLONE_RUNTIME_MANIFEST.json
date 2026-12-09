@@ -54,7 +54,10 @@
     "tests/test_greenco_program_workbench.py",
     "tests/test_clone_agent_workbench_roster.py",
     "tests/test_sandbox_runner.py",
-    "tests/test_clone_mcp_bridge.py"
+    "tests/test_clone_mcp_bridge.py",
+    "CLONE_RUNTIME_MANIFEST.json",
+    "scripts/verify_clone_bundle.py",
+    "tests/__init__.py"
   ],
   "excluded_paths": [
     ".git/",
@@ -139,5 +142,8 @@
     "full_test_suite": "pending",
     "runtime_acceptance": "pending",
     "note": "This manifest describes the source bundle. It does not include credentials, user data, database contents, paid provider resources, or a deployed runtime."
+  },
+  "required_dependency_pins": {
+    "render": "1.13.0"
   }
 }
