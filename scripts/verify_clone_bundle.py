@@ -75,10 +75,10 @@ def _contained_file(root: Path, relative: str) -> Path | None:
 def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
                   manifest_path: str | Path | None = None) -> dict:
     root_input = Path(repository_root)
-    if root_input.is_symlink() or not root_input.is_dir():
-        root = root_input.resolve()
-    else:
-        root = root_input.resolve()
+    root = root_input.resolve()
+    manifest_candidate = Path(manifest_path) if manifest_path else Path("CLONE_RUNTIME_MANIFEST.json")
+    if not manifest_candidate.is_absolute():
+        manifest_candidate = root / manifest_candidate
     manifest_candidate = Path(manifest_path) if manifest_path else Path("CLONE_RUNTIME_MANIFEST.json")
     if not manifest_candidate.is_absolute():
         manifest_candidate = root / manifest_candidate
@@ -94,7 +94,8 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
             "database_accessed": False,
             "project_code_executed": False,
         }
-    if (manifest_candidate.is_symlink() or not manifest_candidate.is_file()\n            or root not in manifest_candidate.resolve().parents):
+    if (manifest_candidate.is_symlink() or not manifest_candidate.is_file()
+            or root not in manifest_candidate.resolve().parents):
         return {
             "schema_version": "greenco.clone-bundle-verification.v1",
             "integrity_passed": False,
@@ -191,7 +192,7 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
                 errors.append("dependency_pin_invalid")
                 continue
             if not re.search(
-                r"(?im)^\\s*" + re.escape(package) + r"\\s*==\\s*" + re.escape(version) + r"\\s*$",
+                r"(?im)^\s*" + re.escape(package) + r"\s*==\s*" + re.escape(version) + r"\s*$",
                 dependency_text,
             ):
                 errors.append("dependency_pin_mismatch:" + package)
