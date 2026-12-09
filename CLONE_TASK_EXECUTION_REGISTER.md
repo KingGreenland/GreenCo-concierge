@@ -409,3 +409,8 @@ The 13 tester identities are the current source-defined Clone roster, including 
 - Source now requires `GREENCO_CLONE_DATABASE_NAME` to be configured in addition to exact Clone service identity and `GREENCO_CLONE_DB_ISOLATED=true`.
 - Every normal database connection and owner-approved read-only diagnostic verifies `SELECT current_database()` matches that exact configured name before returning the connection to application code.
 - This is an additional fail-closed identity check, not proof the Render environment variable is currently configured. The owner must confirm the intended Render workspace and verify the actual database name before the flag can be set. No Render environment variable or credential was changed by this work.
+
+### Tester-roster reconciliation 2026-12-09
+
+- Current feature-branch source defines 13 independent tester profiles in `SERVICE_TESTER_PROFILES`; the knowledge research worker has its own profile as the thirteenth identity. The current independent-tester unit test asserts 13. The workbench roster test also now asserts 13 identities and exercises each against the 22 indexed knowledge volumes.
+- This resolves the source-level count discrepancy in CLONE-TASK-013. It does not resolve deployment/source revision drift or prove all 13 runtime testers have executed successfully. Exact-head CI and live Clone acceptance remain required.
