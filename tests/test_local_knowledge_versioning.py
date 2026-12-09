@@ -48,5 +48,48 @@ class LocalLibraryVersionTests(unittest.TestCase):
         self.assertEqual(ingest.call_args.args[0], "source-1")
 
 
+    def test_source_registration_refreshes_provenance_and_review_state_on_conflict(self):
+        class Result:
+            def fetchone(self):
+                return {"source_id": "source-2", "review_status": "approved",
+                        "license_status": "internal"}
+
+        class Connection:
+            def __init__(self):
+                self.calls = []
+
+            def execute(self, query, params):
+                self.calls.append((query, params))
+                return Result()
+
+        fake = Connection()
+
+        @contextmanager
+        def connection():
+            yield fake
+
+        with patch.object(greenco_knowledge_matrix, "ensure_schema"), \
+             patch("database.connection", side_effect=connection):
+            result = greenco_knowledge_matrix.register_source(
+                canonical_url="greenco://clone/library/knowledge/programming.md",
+                title="Programming",
+                publisher="GreenCo Global",
+                source_type="clone_internal_library",
+                license_status="internal",
+                review_status="approved",
+                version_label="sha256-test",
+                metadata={"sha256": "test-hash", "repository_ref": "test-commit"},
+            )
+
+        self.assertEqual(result["source_id"], "source-2")
+        query, params = fake.calls[0]
+        self.assertIn("review_status=EXCLUDED.review_status", query)
+        self.assertIn("metadata=EXCLUDED.metadata", query)
+        self.assertIn("license_status=EXCLUDED.license_status", query)
+        self.assertEqual(params[7], "sha256-test")
+        self.assertEqual(params[9], "approved")
+        self.assertIn("test-commit", params[10])
+
+
 if __name__ == "__main__":
     unittest.main()
