@@ -103,6 +103,19 @@ def _safe_file(root: Path, relative_path: str, *, must_exist=True) -> Path:
     return resolved
 
 
+_EMBEDDED_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(r"\\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\\b"),
+    re.compile(r"(?i)\\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret[_-]?key|password)\\s*[:=]\\s*['\\\"][^'\\\"]{24,}['\\\"]"),
+    re.compile(r"(?i)authorization\\s*[:=]\\s*['\\\"]?bearer\\s+[A-Za-z0-9._~+/-]{24,}"),
+)
+
+
+def _assert_no_embedded_credentials(content: str) -> None:
+    if any(pattern.search(content) for pattern in _EMBEDDED_SECRET_PATTERNS):
+        raise WorkbenchError("Source appears to contain an embedded credential; access is blocked.")
+
+
 def _sha256(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
@@ -215,6 +228,7 @@ def read_source(agent_id: str, relative_path: str, repository_root=None) -> dict
         content = raw.decode("utf-8")
     except UnicodeDecodeError:
         raise WorkbenchError("Source file is not valid UTF-8 text.") from None
+    _assert_no_embedded_credentials(content)
     return {
         "requester": requester,
         "path": _normalize_path(relative_path),
@@ -250,6 +264,7 @@ def review_project(agent_id: str, files: list[dict[str, Any]], *,
             raise WorkbenchError("Each source file must contain valid UTF-8 text.") from None
         if source_size > MAX_FILE_BYTES:
             raise WorkbenchError("Each source file must be UTF-8 text within the 256 KB limit.")
+        _assert_no_embedded_credentials(source)
         safe_files.append({"path": path, "source": source, "language": item.get("language")})
     import fix_coding_ai
     result = fix_coding_ai.review_project({
@@ -290,6 +305,7 @@ def propose_changes(agent_id: str, changes: list[dict[str, Any]], repository_roo
             raise WorkbenchError("Proposed file content must be valid UTF-8.") from None
         if len(encoded) > MAX_FILE_BYTES:
             raise WorkbenchError("A proposed file exceeds the 256 KB limit.")
+        _assert_no_embedded_credentials(new_content)
         total_new_bytes += len(encoded)
         if total_new_bytes > MAX_PROPOSAL_BYTES:
             raise WorkbenchError("The proposal exceeds the 1 MB aggregate limit.")
