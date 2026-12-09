@@ -63,6 +63,7 @@ class ProgramPlan:
     adjacent_build_rule: dict[str, Any]
     commercial_terms: dict[str, Any]
     created_at: str
+    knowledge_context: dict[str, Any] | None = None
 
 
 class ProgramRequestError(ValueError):
@@ -222,6 +223,12 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
     ]
     if request.data_sensitivity in {"confidential", "regulated", "unknown"}:
         approvals.append("Privacy and data-classification review before real data is used")
+    import greenco_agent_knowledge
+    knowledge_context = greenco_agent_knowledge.draw_for_agent(
+        "greenco-program-creation-ai",
+        "Program architecture and implementation guidance: " + request.title + " " + request.description,
+        limit=5,
+    )
     return ProgramPlan(
         request=asdict(request),
         status="draft_for_review",
@@ -233,6 +240,7 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         adjacent_build_rule=adjacent_build_rule_as_dict(),
         commercial_terms=program_commercial_terms(),
         created_at=datetime.now(timezone.utc).isoformat(),
+        knowledge_context=knowledge_context,
     )
 
 
@@ -295,6 +303,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
             "model": generated["model"],
         },
         "coding_review": review,
+        "shared_knowledge_context": review.get("shared_knowledge_context"),
         "required_next_steps": [
             "Review the complete generated source and every static finding.",
             "Run supported parser/compiler and project-specific tests in an isolated workspace.",
