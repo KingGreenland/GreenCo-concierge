@@ -112,7 +112,7 @@ def _tools():
              "document_key": {"type": "string", "enum": [
                  "readme", "product_index", "program_reconciliation", "agent_platform_plan",
                  "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger",
-                 "clone_build_plan", "clone_syntax_contract", "clone_runtime_manifest", "clone_bundle_verifier", "clone_bundle_builder"
+                 "clone_build_plan", "clone_syntax_contract", "clone_runtime_manifest", "clone_bundle_verifier", "clone_bundle_builder", "site_acceptance_tester"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
         {"name": "verify_clone_bundle", "description": "Run the offline Clone source-bundle integrity verifier. It checks the portable runtime manifest, required source files, path safety, pinned dependencies and runtime floor. It does not install dependencies, execute project code, access the network/database, or deploy.",
@@ -296,6 +296,7 @@ def _call_tool(name, args):
                 "CLONE_RUNTIME_MANIFEST.json",
                 "scripts/verify_clone_bundle.py",
                 "scripts/build_clone_bundle.py",
+                "greenco_site_acceptance_tester.py",
             ],
             "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
@@ -318,6 +319,7 @@ def _call_tool(name, args):
             "clone_runtime_manifest": "CLONE_RUNTIME_MANIFEST.json",
             "clone_bundle_verifier": "scripts/verify_clone_bundle.py",
             "clone_bundle_builder": "scripts/build_clone_bundle.py",
+            "site_acceptance_tester": "greenco_site_acceptance_tester.py",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
