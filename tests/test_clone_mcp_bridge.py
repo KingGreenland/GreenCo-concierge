@@ -58,7 +58,12 @@ class CloneMCPBridgeTests(unittest.TestCase):
     def test_completion_ledger_is_in_read_document_allowlist(self):
         tools = bridge._tools()
         reader = next(item for item in tools if item["name"] == "read_site_document")
-        self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])\n        self.assertIn("clone_build_plan", reader["inputSchema"]["properties"]["document_key"]["enum"])\n        self.assertIn("clone_runtime_manifest", reader["inputSchema"]["properties"]["document_key"]["enum"])\n        self.assertIn("clone_bundle_verifier", reader["inputSchema"]["properties"]["document_key"]["enum"])\n        names = {item["name"] for item in tools}\n        self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}.issubset(names))
+        self.assertIn("completion_ledger", reader["inputSchema"]["properties"]["document_key"]["enum"])
+        self.assertIn("clone_build_plan", reader["inputSchema"]["properties"]["document_key"]["enum"])
+        self.assertIn("clone_runtime_manifest", reader["inputSchema"]["properties"]["document_key"]["enum"])
+        self.assertIn("clone_bundle_verifier", reader["inputSchema"]["properties"]["document_key"]["enum"])
+        names = {item["name"] for item in tools}
+        self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}.issubset(names))
 
     def test_clone_internal_test_status_verifies_identity_before_read(self):
         payload = {"clone_id": bridge.CLONE_ID, "master_included": False, "tester_count": 12}
