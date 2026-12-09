@@ -123,6 +123,7 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
     report_status = str(report.get("status") or report.get("state") or "").lower()
     failed_report = (
         report.get("accepted") is False
+        or report.get("passed") is False
         or report_status in {"failed", "degraded", "error"}
         or counts.get("failed", 0) > 0
         or counts.get("error", 0) > 0
