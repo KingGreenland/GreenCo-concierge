@@ -217,7 +217,7 @@ CATEGORIES = {
     "mobile_application": ("mobile app", "mobile application", "iphone app", "android app", "ios app"),
     "desktop_application": ("desktop app", "desktop application", "windows app", "mac app"),
     "game": ("video game", "game engine", "gameplay", "game creation"),
-    "robotics": ("robot", "robotics", "robot arm", "autonomous vehicle", "actuator"),
+    "robotics": ("robot", "robotics", "robot arm", "robotic arm", "autonomous vehicle", "actuator"),
     "manufacturing": ("manufacturing", "production line", "factory", "assembly process"),
     "automation": ("automation", "automate", "automated workflow", "scheduled job"),
     "data_pipeline": ("data pipeline", "etl", "data ingestion", "data warehouse", "stream processing"),
