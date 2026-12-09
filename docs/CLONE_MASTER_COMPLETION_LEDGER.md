@@ -230,3 +230,8 @@ These are real repository work packages discovered while reconstructing the user
 - Confirmed Render SDK compatibility from current official documentation: Clone source pins `render==1.13.0` and `.python-version` is `3.12.10`; current Render SDK docs specify v1.10.0+ and Python 3.11+. Render Sandboxes are still public beta; actual sandbox group/runtime availability remains unverified.
 - Latest exact-head checks at this checkpoint are queued/pending; no test pass is claimed. No deployment or sandbox was created, and no database/Matrix, Master, paid infrastructure, or production state was changed.
 - Remaining: CI completion; durable proposal/work-order storage; owner-approved protected-branch/PR adapter; sandbox runtime/group verification; complete Matrix isolation and language acceptance; individual tester and site-level runtime acceptance.
+
+## 2026-12-08 — workbench catalog registration
+
+- Added the program workbench as a first-class internal test component with static and synthetic test modes only; no sandbox or protected execution is granted.
+- Updated the master build plan and added a registry acceptance test. Exact-head CI remains queued/pending.
