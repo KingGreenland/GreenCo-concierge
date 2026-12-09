@@ -187,7 +187,14 @@ def run_program_lifecycle(
             "validator_must_enforce_its_own_owner_approved_sandbox_gate": True,
             "production_access_authorized": False,
             "deployment_authorized": False,
+            "sandbox_owner_approved": payload.get("sandbox_owner_approved") is True,
         })
+        if validation.get("blocked") is True:
+            return _blocked_result(
+                request, plan, history, "sandbox_validation_blocked",
+                "Isolated validation is blocked by missing approval or sandbox configuration.",
+                repair_count, validation=validation,
+            )
         evidence = validation.get("evidence")
         passed = validation.get("passed") is True
         if not passed or not isinstance(evidence, list) or not evidence or any(
@@ -259,6 +266,7 @@ def run_program_lifecycle(
             "source_digest": _evidence_digest(current_files),
             "expected_isolated_storage": True,
             "production_write_authorized": False,
+            "owner_email": payload.get("owner_email"),
         })
         if persisted.get("persisted") is not True or not isinstance(persisted.get("artifact_id"), str) or not persisted["artifact_id"].strip():
             return _blocked_result(
@@ -324,4 +332,114 @@ def _blocked_result(request, plan, history, status, reason, repair_count,
             "human_release_approval_required": True,
             "acceptance_granted": False,
         },
+    }
+
+
+
+def isolated_project_validator(payload: dict) -> dict:
+    """Adapter to the existing deny-all, per-run-approved project sandbox."""
+    import sandbox_runner
+    try:
+        result = sandbox_runner.execute_project(
+            payload.get("files"),
+            owner_approved=payload.get("sandbox_owner_approved") is True,
+        )
+    except PermissionError:
+        return {"blocked": True, "passed": False, "evidence": [],
+                "findings": [{"code": "OWNER_SANDBOX_APPROVAL_REQUIRED"}]}
+    except sandbox_runner.SandboxUnavailable:
+        return {"blocked": True, "passed": False, "evidence": [],
+                "findings": [{"code": "SANDBOX_NOT_CONFIGURED"}]}
+    except sandbox_runner.SandboxExecutionError as exc:
+        return {"passed": False, "evidence": [],
+                "findings": [{"code": "SANDBOX_EXECUTION_ERROR", "detail": str(exc)}]}
+    passed = result.get("status") == "passed"
+    output = str(result.get("output", ""))[:5000]
+    return {
+        "passed": passed,
+        "evidence": [output or "Isolated project compile and regression suite passed"] if passed else [],
+        "findings": [] if passed else [{"code": "PROJECT_TESTS_FAILED", "detail": output or "Sandbox tests did not pass."}],
+        "sandbox_id": result.get("sandbox_id"),
+        "exit_code": result.get("exit_code"),
+        "network_policy": result.get("network_policy"),
+        "deployment": "disabled",
+    }
+
+
+def independent_project_reviewer(payload: dict) -> dict:
+    """Adapter to the separate, manifest-verifying project reviewer."""
+    import program_independent_reviewer
+    return program_independent_reviewer.review_candidate(payload)
+
+
+def persist_project_candidate(payload: dict) -> dict:
+    """Persist a complete immutable project version under the authenticated owner."""
+    import uuid
+    import database
+    import program_project_storage
+
+    owner_email = payload.get("owner_email")
+    if not isinstance(owner_email, str) or not owner_email.strip() or len(owner_email) > 180:
+        return {"persisted": False, "reason": "authenticated_owner_required"}
+    database.initialize()
+    program_project_storage.ensure_schema()
+    manifest = payload.get("manifest")
+    files = payload.get("files")
+    if not isinstance(manifest, dict) or not isinstance(files, dict):
+        return {"persisted": False, "reason": "candidate_manifest_or_files_missing"}
+    artifact_id = str(uuid.uuid4())
+    try:
+        record = program_project_storage.create_project_version({
+            "artifact_id": artifact_id,
+            "owner_email": owner_email,
+            "project_id": payload.get("project_id"),
+            "title": manifest.get("title"),
+            "version": manifest.get("version"),
+            "parent_version": manifest.get("parent_version"),
+            "manifest": manifest,
+            "files": files,
+            "source_sha256": _evidence_digest(files),
+        })
+    except Exception as exc:
+        return {"persisted": False, "reason": "storage_failed_" + type(exc).__name__}
+    return {
+        "persisted": bool(record and record.get("artifact_id") == artifact_id),
+        "artifact_id": artifact_id if record else None,
+        "owner_scoped": True,
+        "immutable_version": True,
+    }
+
+
+def component_evolver_second_pass(payload: dict, *, research_adapter: Callable,
+                                  evolver_adapter: Callable, as_of: str | None = None) -> dict:
+    """Adapter to the existing Librarian-evidence -> component review -> Evolver path."""
+    from datetime import date
+    import component_evolution_review
+
+    manifest = payload.get("manifest") or {}
+    profile = {
+        "component_id": str(payload.get("project_id") or "generated-project"),
+        "name": str(manifest.get("title") or "Generated project")[:160],
+        "purpose": "Review and evolve the generated software project against current technical standards.",
+        "current_version": str(manifest.get("version") or "0.1.0"),
+        "current_metrics": payload.get("current_metrics", {}),
+    }
+    review = component_evolution_review.run_component_review(
+        profile=profile,
+        research_adapter=research_adapter,
+        evolver_adapter=evolver_adapter,
+        as_of=as_of or date.today().isoformat(),
+    )
+    completed = bool(
+        review.get("evolution_pass", {}).get("second_pass_completed")
+        and review.get("research", {}).get("coverage_complete")
+    )
+    return {
+        "completed": completed,
+        "accepted": completed and review.get("decision") in {
+            "retain_and_monitor", "upgrade_existing", "create_new_program"
+        },
+        "run_id": review.get("evolution_pass", {}).get("evolver_run_id"),
+        "decision": review.get("decision"),
+        "review": review,
     }
