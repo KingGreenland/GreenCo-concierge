@@ -496,6 +496,9 @@ def diagnose_runtime_failure(payload):
         "work_order_id": work_order_id or None,
         "error_code": error_code or "worker_paused_without_error_code",
         "state": state,
+        "shared_knowledge_context": payload.get("shared_knowledge_context", {
+            "knowledge_state": "not_supplied", "authority": "reference_only", "results": []
+        }),
         "likely_causes": likely_causes.get(cause, [
             "inspect the worker's sanitized exception trace and last checkpoint",
             "verify adapter input schema and dependency health",
