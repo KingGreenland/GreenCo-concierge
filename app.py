@@ -1147,6 +1147,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(404, {"error": "Clone interface is available only on the isolated clone service"})
                 return
             try:
+                try:
+                    language_catalog_runtime = __import__("greenco_language_intelligence").clone_language_catalog_status()
+                except Exception as language_error:
+                    language_catalog_runtime = {
+                        "status": "unavailable",
+                        "error_code": type(language_error).__name__,
+                        "storage_mode": "in_memory",
+                    }
                 self.json_response(200, {
                     "interface_id": "greenco-clone-interface.v1",
                     "status": "connected",
@@ -1181,7 +1189,7 @@ class Handler(BaseHTTPRequestHandler):
                         "matrix_indexed": None,
                         "indexing_status": "not_verified_database_isolation_gate_closed",
                         "agent_acknowledgements_verified": False,
-                        "catalog_runtime": __import__("greenco_language_intelligence").clone_language_catalog_status(),
+                        "catalog_runtime": language_catalog_runtime,
                     },
                     "master_concierge_connected": False,
                     "command_endpoint": "/api/clone-interface/command",
