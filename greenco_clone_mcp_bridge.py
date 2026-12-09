@@ -10,15 +10,31 @@ import uuid
 import hmac
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
+from urllib.request import HTTPRedirectHandler, build_opener
 
 CLONE_ID = "greenco-concierge-evolution-test"
-CLONE_SERVICE_ID = os.environ.get("GREENCO_CLONE_SERVICE_ID", "srv-dc9j8jou01pc73a9sa10").strip()
+DEFAULT_RENDER_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+CLONE_SERVICE_ID = (
+    os.environ.get("GREENCO_CLONE_SERVICE_ID", "").strip()
+    or os.environ.get("RENDER_SERVICE_ID", "").strip()
+    or os.environ.get("GREENCO_CLONE_ID", "").strip()
+    or DEFAULT_RENDER_SERVICE_ID
+)
 CLONE_BASE = (
     os.environ.get("GREENCO_CLONE_BASE_URL")
     or os.environ.get("GREENCO_CLONE_PUBLIC_URL")
     or "https://greenco-concierge-evolution-test.onrender.com"
 ).strip().rstrip("/")
+CLONE_PUBLIC_HOST = (
+    os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip().lower()
+    or (urlparse(CLONE_BASE).hostname or "").lower()
+)
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError("Clone redirects are blocked; verify the configured Clone host.")
 PROTOCOL_VERSION = "2025-03-26"
 MAX_MESSAGE = 1200
 CLONE_LOG_IDS = (
@@ -59,13 +75,18 @@ def _request(path, method="GET", payload=None):
     if not token:
         raise RuntimeError("Clone interface token is not configured")
     body = None if payload is None else json.dumps(payload).encode("utf-8")
+    parsed_base = urlparse(CLONE_BASE)
+    if (parsed_base.scheme != "https" or not parsed_base.hostname
+            or parsed_base.hostname.lower() != CLONE_PUBLIC_HOST
+            or parsed_base.username or parsed_base.password or parsed_base.port):
+        raise RuntimeError("Clone bridge requires HTTPS to the configured Clone host.")
     req = Request(CLONE_BASE + path, data=body, method=method, headers={
         "Authorization": "Bearer " + token,
         "Content-Type": "application/json",
         "Accept": "application/json",
         "User-Agent": "GreenCo-Clone-MCP/1.0",
     })
-    with urlopen(req, timeout=18) as response:
+    with build_opener(_NoRedirect).open(req, timeout=18) as response:
         raw = response.read(128001)
         if len(raw) > 128000:
             raise RuntimeError("Clone response exceeded the bridge limit")
