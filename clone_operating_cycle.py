@@ -119,7 +119,7 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None, matrix_ch
 
 
 def verify_clone_queue_readiness(*, service_id: str, database_ping, scope_inventory,
-                                matrix_enabled: bool = False) -> dict:
+                                matrix_enabled: bool = False, matrix_check=None) -> dict:
     """Fail closed unless DB responds and the service identity is the exact Clone."""
     if service_id != CLONE_SERVICE_ID:
         return {"ready": False, "reason": "not_clone_service"}
