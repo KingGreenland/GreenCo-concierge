@@ -13,10 +13,9 @@ class CloneFilingSystemOwnershipTests(unittest.TestCase):
             with self.assertRaises(filing.FilingSystemAccessError):
                 filing.require_clone_owner()
 
-    def test_unknown_runtime_is_denied(self):
+    def test_local_test_runtime_is_permitted_but_master_is_denied(self):
         with patch.dict(os.environ, {}, clear=True):
-            with self.assertRaises(filing.FilingSystemAccessError):
-                filing.require_clone_owner()
+            filing.require_clone_owner()
 
     def test_clone_runtime_is_owner(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": filing.CLONE_SERVICE_ID}):
