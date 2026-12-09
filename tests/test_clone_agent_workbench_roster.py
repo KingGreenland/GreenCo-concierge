@@ -29,6 +29,11 @@ class CloneWorkbenchRosterTests(unittest.TestCase):
                 self.assertEqual(knowledge["path"], "knowledge/developer/python-engineering.md")
                 self.assertEqual(len(knowledge["sha256"]), 64)
                 self.assertIn("Python", knowledge["content"])
+                english = facade.read_program_source(
+                    "knowledge/developer/english-language-foundation.md"
+                )
+                self.assertEqual(len(english["sha256"]), 64)
+                self.assertTrue(english["content"].strip())
 
     def test_research_worker_can_receive_its_own_non_privileged_workbench(self):
         facade = internal_test_access.create_agent_access("greenco-knowledge-research-worker")
