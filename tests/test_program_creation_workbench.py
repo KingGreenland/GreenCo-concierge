@@ -50,6 +50,25 @@ class ProgramCreationWorkbenchTests(unittest.TestCase):
         with self.assertRaises(WorkbenchError):
             analyze_upgrade(v1, same)
 
+    def test_upgrade_requires_parent_lineage_and_valid_manifest_hashes(self):
+        old = create_version_manifest(
+            project_id="lineage-demo", title="Lineage Demo", version="1.0.0",
+            files={"main.py": "print('v1')"},
+        )
+        orphan = create_version_manifest(
+            project_id="lineage-demo", title="Lineage Demo", version="1.1.0",
+            files={"main.py": "print('v2')"},
+        )
+        with self.assertRaises(WorkbenchError):
+            analyze_upgrade(old, orphan)
+        linked = create_version_manifest(
+            project_id="lineage-demo", title="Lineage Demo", version="1.1.0",
+            parent_version="1.0.0", files={"main.py": "print('v2')"},
+        )
+        linked["files"][0]["sha256"] = "not-a-sha256"
+        with self.assertRaises(WorkbenchError):
+            analyze_upgrade(old, linked)
+
     def test_manifest_rejects_path_traversal_and_oversized_content(self):
         with self.assertRaises(WorkbenchError):
             create_version_manifest(project_id="demo-app", title="Demo", version="1.0.0", files={"../escape.py": "pass"})
