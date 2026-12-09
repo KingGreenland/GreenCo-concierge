@@ -281,6 +281,7 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-creator-agent": "program_creation_ai",
     "greenco-video-evolution-ai": "video_worker_client",
     "greenco-integration-deployment-ai": "connectivity_and_relay",
+    "greenco-knowledge-research-worker": "knowledge_research_worker",
 }
 CLONE_AGENT_TESTERS = {}
 CLONE_AGENT_TEST_ACCESS = {}
@@ -350,8 +351,7 @@ def _initialize_clone_agent_testers():
                 if module is None or module_name == "__main__":
                     continue
                 if ai_id not in CLONE_AGENT_TEST_ACCESS:
-                    # The local research worker is a Clone-owned worker, not one of the
-                    # 12 service-level tester profiles; it still receives its own
+                    # Every loaded Clone-owned AI or worker receives its own
                     # non-privileged source workbench and operating-log facade.
                     CLONE_AGENT_TEST_ACCESS[ai_id] = internal_test_access_service.create_agent_access(ai_id)
                 module.internal_test_access = CLONE_AGENT_TEST_ACCESS[ai_id]
