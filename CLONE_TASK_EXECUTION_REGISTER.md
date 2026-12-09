@@ -298,3 +298,13 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Catalog classification and catalog scan now run before the ingestion-run status is finalized. A catalog failure therefore marks the run partial instead of leaving a misleading completed status.
 - An empty knowledge folder is recorded as an ingestion error, not a successful zero-document run.
 - Added tests for manifest parsing and missing-volume detection. The current index contains 20 authored program-engineering volumes.
+
+
+## 2026-12-08 — governing build plan and syntax contract
+
+- Added `CLONE_MASTER_BUILD_PLAN.md` as the consolidated Clone-only build sequence, architecture layers, acceptance gates, blockers, and owner-approval boundaries.
+- Added `CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md` defining versioned work-order, agent-capability, knowledge-package, Matrix-write-proposal, tester, command-proposal, MCP-envelope, and completion-evidence formats.
+- Source commits: build plan `f9f34ccaafee6bd5e672f2a1ae73f9b2c159f6cf`; syntax contract `851c5df19bc125e207c48ea838b57cbea0608131`.
+- State: IMPLEMENTED in the active Clone branch; not yet exact-head TESTED or runtime-verified. Latest exact-head GitHub checks are queued/pending; no green result is available.
+- Render Clone auto-deploy remains off. No deployment, database migration, Matrix write, worker activation, Master change, purchase, or paid-resource action was performed.
+- Next: obtain exact-head CI/CodeQL results; resolve database identity and service-scope isolation; then validate the self-contained install/portable manifest and the per-agent plus site-level tester path.
