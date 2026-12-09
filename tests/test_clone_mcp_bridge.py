@@ -175,6 +175,17 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertEqual(result["structuredContent"], expected)
         proposer.assert_called_once_with("greenco-clone-mcp-bridge", changes)
 
+    def test_portable_bundle_verifier_is_advertised_and_clone_gated(self):
+        tools = bridge._tools()
+        self.assertIn("verify_clone_bundle", {item["name"] for item in tools})
+        expected = {"integrity_passed": True, "release_ready": False, "network_accessed": False}
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS), patch(
+            "scripts.verify_clone_bundle.verify_bundle", return_value=expected
+        ) as verifier:
+            result = bridge._call_tool("verify_clone_bundle", {})
+        self.assertEqual(result["structuredContent"], expected)
+        verifier.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()
