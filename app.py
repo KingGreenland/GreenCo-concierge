@@ -238,6 +238,7 @@ import program_evolution_ai
 import internal_test_system
 import internal_test_access as internal_test_access_service
 import greenco_agent_tester
+import greenco_site_acceptance_tester
 import greenco_system_maintenance
 import greenco_knowledge_research_worker
 import internal_recovery_controller
@@ -307,6 +308,146 @@ CLONE_OPERATING_LOG_IDS = frozenset({
 
 CLONE_CONCIERGE_TESTER = None
 CLONE_CONCIERGE_TEST_ACCESS = None
+CLONE_SITE_ACCEPTANCE_TESTER = greenco_site_acceptance_tester.create_site_acceptance_tester()
+_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED = False
+_CLONE_SITE_ACCEPTANCE_LOCK = threading.Lock()
+
+
+def _register_clone_site_acceptance_checks():
+    global _CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED
+    with _CLONE_SITE_ACCEPTANCE_LOCK:
+        if _CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED:
+            return
+        tester = CLONE_SITE_ACCEPTANCE_TESTER
+
+        def check_clone_identity(context):
+            passed = is_clone_deployment() and context["service_id"] == database.CLONE_SERVICE_ID
+            return {"passed": passed, "detail": "Exact Clone Render service identity verified." if passed else "Clone service identity mismatch."}
+
+        def check_master_exclusion(context):
+            master_ids = {"greenco-master-concierge", "greenco-master-control", "greenco-coordination-ai"}
+            passed = (
+                context["master_concierge_connected"] is False
+                and not master_ids.intersection(CLONE_AGENT_MODULES)
+                and not master_ids.intersection(CLONE_AGENT_TESTERS)
+            )
+            return {"passed": passed, "detail": "Master identities and fallback routes are excluded." if passed else "Master identity or route detected."}
+
+        def check_agent_roster(context):
+            expected = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            actual = set(CLONE_AGENT_TESTERS)
+            access = set(CLONE_AGENT_TEST_ACCESS)
+            passed = actual == expected and expected.issubset(access)
+            return {"passed": passed, "detail": "Expected %d independent testers; found %d testers and %d access facades." % (len(expected), len(actual), len(access))}
+
+        def check_agent_readiness(context):
+            not_ready = sorted(ai_id for ai_id, agent_tester in CLONE_AGENT_TESTERS.items()
+                               if agent_tester.state != greenco_agent_tester.READY)
+            return {"passed": not not_ready, "detail": "All independent testers are ready." if not not_ready else "Agents not ready: " + ",".join(not_ready[:20])}
+
+        def check_workbench_access(context):
+            required = {"allowlisted_source_read", "static_multi_file_review", "hash_pinned_change_proposals", "portable_bundle_integrity_verification"}
+            missing = []
+            for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
+                try:
+                    caps = facade.program_workbench_capabilities()
+                    if not required.issubset(set(caps.get("available", []))) or "repository_write" not in caps.get("not_available", []):
+                        missing.append(ai_id)
+                except Exception:
+                    missing.append(ai_id)
+            return {"passed": not missing, "detail": "All Clone AI and worker facades expose bounded read/review/propose access." if not missing else "Workbench access missing or invalid: " + ",".join(sorted(missing)[:20])}
+
+        def check_developer_knowledge(context):
+            facade = CLONE_AGENT_TEST_ACCESS["greenco-concierge-evolution-test"]
+            python_doc = facade.read_program_source("knowledge/developer/python-engineering.md")
+            english_doc = facade.read_program_source("knowledge/developer/english-language-foundation.md")
+            passed = bool(python_doc.get("content", "").strip() and english_doc.get("content", "").strip())
+            return {"passed": passed, "detail": "English and programming knowledge volumes are readable through the Clone workbench." if passed else "Developer knowledge volume is unavailable.", "evidence": {"python_sha256": python_doc.get("sha256"), "english_sha256": english_doc.get("sha256")}}
+
+        def check_portable_bundle(context):
+            from scripts.verify_clone_bundle import verify_bundle
+            report = verify_bundle(context["repository_root"])
+            return {"passed": report.get("integrity_passed") is True, "detail": "Portable source inventory passes path, credential, size and authority checks." if report.get("integrity_passed") else "Portable source inventory failed integrity checks.", "evidence": {"verified_file_count": report.get("verified_file_count"), "total_verified_bytes": report.get("total_verified_bytes"), "release_ready": report.get("release_ready")}}
+
+        def check_offline_suite(context):
+            report = internal_test_system.run_offline_suite(context["repository_root"])
+            return {"passed": report.get("status") == "passed", "detail": "Offline static and synthetic suite passed." if report.get("status") == "passed" else "Offline static and synthetic suite failed.", "evidence": report.get("summary")}
+
+        def check_component_catalog(context):
+            errors = internal_test_system.validate_registry()
+            required = {"program_workbench", "clone_portable_bundle", "clone_bundle_packager", "knowledge_research_worker"}
+            present = {row.get("id") for row in internal_test_system.COMPONENTS}
+            missing = sorted(required - present)
+            passed = not errors and not missing
+            return {"passed": passed, "detail": "Internal component catalog is valid." if passed else "Catalog errors or missing components: " + ";".join(errors + missing)}
+
+        def check_database_gate(context):
+            enabled = database.database_writes_enabled()
+            passed = not enabled or context["service_id"] == database.CLONE_SERVICE_ID
+            return {"passed": passed, "detail": "Normal database access is fail-closed pending verified Clone isolation." if not enabled else "Normal database access is enabled only for the exact Clone service."}
+
+        def check_operational_log_gate(context):
+            status = operational_log.operational_log_status()
+            passed = status.get("master_fallback") is False and (
+                status.get("database_log_writes_enabled") is True
+                or status.get("sink") == "local_ephemeral_file"
+            )
+            return {"passed": passed, "detail": "Operational logs use the approved Clone-only database gate or local hash-chained files."}
+
+        def check_matrix_gate(context):
+            matrix_flag = os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+            passed = not matrix_flag or database.database_writes_enabled()
+            return {"passed": passed, "detail": "Matrix write configuration cannot be enabled before Clone database isolation." if not matrix_flag else "Matrix flag is enabled only after the database gate."}
+
+        def check_sandbox_gate(context):
+            status = sandbox_runner.status()
+            passed = status.get("network_policy") == "deny-all" and status.get("execution_enabled") is False
+            return {"passed": passed, "detail": "Sandbox execution remains disabled and deny-all until separate owner approval." if passed else "Sandbox execution or network policy is not in the expected gated state."}
+
+        checks = (
+            ("clone_identity", check_clone_identity),
+            ("master_exclusion", check_master_exclusion),
+            ("agent_roster", check_agent_roster),
+            ("agent_readiness", check_agent_readiness),
+            ("workbench_access", check_workbench_access),
+            ("developer_knowledge", check_developer_knowledge),
+            ("portable_bundle_integrity", check_portable_bundle),
+            ("offline_static_synthetic_suite", check_offline_suite),
+            ("component_catalog", check_component_catalog),
+            ("database_access_gate", check_database_gate),
+            ("operational_log_gate", check_operational_log_gate),
+            ("matrix_write_gate", check_matrix_gate),
+            ("sandbox_execution_gate", check_sandbox_gate),
+        )
+        for name, check in checks:
+            tester.register_check(name, check)
+        _CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED = True
+
+
+def clone_site_acceptance_status():
+    return CLONE_SITE_ACCEPTANCE_TESTER.status()
+
+
+def run_clone_site_acceptance():
+    """Run the independent site-level offline/synthetic acceptance tester."""
+    if not is_clone_deployment():
+        return {"status": "not_clone", "accepted": False}
+    initialized = _initialize_clone_agent_testers()
+    if initialized.get("status") == "failed":
+        return {"status": "agent_tester_initialization_failed", "accepted": False}
+    _register_clone_site_acceptance_checks()
+    context = {
+        "service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
+        "master_concierge_connected": False,
+        "repository_root": Path(__file__).resolve().parent,
+    }
+    report = CLONE_SITE_ACCEPTANCE_TESTER.run(context)
+    operational_log.record_event(
+        "greenco-clone-site-acceptance", "site_acceptance.completed",
+        metadata={"accepted": report.get("accepted"), "summary": report.get("summary")},
+    )
+    return report
+
 
 
 def _initialize_clone_agent_testers():
