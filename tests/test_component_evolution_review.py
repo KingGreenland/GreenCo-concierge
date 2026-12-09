@@ -293,5 +293,38 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         self.assertFalse(result["research"]["coverage_complete"])
 
 
+    def test_candidate_must_cite_evidence_for_its_own_control(self):
+        privacy_source = {
+            "source_id": "w3c-privacy",
+            "title": "W3C Privacy Principles",
+            "url": "https://www.w3.org/TR/privacy-principles/",
+            "publisher": "World Wide Web Consortium",
+            "control": "privacy",
+            "authority": "recognized_standard",
+            "claim": "Apply privacy principles throughout system design.",
+            "published_at": "2025-01-01",
+            "retrieved_at": "2026-12-08",
+            "status": "final",
+        }
+        candidate = dict(self.candidate, source_ids=["w3c-privacy"])
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=self.evidence + [privacy_source],
+                evolution_candidates=[candidate], as_of="2026-12-08",
+                evolver_run_id="synthetic-evolver-run-6", evolver_completed=True,
+            )
+
+    def test_empty_metrics_profile_reports_missing_baseline_coverage_consistently(self):
+        profile = dict(self.profile, current_metrics={})
+        result = review_component(
+            profile=profile, evidence=[self.evidence[0]],
+            evolution_candidates=[], as_of="2026-12-08",
+        )
+        self.assertFalse(result["research"]["coverage_complete"])
+        self.assertEqual(result["research"]["missing_controls"], list(
+            __import__("component_evolution_review").CONTROL_DOMAINS
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
