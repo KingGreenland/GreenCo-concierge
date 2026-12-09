@@ -1464,3 +1464,8 @@ No PR was merged, rebased, retargeted or closed. CLONE-TASK-025 remains in progr
 ## 2026-12-09 — refreshed branch heads, tags and releases
 
 Re-enumerated 160 branch refs after reconciliation commits and saved a refreshed inventory at `docs/CLONE_BRANCH_HEAD_INVENTORY_2026-12-09_LATEST.md` (commit `e8468f9e663ceb049a6afe2fbaab7ff015324b01`), read-back verified. GitHub releases endpoint returned zero releases; `refs/tags/` returned no tags. Branches named backup are not proven full repository backups and have no restore evidence. Historical ancestry comparisons remain tied to the exact starting SHA recorded in their report. Task 025/042 remain open; no branch rewrite, merge, restore or deployment.
+
+
+## 2026-12-09 — early December conversation recovery
+
+Recovered further Dec 2–6 context: Dec 3 security blueprint (passkeys/FIDO2, TOTP, recovery codes, AES-256-GCM, separated keys/records, encrypted backups, audit logs) was a design, not implementation; user requires each step's issues be investigated/remediated/verified before closure. Dec 5 coordinator training scope was isolated branch logic, not model-weight training; 1,000 simulated routing jobs did not prove live Postgres worker claims, and three proposed dependent tasks were not actually inserted into the queue. The $300 ceiling and explicit no-purchase/no-paid-upgrade/no-new-account approval rule remain. Dec 6 resource-provisioning planning approval did not authorize spending, merge or public deployment. Early Dec 3 database-connected and disposable-DB reports do not prove current Clone/Master separation; issue #156 remains authoritative blocker. These are partial conversation summaries; full transcripts remain unavailable.
