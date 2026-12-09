@@ -46,7 +46,7 @@ class CloneBundleBuilderTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b"existing")
 
     def test_refuses_bundle_when_integrity_verification_fails(self):
-        with patch.object(verifier, "verify_bundle", return_value={
+        with patch.object(builder, "verify_bundle", return_value={
             "integrity_passed": False, "errors": ["synthetic_failure"]
         }):
             with self.assertRaises(builder.BundleBuildError):
