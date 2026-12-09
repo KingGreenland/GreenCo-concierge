@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 85 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 100 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -105,3 +105,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `feature/member-feature-settings-controls-v1` | `812f3fcec12f410d7f02b01ec8c1acd60502f2ab` | diverged | 308 | 2781 | `n/a` | 308 |
 | `feature/member-project-workspaces` | `7caae54d6e8d6970084ec94f7236a4993c848741` | diverged | 12 | 2781 | `n/a` | 12 |
 | `feature/motion-evolution-24h-randomized-training` | `f817495008b6e1d0d63e98019a0b3e629dc771f9` | diverged | 109 | 2238 | `n/a` | 109 |
+
+| `feature/motion-evolution-lab` | `99850d9c0a7f53e9b43eb6530ae8e3344d392a85` | diverged | 98 | 2238 | `n/a` | 98 |
+| `feature/owner-voice-recognition-authorization` | `0c1242759a6a98add2e3aef913782ab59d869e0b` | diverged | 16 | 2508 | `n/a` | 16 |
+| `feature/personal-concierge-and-emergency-profile` | `0dc8f414df56cecacea0787c4403ee71c7de8e76` | diverged | 113 | 3125 | `n/a` | 113 |
+| `feature/plant-marketplace-automation` | `5e2c4ef594cb4d13d53489fa73f49c53e7da46d7` | diverged | 35 | 2929 | `n/a` | 35 |
+| `feature/platform-wide-adaptive-learning` | `b0daa8b4ff1894ec19a48d74c76b63a5916c0f3d` | behind | 0 | 3149 | `n/a` | 0 |
+| `feature/portable-knowledge-routing-2026-12-06` | `e9b24ac8b69b26a48a7855711b47f6b94c057328` | diverged | 36 | 1339 | `n/a` | 36 |
+| `feature/program-optimizer-v1` | `7da0c0c30460ff3969aa277b3f87fbbb3c363121` | diverged | 262 | 2781 | `n/a` | 262 |
+| `feature/program-studio-generation-hardening` | `57d2087c2d7d6505345aaa0f4df7f82962a8b808` | diverged | 12 | 2638 | `n/a` | 12 |
+| `feature/project-file-media-intake` | `95fff5e92d8e57085b49d414492ec7021a46c55a` | diverged | 67 | 2781 | `n/a` | 67 |
+| `feature/provider-neutral-model-gateway` | `047e8ce9696676f5beb9e7bf9289cc9f1a4d404d` | diverged | 131 | 2781 | `n/a` | 131 |
+| `feature/research-source-connectors` | `d7ab079285a2096856a585c8df8e3d08c76d7363` | diverged | 152 | 2781 | `n/a` | 152 |
+| `feature/research-source-connectors-v2` | `4f9d928750e3285c5677838c0ea35626171a1c4d` | diverged | 145 | 2781 | `n/a` | 145 |
+| `feature/runtime-artifact-and-operations-readiness` | `1025969cc9594b25cf1521db2c818dedd104032d` | diverged | 60 | 2685 | `n/a` | 60 |
+| `feature/runtime-artifact-release-validation` | `b66edbf0fa71de42acda182a4c83e78a14cc5caa` | behind | 0 | 2638 | `n/a` | 0 |
+| `feature/secure-concierge-communications` | `4783fd7d67d20492e5955e78f2c909f2578e1824` | diverged | 7 | 2926 | `n/a` | 7 |
