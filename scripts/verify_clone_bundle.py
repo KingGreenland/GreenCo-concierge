@@ -143,6 +143,12 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
         errors.append("production_deployment_must_remain_disabled")
     if authority.get("paid_infrastructure_authorized") is not False:
         errors.append("paid_infrastructure_must_remain_disabled")
+    if authority.get("public_release_authorized") is not False:
+        errors.append("public_release_must_remain_disabled")
+    if authority.get("repository_mutation_by_workbench") is not False:
+        errors.append("workbench_repository_mutation_must_remain_disabled")
+    if authority.get("code_execution_by_workbench") is not False:
+        errors.append("workbench_code_execution_must_remain_disabled")
 
     required_files = manifest.get("required_files")
     if not isinstance(required_files, list) or not required_files:
@@ -217,11 +223,35 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
         "full_test_suite": portability.get("full_test_suite", "pending"),
         "runtime_acceptance": portability.get("runtime_acceptance", "pending"),
     }
+    evidence_refs = portability.get("evidence_refs") or {}
+    if not isinstance(evidence_refs, dict):
+        errors.append("acceptance_evidence_section_invalid")
+        evidence_refs = {}
+    evidence_validated = {}
+    for gate, state in acceptance.items():
+        if state not in {"pending", "passed", "blocked", "failed"}:
+            errors.append("acceptance_state_invalid:" + gate)
+        if state == "passed":
+            refs = evidence_refs.get(gate)
+            if not isinstance(refs, list) or not refs:
+                errors.append("acceptance_evidence_missing:" + gate)
+                evidence_validated[gate] = False
+                continue
+            valid_refs = all(_contained_file(root, ref) is not None for ref in refs)
+            evidence_validated[gate] = valid_refs
+            if not valid_refs:
+                errors.append("acceptance_evidence_invalid:" + gate)
+        else:
+            evidence_validated[gate] = False
     if any(value != "passed" for value in acceptance.values()):
         warnings.append("bundle_integrity_is_not_clean_install_or_runtime_acceptance")
 
     integrity_passed = not errors
-    release_ready = integrity_passed and all(value == "passed" for value in acceptance.values())
+    release_ready = (
+        integrity_passed
+        and all(value == "passed" for value in acceptance.values())
+        and all(evidence_validated.values())
+    )
     return {
         "schema_version": "greenco.clone-bundle-verification.v1",
         "service_scope": manifest.get("service_scope"),
@@ -240,6 +270,7 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
             "compatible": runtime_compatible,
         },
         "acceptance": acceptance,
+        "acceptance_evidence_validated": evidence_validated,
         "errors": errors,
         "warnings": warnings,
         "network_accessed": False,
