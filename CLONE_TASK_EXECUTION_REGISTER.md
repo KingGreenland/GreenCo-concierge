@@ -194,3 +194,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Only explicit registered operations are accepted: program plan, creator plan/parametric starter, video plan, reasoning analysis, coding diagnosis, reviewed knowledge operations, engineering metadata validation and existing Clone operations. No generic operation or arbitrary code execution is accepted.
 - Updated capability-report and adapter tests; added a synthetic test that exercises the Program Creation, Creator, Video and Reasoning adapters and checks evidence-bearing, non-deployment outputs.
 - Remaining collaboration boundary: the primary lead is queued with the correct domain adapter and per-AI concurrency protection. Support helpers remain suggested candidates in the work-order metadata; separate helper subtasks and execution evidence are still required before claiming simultaneous multi-agent execution.
+
+
+## Versioned instruction manifest hardening — 2026-12-09
+
+- Bumped the standing instructions to `clone-standing-instructions:v2` after adding the specialist adapter map and source-manifest verification rules.
+- Bumped the operating-cycle seed to `clone-operating-cycle:v3`; its idempotency key now includes both the seed version and the exact standing-instructions version, plus `CLONE-TASK-020`. A change in the approved instruction set therefore creates a deliberate new seed identity instead of silently reusing an older one.
+- The seeder reads the actual instruction and task-register files before it writes to the queue. Tests cover a valid manifest and a version mismatch.
