@@ -710,6 +710,80 @@ class ConciergeHTTPTests(unittest.TestCase):
             self.assertIn("assigned_component_test_plan", tester._checks)
             self.assertIn("agent_profile_contract", tester._checks)
 
+
+    def test_site_acceptance_runs_all_thirteen_agent_profile_testers(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeAgentTester:
+            state = app.greenco_agent_tester.READY
+            def __init__(self, ai_id):
+                self.ai_id = ai_id
+                self.calls = 0
+            def run(self, *, synchronize):
+                self.calls += 1
+                return {
+                    "ai_id": self.ai_id, "state": app.greenco_agent_tester.READY,
+                    "accepted": True, "passed": 3, "failed": 0,
+                    "results": [{"check": "agent_profile_contract", "status": "passed"}],
+                }
+
+        import greenco_agent_tester
+        ids = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        agent_testers = {ai_id: FakeAgentTester(ai_id) for ai_id in ids}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TESTERS", agent_testers),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+            patch.object(app.greenco_system_maintenance, "synchronize_registered_testers", return_value=[]),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["agent_readiness"]({})
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["evidence"]["agents_run"], 13)
+        self.assertEqual(result["evidence"]["agents_passed"], 13)
+        self.assertTrue(all(item.calls == 1 for item in agent_testers.values()))
+
+    def test_site_acceptance_fails_when_any_agent_profile_test_fails(self):
+        class FakeSiteTester:
+            def __init__(self):
+                self.checks = {}
+            def register_check(self, name, callback):
+                self.checks[name] = callback
+
+        class FakeAgentTester:
+            state = app.greenco_agent_tester.READY
+            def __init__(self, ai_id, failed=False):
+                self.ai_id = ai_id
+                self.failed = failed
+            def run(self, *, synchronize):
+                return {
+                    "ai_id": self.ai_id,
+                    "state": app.greenco_agent_tester.DEGRADED if self.failed else app.greenco_agent_tester.READY,
+                    "accepted": True, "passed": 2 if self.failed else 3,
+                    "failed": 1 if self.failed else 0,
+                    "results": [{"check": "agent_profile_contract", "status": "failed" if self.failed else "passed"}],
+                }
+
+        import greenco_agent_tester
+        ids = sorted(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+        fake_tester = FakeSiteTester()
+        agent_testers = {ai_id: FakeAgentTester(ai_id, failed=(ai_id == ids[0])) for ai_id in ids}
+        with (
+            patch.object(app, "CLONE_SITE_ACCEPTANCE_TESTER", fake_tester),
+            patch.object(app, "CLONE_AGENT_TESTERS", agent_testers),
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+            patch.object(app.greenco_system_maintenance, "synchronize_registered_testers", return_value=[]),
+        ):
+            app._register_clone_site_acceptance_checks()
+            result = fake_tester.checks["agent_readiness"]({})
+        self.assertFalse(result["passed"])
+        self.assertIn(ids[0], result["detail"])
+
     def test_site_acceptance_requires_agent_retrieval_and_text_proposal_methods(self):
         class FakeSiteTester:
             def __init__(self):
