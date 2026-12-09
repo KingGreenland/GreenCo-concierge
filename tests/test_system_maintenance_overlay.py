@@ -31,7 +31,7 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         self.assertIsNot(first._checks, second._checks)
 
     def test_overlay_install_is_idempotent(self):
-        tester = create_agent_tester("greenco-librarian")
+        tester = create_agent_tester("greenco-filing-system-clone")
         install_tester_overlay(tester)
         install_tester_overlay(tester)
         self.assertEqual(tester.status()["check_count"], 2)
@@ -59,7 +59,7 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
             "greenco-program-evolution-ai",
             "greenco-fix-coding-ai",
             "greenco-program-creation-ai",
-            "greenco-librarian",
+            "greenco-filing-system-clone",
             "greenco-conversation-ai",
             "greenco-reasoning-core",
             "greenco-conversation-blend",
