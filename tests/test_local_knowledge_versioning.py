@@ -91,5 +91,20 @@ class LocalLibraryVersionTests(unittest.TestCase):
         self.assertIn("test-commit", params[10])
 
 
+    def test_failed_replacement_ingestion_does_not_supersede_previous_approved_version(self):
+        body = "A replacement document."
+        with patch.object(greenco_knowledge_matrix, "ROOT", Path("/repo")), \
+             patch("database.connection") as connection, \
+             patch.object(greenco_knowledge_matrix, "register_source",
+                          return_value={"source_id": "source-3"}), \
+             patch.object(greenco_knowledge_matrix, "ingest_document",
+                          side_effect=RuntimeError("ingestion failed")):
+            with self.assertRaisesRegex(RuntimeError, "ingestion failed"):
+                greenco_knowledge_matrix._index_local_library_document(
+                    Path("/repo/knowledge/programming.md"), body
+                )
+        connection.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
