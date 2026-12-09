@@ -1373,7 +1373,8 @@ class ConciergeHTTPTests(unittest.TestCase):
                 },
             })
         self.assertEqual(status, 409)
-        self.assertIn("Master Concierge approval", json.loads(body)["error"])
+        self.assertIn("Clone owner approval", json.loads(body)["error"])
+            self.assertNotIn("Master Concierge approval", json.loads(body)["error"])
         commit.assert_not_called()
 
     def test_admin_can_stage_and_list_durable_coordination_packages(self):
