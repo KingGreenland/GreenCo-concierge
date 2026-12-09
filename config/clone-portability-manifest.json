@@ -133,7 +133,16 @@
     "knowledge/developer/clone-audit-and-migration-control-register-2026-12-08.md",
     "docs/CLONE_CONCIERGE_INTERFACE.md",
     "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
-    "greenco_clone_export.py"
+    "greenco_clone_export.py",
+    "coordinator_training.py",
+    "greenco_worker_notes.py",
+    "advancement_reviews.py",
+    "workforce_role_adapter.py",
+    "concierge_navigation.py",
+    "signal_finder.py",
+    "piggyback_command.py",
+    "signal_command_contract.py",
+    "video_worker_client.py"
   ],
   "knowledge_roots": [
     "knowledge/"
