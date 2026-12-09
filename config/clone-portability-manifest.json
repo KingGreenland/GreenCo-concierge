@@ -160,7 +160,8 @@
     "GREENCO_STORAGE_PERSISTENT",
     "GREENCO_CLONE_PUBLIC_URL",
     "GREENCO_STORAGE_PERSISTENCE_VERIFIED",
-    "GREENCO_CLONE_PUBLIC_HOST"
+    "GREENCO_CLONE_PUBLIC_HOST",
+    "GREENCO_CLONE_ALLOWED_ORIGINS"
   ],
   "secret_handling": {
     "secret_values_in_source": false,
@@ -206,7 +207,11 @@
     "owner-console.html",
     "owner-app.html",
     "owner-app.webmanifest",
-    "owner-app-icon.svg"
+    "owner-app-icon.svg",
+    "website/index.html",
+    "website/config.js",
+    "website/site.js",
+    "website/site.css"
   ],
   "deployment_adapters": [
     "render.yaml"
