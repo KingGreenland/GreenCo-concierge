@@ -56,6 +56,7 @@ def service_capabilities() -> dict:
             "allowlisted_program_source_read",
             "static_project_review",
             "hash_pinned_change_proposals",
+            "portable_bundle_integrity_verification",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
@@ -68,7 +69,6 @@ def service_capabilities() -> dict:
             "repository_write",
             "git_commit_or_pull_request",
             "source_execution",
-            "sandbox_execution",
             "paid_infrastructure_changes",
         ],
         "agent_identity_is_attribution_not_authorization": True,
