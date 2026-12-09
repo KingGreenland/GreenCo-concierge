@@ -374,6 +374,7 @@ def _register_clone_site_acceptance_checks():
                     report.get("accepted") is not True
                     or report.get("state") != greenco_agent_tester.READY
                     or report.get("failed", 0) != 0
+                    or reports[ai_id]["profile_check"] != "passed"
                 ):
                     not_ready.append(ai_id)
             passed = not not_ready and not overlay_pending and len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
