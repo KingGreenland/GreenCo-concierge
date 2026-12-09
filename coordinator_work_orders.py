@@ -1218,7 +1218,11 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     def support_worker(job: dict) -> dict:
         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
         ai_id = _clean_text(payload.get("ai_id"), "ai_id", 120)
-        base_id = ai_id[:-6] if ai_id.endswith("-clone") and current_service_scope() == "clone" else ai_id
+        if current_service_scope() != "clone":
+            raise WorkOrderError("Cross-trained support is Clone-only.")
+        if not (ai_id.endswith("-clone") or ai_id == "greenco-concierge-evolution-test"):
+            raise WorkOrderError("Support identity is not a Clone specialist.")
+        base_id = ai_id[:-6] if ai_id.endswith("-clone") else ai_id
         import greenco_agent_cross_training
         profile = greenco_agent_cross_training.capability_profile(base_id)
         contributes = payload.get("contributes")
@@ -1234,17 +1238,31 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
         reasoning = greenco_reasoning_core.analyze(objective)
         if reasoning.get("status") != "reasoned":
             raise WorkOrderError("Cross-trained support reasoning did not produce a verified result.")
+        support_report = {
+            "support_ai_id": ai_id,
+            "contributes": sorted(set(contributes)),
+            "support_status": (
+                "reference_support_ready" if knowledge.get("result_count", 0) > 0
+                else "partial_reference_unavailable"
+            ),
+            "knowledge_state": knowledge.get("knowledge_state", "unavailable"),
+            "knowledge_sources": [
+                {"title": str(item.get("title", ""))[:180],
+                 "source_id": str(item.get("source_id", ""))[:180],
+                 "excerpt": str(item.get("excerpt", ""))[:500]}
+                for item in knowledge.get("results", [])[:3]
+                if isinstance(item, dict)
+            ],
+            "reasoning_summary": str(reasoning.get("message", ""))[:1200],
+            "reasoning_plan": reasoning.get("plan", [])[:4],
+            "risks": reasoning.get("risks", [])[:4],
+        }
         return {
             "verified": True,
             "completion_kind": "cross_trained_reference_support",
             "support_ai_id": ai_id,
             "contributes": sorted(set(contributes)),
-            "knowledge_context": knowledge,
-            "reasoning_review": reasoning,
-            "support_status": (
-                "reference_support_ready" if knowledge.get("result_count", 0) > 0
-                else "partial_reference_unavailable"
-            ),
+            "support_report": support_report,
             "authority_granted": False,
             "execution_performed": False,
             "evidence_ref": "cross-trained-support:" + job["work_order_id"],
