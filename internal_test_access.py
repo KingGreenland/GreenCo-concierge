@@ -6,6 +6,7 @@ Only static, synthetic, and fake-adapter simulation tests are exposed here.
 from __future__ import annotations
 
 from copy import deepcopy
+import ast
 from pathlib import Path
 import re
 
@@ -15,6 +16,25 @@ VERSION = "greenco-agent-test-access/0.1.0"
 _AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _OFFLINE_PROFILES = frozenset({"static", "synthetic", "integration_simulation"})
 _TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
+
+# One explicit source/test target per registered service-level AI. These targets
+# are inventory metadata for the unified test system, not execution permissions.
+AGENT_TEST_TARGETS = {
+    "greenco-master-concierge": {"component_id": "clone_concierge", "module": "app.py", "test_file": "tests/test_app.py"},
+    "greenco-concierge-evolution-test": {"component_id": "internal_test_service", "module": "internal_test_system.py", "test_file": "tests/test_internal_test_system.py"},
+    "greenco-conversation-ai": {"component_id": "conversation_ai", "module": "greenco_conversation_ai.py", "test_file": "tests/test_greenco_conversation_ai.py"},
+    "greenco-reasoning-core": {"component_id": "reasoning_core", "module": "greenco_reasoning_core.py", "test_file": "tests/test_greenco_reasoning_core.py"},
+    "greenco-conversation-blend": {"component_id": "conversation_blend", "module": "greenco_conversation_blend.py", "test_file": "tests/test_greenco_conversation_blend.py"},
+    "greenco-coordination-ai": {"component_id": "coordination_concierge_ai", "module": "concierge_coordination_ai.py", "test_file": "tests/test_concierge_coordination_ai.py"},
+    "greenco-master-control": {"component_id": "master_control_and_concierge_ai", "module": "greenco_master_control.py", "test_file": "tests/test_greenco_master_control.py"},
+    "greenco-program-evolution-ai": {"component_id": "evolver", "module": "program_evolution_ai.py", "test_file": "tests/test_program_evolution_ai.py"},
+    "greenco-fix-coding-ai": {"component_id": "coder_and_repair_review", "module": "fix_coding_ai.py", "test_file": "tests/test_fix_coding_ai.py"},
+    "greenco-program-creation-ai": {"component_id": "program_creation_ai", "module": "program_creation_ai.py", "test_file": "tests/test_program_creation_ai.py"},
+    "greenco-librarian": {"component_id": "librarian_and_knowledge", "module": "librarian_orchestrator.py", "test_file": "tests/test_librarian_orchestrator.py"},
+    "greenco-creator-agent": {"component_id": "creator_agent", "module": "creator_agent.py", "test_file": "tests/test_creator_agent.py"},
+    "greenco-video-evolution-ai": {"component_id": "video_evolution_ai", "module": "video_evolution.py", "test_file": "tests/test_video_evolution.py"},
+    "greenco-integration-deployment-ai": {"component_id": "integration_deployment_ai", "module": "integration_deployment_ai.py", "test_file": "tests/test_integration_deployment_ai.py"},
+}
 
 
 class AgentTestAccessError(ValueError):
@@ -73,6 +93,51 @@ def _trusted_root(repository_root) -> Path:
     if root != _TRUSTED_REPOSITORY_ROOT:
         raise AgentTestAccessError("Source inventory and tests are restricted to the Concierge repository root.")
     return root
+
+
+def agent_test_profile(agent_id: str, repository_root) -> dict:
+    """Return an AST-only source/test mapping for one registered AI."""
+    requester = _requester(agent_id)
+    root = _trusted_root(repository_root)
+    target = AGENT_TEST_TARGETS.get(requester)
+    if target is None:
+        return {
+            "requester": requester, "status": "blocked",
+            "reason": "agent_has_no_registered_test_target",
+            "execution_authorized": False,
+        }
+    source_path = (root / target["module"]).resolve()
+    test_path = (root / target["test_file"]).resolve()
+    if root not in source_path.parents or root not in test_path.parents:
+        raise AgentTestAccessError("Registered test target escaped the repository root.")
+    source_present = source_path.is_file()
+    test_present = test_path.is_file()
+    source_syntax = "not_checked"
+    test_syntax = "not_checked"
+    if source_present:
+        try:
+            ast.parse(source_path.read_text(encoding="utf-8"), filename=target["module"])
+            source_syntax = "valid"
+        except (SyntaxError, UnicodeError):
+            source_syntax = "invalid"
+    if test_present:
+        try:
+            ast.parse(test_path.read_text(encoding="utf-8"), filename=target["test_file"])
+            test_syntax = "valid"
+        except (SyntaxError, UnicodeError):
+            test_syntax = "invalid"
+    plan = test_system.plan_test_modes(target["component_id"])
+    ready = source_present and test_present and source_syntax == "valid" and test_syntax == "valid"
+    return {
+        "requester": requester, "component_id": target["component_id"],
+        "module": target["module"], "test_file": target["test_file"],
+        "source_present": source_present, "test_present": test_present,
+        "source_syntax": source_syntax, "test_syntax": test_syntax,
+        "coverage_status": "source_and_test_ast_ready" if ready else "coverage_gap",
+        "planned_modes": plan.get("allowed_modes", []),
+        "execution_authorized": False, "network_accessed": False,
+        "database_accessed": False, "project_code_executed": False,
+    }
 
 
 def assess_source_inventory(agent_id: str, repository_root) -> dict:
