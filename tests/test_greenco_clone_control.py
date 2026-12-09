@@ -311,7 +311,7 @@ class CloneControlTests(unittest.TestCase):
          "current_status": {"operational_state": "idle"}, "signal_fresh": True},
     ])
     def test_dispatch_refuses_lead_that_does_not_match_domain_adapter(
-        self, discover, active, capabilities, enqueue
+        self, discover, capabilities, active, enqueue
     ):
         result = greenco_clone_control.submit_coordinated_work_order({
             "domain": "program_creation",
