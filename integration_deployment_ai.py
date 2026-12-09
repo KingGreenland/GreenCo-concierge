@@ -111,11 +111,16 @@ def handle_job(job):
     if not isinstance(payload, dict):
         raise IntegrationValidationError("work-order payload must be an object")
     operation = payload.get("operation")
+    import greenco_agent_knowledge
+    shared_knowledge = greenco_agent_knowledge.draw_for_agent(
+        AI_ID, "Integration and deployment validation: " + str(operation), limit=5
+    )
     if operation == "validate_component_contracts":
         result = validate_component_contracts(payload.get("components"))
         return {
             "verified": True, "completion_kind": "component_contract_validation",
             "components": result, "evidence_ref": "integration-contracts:" + job["work_order_id"],
+            "shared_knowledge_context": shared_knowledge,
             "execution_performed": False,
         }
     if operation == "prepare_reproducible_release":
@@ -123,6 +128,7 @@ def handle_job(job):
         return {
             "verified": True, "completion_kind": "release_readiness_assessment",
             "release": result, "evidence_ref": "integration-release:" + job["work_order_id"],
+            "shared_knowledge_context": shared_knowledge,
             "execution_performed": False,
         }
     raise IntegrationValidationError("unsupported Integration & Deployment operation")
