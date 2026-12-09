@@ -1184,3 +1184,11 @@ This section supersedes any older status statements elsewhere in this document t
 - Made this a preflight requirement for every task/session that changes Concierge architecture, language, runtime, program interfaces, or migration logic. Agents must consult the checkpoint and record its completion before implementation.
 - Explicitly prohibits a big-bang rewrite. The existing Concierge remains the operational reference until a staged, reversible migration has passed acceptance and received owner approval.
 - Status: documented in the isolated clone integration plan and development log only. No code, runtime, Matrix data, production/master branch, deployment, or migration was changed by this checkpoint.
+
+
+### 2026-12-09 — Deferred work captured from Concierge language-transition discussion
+- Owner clarified that “wild tangent” was their description for interrupting or taking the conversation briefly off track, not “Wild Talent” and not a request for a talent-platform project. The earlier interpretation as a Wild Talent initiative was incorrect; no such project is being added from this exchange.
+- Added a deferred implementation work package to `CLONE_CAPABILITY_INTEGRATION_PLAN.md`, scheduled only after the currently active clone integration/regression work is resolved.
+- Captured the full requirements discussed: language-independent Concierge identity/blueprint; verified component/program registry; versioned compatibility adapters; independently developed and secured GreenCo language/toolchain; one-component-at-a-time migration; old/new behavioral and security testing; independent review; explicit owner approval; known-good preservation; tested rollback; self-protection of identity/governance/recovery controls; readable migration records; and a staged migration/rollback acceptance exercise.
+- Linked the deferred work to mandatory preflight gate `CLONE-GATE-LANGUAGE-MIGRATION-001`. No big-bang rewrite is permitted.
+- Status: deferred requirements documented only. No implementation, migration, production/master change, merge, deployment, public test, external action, or spending occurred.
