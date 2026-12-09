@@ -252,3 +252,44 @@ The systems model is complete only when every tracked subsystem and requirement 
 The operational system is complete only when implementation, live clone runtime tests, failure injection, alert delivery, repair, independent recheck, restore/rollback rehearsal, and durable audit evidence all pass.
 
 **Current honest state:** this document establishes the governing model and an initial source/issue/tool research baseline. It does not claim the full repository/issue-body audit, tool installations, reliability control plane, live alerts, automatic repair, sandbox acceptance, or operational concierge evolution are complete.
+
+
+## 10. Priority findings from the issue-body and branch-history audit
+
+The following are recorded findings from the referenced development records, not assertions that the state is unchanged today. Recheck against the active clone before any runtime operation.
+
+### Critical isolation and branch-lineage blockers
+
+1. **Clone/Master database isolation is not proven.** Issue #156 records one Render PostgreSQL resource and both Clone and suspended Master services having a `DATABASE_URL` key, while secret values were intentionally not read. The actual database identity is therefore unknown. Issue #159 also records a historical concern that earlier global log-audit behavior may have touched Master-related metadata if the databases were shared. Do not inspect the Master database. Do not perform Clone database reads/writes, migrations, Matrix indexing, queue drains, worker startup, or deployment until Clone isolation is independently proven using a safe non-secret identity fingerprint and least-privilege grants. If isolation cannot be proven without accessing Master, stop and obtain an owner-approved separation plan.
+2. **Preservation risk:** issue #156 records the free PostgreSQL resource as expiring at 2027-01-01 16:10:58 UTC. A private backup destination and restore verification must be planned before expiry. Do not commit database dumps or credentials to GitHub. No paid replacement or storage may be provisioned without owner approval.
+3. **Branch lineage is fragmented.** The current PR #167 is draft and targets `feature/concierge-evolution-coordinator`; issue #158/#159 describe the deployed Clone service branch as `fix/librarian-retrieval-observability-and-gap-gating`; issue #165 points to an architecture plan on that latter branch; issue #166 is another draft Clone-only PR; issues #162–164 describe a separate portable-brain/Matrix/ledger line. The canonical runtime branch, preserved commits, and correct integration order must be reconciled before claiming the current branch is the deployed Clone or moving code between lines.
+4. **Research worker is not proven active.** Issue #155 records 21 queued research tasks, `worker_status: not_deployed`, and external ingestion disabled at its observation time. Do not process tasks until database isolation, source rights/provenance, malware scanning, Connection Checker quarantine, bounded retries, and a deployed worker identity are verified.
+5. **Pending operating reports must not be erased.** Issue #152 records seven pending self-report items at its observation time. Identify their owner, IDs, and idempotency state before any retry; do not clear them to produce a green dashboard.
+6. **Connection Checker is deliberately fail-closed.** Issue #140 says quarantine approval is unavailable until a malware-scanner callback returns exact `True`; its break-glass token is not configured and endpoint inactive. Keep external ingestion off until all acquisition, quarantine, rights, malware, and human-approval gates pass.
+7. **Live sandbox and AI provider execution remain gated.** Issues #55/#70/#71 require explicit sandbox enablement, provider approval, spending approval, dedicated worker, existing sandbox group/image, and bounded deny-all execution. The provider gateway described in #50 is owner-gated and requires explicit member consent and budget reservations. Do not activate, provision, or spend under this architecture-model task.
+
+### Additional subsystem map from reviewed issue bodies
+
+| System area | Relevant records | Findings to carry into the authoritative inventory |
+|---|---|---|
+| Clone runtime identity, isolation, logs, migration | #160, #163, #164, #166 | Clone-only allowlists and local/hash-chained ledger foundations exist on candidate lines; durable ledger path may be ephemeral; database identity and branch lineage remain gates. |
+| Matrix, Librarian, research, language | #98, #100, #106, #108, #109, #116, #125, #138–140, #145, #150, #155, #162, #165, #166 | Catalog, source registers, language volumes, retrieval diagnostics, research queue, source admission and Matrix gate designs exist across branches. Live indexing/retrieval, worker, source ingestion, and ownership are not to be assumed active. |
+| Agent registry, testing, operating logs, coordinator | #113, #114, #118–121, #127, #142, #149, #151–152, #157–160 | Durable queue, leases, agent workspaces, internal test tools, capacity signals, logs, and maintenance automation are described. Verify exact branch, schema, active worker identity, queue health, isolation, and scheduler behavior. |
+| Customer creation, workspace, artifacts, delivery, code execution | #48–56, #63, #65, #67–71, #82, #87–89 | Member projects, file intake, source generation, artifact storage, delivery gates, static optimizer, file-integrity recovery, Coder, and sandbox contracts exist in staged work. Verify customer-facing portal, scan service, reviewer, live sandbox, delivery acceptance, and API/runtime state. |
+| Identity, licenses, commerce, finance, payments | #37–47, #60, #66, #72–73, #93–94 | Separate sales checkout vs investment/paper-trading policies and owner controls are specified. Payments, settlement, payouts, and live trading remain disabled or external approval gates; verify actual payment processor readiness separately. |
+| Media, Creator, CAD, video, games, marketplace | #34, #63–65, #69, #81, #90–92 | Several specialized product lines exist on separate candidate branches. Video Evolution is explicitly a separate worker/service and must remain a distinct product workflow with its own acceptance gates. Do not assume it is live or merge it into the Concierge brain. |
+| Health and emergency features | #34, #81 and health-domain modules/docs | These are separate regulated/high-impact capabilities. They require dedicated clinical, privacy, device, regulatory, and emergency-service validation; they are not ordinary infrastructure alerts. |
+
+### Issue-body audit status
+
+The audit has now reviewed the bodies and recorded design/evidence boundaries for the highest-priority Clone isolation, branch lineage, Matrix/Librarian, research, testing, agent, customer-creation, sandbox, delivery, and product-line records listed above. All 93 open issue/PR titles were inventoried. A complete line-by-line audit of every remaining issue body, linked PR diff, source module, database schema, and runtime record is still an explicit work package; the title inventory is not a substitute for that work.
+
+### Immediate ordered blockers
+
+1. Reconcile the canonical Clone branch and its preserved history without reading or changing Master.
+2. Prove Clone database isolation safely; resolve backup/restore plan before the recorded expiry.
+3. Reconcile the component inventory against the current tree and all branch-specific modules; classify every file and test.
+4. Verify the live Clone roster, tester identities, work queues, Librarian worker, and audit persistence without draining or mutating anything.
+5. Complete the function-to-specialist and independent-checker matrix for every subsystem.
+6. Finish observability, alert delivery, incident response, recovery, and fault-injection design against the real runtime boundaries.
+7. Only after those gates, proceed to authorized isolated runtime testing and implementation.
