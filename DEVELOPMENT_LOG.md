@@ -1155,3 +1155,12 @@ This section supersedes any older status statements elsewhere in this document t
 - Assigned intended responsibilities to Concierge, Librarian, Program Creator, Coder, internal testers, and Evolver.
 - This is a saved future task only. Do not start it until current active clone integration and regression work has been resolved. Existing workbench is a limited deterministic proof, not a general autonomous builder or sandbox. Live research/Evolver adapters, durable Matrix evidence, and automated rights/dependency scanning remain incomplete.
 - Resume only on the isolated clone integration branch. No master/production changes, public tests, merge, deployment, external actions, purchases, or paid provider calls without explicit owner approval.
+
+
+### 2026-12-09 — Owner requirement recorded: per-volume Matrix compression
+- Added `CLONE-TASK-021 — Per-Volume Compression and On-Demand Retrieval` to the clone development plan.
+- Owner clarified that compression must be the default from the beginning: every new Matrix knowledge volume is compressed during creation/population, and existing volumes are to be inventoried and migrated individually. This is per-volume compression, not a single archive of the whole Matrix and not a wait-until-full policy.
+- The plan requires researching and benchmarking established lossless formats first; keeping searchable metadata/indexes; independently compressed sections/chunks for selective retrieval; integrity/version checks; preservation and rollback during one-at-a-time migration; and measured storage, CPU, memory, and retrieval performance.
+- Future work after the isolated testing/creation lab is verified: research, design, and benchmark a GreenCo-owned compression/retrieval system against the established baseline. No replacement is assumed superior until measured and independently tested.
+- Status: requirement and acceptance criteria recorded only. No compressor selected, no code changed, no Matrix volume read or rewritten, and no migration performed by this documentation update. Current Matrix runtime access and volume inventory remain to be verified.
+- Constraints remain clone-only; no master/production changes, public tests, deployment, merge, purchases, paid services, or destructive/bulk Matrix operations without explicit owner approval.
