@@ -55,7 +55,7 @@ class InternalTestLedgerTests(unittest.TestCase):
         import database
         self.assertTrue(any(
             "CREATE TABLE IF NOT EXISTS greenco_internal_test_events" in statement
-            for statement in database.SCHEMA_STATEMENTS
+            for statement in database.INTERNAL_TEST_LEDGER_SCHEMA
         ))
 
     def test_system_startup_creates_one_log_record_per_loaded_module(self):
