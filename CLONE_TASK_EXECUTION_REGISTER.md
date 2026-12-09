@@ -1362,3 +1362,8 @@ These excerpts are partial conversation summaries, not full transcripts. They ad
 ## 2026-12-09 — complete PR #139 changed-file inventory
 
 Fetched all three GitHub file pages for PR #139 and preserved all **219/219 changed file names**, status, additions and deletions in `docs/PR_139_CHANGED_FILE_SCOPE_2026-12-09.md` (commit `2948a2ede700476ed35c34b18b149bfa9646cf31`); read-back verified 219 rows. GitHub PR detail agrees: 219 files, +33,779/−721. The diff spans app/database, coordinator/work orders, runtime manifest, task/build documentation, safety charters, Clone MCP, Matrix/Librarian/language, program workbench/Evolver, sandbox/recovery, operational logs, knowledge volumes and tests. This is a broad historical-base integration diff, not a narrow change. No merge or retarget.
+
+
+## 2026-12-09 — PR #166 main-targeting full changed-file inventory
+
+Fetched all pages for PR #166 and preserved the complete **547/547 changed-file list** with status/additions/deletions in `docs/PR_166_MAIN_TARGET_CHANGED_FILE_INVENTORY_2026-12-09.md` (commit `f33c23b7060802efe48ac653379355574113354b`); read-back verified 547 rows. The PR head follows the active Clone branch, but the base is `main`; the file count changes as the Clone head advances. This is a hard target conflict, not a promotion path. No merge, retarget or main modification.
