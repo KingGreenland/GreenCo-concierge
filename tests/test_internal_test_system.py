@@ -37,6 +37,7 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertEqual({item["call"] for item in findings}, {
             "database.connection", "database.initialize_once",
         })
+        self.assertEqual([item["line"] for item in findings], [2, 8])
 
     def test_unknown_component_is_blocked(self):
         result = testing.plan_test_modes("not-a-real-component", owner_approved=True,
