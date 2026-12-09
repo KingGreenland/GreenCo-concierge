@@ -52,7 +52,7 @@ def _clone_human_report_fields(ai_id, *, operational_state, current_activity, ev
     if not greenco_runtime_identity.is_clone_runtime():
         return None
     import greenco_agent_communication as communication
-    if ai_id not in communication.CLONE_AGENT_IDS:
+    if ai_id not in communication.CLONE_WRITING_CAPABLE_IDS:
         return None
     safe_activity = current_activity[:180] if isinstance(current_activity, str) else ""
     safe_evidence = evidence[:120] if isinstance(evidence, str) else ""
@@ -95,7 +95,7 @@ def _record_clone_operational_event(
     if not greenco_runtime_identity.is_clone_runtime() or not clone_human_report:
         return {"recorded": False, "reason": "not_clone_agent"}
     import greenco_agent_communication as communication
-    if ai_id not in communication.CLONE_AGENT_IDS:
+    if ai_id not in communication.CLONE_WRITING_CAPABLE_IDS:
         return {"recorded": False, "reason": "outside_clone_allowlist"}
     import greenco_operational_log
     result = greenco_operational_log.record_event(
