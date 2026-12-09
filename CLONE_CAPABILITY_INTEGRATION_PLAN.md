@@ -15,6 +15,11 @@ Production/master: unchanged; no deployment performed
 - `program_creation_ai.py`: universal program logic contract plus domain-specific requirements for accounting, workflow, inventory, integration, repair, research, and custom software. Code execution and deployment remain disabled.
 - Regression tests for the language service, English volume, fake-adapter simulator, internal test engine, and program logic.
 
+## Additional agent-access increment
+
+- `internal_test_access.py`: shared fail-closed API for loaded agents to read the component registry, inspect source inventory/safety invariants, plan non-privileged checks, and request the offline suite. Agent identity is attribution only; protected tests, database, network, sandbox, deployment, secrets, and Matrix mutation are unavailable through this API.
+- Clone app startup binds that interface to the currently loaded Concierge, Coordinator, Librarian, language, reasoning, program creation, coding, and Evolver modules. This is process-local binding, not proof that every independently deployed worker has imported or used it.
+
 ## Acceptance status
 
 GitHub Actions were triggered by draft PR #167 against the active clone branch. At the time of this entry, checks were queued; queued is not a pass. The exact head must reach terminal results and every failure must be investigated before this increment can be accepted.
