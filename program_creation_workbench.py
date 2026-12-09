@@ -7,7 +7,7 @@ files, execute project code, mutate databases, or deploy.
 """
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 import hashlib
 import re
 from typing import Any, Mapping
