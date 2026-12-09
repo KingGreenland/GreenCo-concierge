@@ -376,5 +376,45 @@ class CloneControlTests(unittest.TestCase):
         enqueue.assert_not_called()
 
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("greenco_clone_control.submit_coordinated_work_order", return_value={
+        "status": "queued_for_owner_review", "queued": True,
+        "requires_approval": True, "execution_performed": False,
+    })
+    def test_explicit_program_build_chat_is_routed_to_approval_gated_specialist(self, submit):
+        response = {"understanding": {"intent": "program"}}
+        result = greenco_clone_control.coordinate_chat(
+            "Build a website for a recycling business", response=response
+        )
+        self.assertEqual(result["dispatch_status"], "queued_for_owner_review")
+        self.assertTrue(result["assignment_dispatch_enabled"])
+        self.assertTrue(result["coordinator_assignment"]["requires_approval"])
+        self.assertFalse(result["coordinator_assignment"]["execution_performed"])
+        payload = submit.call_args.args[0]
+        self.assertEqual(payload["domain"], "program_creation")
+        self.assertEqual(payload["payload"]["operation"], "create_program_plan")
+        self.assertEqual(payload["required_capabilities"], [
+            "program_design", "program_scaffolding", "api_design"
+        ])
+
+    @patch("greenco_clone_control.submit_coordinated_work_order")
+    def test_program_how_to_question_does_not_create_work_order(self, submit):
+        response = {"understanding": {"intent": "program"}}
+        result = greenco_clone_control.coordinate_chat(
+            "How do I create a website?", response=response
+        )
+        self.assertEqual(result["dispatch_status"], "not_requested")
+        submit.assert_not_called()
+
+    @patch("greenco_clone_control.submit_coordinated_work_order")
+    def test_general_advisory_chat_does_not_create_work_order(self, submit):
+        response = {"understanding": {"intent": "explain"}}
+        result = greenco_clone_control.coordinate_chat(
+            "Explain how the coordinator works", response=response
+        )
+        self.assertEqual(result["dispatch_status"], "not_requested")
+        submit.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
