@@ -7,6 +7,7 @@ It does not install dependencies, execute project code, access a network, or dep
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
