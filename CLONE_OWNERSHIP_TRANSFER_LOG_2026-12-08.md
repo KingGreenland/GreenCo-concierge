@@ -202,3 +202,38 @@ The Master service is NOT ready for deletion. It is already suspended and its ru
 3. The Matrix schema, registry, operational logs, and all work queues need enforceable service_scope boundaries and cross-scope negative tests.
 4. All agents, idle workers, scheduled jobs, integrations, and queued work still require a reconciled ownership inventory; source ID suffixing alone is not a full transfer.
 5. Latest-head CI, Clone deployment, owner-authenticated live acceptance, ingress hardening, and rollback proof remain outstanding.
+
+
+## Filing System ownership rename and Master access denial — 2026-12-09
+
+### Decision
+- Public system name changed from GreenCo AI Librarian to **GreenCo Clone Filing System**.
+- New Clone-owned registry/draw-point identity: `greenco-filing-system-clone`.
+- New Clone entry point: `greenco_filing_system.py`.
+- Existing `greenco_knowledge_matrix.py` and `librarian_orchestrator.py` remain internal implementation modules during the compatibility transition; their filenames are not the Clone system's public identity.
+
+### Source changes committed to the active Clone branch
+- Clone app module registry and test-component label now point to the Filing System.
+- Clone API supports Filing System status, task, request, and index route aliases while retaining existing route compatibility.
+- Registry entry, specialist draw point, tester profile, knowledge-client routing, proposal-review identity, and work-order capability names now use the Filing System identity.
+- Filing System facade checks runtime ownership; Master service and other identified non-Clone Render services are denied. Local test execution remains supported.
+- Matrix access checks explicitly reject the known Master Render service before schema bootstrap or database access.
+- Clone worker adapter checks ownership when executing filing jobs.
+- Filing System self-report is independently registered under its own Clone identity.
+- Clone portable runtime manifest includes the new facade and ownership document.
+- New tests cover Clone identity, Master denial at the facade and Matrix boundary, and local test-runtime behavior.
+- No records, files, database rows, credentials, storage objects, or services were deleted, moved, rotated, or deployed.
+
+### Verification
+- Python compile step: passed on the latest tested head.
+- Component auto-connect workflow: passed on commit `68ce5fa12e5a6225bf0ed233bac1be03fc291860`.
+- Filing System ownership, registry, app-route, and knowledge-routing tests showed no failures in the latest full regression run.
+- Full regression workflow on that head: **failed** — 1,588 tests ran; 13 failures, 11 errors, 39 skipped. Remaining failures include existing evolution-campaign, database-access, coordinator, portable-bundle integrity/transitive-import, and widget checks. Overall regression is not accepted.
+- No Render deployment or live runtime acceptance was performed.
+
+### Open ownership/isolation gates
+1. Database ownership is still unknown: Master and Clone both define `DATABASE_URL`, but the target database identity has not been safely compared. Source-level denial is not proof of database ACL separation.
+2. Preserve the empty PostgreSQL IP allowlist; do not open it for inspection.
+3. Keep the Clone coordinator worker disabled until queue scope and database ownership are verified.
+4. Keep Master suspended. Do not deploy this branch or declare complete disconnection until full regression and Clone runtime checks pass.
+5. Complete the portable-bundle and transitive-import failures before relying on the Clone bundle as a self-contained release artifact.
