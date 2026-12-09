@@ -1127,8 +1127,8 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     # Knowledge operations are limited to reviewed-library indexing, lexical retrieval,
     # research-task intake and status. This adapter does not fetch arbitrary URLs.
-    import greenco_filing_system
-    adapters["knowledge"] = greenco_filing_system.build_worker_adapter()
+    import librarian_orchestrator
+    adapters["knowledge"] = librarian_orchestrator.build_worker_adapter()
 
     # Software-domain diagnosis is a bounded Fix Coding AI adapter. It may
     # prepare evidence and a repair handoff, but it never edits or deploys source.
