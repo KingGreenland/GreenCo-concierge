@@ -75,6 +75,19 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         self.assertFalse(result["source_code_written"])
         self.assertTrue(result["owner_review_required"])
 
+    def test_component_research_is_queued_through_librarian_intake(self):
+        from component_evolution_review import queue_librarian_research
+        captured = {}
+        def fake_submit_request(**kwargs):
+            captured.update(kwargs)
+            return {"work_order_id": "synthetic-librarian-order", "status": "queued"}
+        result = queue_librarian_research(self.profile, fake_submit_request)
+        self.assertEqual(result["librarian_request"]["status"], "queued")
+        self.assertEqual(captured["source"], "specialist_module")
+        self.assertFalse(result["search_performed"])
+        self.assertFalse(result["evidence_verified"])
+        self.assertIn("Workflow Engine", captured["subjects"])
+
     def test_unregistered_domain_cannot_claim_authority(self):
         bad = dict(self.evidence[0], url="https://trusted-looking-example.invalid/standard")
         with self.assertRaises(EvolutionReviewError):
