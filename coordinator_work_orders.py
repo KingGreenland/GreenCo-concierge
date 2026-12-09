@@ -313,6 +313,7 @@ class PostgresWorkOrderStore:
                         OR EXISTS (
                             SELECT 1 FROM greenco_ai_registry ai
                             WHERE ai.ai_id = q.payload->>'ai_id'
+                              AND ai.last_seen_at >= NOW() - INTERVAL '300 seconds'
                               AND (
                                 ai.ai_id = 'greenco-program-evolution-ai'
                                 OR ai.current_status->>'evolution_state' = 'evolved'
@@ -344,7 +345,7 @@ class PostgresWorkOrderStore:
                 FROM candidate
                 WHERE q.work_order_id=candidate.work_order_id
                 RETURNING q.work_order_id::text AS work_order_id, q.domain, q.objective,
-                          q.priority, q.payload, q.required_capabilities,
+                          q.priority, q.payload, q.required_capabilities, q.dependencies,
                           q.attempts, q.max_attempts, q.lease_owner
             """, (
                 scope, scope,
@@ -678,7 +679,7 @@ class PostgresWorkOrderStore:
         with database.connection() as conn:
             row = conn.execute("""
                 SELECT work_order_id::text AS work_order_id, source, domain, objective,
-                       priority, required_capabilities, payload, service_scope, status,
+                       priority, required_capabilities, payload, dependencies, service_scope, status,
                        requires_approval, attempts, max_attempts, lease_owner,
                        lease_expires_at, heartbeat_at, result, evidence_ref,
                        last_error_code, created_at, updated_at, started_at, completed_at
