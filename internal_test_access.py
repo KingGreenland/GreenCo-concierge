@@ -60,6 +60,9 @@ def service_capabilities() -> dict:
             "agent_knowledge_retrieval",
             "agent_knowledge_pending_review_proposals",
             "agent_knowledge_proposal_review_queue",
+            "knowledge_catalog_category_proposals",
+            "knowledge_catalog_owner_approved_activation",
+            "knowledge_catalog_owner_approved_retirement",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
@@ -236,9 +239,17 @@ class AgentTestAccess:
 
 
     def knowledge_capabilities(self) -> dict:
-        """Describe this agent's bounded read/propose-only Matrix interface."""
+        """Describe this agent's bounded Matrix and taxonomy interface."""
         import greenco_agent_knowledge as knowledge
-        return knowledge.knowledge_write_capabilities(self.agent_id)
+        capabilities = knowledge.knowledge_write_capabilities(self.agent_id)
+        capabilities["catalog_categories"] = {
+            "proposal_allowed": True,
+            "activation_requires_owner_approved_work_order": True,
+            "retirement_requires_owner_approved_work_order": True,
+            "physical_delete_allowed": False,
+            "librarian_review_role": "greenco-librarian",
+        }
+        return capabilities
 
     def draw_knowledge(self, task: str, *, limit: int = 5) -> dict:
         """Retrieve bounded, reference-only excerpts for this agent from the Clone Matrix."""
@@ -273,6 +284,51 @@ class AgentTestAccess:
             "status": result.get("status"),
             "result_count": len(result.get("proposals", [])),
             "review_scope": result.get("review_scope"),
+        })
+        return result
+
+    def propose_knowledge_category(self, title: str, *, parent_slug=None, description: str = "") -> dict:
+        """Propose a taxonomy section; proposals do not activate or move documents."""
+        import greenco_knowledge_catalog as catalog
+        result = catalog.create_category(
+            title, parent_slug=parent_slug, description=description,
+            requested_by=self.agent_id, approve=False,
+        )
+        _record_agent_event(self.agent_id, "knowledge_catalog.category_proposed", {
+            "slug": result.get("slug"), "status": result.get("status"),
+        })
+        return result
+
+    def activate_knowledge_category(self, title: str, *, approved_by: str, approval_ref: str,
+                                    parent_slug=None, description: str = "") -> dict:
+        """Librarian-only activation backed by a matching owner-approved work order."""
+        if self.agent_id != "greenco-librarian":
+            return {"status": "blocked", "reason": "librarian_role_required", "activated": False}
+        import greenco_knowledge_catalog as catalog
+        result = catalog.create_category(
+            title, parent_slug=parent_slug, description=description,
+            requested_by=self.agent_id, approve=True,
+            approved_by=approved_by, approval_ref=approval_ref,
+        )
+        _record_agent_event(self.agent_id, "knowledge_catalog.category_activated", {
+            "slug": result.get("slug"), "status": result.get("status"),
+            "approval_ref": approval_ref,
+        })
+        return result
+
+    def retire_knowledge_category(self, slug: str, *, approved_by: str, approval_ref: str) -> dict:
+        """Retire (never physically delete) a section after owner approval and child reconciliation."""
+        if self.agent_id != "greenco-librarian":
+            return {"status": "blocked", "reason": "librarian_role_required", "physical_delete": False}
+        import greenco_knowledge_catalog as catalog
+        result = catalog.retire_category(
+            slug, approved_by=approved_by, approval_ref=approval_ref,
+            requested_by=self.agent_id,
+        )
+        _record_agent_event(self.agent_id, "knowledge_catalog.category_retired", {
+            "slug": result.get("slug"), "status": result.get("status"),
+            "physical_delete": result.get("physical_delete", False),
+            "approval_ref": approval_ref,
         })
         return result
 
