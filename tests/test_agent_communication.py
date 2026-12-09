@@ -2,7 +2,7 @@ import unittest
 
 from greenco_agent_communication import (
     CLONE_AGENT_IDS, CLONE_SYSTEM_COMPONENT_IDS, CLONE_WRITING_CAPABLE_IDS, CAPABILITIES, CommunicationError, capabilities_for,
-    format_handoff, format_operating_note, format_reasoning_summary,
+    format_handoff, format_operating_note, format_reasoning_summary, run_clone_language_capability_audit,
 )
 
 
@@ -15,6 +15,17 @@ class CloneAgentCommunicationTests(unittest.TestCase):
             result = capabilities_for(agent_id)
             self.assertEqual(set(result["capabilities"]), set(CAPABILITIES))
             self.assertEqual(result["default_output"], "plain_language")
+
+    def test_offline_language_capability_audit_passes_for_all_fifteen_identities(self):
+        result = run_clone_language_capability_audit()
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["identity_count"], 15)
+        self.assertEqual(result["specialist_agent_count"], 11)
+        self.assertEqual(result["system_component_count"], 4)
+        self.assertEqual(result["english_read_access_count"], 15)
+        self.assertEqual(result["writing_contract_count"], 15)
+        self.assertEqual(result["external_provider_calls"], 0)
+        self.assertEqual(result["database_queries"], 0)
 
     def test_master_bound_agents_are_outside_clone_scope(self):
         for agent_id in ("greenco-master-control", "greenco-coordination-ai"):
