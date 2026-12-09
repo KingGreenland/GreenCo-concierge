@@ -68,6 +68,20 @@ class ResearchWorkerTests(unittest.TestCase):
         })
         connection.assert_not_called()
 
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+    })
+    @patch("greenco_knowledge_research_worker.database.database_writes_enabled", return_value=False)
+    @patch("greenco_knowledge_research_worker.database.connection")
+    def test_worker_refuses_queue_access_without_verified_database_identity(self, connection, db_gate):
+        result = worker.process_one_task()
+        self.assertEqual(result, {
+            "processed": False, "reason": "clone_database_isolation_not_verified"
+        })
+        connection.assert_not_called()
+
     def test_evidence_routes_task_to_human_review_not_completed(self):
         result, statements = self._run([{
             "title": "PostgreSQL guide", "source": "https://example.org/pg",
