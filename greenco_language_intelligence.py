@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import re
+import unicodedata
 from typing import Any, Protocol
 
 LANGUAGE_KINDS = {"human", "programming", "domain", "markup", "data"}
@@ -49,7 +50,7 @@ def identify_language(text: str) -> dict:
         raise LanguageServiceError("text must contain 1 to 20000 characters.")
     sample = text.casefold()
     script_counts = {
-        "Latin": sum(1 for ch in sample if "LATIN" in __import__("unicodedata").name(ch, "")),
+        "Latin": sum(1 for ch in sample if "LATIN" in unicodedata.name(ch, "")),
         "Cyrillic": sum(1 for ch in sample if "CYRILLIC" in __import__("unicodedata").name(ch, "")),
         "Arabic": sum(1 for ch in sample if "ARABIC" in __import__("unicodedata").name(ch, "")),
         "Han": sum(1 for ch in sample if "CJK UNIFIED IDEOGRAPH" in __import__("unicodedata").name(ch, "")),
@@ -130,7 +131,7 @@ def build_translation_request(text: str, target_language: str, *,
         source_language = _required(source_language, "source_language", 40)
         if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?", source_language):
             raise LanguageServiceError("source_language must be a language code such as en or es-MX.")
-    if style not in {"neutral", "formal", "conversational", "technical"}:
+    if not isinstance(style, str) or style not in {"neutral", "formal", "conversational", "technical"}:
         raise LanguageServiceError("style must be neutral, formal, conversational, or technical.")
     return {
         "operation": "translate", "source_language": source_language,
