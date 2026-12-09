@@ -138,3 +138,36 @@ Speech is an alternate input/output method, not a replacement for text. A browse
 ## 10. Historical dictionary references
 
 The Librarian source catalog now records the known Project Gutenberg sections of the 1913 Webster's Revised Unabridged Dictionary (A through W) as link-only references. The sections are not copied into this repository or Matrix. The [Project Gutenberg catalog entry for section I–L](https://www.gutenberg.org/ebooks/664) identifies the 1913 edition and labels the eBook as copyrighted, directing readers to the notice inside the book. Therefore, rights review is required for each section before any copying, conversion, or ingestion. The 1913 material is a historical aid for spelling, etymology, pronunciation, and older usage; it is not the final authority for modern meanings. Verify contemporary usage with current reputable references. Coverage for X–Z has not yet been verified.
+
+
+## 11. Language identification and translation
+
+Language identification must distinguish script from language. Latin script alone does not identify English; it is also used by Spanish, French, German, Portuguese, Italian, and many other languages. A short phrase may be ambiguous or shared across languages.
+
+For each identification:
+1. Preserve the original text exactly.
+2. Detect writing system/script where possible.
+3. Estimate one or more likely languages and locale only when evidence supports them.
+4. Report confidence and ambiguity; do not force a single answer for short or code-switched text.
+5. Distinguish language identification from translation and transliteration.
+6. Preserve names, numbers, dates, units, code, URLs, citations, and formatting.
+7. Ask for the target language or regional variety when it is not specified and materially affects the result.
+8. Label machine-generated translation as such and retain the original beside it when accuracy matters.
+
+Translation quality checks:
+- Preserve meaning, negation, uncertainty, conditions, and speaker intent.
+- Keep technical, legal, safety, and product terms consistent with an approved glossary.
+- Do not translate proper names, identifiers, code, or URLs unless explicitly requested.
+- Flag idioms, jokes, wordplay, dialect, and culturally specific references that have no direct equivalent.
+- Check numbers, dates, currency, measurement units, and named entities after translation.
+- For consequential material, require independent review by a qualified human or authoritative bilingual source.
+
+The Clone currently has language-reference material and a gated knowledge-proposal interface. A general-purpose translation model/provider is not configured or authorized by this document. Do not claim that the agents can perform reliable arbitrary-language translation until a provider or validated local model is installed, privacy and cost are approved, and language-specific conformance tests pass.
+
+## 12. Dictionary and lexical research
+
+A dictionary lookup should record the headword, part of speech, sense number, plain-language definition, pronunciation if verified, inflected forms, example usage, register, region, date range, and source. Separate historical, contemporary, technical, legal, and slang meanings.
+
+Use multiple reputable references when a definition is disputed or time-sensitive. A historical dictionary is useful for older spelling, etymology, and historical senses, but may not describe current usage. Never invent an etymology, pronunciation, first-use date, or quotation.
+
+The 1913 Webster's Revised Unabridged Dictionary references in the source catalog are link-only pending rights and source review. Do not bulk-copy dictionary entries into the Matrix. Prefer a GreenCo-authored explanation in original wording with a citation and rights status. Confirm contemporary meanings against current reputable dictionaries. For slang, label region, register, era, tone, and potential offensiveness.
