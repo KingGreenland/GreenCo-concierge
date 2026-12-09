@@ -124,6 +124,32 @@ def create_version_manifest(*, project_id: str, title: str, version: str,
     }
 
 
+def _validated_manifest_files(manifest: dict) -> dict[str, str]:
+    project_id = _safe_slug(manifest.get("project_id"))
+    entries = manifest.get("files")
+    if not isinstance(entries, list) or not entries or len(entries) > MAX_FILES:
+        raise WorkbenchError("Manifest file inventory is invalid.")
+    result = {}
+    total = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise WorkbenchError("Manifest file entry is invalid.")
+        path, digest, size = entry.get("path"), entry.get("sha256"), entry.get("bytes")
+        if not isinstance(path, str) or not _PATH.fullmatch(path):
+            raise WorkbenchError("Manifest contains an unsafe file path.")
+        if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+            raise WorkbenchError("Manifest contains an invalid content digest.")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0 or size > MAX_FILE_BYTES:
+            raise WorkbenchError("Manifest contains an invalid file size.")
+        if path in result:
+            raise WorkbenchError("Manifest contains duplicate file paths.")
+        result[path] = digest
+        total += size
+    if total > MAX_TOTAL_BYTES or manifest.get("file_count") != len(entries) or manifest.get("total_bytes") != total:
+        raise WorkbenchError("Manifest file counts or size totals do not match.")
+    return result
+
+
 def analyze_upgrade(existing: dict, proposed: dict) -> dict:
     """Compare two manifests and report compatibility without applying changes."""
     if not isinstance(existing, dict) or not isinstance(proposed, dict):
@@ -132,14 +158,17 @@ def analyze_upgrade(existing: dict, proposed: dict) -> dict:
         raise WorkbenchError("Unsupported project manifest schema.")
     if existing.get("project_id") != proposed.get("project_id"):
         raise WorkbenchError("Upgrade must target the same project identity.")
+    _safe_slug(existing.get("project_id"))
+    old_files = _validated_manifest_files(existing)
+    new_files = _validated_manifest_files(proposed)
     old_version = parse_version(existing.get("version"))
     new_version = parse_version(proposed.get("version"))
     old_tuple = (old_version.major, old_version.minor, old_version.patch)
     new_tuple = (new_version.major, new_version.minor, new_version.patch)
     if new_tuple <= old_tuple:
         raise WorkbenchError("Upgrade version must be greater than the installed version.")
-    old_files = {item["path"]: item["sha256"] for item in existing.get("files", [])}
-    new_files = {item["path"]: item["sha256"] for item in proposed.get("files", [])}
+    if proposed.get("parent_version") != old_version.text:
+        raise WorkbenchError("Proposed version must declare the installed version as its parent.")
     added = sorted(set(new_files) - set(old_files))
     removed = sorted(set(old_files) - set(new_files))
     changed = sorted(path for path in set(old_files) & set(new_files)
