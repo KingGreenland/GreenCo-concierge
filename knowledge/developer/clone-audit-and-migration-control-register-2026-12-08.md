@@ -40,18 +40,18 @@ The feature branches have divergent ancestry relative to the Clone configured br
 ## Current portable-Concierge integration candidate — 2026-12-08
 
 - Integration branch: `integration/clone-portable-brain-language-2026-12-08`
-- PR: #164 (draft, open, unmerged); latest observed head: `67e2602a5470678479ab36dfb300df730a6b1eeb`.
+- PR: #164 (draft, open, unmerged); latest observed head: `cd5b6cccb643dde834336da730c3b1b3900e0f79`.
 - No deployment, merge, database migration/write, provider move, or Master change has been performed.
 - The architecture contract now defines the Concierge as the independent brain and the website as a connected client branch. The current `app.py` still serves both API and website pages; the physical website split remains unfinished and is explicitly documented.
 - The portability manifest now enumerates 109 critical runtime modules/assets plus knowledge roots, website assets, deployment adapters and legacy compatibility modules. A complete Git checkout remains the canonical source package.
 - Clone database access fails closed until Clone identity and `GREENCO_CLONE_MATRIX_ISOLATED=true` are explicit. Matrix mutation additionally requires `GREENCO_MATRIX_OWNER=clone`. The flag is an owner attestation, not independent database proof.
 - Registry, work-order, Evolver, Matrix, Librarian and database diagnostic paths have isolation guards. Clone Control can create an advisory route and record it locally; actual work-order persistence/dispatch remains blocked until isolation.
-- The internal JSONL progress ledger is active as a code path, with secret redaction, hash-chain verification, export, and owner-protected API. Per-agent operating-log streams fall back to this ledger before database isolation. Current default storage is container-local.
+- The internal JSONL progress ledger is active as a code path, with secret redaction, hash-chain verification, export, and owner-protected API. All 15 Clone agent/support operating-log streams are initialized through this ledger before database isolation. Current default storage is container-local.
 - Ledger durability requires both `GREENCO_STORAGE_PERSISTENT=true` and `GREENCO_STORAGE_PERSISTENCE_VERIFIED=true`; the latter must follow a successful write/restart/read-back test. Neither has been verified on the running Clone.
-- The shared language service now loads 36 profiles (29 human-language, 7 technical) into memory and registers the 11 Clone communication agents. Agents can read their language profile and bounded sections of English Language Volume 1. Packages remain drafts; no rollout/installation or Matrix persistence is claimed.
+- The shared language service now loads 36 profiles (29 human-language, 7 technical) into memory and registers the 11 Clone communication agents. Agents can read their language profile and bounded sections of English Language Volume 1 through the internal communication helper and protected API/MCP bridge. Packages remain drafts; no rollout/installation or Matrix persistence is claimed.
 - Dictionary/source pointers for Webster, Wiktionary, Green's Dictionary of Slang, Merriam-Webster, OED, Cambridge and a future KJV reference are link-only with rights review pending. No external dictionary content has been copied.
 - Browser-native speech input/output remains optional with typed fallback. Browser/device acceptance is not complete. Model-assisted writing remains gated by per-request provider-processing and model-cost approval.
-- GitHub Actions for the latest observed head were queued/pending when last checked; no passing CI result is established.
+- GitHub Actions for code head `cd5b6cccb643dde834336da730c3b1b3900e0f79` were pending when last checked; earlier runs were cancelled by subsequent commits. No passing CI result is established.
 
 ## Open items — do not mark complete prematurely
 - [ ] Obtain passing automated security, regression and browser-smoke workflows for the latest integration head; current runs were queued/pending.
