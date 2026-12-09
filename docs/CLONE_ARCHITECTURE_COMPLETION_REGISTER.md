@@ -101,10 +101,10 @@ No unregistered module may be silently treated as covered merely because its fil
 | Cross-system routing | Dependency-aware assignment, idempotent work orders, leases, retries, timeout, owner fallback | **Code exists in coordinator queue; end-to-end specialist routing unverified** |
 | Independent review | Reviewer distinct from author; independent security and QA sign-off | **Governance rules exist; dispatch and runtime evidence open** |
 | Research and Librarian | Trusted current sources, provenance, Matrix retrieval, explicit acknowledgement | **Adapter contracts exist; live research and Matrix runtime unverified** |
-| Repair and program creation | Versioned proposal, source diff, compatibility, generated artifact provenance | **Planning and deterministic demo exist; general source lifecycle incomplete** |
+| Repair and program creation | Versioned proposal, source diff, compatibility, generated artifact provenance | **Partial — multi-file Python project generation/repair, static review, version manifests, immutable owner-scoped storage adapter and lifecycle orchestration added; authenticated API/UI and live runtime acceptance remain open** |
 | Isolated execution | Disposable sandbox, egress/filesystem/resource limits, cleanup, artifact scan | **Not accepted; arbitrary code execution remains blocked** |
 | Verification | Unit, contract, negative, integration, dependency, security, regression, capacity tests | **Offline tests exist; complete cross-system matrix not yet implemented** |
-| Evolver second pass | Independent improvement review and separate approval/test cycle | **Review contract exists; live specialist orchestration unverified** |
+| Evolver second pass | Independent improvement review and separate approval/test cycle | **Partial — evidence-backed Librarian adapter and Evolver proposal bridge added; any generated upgrade must pass a second static review, isolated retest and independent review; live Evolver identity/dispatch remains unverified** |
 | Rollback | Rehearsed restoration and data compatibility evidence | **Governance requirement exists; full sandbox rollback rehearsal open** |
 | Durable evidence | Redacted audit persistence, code revision, test identity, reviewer, artifacts | **Ledger code exists; clone runtime persistence unverified** |
 | Agent access | Every eligible agent requests and receives scoped test service; per-agent receipt | **Process-local bindings and AST profiles exist; deployed-worker use unverified** |
@@ -119,6 +119,21 @@ The internal inventory assessment now:
 - reports `inventory_incomplete` when any source module remains unregistered/unclassified or a declared dependency is missing.
 
 Regression tests were added for registered inventory, unregistered-but-heuristically-classifiable modules, and missing declared dependencies. They have been committed to the clone feature branch. CI for the latest commit must finish before this code increment is accepted.
+
+
+## Program creation and evolution lifecycle increment — 2026-12-09
+
+On clone branch `feature/clone-capability-integration`, the program lifecycle now composes the existing Program Creation AI, Fix Coding AI, workbench/version manifests, isolated project sandbox adapter, independent reviewer, Librarian Matrix evidence adapter, Evolver review bridge, and owner-scoped immutable project storage.
+
+- Multi-file project generation and complete-project repair use the existing consent- and cost-gated model gateway.
+- Static findings and failed isolated validation trigger bounded complete-project repair/retest attempts.
+- An independent reviewer must return a distinct identity and approval.
+- Evolver research is restricted to dated, approved sources from the code-reviewed trusted publisher registry.
+- If Evolver generates an upgrade, the upgraded files receive a fresh static review, child version manifest, isolated regression retest, and new independent review before persistence. Failed second-layer checks block persistence and acceptance.
+- Exact tested code commit: `d88386622bafef34f948faced643a92ee3c70d01`. Concierge security/regression CI passed **1,525 tests, 37 skipped**; conversation AI, disposable PostgreSQL/KJV knowledge acceptance, and CodeQL passed.
+- Follow-up readiness documentation is recorded in `PROGRAM_LIFECYCLE_ENGINE_READINESS.md`.
+
+This is a source/CI-verified increment, not an operational completion claim. Authenticated API/UI invocation, live Render sandbox provisioning/cleanup, actual deployed Evolver identity and proposal dispatch, durable live audit receipts, full supported-language compilers and dependency/license/secret/SBOM scanning remain open. No merge, deployment, Matrix write, paid provider call, or public test was performed.
 
 ## Release and test restrictions
 
