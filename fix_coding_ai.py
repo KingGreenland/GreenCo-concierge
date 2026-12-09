@@ -341,6 +341,7 @@ def review_source(payload):
         "findings": findings,
         "finding_count": len(findings),
         "repair_required": repair_needed,
+        "shared_knowledge_context": shared_knowledge,
         "program_generation_handoff": handoff,
         "concierge_handoff": {
             "endpoint": "/api/concierge/evolution/assess",
