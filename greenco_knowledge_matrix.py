@@ -330,6 +330,127 @@ def create_research_task(query,*,jurisdiction_code=None,requested_by="system",pr
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES(%s,'research_task_create','research_task',%s,%s::jsonb)",(requested_by,tid,json.dumps({"jurisdiction_code":jurisdiction_code,"priority":priority})))
     return dict(row)
 
+KNOWLEDGE_PROPOSAL_REVIEWERS = frozenset({"greenco-librarian", "greenco-clone-control"})
+MAX_KNOWLEDGE_PROPOSAL_CHARS = 50000
+
+
+def _registered_clone_agent_ids():
+    from greenco_agent_tester import SERVICE_TESTER_PROFILES
+    return frozenset(SERVICE_TESTER_PROFILES)
+
+
+def submit_knowledge_proposal(agent_id, title, body, *, topic_keys, source_refs):
+    """Store an agent-authored Markdown draft for review; never publish or ingest it."""
+    agent_id = _text(agent_id, "agent_id", 160)
+    if agent_id not in _registered_clone_agent_ids():
+        raise KnowledgeMatrixError("Only registered Clone agents may submit knowledge proposals.")
+    title = _text(title, "title", 240)
+    if not isinstance(body, str) or not body.strip() or len(body) > MAX_KNOWLEDGE_PROPOSAL_CHARS:
+        raise KnowledgeMatrixError("body must be non-empty Markdown within the size limit.")
+    body = body.strip()
+    if not isinstance(topic_keys, (list, tuple)) or not 1 <= len(topic_keys) <= 10:
+        raise KnowledgeMatrixError("topic_keys must contain between 1 and 10 approved topics.")
+    approved_topics = {key for key, _title in TOPICS}
+    normalized_topics = []
+    for value in topic_keys:
+        key = _text(value, "topic_key", 80)
+        if key not in approved_topics:
+            raise KnowledgeMatrixError("Unknown knowledge topic: " + key)
+        if key not in normalized_topics:
+            normalized_topics.append(key)
+    if not isinstance(source_refs, (list, tuple)) or not 1 <= len(source_refs) <= 20:
+        raise KnowledgeMatrixError("At least one provenance reference is required.")
+    normalized_refs = []
+    for item in source_refs:
+        if not isinstance(item, dict):
+            raise KnowledgeMatrixError("Each provenance reference must be an object.")
+        kind = item.get("kind")
+        label = _text(item.get("label"), "source label", 200)
+        if kind == "internal":
+            if item.get("url"):
+                raise KnowledgeMatrixError("Internal provenance references cannot include external URLs.")
+            normalized_refs.append({"kind": "internal", "label": label})
+        elif kind == "link_only":
+            url = _url(item.get("url"))
+            normalized_refs.append({"kind": "link_only", "label": label, "url": url})
+        else:
+            raise KnowledgeMatrixError("Provenance kind must be internal or link_only.")
+    payload = {
+        "title": title, "body": body,
+        "topic_keys": normalized_topics, "source_refs": normalized_refs,
+    }
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    ensure_schema()
+    proposal_id = str(uuid.uuid4())
+    with database.connection() as c:
+        row = c.execute(
+            """INSERT INTO knowledge_document_proposals
+               (proposal_id,agent_id,title,body,topic_keys,source_refs,content_sha256,status)
+               VALUES(%s::uuid,%s,%s,%s,%s::jsonb,%s::jsonb,%s,'pending_review')
+               ON CONFLICT(agent_id,content_sha256) DO NOTHING
+               RETURNING proposal_id::text AS proposal_id,status,created_at""",
+            (proposal_id, agent_id, title, body, json.dumps(normalized_topics),
+             json.dumps(normalized_refs), digest),
+        ).fetchone()
+        duplicate = row is None
+        if duplicate:
+            row = c.execute(
+                """SELECT proposal_id::text AS proposal_id,status,created_at
+                   FROM knowledge_document_proposals WHERE agent_id=%s AND content_sha256=%s""",
+                (agent_id, digest),
+            ).fetchone()
+        if not row:
+            raise KnowledgeMatrixError("Knowledge proposal could not be stored or recovered.")
+        result = dict(row)
+        c.execute(
+            """INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details)
+               VALUES(%s,'knowledge_proposal_submit','knowledge_proposal',%s,%s::jsonb)""",
+            (agent_id, result["proposal_id"],
+             json.dumps({"content_sha256": digest, "topic_keys": normalized_topics,
+                         "source_count": len(normalized_refs), "duplicate": duplicate})),
+        )
+    return {
+        "proposal_id": result["proposal_id"], "agent_id": agent_id,
+        "title": title, "status": result["status"], "created_at": result["created_at"],
+        "content_sha256": digest, "duplicate": duplicate,
+        "published": False, "ingested": False, "requires_librarian_review": True,
+    }
+
+
+def list_knowledge_proposals(requester_id, *, limit=20):
+    """Agents see their own drafts; Librarian and Clone Control may review all drafts."""
+    requester_id = _text(requester_id, "requester_id", 160)
+    if requester_id not in _registered_clone_agent_ids():
+        raise KnowledgeMatrixError("Only registered Clone agents may access knowledge proposals.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+        raise KnowledgeMatrixError("limit must be between 1 and 50.")
+    reviewer = requester_id in KNOWLEDGE_PROPOSAL_REVIEWERS
+    ensure_schema()
+    with database.connection() as c:
+        rows = c.execute(
+            """SELECT proposal_id::text AS proposal_id,agent_id,title,body,topic_keys,
+                      source_refs,content_sha256,status,created_at
+               FROM knowledge_document_proposals
+               WHERE (%s::boolean=true OR agent_id=%s)
+               ORDER BY created_at DESC LIMIT %s""",
+            (reviewer, requester_id, limit),
+        ).fetchall()
+        c.execute(
+            """INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details)
+               VALUES(%s,'knowledge_proposal_list','knowledge_proposal',NULL,%s::jsonb)""",
+            (requester_id, json.dumps({"review_scope": "all" if reviewer else "own",
+                                       "result_count": len(rows)})),
+        )
+    return {
+        "requester_id": requester_id,
+        "review_scope": "all_pending" if reviewer else "own",
+        "proposals": [dict(row) for row in rows],
+        "publication_allowed": False,
+    }
+
+
 def create_or_get_research_task(query,*,jurisdiction_code=None,requested_by="system",priority=50):
     """Atomically reuse an active equivalent task or create exactly one new task.
 
