@@ -32,6 +32,23 @@ def _contains_embedded_credentials(content: str) -> bool:
     return any(pattern.search(content) for pattern in _EMBEDDED_SECRET_PATTERNS)
 
 
+def _matches_exclusion(relative_path: str, patterns: list[str]) -> bool:
+    parts = relative_path.split("/")
+    for pattern in patterns:
+        if not isinstance(pattern, str) or not pattern:
+            continue
+        if pattern.endswith("/"):
+            prefix = pattern.rstrip("/")
+            if relative_path == prefix or relative_path.startswith(prefix + "/"):
+                return True
+        if fnmatch.fnmatchcase(relative_path, pattern):
+            return True
+        if "/" not in pattern and any(fnmatch.fnmatchcase(part, pattern) for part in parts):
+            return True
+    return False
+
+
+
 
 def _safe_relative_path(value: Any) -> str | None:
     if not isinstance(value, str) or not value or len(value) > 300:
@@ -181,11 +198,21 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
         required_files = [item for item in required_files if isinstance(item, str)]
     if len(required_files) != len(set(required_files)):
         errors.append("required_files_contains_duplicates")
+    excluded_paths = manifest.get("excluded_paths", [])
+    if not isinstance(excluded_paths, list) or len(excluded_paths) > 200:
+        errors.append("excluded_paths_invalid")
+        excluded_paths = []
+    else:
+        excluded_paths = [item for item in excluded_paths if isinstance(item, str) and item]
 
     verified_files = []
     missing_files = []
     total_verified_bytes = 0
     for relative in required_files:
+        if _matches_exclusion(relative, excluded_paths):
+            missing_files.append(relative)
+            errors.append("required_file_matches_exclusion:" + relative)
+            continue
         target = _contained_file(root, relative)
         if target is None:
             missing_files.append(relative if _safe_relative_path(relative) else "<invalid-path>")
