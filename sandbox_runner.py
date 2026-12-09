@@ -22,6 +22,7 @@ SANDBOX_RUNTIME_SECONDS = 60
 GUEST_COMMAND_TIMEOUT_SECONDS = 15
 MINIMUM_RENDER_SDK = (1, 10, 0)
 MINIMUM_PYTHON = (3, 11)
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 
 
 class SandboxUnavailable(RuntimeError):
@@ -52,10 +53,15 @@ def status() -> dict:
     sdk_compatible = bool(sdk_version_tuple and sdk_version_tuple >= MINIMUM_RENDER_SDK)
     credentials = bool(os.environ.get("RENDER_API_KEY", "").strip()
                        and os.environ.get("RENDER_WORKSPACE_ID", "").strip())
+    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+    clone_service_identity_verified = service_id == CLONE_SERVICE_ID
     group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
     group_configured = bool(group_id)
     enabled = os.environ.get("PROGRAM_SANDBOX_ENABLED", "").strip().lower() == "true"
-    ready = sdk_installed and sdk_compatible and python_compatible and credentials and group_configured
+    ready = (
+        sdk_installed and sdk_compatible and python_compatible and credentials
+        and group_configured and clone_service_identity_verified
+    )
     return {
         "provider": "render_sandboxes",
         "sdk_installed": sdk_installed,
@@ -66,6 +72,8 @@ def status() -> dict:
         "minimum_python_version": "3.11",
         "python_compatible": python_compatible,
         "credentials_configured": credentials,
+        "clone_service_identity_verified": clone_service_identity_verified,
+        "service_scope": "clone" if clone_service_identity_verified else "blocked",
         "sandbox_group_configured": group_configured,
         "group_selection": "explicit_configured_group" if group_configured else "blocked_no_group_selected",
         "configured": ready,
@@ -187,8 +195,8 @@ def execute_python(source: str, *, on_created=None, should_cancel=None) -> dict:
     if not current["enabled"]:
         raise SandboxUnavailable(
             "Render Sandboxes are not enabled. Configure the SDK, RENDER_API_KEY, "
-            "RENDER_WORKSPACE_ID, an explicit RENDER_SANDBOX_GROUP_ID and "
-            "PROGRAM_SANDBOX_ENABLED=true first."
+            "RENDER_WORKSPACE_ID, the exact Clone RENDER_SERVICE_ID, an explicit "
+            "RENDER_SANDBOX_GROUP_ID and PROGRAM_SANDBOX_ENABLED=true first."
         )
     if not isinstance(source, str) or not source.strip():
         raise SandboxExecutionError("Source code is required.")
