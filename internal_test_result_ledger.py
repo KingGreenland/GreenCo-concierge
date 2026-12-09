@@ -32,7 +32,7 @@ def _result_rows(report: dict) -> list[dict]:
             continue
         identifier = row.get("test_id") or row.get("check_id") or row.get("ai_id") or f"result-{index + 1:04d}"
         status = row.get("status") or row.get("state")
-        if status not in {"passed", "failed", "error", "blocked", "not_run", "inconclusive", "ready", "degraded", "offline", "busy"}:
+        if not isinstance(status, str) or status not in {"passed", "failed", "error", "blocked", "not_run", "inconclusive", "ready", "degraded", "offline", "busy"}:
             if row.get("accepted") is True:
                 status = "passed"
             elif row.get("accepted") is False or row.get("failed", 0):
@@ -79,14 +79,16 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
     rows = _result_rows(report)
     counts = Counter(row["status"] for row in rows)
     supplied_summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
+    # Caller-provided totals are untrusted metadata. Preserve only independent
+    # counters and derive pass/fail totals from the normalized result rows.
     summary = {
         key: value for key, value in supplied_summary.items()
-        if key in {"tests_run", "passed", "failed", "checks_run", "source_modules_parsed"}
+        if key in {"tests_run", "checks_run", "source_modules_parsed"}
         and isinstance(value, int) and not isinstance(value, bool)
     }
-    if not summary:
-        summary = {"result_rows_recorded": len(rows), "passed": counts.get("passed", 0),
-                   "failed": counts.get("failed", 0) + counts.get("error", 0)}
+    summary["result_rows_recorded"] = len(rows)
+    summary["passed"] = counts.get("passed", 0)
+    summary["failed"] = counts.get("failed", 0) + counts.get("error", 0)
 
     evidence = {
         "run_kind": run_kind,
@@ -127,6 +129,7 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
         or report_status in {"failed", "degraded", "error"}
         or counts.get("failed", 0) > 0
         or counts.get("error", 0) > 0
+        or counts.get("unknown", 0) > 0
     )
     severity = "error" if failed_report else "info"
     try:
