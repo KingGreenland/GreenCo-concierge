@@ -52,7 +52,13 @@ class CloneInterfaceNotReady(CloneInterfaceError):
 
 class CloneConciergeClient:
     def __init__(self, base_url: str | None = None, token: str | None = None, timeout: int = 20):
-        self.base_url = (base_url or os.environ.get("GREENCO_CLONE_CONCIERGE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = (
+            base_url
+            or os.environ.get("GREENCO_CLONE_BASE_URL")
+            or os.environ.get("GREENCO_CLONE_PUBLIC_URL")
+            or os.environ.get("GREENCO_CLONE_CONCIERGE_URL")
+            or DEFAULT_BASE_URL
+        ).rstrip("/")
         self.token = token or os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
         self.timeout = max(5, min(int(timeout), 60))
         parsed_base = urlparse(self.base_url)
