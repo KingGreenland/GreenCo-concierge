@@ -1,0 +1,188 @@
+import unittest
+
+from program_lifecycle_engine import ProgramLifecycleError, run_program_lifecycle
+
+
+class ProgramLifecycleEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.payload = {
+            "title": "Lifecycle fixture",
+            "description": "Create a small Python utility that returns a greeting.",
+            "category": "custom",
+            "data_sensitivity": "public",
+            "project_id": "lifecycle-fixture",
+            "initial_version": "0.1.0",
+            "provider_processing_approved": False,
+            "model_usage_cost_approved": False,
+        }
+        self.files = {"main.py": "def greeting():\n    return 'hello'\n"}
+
+    def adapters(self, **overrides):
+        calls = {"generated": [], "validated": [], "reviewed": [], "evolved": [], "persisted": []}
+
+        def generator(packet):
+            calls["generated"].append(packet)
+            return {"files": self.files}
+
+        def validator(packet):
+            calls["validated"].append(packet)
+            return {"passed": True, "evidence": ["synthetic unit test passed", "static compile check passed"]}
+
+        def reviewer(packet):
+            calls["reviewed"].append(packet)
+            return {"reviewer_id": "independent-qa-01", "approved": True, "findings": []}
+
+        def evolver(packet):
+            calls["evolved"].append(packet)
+            return {"completed": True, "accepted": True, "run_id": "evolver-run-001"}
+
+        def persist(packet):
+            calls["persisted"].append(packet)
+            return {"persisted": True, "artifact_id": "candidate-001"}
+
+        return (
+            overrides.get("generator", generator),
+            overrides.get("validator", validator),
+            overrides.get("independent_reviewer", reviewer),
+            overrides.get("evolver", evolver),
+            overrides.get("persist_candidate", persist),
+            calls,
+        )
+
+    def run_engine(self, adapters, **kwargs):
+        generator, validator, reviewer, evolver, persist, _ = adapters
+        return run_program_lifecycle(
+            self.payload,
+            generator=generator,
+            validator=validator,
+            independent_reviewer=reviewer,
+            evolver=evolver,
+            persist_candidate=persist,
+            **kwargs,
+        )
+
+    def test_full_lifecycle_requires_every_stage_and_returns_versioned_candidate(self):
+        adapters = self.adapters()
+        result = self.run_engine(adapters)
+        calls = adapters[-1]
+        self.assertEqual(result["status"], "accepted_for_owner_release_review")
+        self.assertEqual(result["manifest"]["version"], "0.1.0")
+        self.assertEqual(result["manifest"]["file_count"], 1)
+        self.assertEqual(result["repair_count"], 0)
+        self.assertEqual(len(calls["validated"]), 1)
+        self.assertEqual(len(calls["reviewed"]), 1)
+        self.assertEqual(len(calls["evolved"]), 1)
+        self.assertEqual(len(calls["persisted"]), 1)
+        self.assertFalse(result["controls"]["production_modified"])
+        self.assertFalse(result["controls"]["deployment_authorized"])
+        self.assertTrue(result["controls"]["human_release_approval_required"])
+
+    def test_validator_failure_triggers_complete_repair_and_retest(self):
+        adapters = self.adapters()
+        generator, _, reviewer, evolver, persist, calls = adapters
+        validations = iter([
+            {"passed": False, "evidence": [], "findings": [{"code": "TEST_FAIL", "detail": "expected fix"}]},
+            {"passed": True, "evidence": ["retest passed"]},
+        ])
+        def validator(packet):
+            calls["validated"].append(packet)
+            return next(validations)
+        result = run_program_lifecycle(
+            self.payload, generator=generator, validator=validator,
+            independent_reviewer=reviewer, evolver=evolver, persist_candidate=persist,
+        )
+        self.assertEqual(result["status"], "accepted_for_owner_release_review")
+        self.assertEqual(result["repair_count"], 1)
+        self.assertEqual([x["operation"] for x in calls["generated"]], ["create", "repair"])
+        self.assertEqual(result["manifest"]["version"], "0.1.1")
+        self.assertEqual(len(calls["validated"]), 2)
+
+    def test_static_finding_triggers_repair_before_execution_or_validation(self):
+        adapters = self.adapters()
+        generator, validator, reviewer, evolver, persist, calls = adapters
+        outputs = iter([
+            {"files": {"main.py": "# TODO: unfinished\ndef greeting():\n    return 'hello'\n"}},
+            {"files": self.files},
+        ])
+        def changing_generator(packet):
+            calls["generated"].append(packet)
+            return next(outputs)
+        result = run_program_lifecycle(
+            self.payload, generator=changing_generator, validator=validator,
+            independent_reviewer=reviewer, evolver=evolver, persist_candidate=persist,
+        )
+        self.assertEqual(result["status"], "accepted_for_owner_release_review")
+        self.assertEqual(result["repair_count"], 1)
+        self.assertEqual(len(calls["validated"]), 1)
+        self.assertEqual([x["operation"] for x in calls["generated"]], ["create", "repair"])
+
+    def test_static_findings_after_retry_limit_block_acceptance(self):
+        adapters = self.adapters()
+        generator, validator, reviewer, evolver, persist, calls = adapters
+        def broken_generator(packet):
+            calls["generated"].append(packet)
+            return {"files": {"main.py": "# FIXME: still broken\ndef greeting():\n    return 'hello'\n"}}
+        result = run_program_lifecycle(
+            self.payload, generator=broken_generator, validator=validator,
+            independent_reviewer=reviewer, evolver=evolver, persist_candidate=persist,
+            max_repair_attempts=1,
+        )
+        self.assertEqual(result["status"], "static_review_failed")
+        self.assertFalse(result["controls"]["acceptance_granted"])
+        self.assertEqual(len(calls["validated"]), 0)
+
+    def test_missing_validation_evidence_blocks_acceptance(self):
+        adapters = self.adapters(validator=lambda packet: {"passed": True, "evidence": []})
+        result = self.run_engine(adapters)
+        self.assertEqual(result["status"], "isolated_validation_failed")
+        self.assertFalse(result["controls"]["acceptance_granted"])
+
+    def test_independent_review_rejection_blocks_evolver(self):
+        adapters = self.adapters(independent_reviewer=lambda packet: {
+            "reviewer_id": "independent-qa-01", "approved": False, "findings": ["missing edge case"]
+        })
+        result = self.run_engine(adapters)
+        self.assertEqual(result["status"], "independent_review_rejected")
+        self.assertEqual(len(adapters[-1]["evolved"]), 0)
+
+    def test_reviewer_must_have_distinct_identity(self):
+        adapters = self.adapters(independent_reviewer=lambda packet: {
+            "reviewer_id": "program_creation_engine", "approved": True
+        })
+        result = self.run_engine(adapters)
+        self.assertEqual(result["status"], "independent_reviewer_identity_unverified")
+
+    def test_evolver_second_pass_is_mandatory(self):
+        adapters = self.adapters(evolver=lambda packet: {
+            "completed": False, "accepted": False, "run_id": None
+        })
+        result = self.run_engine(adapters)
+        self.assertEqual(result["status"], "evolver_second_pass_incomplete")
+
+    def test_candidate_must_be_durably_persisted(self):
+        adapters = self.adapters(persist_candidate=lambda packet: {"persisted": False})
+        result = self.run_engine(adapters)
+        self.assertEqual(result["status"], "candidate_persistence_unverified")
+
+    def test_unsafe_project_paths_are_rejected(self):
+        adapters = self.adapters(generator=lambda packet: {"files": {"../escape.py": "print('no')\n"}})
+        with self.assertRaises(Exception):
+            self.run_engine(adapters)
+
+    def test_retry_limit_is_bounded_and_rejects_boolean(self):
+        adapters = self.adapters()
+        with self.assertRaises(ProgramLifecycleError):
+            self.run_engine(adapters, max_repair_attempts=True)
+        with self.assertRaises(ProgramLifecycleError):
+            self.run_engine(adapters, max_repair_attempts=3)
+
+    def test_generator_exception_is_reported_as_blocked_adapter_error(self):
+        adapters = self.adapters(generator=lambda packet: (_ for _ in ()).throw(RuntimeError("secret details")))
+        with self.assertRaises(ProgramLifecycleError) as caught:
+            self.run_engine(adapters)
+        self.assertIn("RuntimeError", str(caught.exception))
+        self.assertNotIn("secret details", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
