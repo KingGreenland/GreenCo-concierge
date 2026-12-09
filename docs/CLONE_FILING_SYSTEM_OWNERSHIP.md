@@ -40,4 +40,14 @@ No database, table, record, source document, credential, or external storage obj
 4. Keep Master suspended and Clone worker disabled until database separation and runtime ownership are proven.
 5. Deploy only after the above checks pass, then verify live agent draws, indexing, request intake, monitoring, and rollback.
 
-Current status: source consolidation committed; CI/runtime verification pending. No deployment or database deletion is authorized by this change.
+## Verification result — 2026-12-09
+
+- Python compilation passed.
+- Full regression suite passed: 1,591 tests, 39 skipped.
+- Component auto-connect regression workflow passed.
+- Filing ownership tests, admin Matrix status/request routes, Coordinator adapter routing, knowledge draws, catalog/Matrix tests, and Clone agent tester roster passed.
+- Portable source-bundle integrity and transitive-import checks passed after correcting the verifier's `.github` path policy and adding all missing Clone dependencies. The conditional Master-only import remains excluded from the Clone bundle.
+- No Render deployment or PostgreSQL data mutation was performed.
+- The Render SQL inspection remains blocked by the empty external IP allowlist. The database target and PostgreSQL role/schema separation between Master and Clone remain unverified.
+
+Current status: source consolidation and repository CI verification complete. Runtime/database isolation acceptance remains blocked. Keep Master suspended and the Clone coordinator worker disabled; do not deploy until the database target and access boundary are verified.
