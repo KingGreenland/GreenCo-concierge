@@ -152,7 +152,10 @@ def _db():
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
-    return psycopg.connect(url, row_factory=dict_row, connect_timeout=5)
+    connection = psycopg.connect(url, row_factory=dict_row, connect_timeout=5)
+    import greenco_database_identity
+    greenco_database_identity.verify_clone_database_connection(connection)
+    return connection
 
 
 def initialize():
