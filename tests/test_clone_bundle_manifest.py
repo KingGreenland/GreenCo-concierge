@@ -1,0 +1,69 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import scripts.verify_clone_bundle as verifier
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CloneBundleManifestTests(unittest.TestCase):
+    def test_current_clone_source_bundle_integrity(self):
+        report = verifier.verify_bundle(ROOT)
+        self.assertTrue(report["integrity_passed"], report["errors"])
+        self.assertFalse(report["release_ready"])
+        self.assertGreaterEqual(report["verified_file_count"], 30)
+        self.assertFalse(report["network_accessed"])
+        self.assertFalse(report["database_accessed"])
+        self.assertFalse(report["secrets_read"])
+        self.assertFalse(report["project_code_executed"])
+        self.assertFalse(report["repository_mutated"])
+        self.assertIn("bundle_integrity_is_not_clean_install_or_runtime_acceptance", report["warnings"])
+
+    def test_path_policy_rejects_traversal_secrets_and_private_data(self):
+        for value in ("../app.py", "/etc/passwd", "C:/Windows/win.ini",
+                      ".env", "secrets/key.py", "data/customer.json",
+                      "private/owner.md", "keys/private.pem"):
+            with self.subTest(path=value):
+                self.assertIsNone(verifier._safe_relative_path(value))
+
+    def test_path_policy_accepts_the_pinned_runtime_file(self):
+        self.assertEqual(verifier._safe_relative_path(".python-version"), ".python-version")
+
+    def test_missing_required_file_fails_integrity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".python-version").write_text("3.12.10\n", encoding="utf-8")
+            (root / "requirements.txt").write_text("render==1.13.0\n", encoding="utf-8")
+            manifest = {
+                "schema_version": verifier.SCHEMA_VERSION,
+                "service_scope": "clone",
+                "entrypoint": "app.py",
+                "required_files": ["missing.py"],
+                "python_runtime": {
+                    "recommended": "3.12.10",
+                    "minimum": "3.11",
+                    "version_file": ".python-version",
+                },
+                "dependency_manifest": "requirements.txt",
+                "required_dependency_pins": {"render": "1.13.0"},
+                "authority": {
+                    "no_master_fallback": True,
+                    "master_resources_included": False,
+                    "secrets_included": False,
+                    "production_deployment_authorized": False,
+                    "paid_infrastructure_authorized": False,
+                },
+                "portability": {},
+            }
+            manifest_path = root / "CLONE_RUNTIME_MANIFEST.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            report = verifier.verify_bundle(root)
+            self.assertFalse(report["integrity_passed"])
+            self.assertIn("required_files_missing_or_unsafe", report["errors"])
+
+
+if __name__ == "__main__":
+    unittest.main()
