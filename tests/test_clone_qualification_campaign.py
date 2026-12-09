@@ -72,6 +72,17 @@ class CloneQualificationCampaignTests(unittest.TestCase):
         self.assertFalse(result["persisted"])
         self.assertFalse(result["owner_approval_granted"])
 
+    def test_qualification_campaign_is_registered_in_internal_test_catalog(self):
+        import internal_test_system
+        component = next(
+            row for row in internal_test_system.COMPONENTS
+            if row["id"] == "clone_qualification_campaign"
+        )
+        self.assertEqual(component["module"], "clone_qualification_campaign.py")
+        self.assertIn("static", component["safe_tests"])
+        self.assertIn("synthetic", component["safe_tests"])
+        self.assertEqual(component["protected_tests"], [])
+
     def test_catalog_rejects_wrong_repository_root(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(campaign.QualificationCampaignError):
