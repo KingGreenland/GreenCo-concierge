@@ -118,6 +118,9 @@ def _tools():
         {"name": "verify_clone_bundle", "description": "Run the offline Clone source-bundle integrity verifier. It checks the portable runtime manifest, required source files, path safety, pinned dependencies and runtime floor. It does not install dependencies, execute project code, access the network/database, or deploy.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "qualification_campaign_preflight", "description": "Read the 100-case program creation/evolution qualification catalog and its fail-closed execution gate. This is a preflight only; it never executes generated code or authorizes a run.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "clone_site_acceptance_status", "description": "Read the independent site-level acceptance tester state and its latest report. This tester is separate from the per-agent testers.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -143,6 +146,15 @@ def _tools():
                                 "language": {"type": "string", "enum": ["python", "javascript", "typescript", "html", "css", "json", "toml"]}},
                  "required": ["path", "source"], "additionalProperties": False}}
          }, "required": ["files"], "additionalProperties": False}},
+        {"name": "submit_program_change_proposal", "description": "Create a hash-pinned source diff and, only when exact Clone scope and the Clone database-write gate are verified, persist it as an approval-blocked owner-review work order. It never applies source, executes, commits, or deploys. If the database gate is closed, it returns blocked without database access.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "changes": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "object",
+                 "properties": {"path": {"type": "string", "maxLength": 240},
+                                "content": {"type": "string", "maxLength": 256000},
+                                "expected_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+                 "required": ["path", "content"], "additionalProperties": False}}
+         }, "required": ["changes"], "additionalProperties": False}},
         {"name": "propose_program_changes", "description": "Prepare a hash-pinned unified diff proposal for existing or new allowlisted Clone source files. It never writes, commits, executes, or deploys; owner review and tests are required.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
@@ -238,14 +250,17 @@ def _call_tool(name, args):
             raise RuntimeError("Clone identity or isolation check failed")
         from scripts.verify_clone_bundle import verify_bundle
         return _json_result(verify_bundle())
-    if name in {"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}:
+    if name in {"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes", "submit_program_change_proposal"}:
         status = _request("/api/clone-interface/status")
         if (status.get("concierge", {}).get("id") != CLONE_ID
                 or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID
                 or status.get("master_concierge_connected") is not False):
             raise RuntimeError("Clone identity or isolation check failed")
-        import greenco_program_workbench as workbench
+        if name == "qualification_campaign_preflight":
+            import clone_qualification_campaign
+            return _json_result(clone_qualification_campaign.preflight())
         if name == "program_source_inventory":
+            import greenco_program_workbench as workbench
             return _json_result(workbench.inventory("greenco-clone-mcp-bridge"))
         if name == "read_program_source":
             path = args.get("path")
@@ -264,6 +279,11 @@ def _call_tool(name, args):
         changes = args.get("changes")
         if not isinstance(changes, list):
             raise ValueError("changes must be a list")
+        if name == "submit_program_change_proposal":
+            import internal_test_access
+            return _json_result(internal_test_access.create_agent_access(
+                "greenco-clone-mcp-bridge"
+            ).submit_program_change_proposal(changes))
         return _json_result(workbench.propose_changes("greenco-clone-mcp-bridge", changes))
     if name in {"clone_site_acceptance_status", "run_clone_site_acceptance"}:
         status = _request("/api/clone-interface/status")
@@ -357,7 +377,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use verify_clone_bundle to check the portable source bundle; use program_source_inventory and read_program_source to inspect allowlisted Clone code, review_program_project for static analysis, and propose_program_changes for hash-pinned diffs requiring owner review. Use clone_internal_test_status, run_clone_agent_tests, run_clone_offline_tests, and run_clone_site_acceptance for per-agent and site-level offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use verify_clone_bundle to check the portable source bundle; use program_source_inventory and read_program_source to inspect allowlisted Clone code, review_program_project for static analysis, propose_program_changes for in-memory hash-pinned diffs, and submit_program_change_proposal for a durable owner-approval-gated work order when the Clone database write gate is verified. Use qualification_campaign_preflight to inspect the 100-case catalog and Gate 0; preflight never executes code or authorizes a run. Use clone_internal_test_status, run_clone_agent_tests, run_clone_offline_tests, and run_clone_site_acceptance for per-agent and site-level offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
