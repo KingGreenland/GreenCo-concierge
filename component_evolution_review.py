@@ -60,6 +60,7 @@ TRUSTED_SOURCE_REGISTRY = {
 EVIDENCE_STATUSES = ("final", "draft", "advisory", "withdrawn", "superseded")
 MAX_EVIDENCE_ITEMS = 100
 MAX_CANDIDATES = 50
+FRESHNESS_WINDOW_DAYS = 365
 
 
 class EvolutionReviewError(ValueError):
@@ -208,8 +209,12 @@ def _validate_evidence(evidence: list[dict], as_of: date) -> list[dict]:
         retrieved = _date(item.get("retrieved_at"), "retrieved_at")
         if published > as_of or retrieved > as_of or published > retrieved:
             raise EvolutionReviewError("Evidence dates are inconsistent with the review date.")
-        age_days = (as_of - published).days
-        freshness = max(0.0, 1.0 - age_days / 730.0)
+        publication_age_days = (as_of - published).days
+        retrieval_age_days = (as_of - retrieved).days
+        # A standard can remain current for years. Freshness therefore measures
+        # how recently the source was checked, while publication age is retained
+        # as context and withdrawn/superseded status controls currency.
+        freshness = max(0.0, 1.0 - retrieval_age_days / FRESHNESS_WINDOW_DAYS)
         status_weight = 0.0 if status in ("withdrawn", "superseded") else (0.5 if status == "draft" else 1.0)
         weight = AUTHORITY_WEIGHTS[authority] * freshness * status_weight
         validated.append({
@@ -224,7 +229,8 @@ def _validate_evidence(evidence: list[dict], as_of: date) -> list[dict]:
             "claim": claim.strip(),
             "published_at": published.isoformat(),
             "retrieved_at": retrieved.isoformat(),
-            "age_days": age_days,
+            "publication_age_days": publication_age_days,
+            "retrieval_age_days": retrieval_age_days,
             "freshness_score": round(freshness, 3),
             "authority_weight": AUTHORITY_WEIGHTS[authority],
             "evidence_weight": round(weight, 3),
