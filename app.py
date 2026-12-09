@@ -274,7 +274,7 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-program-evolution-ai": "evolver",
     "greenco-fix-coding-ai": "coder_and_repair_review",
     "greenco-program-creation-ai": "program_creation_ai",
-    "greenco-filing-system-clone": "librarian_and_knowledge",
+    "greenco-filing-system-clone": "filing_and_cataloging",
     "greenco-conversation-ai": "clone_concierge",
     "greenco-reasoning-core": "logic_and_training",
     "greenco-conversation-blend": "clone_concierge",
@@ -2489,7 +2489,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.json_response(200, inventory)
                 except Exception:
                     self.json_response(503, {"error": "Workforce role inventory is temporarily unavailable"})
-        elif path == "/api/admin/knowledge/matrix":
+        elif path in {"/api/admin/knowledge/matrix", "/api/admin/filing/status"}:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             elif not database.database_url():
@@ -2500,7 +2500,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(200, greenco_filing_system.matrix_status())
                 except Exception:
                     self.json_response(503, {"error": "Knowledge matrix status is unavailable"})
-        elif path == "/api/admin/knowledge/research-tasks":
+        elif path in {"/api/admin/knowledge/research-tasks", "/api/admin/filing/tasks"}:
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
             elif not database.database_url():
@@ -2947,7 +2947,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Advancement review could not be saved"})
             return
-        if path == "/api/admin/knowledge/librarian/request":
+        if path in {"/api/admin/knowledge/librarian/request", "/api/admin/filing/request"}:
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
@@ -2988,7 +2988,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.json_response(503, {"error": "Filing System request could not be queued"})
             return
-        if path == "/api/admin/knowledge/index-local-library":
+        if path in {"/api/admin/knowledge/index-local-library", "/api/admin/filing/index"}:
             if not self.same_origin_request():
                 self.json_response(403, {"error": "Cross-origin request rejected"})
                 return
