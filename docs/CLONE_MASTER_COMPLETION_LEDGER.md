@@ -300,3 +300,5 @@ These are real repository work packages discovered while reconstructing the user
 4. After those checks and exact-head CI pass, owner-authorize the isolated Matrix write gate; ingest the 22-volume library and verify counts/errors.
 5. Run read-after-write retrieval and competency checks for all 13 Clone agents; verify governed proposal permissions and denials.
 6. Verify queue seed idempotency, worker heartbeat, lease recovery, retry/dead-letter behavior, restart recovery, and bounded load; keep production and Master untouched.
+
+- Portable bundle source-closure audit: `CLONE_RUNTIME_MANIFEST.json` now lists 204 required files. The recursive feature-branch tree contained 590 tracked paths with no truncation; all 204 manifest paths exist, and all local modules imported by `app.py` are included. An automated regression test now enforces that import-closure invariant. Test execution remains pending.
