@@ -83,12 +83,12 @@ def _append_local_agent_event(agent_id: str, event_type: str, metadata=None,
             try:
                 lines = path.read_text(encoding="utf-8").splitlines()[-_LOCAL_LOG_KEEP_LINES:]
                 temp_path = path.with_suffix(".jsonl.tmp")
-                temp_path.write_text("\\n".join(lines) + ("\\n" if lines else ""), encoding="utf-8")
+                temp_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
                 os.replace(temp_path, path)
             except OSError:
                 pass
         with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n")
+            handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
     return {
         "recorded": True, "durable": False, "system_id": event["system_id"],
         "event_id": event["event_id"], "sink": "local_file",
