@@ -25,6 +25,7 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
                     self.assertEqual(capabilities["mode"], "pending_review_proposal_only")
                     self.assertFalse(capabilities["publishing_allowed"])
                     self.assertFalse(capabilities["direct_ingestion_allowed"])
+                    self.assertTrue(capabilities["requires_owner_verified_database_identity"])
                     self.assertEqual(facade.draw_knowledge("plain-language writing")["authority"], "reference_only")
                     self.assertEqual(facade.propose_knowledge(
                         "Writing example", "A short original explanation.",
