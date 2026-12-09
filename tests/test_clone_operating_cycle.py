@@ -34,6 +34,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
         enqueue.assert_not_called()
 
     @patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ENABLED": "true"})
+    @patch("greenco_knowledge_matrix.matrix_connection_check", return_value={"ready": True, "read_only": True})
     def test_seeds_only_the_fixed_safe_index_operation(self):
         enqueue = Mock(return_value={"work_order_id": "test-id", "status": "queued"})
         result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="clone")
@@ -91,6 +92,17 @@ class CloneOperatingCycleTests(unittest.TestCase):
         )
         self.assertFalse(denied["ready"])
         self.assertEqual(denied["reason"], "not_clone_service")
+
+    def test_readiness_fails_closed_when_matrix_schema_is_not_ready(self):
+        result = cycle.verify_clone_queue_readiness(
+            service_id=cycle.CLONE_SERVICE_ID,
+            database_ping=lambda: True,
+            matrix_enabled=True,
+            matrix_check=lambda: {"ready": False, "read_only": True, "missing_tables": ["knowledge_chunks"]},
+            scope_inventory=lambda: {"read_only": True, "entries": []},
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["reason"], "matrix_schema_unavailable")
 
     def test_readiness_fails_closed_on_unrecognized_queue_scope(self):
         result = cycle.verify_clone_queue_readiness(
