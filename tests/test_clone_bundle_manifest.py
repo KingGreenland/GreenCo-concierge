@@ -139,8 +139,8 @@ class CloneBundleManifestTests(unittest.TestCase):
     def test_bundle_integrity_rejects_embedded_credentials_in_required_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / ".python-version").write_text("3.12.10\\n", encoding="utf-8")
-            (root / "requirements.txt").write_text("render==1.13.0\\n", encoding="utf-8")
+            (root / ".python-version").write_text("3.12.10\n", encoding="utf-8")
+            (root / "requirements.txt").write_text("render==1.13.0\n", encoding="utf-8")
             (root / "app.py").write_text(
                 "OPENAI_API_KEY = '" + "sk-" + ("x" * 40) + "'\\n",
                 encoding="utf-8",
