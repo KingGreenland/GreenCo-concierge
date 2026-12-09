@@ -234,13 +234,33 @@ def category_suggestions(text: str, *, limit: int = 3) -> list[dict]:
     return sorted(scored, key=lambda item: (-item["confidence"], item["category"]))[:max(1, min(limit, 10))]
 
 def create_category(title: str, *, parent_slug: str | None = None, description: str = "",
-                    requested_by: str = "catalog_engine", approve: bool = False) -> dict:
+                    requested_by: str = "catalog_engine", approve: bool = False,
+                    approved_by: str | None = None, approval_ref: str | None = None) -> dict:
     if not isinstance(title, str) or not title.strip() or len(title) > 240:
         raise ValueError("Category title must be 1–240 characters.")
     if not isinstance(description, str) or len(description) > 4000:
         raise ValueError("Description is too long.")
+    if not isinstance(approve, bool):
+        raise ValueError("approve must be a boolean.")
+    if approve:
+        if not isinstance(approved_by, str) or not approved_by.strip() or len(approved_by) > 160:
+            raise ValueError("An approving owner identity is required to activate a category.")
+        if not isinstance(approval_ref, str) or not approval_ref.strip() or len(approval_ref) > 200:
+            raise ValueError("An owner approval reference is required to activate a category.")
+        try:
+            approval_ref = str(uuid.UUID(approval_ref))
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("A valid approved work-order UUID is required to activate a category.")
     ensure_schema()
     with database.connection() as conn:
+        if approve:
+            approval = conn.execute(
+                "SELECT approval_id FROM concierge_work_order_approval_audit "
+                "WHERE work_order_id=%s::uuid AND approved_by=%s AND action='approved' LIMIT 1",
+                (approval_ref, approved_by.strip()),
+            ).fetchone()
+            if not approval:
+                raise PermissionError("Category activation requires a matching approved work-order audit record.")
         parent = None
         if parent_slug:
             parent = conn.execute(
@@ -269,7 +289,9 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
                  description, "active" if approve else "proposed", requested_by),
             ).fetchone()
         _event(conn, "category_created" if approve else "category_proposed", row["node_id"],
-               {"title": title, "parent_slug": parent_slug, "requested_by": requested_by})
+               {"title": title, "parent_slug": parent_slug, "requested_by": requested_by,
+             "approved_by": approved_by if approve else None,
+             "approval_ref": approval_ref if approve else None})
         return dict(row)
 
 def retire_category(slug: str, *, approved_by: str, approval_ref: str,
@@ -552,7 +574,9 @@ def handle_operation(job: dict) -> dict:
         result = create_category(payload.get("title", ""), parent_slug=payload.get("parent_slug"),
                                  description=payload.get("description", ""),
                                  requested_by=payload.get("requested_by", "coordinator"),
-                                 approve=bool(payload.get("approve", False)))
+                                 approve=bool(payload.get("approve", False)),
+                                 approved_by=payload.get("approved_by"),
+                                 approval_ref=ref)
     elif op == "find_subcategories":
         result = find_subcategories(payload.get("query", ""), parent_slug=payload.get("parent_slug"),
                                     limit=payload.get("limit", 10))
