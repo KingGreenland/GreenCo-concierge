@@ -195,7 +195,7 @@ def scanner_status() -> dict[str, Any]:
             conn.sendall(b"zPING" + bytes([0]))
             reply = conn.recv(128).decode("ascii", "replace").strip("\x00\r\n ")
         reachable = reply.endswith("PONG")
-    except (OSError, ValueError):
+    except (OSError, ValueError, ScannerUnavailable):
         reachable = False
     return {
         "engine": "ClamAV daemon (INSTREAM)",
