@@ -1176,3 +1176,12 @@ The owner has asked that the three separately started projects be tracked as **I
 - Expanded the per-agent workbench roster test to require each registered Clone AI (the current source roster reports 13 service-level components) to read all 22 indexed knowledge volumes through its own read-only facade. The test has been authored but has not executed successfully because GitHub Actions has not provided a completed runner.
 - All 22 indexed file paths were checked against the feature branch during source review. This verifies repository presence only; it does not prove Matrix ingestion, retrieval, or agent runtime behavior.
 - Dictionary expansion beyond the original starter glossary, including a separately sourced Webster/public-domain dictionary and broader slang references, remains open pending provenance and rights review. Speech input/output remains a separate unverified integration task.
+
+
+## 2026-12-09 — Fail-closed Librarian manifest gate
+
+- Changed `index_local_library()` to validate the complete indexed-volume manifest before calling Matrix schema setup or opening a database connection. An incomplete, unsafe, or malformed manifest now stops ingestion before any database access instead of recording a partial run and continuing to scan.
+- Added a unit test asserting an invalid manifest raises before `ensure_schema` or any database connection is called.
+- Expanded the English corpus to 22 indexed volumes, including an original practical glossary and an original slang/idiom starter guide. Both are in the portable bundle manifest; the per-agent source-access test now expects all 22 volumes.
+- The public-domain Webster dictionary and a comprehensive external slang corpus are not copied into the repository. Those require source verification, rights/provenance review, and a separate approved ingestion step.
+- No test runner has produced a completed result for these changes. GitHub Actions remain pending/queued or cancelled; local repository execution is blocked by unavailable GitHub network access. Do not treat authored tests as passed.
