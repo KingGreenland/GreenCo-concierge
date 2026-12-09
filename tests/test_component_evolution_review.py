@@ -368,5 +368,36 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         self.assertFalse(result["apply_performed"])
 
 
+    def test_publication_age_does_not_make_a_recently_verified_standard_stale(self):
+        result = review_component(
+            profile=self.profile, evidence=self.evidence,
+            evolution_candidates=[], as_of="2026-12-08",
+        )
+        nist = next(
+            item for item in result["research"]["sources"]
+            if item["source_id"] == "nist-ssdf"
+        )
+        self.assertGreater(nist["publication_age_days"], 365)
+        self.assertEqual(nist["retrieval_age_days"], 0)
+        self.assertEqual(nist["freshness_score"], 1.0)
+        self.assertEqual(result["decision"], "evolver_required")
+
+    def test_stale_retrievals_do_not_count_as_current_independent_evidence(self):
+        stale = [
+            dict(self.evidence[0], retrieved_at="2024-01-01"),
+            dict(self.evidence[1], published_at="2023-01-01", retrieved_at="2024-01-01"),
+        ]
+        result = review_component(
+            profile=self.profile, evidence=stale,
+            evolution_candidates=[], as_of="2026-12-08",
+        )
+        self.assertEqual(result["decision"], "research_required")
+        self.assertEqual(
+            result["research"]["control_assessments"]["security"]["independent_publisher_domains"],
+            0,
+        )
+        self.assertEqual(result["research"]["missing_controls"], ["security"])
+
+
 if __name__ == "__main__":
     unittest.main()
