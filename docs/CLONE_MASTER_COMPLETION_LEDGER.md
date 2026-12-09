@@ -211,3 +211,12 @@ These are real repository work packages discovered while reconstructing the user
 - Commits: `f9f34ccaafee6bd5e672f2a1ae73f9b2c159f6cf` (build plan), `851c5df19bc125e207c48ea838b57cbea0608131` (syntax contract). Register/log follow-up commit: `160537e7094654d470cad7ae0f80bba78b6980e7`.
 - Status: source documentation is committed and verified present. Exact-head GitHub tests and CodeQL are queued/pending; no test pass is claimed. Render auto-deploy is disabled, so the deployed Clone has not received these documents. No runtime, database, Matrix, worker, Master, or infrastructure mutation was performed.
 - Remaining gate: exact-head CI; database target identity and service-scope proof; ingress hardening; portable clean-install validation; language/Matrix read-write acceptance; independent tester and site-level acceptance; owner-approved Clone deployment.
+
+## 2026-12-08 — AI program workbench implemented in source
+
+- `greenco_program_workbench.py` now provides a Clone-only source inventory/read and reviewable patch proposal layer. It is intentionally read-and-propose only and does not modify the repository.
+- Per-agent `internal_test_access` facades expose workbench capability/inventory/read/review/propose operations. The Clone MCP bridge exposes the equivalent four tools, each gated by Clone identity and Master isolation verification.
+- Focused unit tests added for safe paths, excluded secret/private areas, SHA-256 source pins, stale-source rejection, no-write guarantees, project review and agent/MCP access.
+- Updated interface documentation, the master build plan, and syntax contract.
+- Source status: IMPLEMENTED. Exact-head GitHub Actions checks remain pending/queued at the last observed review; no tests are declared passed until a green result is retrieved. The Render sandbox runner remains a separate owner-approved capability and was not enabled. No sandbox was created, no paid service was purchased, no database/Matrix writes were performed, no Render deploy occurred, and Master was untouched.
+- Remaining work: exact-head CI and security results; durable proposal/work-order storage; owner-reviewed protected-branch/PR write adapter; sandbox workspace/version/egress verification; full per-agent and site-level runtime acceptance.
