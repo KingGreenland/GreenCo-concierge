@@ -64,6 +64,16 @@ class CloneBundleManifestTests(unittest.TestCase):
             self.assertFalse(report["integrity_passed"])
             self.assertIn("required_files_missing_or_unsafe", report["errors"])
 
+    def test_portable_verifier_is_registered_in_site_test_catalog(self):
+        import internal_test_system
+        component = next(
+            item for item in internal_test_system.COMPONENTS
+            if item["id"] == "clone_portable_bundle"
+        )
+        self.assertEqual(component["module"], "scripts/verify_clone_bundle.py")
+        self.assertEqual(component["safe_tests"], ["static", "synthetic"])
+        self.assertEqual(component["protected_tests"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
