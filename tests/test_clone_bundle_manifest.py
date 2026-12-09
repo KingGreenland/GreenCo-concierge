@@ -174,6 +174,43 @@ class CloneBundleManifestTests(unittest.TestCase):
             self.assertFalse(report["integrity_passed"])
             self.assertIn("embedded_credential_detected:app.py", report["errors"])
 
+    def test_bundle_verifier_enforces_per_file_size_budget(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".python-version").write_text("3.12.10\\n", encoding="utf-8")
+            (root / "requirements.txt").write_text("render==1.13.0\\n", encoding="utf-8")
+            (root / "app.py").write_text("x" * 20, encoding="utf-8")
+            manifest = {
+                "schema_version": verifier.SCHEMA_VERSION,
+                "service_scope": "clone",
+                "entrypoint": "app.py",
+                "required_files": ["app.py"],
+                "python_runtime": {
+                    "recommended": "3.12.10",
+                    "minimum": "3.11",
+                    "version_file": ".python-version",
+                },
+                "dependency_manifest": "requirements.txt",
+                "required_dependency_pins": {"render": "1.13.0"},
+                "authority": {
+                    "no_master_fallback": True,
+                    "master_resources_included": False,
+                    "secrets_included": False,
+                    "repository_mutation_by_workbench": False,
+                    "code_execution_by_workbench": False,
+                    "production_deployment_authorized": False,
+                    "paid_infrastructure_authorized": False,
+                    "public_release_authorized": False,
+                },
+                "portability": {},
+            }
+            (root / "CLONE_RUNTIME_MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with patch.object(verifier, "MAX_REQUIRED_FILE_BYTES", 10):
+                report = verifier.verify_bundle(root)
+            self.assertFalse(report["integrity_passed"])
+            self.assertIn("required_file_size_limit_exceeded:app.py", report["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()
