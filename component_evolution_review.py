@@ -27,6 +27,37 @@ AUTHORITY_WEIGHTS = {
     "vendor_documentation": 0.72,
     "community_discussion": 0.48,
 }
+
+# Trust roots are code-reviewed configuration, not values supplied by a research
+# result or an AI proposal. Extend only after independently verifying publisher
+# ownership and domain control. Subdomains inherit their registered publisher.
+TRUSTED_SOURCE_REGISTRY = {
+    "nist.gov": {
+        "publisher": "National Institute of Standards and Technology",
+        "authorities": ("government_standard", "government_advisory"),
+    },
+    "cisa.gov": {
+        "publisher": "Cybersecurity and Infrastructure Security Agency",
+        "authorities": ("government_standard", "government_advisory"),
+    },
+    "owasp.org": {
+        "publisher": "OWASP Foundation",
+        "authorities": ("recognized_standard",),
+    },
+    "ietf.org": {
+        "publisher": "Internet Engineering Task Force",
+        "authorities": ("recognized_standard",),
+    },
+    "w3.org": {
+        "publisher": "World Wide Web Consortium",
+        "authorities": ("recognized_standard",),
+    },
+    "python.org": {
+        "publisher": "Python Software Foundation",
+        "authorities": ("maintainer_documentation",),
+    },
+}
+EVIDENCE_STATUSES = ("final", "draft", "advisory", "withdrawn", "superseded")
 MAX_EVIDENCE_ITEMS = 100
 MAX_CANDIDATES = 50
 
@@ -81,26 +112,48 @@ def _validate_evidence(evidence: list[dict], as_of: date) -> list[dict]:
                    (title, url, publisher, control, authority, claim)):
             raise EvolutionReviewError("Evidence is missing required provenance or claim fields.")
         parsed = urlparse(url)
-        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
             raise EvolutionReviewError("Evidence URLs must be secure HTTPS URLs.")
+        host = parsed.hostname.lower().rstrip(".")
+        trusted_domain = next(
+            (domain for domain in TRUSTED_SOURCE_REGISTRY
+             if host == domain or host.endswith("." + domain)),
+            None,
+        )
+        if trusted_domain is None:
+            raise EvolutionReviewError(
+                "Evidence publisher domain is not in the reviewed trust registry."
+            )
+        trust_record = TRUSTED_SOURCE_REGISTRY[trusted_domain]
+        if publisher.strip().casefold() != trust_record["publisher"].casefold():
+            raise EvolutionReviewError(
+                "Evidence publisher name does not match the registered domain owner."
+            )
+        if authority not in AUTHORITY_WEIGHTS or authority not in trust_record["authorities"]:
+            raise EvolutionReviewError(
+                "Evidence authority class is not authorized for this publisher."
+            )
+        status = item.get("status", "final")
+        if status not in EVIDENCE_STATUSES:
+            raise EvolutionReviewError("Evidence status must be final, draft, advisory, withdrawn, or superseded.")
         if control not in CONTROL_DOMAINS:
             raise EvolutionReviewError("Evidence references an unknown control domain.")
-        if authority not in AUTHORITY_WEIGHTS:
-            raise EvolutionReviewError("Evidence authority class is not recognized.")
         published = _date(item.get("published_at"), "published_at")
         retrieved = _date(item.get("retrieved_at"), "retrieved_at")
         if published > as_of or retrieved > as_of or published > retrieved:
             raise EvolutionReviewError("Evidence dates are inconsistent with the review date.")
         age_days = (as_of - published).days
         freshness = max(0.0, 1.0 - age_days / 730.0)
-        weight = AUTHORITY_WEIGHTS[authority] * freshness
+        status_weight = 0.0 if status in ("withdrawn", "superseded") else (0.5 if status == "draft" else 1.0)
+        weight = AUTHORITY_WEIGHTS[authority] * freshness * status_weight
         validated.append({
             "source_id": source_id,
             "title": title.strip(),
             "url": url,
             "publisher": publisher.strip(),
-            "domain": parsed.netloc.lower().removeprefix("www."),
+            "domain": trusted_domain,
             "control": control,
+            "status": status,
             "authority": authority,
             "claim": claim.strip(),
             "published_at": published.isoformat(),
