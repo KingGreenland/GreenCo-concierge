@@ -53,6 +53,7 @@ def service_capabilities() -> dict:
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
             "append_only_test_run_evidence_index",
+            "route_database_worker_surface_inventory",
             "program_source_inventory",
             "allowlisted_program_source_read",
             "static_project_review",
@@ -344,6 +345,19 @@ class AgentTestAccess:
             "approval_ref": approval_ref,
         })
         return result
+
+    def runtime_surface_inventory(self, repository_root=None) -> dict:
+        """Read static HTTP route, database-table, and worker surfaces with candidate test references."""
+        import internal_runtime_surface_inventory as inventory
+        root = repository_root or Path(__file__).resolve().parent
+        report = inventory.discover_runtime_surface_inventory(root)
+        _record_agent_event(self.agent_id, "internal_test.runtime_surface_inventory_read", {
+            "route_count": report["counts"]["routes"],
+            "database_table_count": report["counts"]["database_tables"],
+            "worker_surface_count": report["counts"]["worker_surfaces"],
+            "coverage_status": report["coverage_status"],
+        })
+        return report
 
     def record_test_run(self, run_kind: str, report: dict, *, context=None) -> dict:
         """Append a redacted, hash-bound test result record to this agent's own log stream."""
