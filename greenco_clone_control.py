@@ -532,6 +532,8 @@ def submit_work_order(payload: dict) -> dict:
         raise ValueError("priority must be an integer from 0 to 100.")
 
     import coordinator_work_orders
+    if domain == "support":
+        raise ValueError("The support adapter is internal-only and cannot be directly submitted.")
     capabilities = coordinator_work_orders.capability_report()
     available_domains = capabilities.get("configured_adapter_domains", [])
     if domain not in available_domains:
