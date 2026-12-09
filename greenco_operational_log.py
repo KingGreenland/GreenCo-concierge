@@ -1,8 +1,8 @@
 """Append-only, per-system GreenCo operating records.
 
-PostgreSQL is the durable source of truth. Every AI/module writes to its own
-system_id stream; list_systems() is the central index. Secrets are redacted,
-records are hash-chained per system, and database triggers reject UPDATE/DELETE.
+Before Clone database isolation is verified, records use the Clone-local JSONL
+progress ledger and never contact PostgreSQL. After explicit isolation, PostgreSQL
+becomes the shared durable store. Secrets are redacted in both paths.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import database
+import greenco_runtime_identity
 
 VERSION = "greenco-operational-log/1.0.0"
 _SYSTEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$")
@@ -33,6 +34,31 @@ _SECRET_PATTERNS = (
 )
 _SCHEMA_READY = set()
 _SCHEMA_LOCK = threading.Lock()
+
+
+
+def _use_local_clone_ledger() -> bool:
+    return (
+        greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+    )
+
+
+def _local_event_row(event: dict, system_id: str) -> dict:
+    return {
+        "event_seq": None,
+        "event_id": event.get("event_id"),
+        "system_id": system_id,
+        "occurred_at": event.get("occurred_at"),
+        "event_type": event.get("event_type"),
+        "severity": event.get("severity"),
+        "actor_id": event.get("actor_id"),
+        "correlation_id": event.get("correlation_id"),
+        "metadata": event.get("metadata") or {},
+        "previous_hash": event.get("previous_hash"),
+        "event_hash": event.get("event_hash"),
+        "storage_scope": event.get("storage_scope", "container_local"),
+    }
 
 
 class OperationalLogError(ValueError):
@@ -82,14 +108,25 @@ def _validate_system_id(system_id: str) -> str:
     if not isinstance(system_id, str) or not _SYSTEM_ID.fullmatch(system_id.strip()):
         raise OperationalLogError("a valid system_id is required")
     system_id = system_id.strip()
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
-        if system_id != "greenco-concierge-evolution-test" and not system_id.endswith("-clone"):
-            system_id += "-clone"
+    if greenco_runtime_identity.is_clone_runtime():
+        if system_id in {"greenco-master-control", "greenco-coordination-ai", "greenco-master-concierge"}:
+            raise OperationalLogError("Master-bound identities are not part of the Clone operating-log roster")
+        import greenco_agent_communication
+        clone_log_ids = set(greenco_agent_communication.CLONE_WRITING_CAPABLE_IDS)
+        base_id = system_id[:-6] if system_id.endswith("-clone") else system_id
+        if base_id not in clone_log_ids:
+            raise OperationalLogError("System identity is outside the Clone operating-log roster")
+        if base_id != "greenco-concierge-evolution-test":
+            system_id = base_id + "-clone"
+        else:
+            system_id = base_id
     return system_id
 
 
 def ensure_schema() -> None:
-    """Create the durable event store and central stream index once per DB URL."""
+    """Create the durable event store only after Clone database isolation is explicit."""
+    if _use_local_clone_ledger():
+        raise RuntimeError("Clone database isolation is not verified; local progress ledger is active.")
     url = database.database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -187,6 +224,17 @@ def record_event(system_id: str, event_type: str, *, severity: str = "info",
     if severity not in {"info", "warning", "error", "critical"}:
         raise OperationalLogError("unsupported severity")
     safe_metadata = sanitize_metadata(metadata)
+    if _use_local_clone_ledger():
+        import greenco_internal_progress
+        result = greenco_internal_progress.record_event(
+            system_id, event_type, severity=severity, actor_id=actor_id,
+            correlation_id=correlation_id, metadata=safe_metadata,
+        )
+        return {
+            **result,
+            "system_id": system_id,
+            "storage": "clone_internal_progress_ledger",
+        }
     event_id = str(uuid.uuid4())
     occurred_at = datetime.now(timezone.utc).isoformat()
     actor_id = str(actor_id)[:120] if actor_id else None
@@ -251,6 +299,14 @@ def read_events(system_id: str, *, limit: int = 100,
     system_id = _validate_system_id(system_id)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise OperationalLogError("limit must be between 1 and 500")
+    if _use_local_clone_ledger():
+        import greenco_internal_progress
+        events = greenco_internal_progress.read_events(component_id=system_id, limit=1000)
+        if before_event_id:
+            positions = [i for i, event in enumerate(events) if event.get("event_id") == before_event_id]
+            if positions:
+                events = events[positions[0] + 1:]
+        return [_local_event_row(event, system_id) for event in events[:limit]]
     ensure_schema()
     with database.connection() as conn:
         if before_event_id:
@@ -278,6 +334,23 @@ def list_systems(*, limit: int = 500) -> list[dict]:
     """Central index of every system with an operating-log stream."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         raise OperationalLogError("limit must be between 1 and 1000")
+    if _use_local_clone_ledger():
+        import greenco_internal_progress
+        events = greenco_internal_progress.read_events(limit=1000)
+        grouped = {}
+        for event in events:
+            system_id = event.get("component_id")
+            if not isinstance(system_id, str):
+                continue
+            if system_id != "greenco-concierge-evolution-test" and not system_id.endswith("-clone"):
+                continue
+            row = grouped.setdefault(system_id, {
+                "system_id": system_id, "event_count": 0,
+                "last_event_at": event.get("occurred_at"),
+                "last_event_type": event.get("event_type"),
+            })
+            row["event_count"] += 1
+        return sorted(grouped.values(), key=lambda row: row["system_id"])[:limit]
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute("""
@@ -295,6 +368,16 @@ def verify_chain(system_id: str, *, limit: int = 500) -> dict:
     """Verify the latest bounded section of one stream, including its internal links."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise OperationalLogError("limit must be between 1 and 500")
+    if _use_local_clone_ledger():
+        import greenco_internal_progress
+        result = greenco_internal_progress.verify_ledger(limit=1000)
+        return {
+            "verified": result.get("verified") is True,
+            "checked": result.get("checked", 0),
+            "reason": result.get("reason", "shared_clone_ledger_verified"),
+            "system_id": _validate_system_id(system_id),
+            "chain_scope": "shared_clone_progress_ledger",
+        }
     rows = read_events(system_id, limit=limit)
     rows.reverse()
     previous_hash = None

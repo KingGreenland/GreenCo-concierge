@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from typing import Any, Protocol
+from pathlib import Path
 
 LANGUAGE_KINDS = {"human", "programming", "domain", "markup", "data"}
 PACKAGE_STATES = {"draft", "research", "validation", "pending_approval", "released",
@@ -221,6 +222,44 @@ class LanguageService:
                 "required_capabilities": list(agent.required_capabilities),
                 "installed_languages": dict(agent.installed)}
 
+    def get_package(self, language_id: str, version: str = "1.0.0") -> dict:
+        """Return a read-only copy of a language package for agent reference."""
+        pkg = self.repo.packages.get((language_id, version))
+        if pkg is None:
+            raise LanguageServiceError("Unknown language package.")
+        return json.loads(json.dumps({
+            "language_id": pkg.language_id,
+            "version": pkg.version,
+            "kind": pkg.kind,
+            "display_name": pkg.display_name,
+            "specification": pkg.specification,
+            "examples": pkg.examples,
+            "conformance_tests": pkg.conformance_tests,
+            "provenance": pkg.provenance,
+            "rights_status": pkg.rights_status,
+            "compatibility": pkg.compatibility,
+            "state": pkg.state,
+            "content_hash": pkg.content_hash,
+        }, ensure_ascii=False))
+
+    def agent_language_context(self, agent_id: str, language_id: str = "en-us",
+                               version: str = "1.0.0") -> dict:
+        """Give a registered Clone agent read access without implying package rollout."""
+        agent_id = _safe_id(agent_id, "agent_id")
+        agent = self.repo.agents.get(agent_id)
+        if agent is None:
+            raise LanguageServiceError("Agent is not registered in the Clone language registry.")
+        package = self.get_package(language_id, version)
+        return {
+            "agent_id": agent_id,
+            "role": agent.role,
+            "language_package": package,
+            "read_access": True,
+            "delivery_state": "shared_registry_reference_not_installed",
+            "agent_installation_verified": False,
+            "matrix_persistence_verified": False,
+        }
+
     def package_status(self, language_id: str, version: str) -> dict:
         pkg = self.repo.packages.get((language_id, version))
         if pkg is None:
@@ -253,3 +292,159 @@ class LanguageService:
         self._audit("agent_language_rollback", actor, f"{language_id}@{version}",
                     agent_id=agent_id, restored=known_good_version)
         return self.agent_status(agent_id)
+
+
+def register_builtin_language_catalog(service: LanguageService, catalog_path: str | None = None) -> dict:
+    """Load reviewed, repository-owned draft language packages into a supplied repository.
+
+    This is intentionally opt-in and in-memory unless the caller supplies a durable
+    repository adapter. It never releases packages or starts agent rollouts.
+    """
+    path = Path(catalog_path) if catalog_path else Path(__file__).resolve().parent / "data" / "clone_language_catalog_v1.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise LanguageServiceError("Built-in language catalog could not be read.") from exc
+    if not isinstance(payload, dict) or payload.get("schema_version") != "1.0":
+        raise LanguageServiceError("Unsupported built-in language catalog schema.")
+    packages = payload.get("packages")
+    if not isinstance(packages, list) or not 1 <= len(packages) <= 40:
+        raise LanguageServiceError("Built-in catalog must contain 1 to 40 packages.")
+    created, existing = [], []
+    for item in packages:
+        if not isinstance(item, dict):
+            raise LanguageServiceError("Every built-in language package must be an object.")
+        language_id, version = item.get("language_id"), item.get("version")
+        if (language_id, version) in service.repo.packages:
+            existing.append(f"{language_id}@{version}")
+            continue
+        status = service.create_package(
+            language_id=language_id,
+            version=version,
+            kind=item.get("kind"),
+            display_name=item.get("display_name"),
+            specification=item.get("specification"),
+            examples=item.get("examples"),
+            conformance_tests=item.get("conformance_tests"),
+            provenance=item.get("provenance"),
+            rights_status=item.get("rights_status", "internal"),
+            compatibility=item.get("compatibility", {}),
+            actor="greenco-curated-language-library",
+        )
+        created.append(f"{status['language_id']}@{status['version']}")
+    return {
+        "catalog_version": payload.get("catalog_version", "unspecified"),
+        "packages_seen": len(packages),
+        "packages_created": created,
+        "packages_already_present": existing,
+        "released": 0,
+        "rollouts_started": 0,
+        "storage_mode": "in_memory_unless_durable_repository_injected",
+    }
+
+
+
+_CLONE_LANGUAGE_SERVICE: LanguageService | None = None
+_CLONE_LANGUAGE_CATALOG_STATUS: dict | None = None
+
+
+def get_clone_language_service(*, reset: bool = False) -> LanguageService:
+    """Load the repository-owned language catalog and all Clone agents in memory.
+
+    This is a local shared registry only. It does not release packages, start
+    rollouts, write to PostgreSQL, or claim Matrix persistence.
+    """
+    global _CLONE_LANGUAGE_SERVICE, _CLONE_LANGUAGE_CATALOG_STATUS
+    if reset or _CLONE_LANGUAGE_SERVICE is None:
+        repository = InMemoryLanguageRepository()
+        service = LanguageService(repository)
+        catalog_status = register_builtin_language_catalog(service)
+        from greenco_agent_communication import (
+            CLONE_AGENT_IDS, CLONE_SYSTEM_COMPONENT_IDS, CAPABILITIES,
+        )
+        for agent_id in sorted(CLONE_AGENT_IDS | CLONE_SYSTEM_COMPONENT_IDS):
+            service.register_agent(
+                agent_id,
+                role=agent_id,
+                required_capabilities=sorted(CAPABILITIES),
+            )
+        _CLONE_LANGUAGE_SERVICE = service
+        _CLONE_LANGUAGE_CATALOG_STATUS = catalog_status
+    return _CLONE_LANGUAGE_SERVICE
+
+
+def clone_language_catalog_status() -> dict:
+    """Return truthful in-memory language and agent readiness counts."""
+    from greenco_agent_communication import CLONE_AGENT_IDS, CLONE_SYSTEM_COMPONENT_IDS
+    service = get_clone_language_service()
+    packages = list(service.repo.packages.values())
+    human_count = sum(package.kind == "human" for package in packages)
+    technical_count = sum(package.kind != "human" for package in packages)
+    released_count = sum(package.state == "released" for package in packages)
+    rollout_count = len(service.repo.rollouts)
+    return {
+        **(_CLONE_LANGUAGE_CATALOG_STATUS or {}),
+        "packages_loaded_in_memory": len(packages),
+        "human_language_profiles": human_count,
+        "technical_language_profiles": technical_count,
+        "clone_agents_registered": len(service.repo.agents),
+        "specialist_agents_registered": len(CLONE_AGENT_IDS),
+        "system_components_registered": len(CLONE_SYSTEM_COMPONENT_IDS),
+        "released_packages": released_count,
+        "rollouts_started": rollout_count,
+        "storage_mode": "in_memory",
+        "matrix_persistence_verified": False,
+    }
+
+
+def get_agent_language_context(agent_id: str, language_id: str = "en-us",
+                               version: str = "1.0.0") -> dict:
+    """Shared language reference entry point for any allow-listed Clone agent."""
+    return get_clone_language_service().agent_language_context(agent_id, language_id, version)
+
+
+
+def read_english_volume_section(section_title: str | None = None, *, max_chars: int = 4000) -> dict:
+    """Read one bounded English-volume section without requiring Matrix connectivity."""
+    if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 500 <= max_chars <= 8000:
+        raise LanguageServiceError("max_chars must be an integer from 500 to 8,000.")
+    path = Path(__file__).resolve().parent / "knowledge" / "languages" / "english-language-volume-1.md"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise LanguageServiceError("English Language Volume 1 source is unavailable.") from exc
+    selected_heading = None
+    selected_lines = lines
+    if section_title:
+        wanted = _required(section_title, "section_title", 160).lstrip("#").strip().casefold()
+        heading_index = None
+        heading_level = None
+        for index, line in enumerate(lines):
+            match = re.match(r"^(#{1,6})\s+(.+?)\s*$", line)
+            if match and match.group(2).casefold() == wanted:
+                heading_index = index
+                heading_level = len(match.group(1))
+                selected_heading = match.group(2)
+                break
+        if heading_index is None:
+            raise LanguageServiceError("Requested English-volume section was not found.")
+        end_index = len(lines)
+        for index in range(heading_index + 1, len(lines)):
+            match = re.match(r"^(#{1,6})\s+(.+?)\s*$", lines[index])
+            if match and len(match.group(1)) <= heading_level:
+                end_index = index
+                break
+        selected_lines = lines[heading_index:end_index]
+    content = "\n".join(selected_lines).strip()
+    truncated = len(content) > max_chars
+    if truncated:
+        content = content[:max_chars].rsplit("\n", 1)[0]
+    return {
+        "source": "knowledge/languages/english-language-volume-1.md",
+        "section": selected_heading or "document_excerpt",
+        "content": content,
+        "truncated": truncated,
+        "read_only": True,
+        "matrix_indexed": None,
+        "indexing_status": "not_verified_database_isolation_gate_closed",
+    }

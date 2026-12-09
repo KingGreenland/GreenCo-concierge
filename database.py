@@ -422,8 +422,15 @@ def database_url():
     return os.environ.get("DATABASE_URL", "").strip()
 
 
+def _require_clone_database_isolation():
+    """Fail closed until the Clone database name is explicitly configured."""
+    import greenco_database_identity
+    greenco_database_identity.require_clone_database_isolation()
+
+
 @contextmanager
 def connection():
+    _require_clone_database_isolation()
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -434,6 +441,7 @@ def connection():
 @contextmanager
 def read_only_connection():
     """Open a bounded PostgreSQL session that cannot write or mutate schema."""
+    _require_clone_database_isolation()
     url = database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -445,6 +453,8 @@ def read_only_connection():
     ) as conn:
         with conn.transaction():
             conn.execute("SET TRANSACTION READ ONLY")
+            import greenco_database_identity
+            greenco_database_identity.verify_clone_database_connection(conn)
             yield conn
 
 

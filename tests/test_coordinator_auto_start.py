@@ -8,7 +8,10 @@ class CoordinatorAutoStartTests(unittest.TestCase):
         values = {
             "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED": "true",
             "GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
-            "RENDER_SERVICE_ID": coordinator_auto_start.DEVELOPMENT_SERVICE_ID,
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": coordinator_auto_start.DEVELOPMENT_SERVICE_ID,
         }
         values.update(overrides)
         return values
@@ -38,10 +41,18 @@ class CoordinatorAutoStartTests(unittest.TestCase):
 
     def test_disabled_on_any_other_service(self):
         result = coordinator_auto_start.evaluate_auto_start(
-            self.env(RENDER_SERVICE_ID="production-service"),
+            self.env(RENDER_SERVICE_ID="production-service", GREENCO_CLONE_INTERNAL_MODE="false", GREENCO_CLONE_ID=""),
             database_available=True,
         )
         self.assertFalse(result["enabled"])
+
+    def test_disabled_before_database_isolation(self):
+        result = coordinator_auto_start.evaluate_auto_start(
+            self.env(GREENCO_CLONE_MATRIX_ISOLATED="false"),
+            database_available=True,
+        )
+        self.assertFalse(result["enabled"])
+        self.assertIn("Clone database isolation is not verified", result["reasons"])
 
     def test_disabled_without_database(self):
         result = coordinator_auto_start.evaluate_auto_start(

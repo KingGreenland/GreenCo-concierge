@@ -35,6 +35,9 @@ SERVICE_TESTER_PROFILES = {
     "greenco-creator-agent": "creator_integrity",
     "greenco-video-evolution-ai": "video_evolution_integrity",
     "greenco-integration-deployment-ai": "integration_deployment_integrity",
+    "greenco-system-maintenance": "system_maintenance_integrity",
+    "greenco-knowledge-research-worker": "knowledge_research_integrity",
+    "greenco-coordinator-worker": "coordinator_worker_integrity",
 }
 
 

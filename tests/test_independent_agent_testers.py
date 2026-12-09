@@ -11,7 +11,7 @@ from greenco_agent_tester import (
 class IndependentAgentTesterTests(unittest.TestCase):
     def test_all_registered_service_ai_profiles_have_independent_resources(self):
         testers = [create_agent_tester(ai_id) for ai_id in SERVICE_TESTER_PROFILES]
-        self.assertEqual(len(testers), 12)
+        self.assertEqual(len(testers), 15)
         self.assertEqual(len({id(tester) for tester in testers}), len(testers))
         self.assertEqual(len({id(tester._run_lock) for tester in testers}), len(testers))
         self.assertEqual(len({id(tester._history) for tester in testers}), len(testers))
@@ -121,9 +121,9 @@ class IndependentAgentTesterTests(unittest.TestCase):
         self.assertEqual(tester.state, READY)
 
 
-    def test_clone_service_tester_roster_has_twelve_clone_roles_and_excludes_master_routes(self):
+    def test_clone_service_tester_roster_has_fifteen_roles_and_excludes_master_routes(self):
         from greenco_agent_tester import SERVICE_TESTER_PROFILES
-        self.assertEqual(len(SERVICE_TESTER_PROFILES), 12)
+        self.assertEqual(len(SERVICE_TESTER_PROFILES), 15)
         self.assertNotIn("greenco-master-control", SERVICE_TESTER_PROFILES)
         self.assertNotIn("greenco-master-concierge", SERVICE_TESTER_PROFILES)
         self.assertNotIn("greenco-coordination-ai", SERVICE_TESTER_PROFILES)
@@ -140,6 +140,9 @@ class IndependentAgentTesterTests(unittest.TestCase):
             "greenco-creator-agent",
             "greenco-video-evolution-ai",
             "greenco-integration-deployment-ai",
+            "greenco-system-maintenance",
+            "greenco-knowledge-research-worker",
+            "greenco-coordinator-worker",
         }
         self.assertEqual(set(SERVICE_TESTER_PROFILES), expected)
 

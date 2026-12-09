@@ -7,7 +7,11 @@ info:
     routes to the Master Concierge. Non-browser clients must use the
     GREENCO_CLONE_INTERFACE_TOKEN bearer credential.
 servers:
-  - url: https://greenco-concierge-evolution-test.onrender.com
+  - url: https://{cloneHost}
+    variables:
+      cloneHost:
+        default: greenco-concierge-evolution-test.onrender.com
+        description: Owner-configured HTTPS hostname of the isolated Clone Concierge; never the Master host.
 paths:
   /api/clone-interface/status:
     get:

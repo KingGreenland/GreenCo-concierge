@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import os
 
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+import greenco_runtime_identity
+
+CLONE_SERVICE_ID = greenco_runtime_identity.logical_service_id()
 
 
 def run_read_only_acceptance(*, owner_approved: bool,
@@ -11,12 +13,18 @@ def run_read_only_acceptance(*, owner_approved: bool,
                              service_name: str | None = None) -> dict:
     """Run bounded SELECT-only checks; never initializes schema or performs DDL/DML."""
     environment_verified = (
-        service_id == CLONE_SERVICE_ID
-        if service_id else service_name == "greenco-concierge-evolution-test"
+        greenco_runtime_identity.is_clone_runtime()
+        and (not service_id or service_id == greenco_runtime_identity.logical_service_id())
     )
     if not owner_approved or not environment_verified:
         return {
             "status": "blocked", "reason": "owner_and_clone_gates_required",
+            "database_queries_performed": False, "writes_performed": False,
+            "matrix_changed": False,
+        }
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {
+            "status": "blocked", "reason": "clone_database_isolation_not_verified",
             "database_queries_performed": False, "writes_performed": False,
             "matrix_changed": False,
         }

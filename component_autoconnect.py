@@ -104,6 +104,8 @@ class DatabaseReconnectController:
             return False
 
     def connect(self, url):
+        import greenco_database_identity
+        greenco_database_identity.require_clone_database_isolation()
         if not isinstance(url, str) or not url.strip():
             with self._lock:
                 self._last_failure = "database_url_missing"
@@ -119,6 +121,7 @@ class DatabaseReconnectController:
             conn = None
             try:
                 conn = self.connector(url, row_factory=dict_row, connect_timeout=5)
+                greenco_database_identity.verify_clone_database_connection(conn)
                 conn.execute("SELECT 1")
                 latency_ms = round((time.perf_counter() - started) * 1000, 2)
                 event = self._event("connected", fingerprint, latency_ms=latency_ms)
@@ -134,6 +137,15 @@ class DatabaseReconnectController:
                     with self._lock:
                         self._pending_events = pending + [event] + self._pending_events
                 return conn
+            except greenco_database_identity.CloneDatabaseIdentityError:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                with self._lock:
+                    self._last_failure = "clone_database_identity_mismatch"
+                raise
             except Exception as exc:
                 if conn is not None:
                     try:

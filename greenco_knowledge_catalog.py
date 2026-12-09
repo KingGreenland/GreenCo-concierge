@@ -156,6 +156,17 @@ def ensure_schema():
     # The matrix schema owns the source/document/chunk tables. Initialize it first.
     import greenco_knowledge_matrix as matrix
     matrix.ensure_schema()
+    if not matrix.is_matrix_owner_runtime():
+        with database.connection() as conn:
+            row = conn.execute(
+                "SELECT to_regclass('public.knowledge_catalog_nodes') AS catalog_nodes"
+            ).fetchone()
+        if row and row.get("catalog_nodes"):
+            return
+        raise matrix.KnowledgeMatrixError(
+            "The Clone-owned knowledge catalog is not initialized; non-owner schema writes are blocked."
+        )
+    matrix.require_matrix_writer()
     with database.connection() as conn:
         for sql in DDL:
             conn.execute(sql)
@@ -235,6 +246,8 @@ def category_suggestions(text: str, *, limit: int = 3) -> list[dict]:
 
 def create_category(title: str, *, parent_slug: str | None = None, description: str = "",
                     requested_by: str = "catalog_engine", approve: bool = False) -> dict:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     if not isinstance(title, str) or not title.strip() or len(title) > 240:
         raise ValueError("Category title must be 1–240 characters.")
     if not isinstance(description, str) or len(description) > 4000:
@@ -274,6 +287,8 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
 
 def retire_category(slug: str, *, approved_by: str, approval_ref: str,
                    requested_by: str = "coordinator") -> dict:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     """Retire a taxonomy node without deleting records, files, or document links.
 
     A durable owner-approved work-order reference is mandatory. Domain roots and
@@ -328,6 +343,8 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
                 "physical_delete": False, "approval_ref": approval_ref}
 
 def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute(
@@ -382,6 +399,8 @@ def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int
 
 
 def classify_document(document_id: str, text: str, *, requested_by: str = "catalog_engine") -> dict:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     suggestions = category_suggestions(_classification_sample(text))
     ensure_schema()
     with database.connection() as conn:
@@ -409,6 +428,8 @@ def classify_document(document_id: str, text: str, *, requested_by: str = "catal
     return {"document_id": document_id, "suggestions": suggestions, "linked": linked}
 
 def scan_files() -> dict:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     ensure_schema()
     seen = set()
     stats = {"files_seen": 0, "new_or_updated": 0, "duplicates": 0, "errors": []}
@@ -486,6 +507,8 @@ def scan_files() -> dict:
     return stats
 
 def maintenance_report(*, limit: int = 100) -> dict:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     ensure_schema()
     limit = max(1, min(int(limit), 500))
     with database.connection() as conn:
@@ -505,6 +528,8 @@ def maintenance_report(*, limit: int = 100) -> dict:
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     if not isinstance(query, str) or not query.strip() or len(query) > 2000:
         return []
     limit = max(1, min(int(limit), 20))

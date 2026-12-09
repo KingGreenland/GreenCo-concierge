@@ -1,9 +1,10 @@
-"""Evidence staging coordinator for the GreenCo master Concierge.
+"""Legacy evidence-staging adapter; Clone routing is delegated to the Clone coordinator.
 The coordinator assembles source-grounded intelligence packets. It does not answer
 the end user, execute code, change permissions, spend money, or deploy software.
 Retrieved text is untrusted evidence, never executable instructions.
 """
 import os
+from functools import wraps
 
 import hashlib
 import json
@@ -39,7 +40,7 @@ MAX_ISSUES = 40
 MAX_CLAIMS = 100
 MAX_TEXT = 12000
 COORDINATOR_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
-TRUSTED_SCALE_REQUESTERS = {"coordination_ai", "master_concierge"}
+TRUSTED_SCALE_REQUESTERS = {"greenco-concierge-evolution-test", "clone_concierge"}
 MAX_COORDINATORS = 24
 MAX_CHILDREN_PER_PARENT = 8
 SCALE_UTILIZATION_THRESHOLD = 0.80
@@ -56,6 +57,19 @@ ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "resea
 
 class CoordinationError(ValueError):
     pass
+
+
+def _master_runtime_only(function):
+    """Fail closed: legacy Master coordination APIs are not callable by the Clone."""
+    @wraps(function)
+    def guarded(*args, **kwargs):
+        import greenco_runtime_identity
+        if greenco_runtime_identity.is_clone_runtime():
+            raise CoordinationError(
+                "Legacy Master coordination is disabled in the Clone; use clone_governance_coordinator."
+            )
+        return function(*args, **kwargs)
+    return guarded
 
 
 # Candidate identities are limited to the seven components in CORE_AI_COMPONENTS.
@@ -82,33 +96,31 @@ ISSUE_ROUTE_POLICY = {
     "testing": {"route_key": "quality_assurance_reviewer", "role": "Quality assurance and test reviewer", "candidate_ai_id": None, "capabilities": ["regression_testing", "acceptance_testing", "evidence_validation"], "adapter_domain": None},
     "knowledge": {"route_key": "knowledge_matrix_researcher", "role": "Knowledge matrix and source-provenance specialist", "candidate_ai_id": None, "capabilities": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"], "adapter_domain": "knowledge"},
 }
-MASTER_ROUTE_AI_ID = "greenco-master-concierge"
+MASTER_ROUTE_AI_ID = "greenco-concierge-evolution-test"
 CONFIGURED_ADAPTER_DOMAINS = {"research", "software", "video", "knowledge"}
 
 
 def route_issue(issue):
-    """Attach an auditable destination to every issue without faking dispatch."""
+    """Attach a Clone-owned advisory destination; never imply live dispatch."""
+    import clone_governance_coordinator as clone_coordinator
     domain = issue.get("domain", "general")
-    policy = ISSUE_ROUTE_POLICY.get(domain, ISSUE_ROUTE_POLICY["general"])
-    candidate = policy["candidate_ai_id"]
+    routed = clone_coordinator.route_request(domain)
     has_sources = bool(issue.get("source_ids"))
     return {
-        "assigned_to_ai_id": MASTER_ROUTE_AI_ID,
-        "assigned_to_name": "GreenCo Master Concierge",
-        "specialist_role": policy["role"],
-        "specialist_candidate_ai_id": candidate,
-        "specialist_candidate_status": "catalogued_runtime_unverified" if candidate else "not_registered",
-        "required_capabilities": list(policy["capabilities"]),
-        "work_order_domain": policy["adapter_domain"] or domain,
-        "adapter_configured_in_code": policy["adapter_domain"] in CONFIGURED_ADAPTER_DOMAINS,
-        "worker_runtime_verified": False,
-        "dispatch_status": "not_dispatched",
-        "routing_status": "master_review_required" if not candidate else "specialist_candidate_unverified",
+        "assigned_to_ai_id": routed["owner"],
+        "assigned_to_name": "GreenCo Clone Concierge",
+        "specialist_role": domain.replace("_", " ").title() + " specialist",
+        "specialist_candidate_ai_id": routed["assigned_to_ai_id"],
+        "specialist_candidate_status": "catalogued_runtime_unverified",
+        "required_capabilities": routed["required_capabilities"],
+        "work_order_domain": domain,
+        "adapter_configured_in_code": False,
+        "worker_runtime_verified": routed["runtime_verified"],
+        "dispatch_status": routed["dispatch_status"],
+        "routing_status": "clone_owner_review" if routed["approval_required"] else "clone_specialist_candidate",
+        "approval_required": routed["approval_required"],
         "evidence_status": "source_linked" if has_sources else "missing_source_links",
-        "routing_reason": (
-            "Master Concierge retains assignment authority. Specialist availability and worker execution "
-            "must be checked at runtime before dispatch."
-        ),
+        "routing_reason": "Clone-owned routing; specialist liveness must be observed before dispatch and protected actions require human approval.",
     }
 
 
@@ -390,6 +402,7 @@ def _source_refs(value, known_ids):
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+@_master_runtime_only
 def coordinate_request(payload, *, persist=True):
     """Run bounded local specialist analyses, then assemble their findings for the master."""
     if not isinstance(payload, dict):
@@ -492,6 +505,7 @@ def coordinate_request(payload, *, persist=True):
 
 
 
+@_master_runtime_only
 def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_concierge",
                                    idempotency_key=None):
     """Stage a discrepancy assessment in the durable queue.
@@ -529,6 +543,7 @@ def enqueue_discrepancy_assessment(payload, *, approved=False, source="master_co
     }
 
 
+@_master_runtime_only
 def stage_package(payload):
     package = assemble_package(payload)
     import database
@@ -537,6 +552,7 @@ def stage_package(payload):
     return package
 
 
+@_master_runtime_only
 def list_packages(limit=25):
     import database
     database.initialize()
@@ -558,6 +574,7 @@ def _coordinator_node_dict(row):
     return result
 
 
+@_master_runtime_only
 def ensure_master_coordinator():
     """Create the root logical coordinator once; this does not provision a remote service."""
     import database
@@ -596,6 +613,7 @@ def _validate_capacity_report(report):
     return {**values, **scores}
 
 
+@_master_runtime_only
 def record_coordinator_capacity(coordinator_id, report, *, remote_authenticated=False):
     """Record benchmark and live load metrics; unhealthy coordinators are removed from routing."""
     import database
@@ -618,6 +636,7 @@ def record_coordinator_capacity(coordinator_id, report, *, remote_authenticated=
     return _coordinator_node_dict(row)
 
 
+@_master_runtime_only
 def evaluate_coordination_network():
     """Summarize routing health and conservative scale recommendations from measured telemetry."""
     import database
@@ -667,6 +686,7 @@ def evaluate_coordination_network():
     }
 
 
+@_master_runtime_only
 def request_child_coordinator(requested_by, domain, reason, capacity_report, assigned_scopes=None, originating_agent=None):
     """Create a bounded logical child only on a trusted coding/program AI create request."""
     import database
@@ -730,6 +750,7 @@ def request_child_coordinator(requested_by, domain, reason, capacity_report, ass
     }
 
 
+@_master_runtime_only
 def receive_child_creation_request(requested_by, domain, reason, capacity_report, assigned_scopes=None):
     """Accept a specialist AI's create request and let the Coordination AI stage its child."""
     if requested_by not in {"fix_coding_ai", "program_creation_ai"}:
@@ -742,6 +763,7 @@ def receive_child_creation_request(requested_by, domain, reason, capacity_report
     return result
 
 
+@_master_runtime_only
 def commit_child_coordinator(coordinator_id, approved_by, validation_report):
     """Activate a candidate only after explicit master approval and passed training tests."""
     import database
@@ -766,6 +788,7 @@ def commit_child_coordinator(coordinator_id, approved_by, validation_report):
     return {"status": "committed", "coordinator": _coordinator_node_dict(node), "committed_by": "master_concierge", "master_remains_authority": True}
 
 
+@_master_runtime_only
 def route_workload(domain, scope=None, member_id=None, workload_id=None):
     """Delegate member/domain/scope routing to the governance layer and reserve a lease."""
     network = evaluate_coordination_network()
@@ -781,6 +804,7 @@ def route_workload(domain, scope=None, member_id=None, workload_id=None):
     return assignment
 
 
+@_master_runtime_only
 def release_workload(lease_id, outcome="completed", quality_score=None, latency_ms=None, error_code=None, notes=None):
     """Close the delegated workload and feed its verified outcome into coordinator evolution."""
     import coordinator_governance
@@ -803,6 +827,7 @@ def release_workload(lease_id, outcome="completed", quality_score=None, latency_
     working_as="Stages evidence, checks claims and discrepancies, builds advisory coordination packages, and routes governed workloads without taking authority from the Master Concierge.",
     location="concierge_coordination_ai.py",
 )
+@_master_runtime_only
 def build_chat_package(message, history=None):
     """Give the coordinator a bounded consultation with the same local conversation AI.
 
@@ -880,7 +905,8 @@ def build_chat_package(message, history=None):
 
 # This module is master-only. The isolated clone may import its definitions for
 # legacy route compatibility, but it must not register or activate the master coordinator.
-if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+import greenco_runtime_identity
+if not greenco_runtime_identity.is_clone_runtime():
     try:
         self_report()
     except Exception as _registration_error:

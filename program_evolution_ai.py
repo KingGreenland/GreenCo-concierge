@@ -16,9 +16,10 @@ import uuid
 from datetime import datetime, timezone
 
 import database
+import greenco_runtime_identity
 
 AI_ID = "greenco-program-evolution-ai"
-SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+SERVICE_ID = greenco_runtime_identity.logical_service_id()
 DEFAULT_INTERVAL = 300
 MAX_REPORT_ROWS = 200
 
@@ -40,7 +41,8 @@ def _sandbox_readiness_status() -> dict:
 def _enabled() -> bool:
     return (
         os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
-        and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
+        and greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
         and bool(database.database_url())
     )
 
@@ -51,6 +53,9 @@ def _table_exists(conn, table: str) -> bool:
 
 
 def ensure_schema() -> None:
+    if (greenco_runtime_identity.is_clone_runtime()
+            and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
+        raise RuntimeError("Clone database isolation is not verified; Evolver database access is blocked.")
     database.initialize_once()
     with database.connection() as conn:
         conn.execute("""
@@ -676,8 +681,13 @@ def _run_cycle_logic_assessment() -> dict:
 
 def run_connection_diagnostic() -> dict:
     """One-shot, read-only Librarian PostgreSQL retrieval followed by a Matrix probe."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != SERVICE_ID:
+    if not greenco_runtime_identity.is_clone_runtime():
         return {"status": "blocked", "stage": "service_boundary", "reason": "development_service_only"}
+    if (os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+            or os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true"):
+        return {"status": "blocked", "stage": "isolation_gate",
+                "reason": "clone_database_isolation_and_owner_approval_required",
+                "database_queries_performed": False}
     if not database.database_url():
         return {"status": "blocked", "stage": "database_configuration", "reason": "database_not_configured"}
 
@@ -991,7 +1001,7 @@ def start():
         )
     except Exception as exc:
         concierge_handoff = {"status": "deferred", "error_type": type(exc).__name__}
-    service_id = os.environ.get("RENDER_SERVICE_ID", "unknown")
+    service_id = greenco_runtime_identity.logical_service_id()
     presence = greenco_ai_registry.start_presence_heartbeat(
         AI_ID,
         service_id=service_id,

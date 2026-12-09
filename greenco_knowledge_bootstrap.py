@@ -1,15 +1,12 @@
-"""One-time bootstrap for the isolated GreenCo evolution-test service.
+"""One-time bootstrap for the isolated, Clone-owned knowledge Matrix.
 
-This is intentionally gated by both the exact Render service ID and an explicit
-environment switch. It initializes additive knowledge tables and indexes only the
-repository's reviewed internal Markdown library. It never downloads external URLs.
+This is gated by portable Clone identity, explicit Matrix ownership and an
+additional isolation feature flag. It never downloads external URLs.
 """
 import json
 import os
 from pathlib import Path
 
-
-TEST_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 SUPPORTED_TOPIC_KEYS = {
     "web_design", "software_engineering", "ai_agent_engineering", "system_administration",
     "cloud_server_operations", "networking", "database_information", "business_administration",
@@ -22,7 +19,10 @@ SUPPORTED_JURISDICTIONS = {"GLOBAL", "US", "EU", "US-PA"}
 
 def start_maintenance_loop() -> bool:
     """Best-effort daily file registry scan while the isolated test process is alive."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
+    import greenco_knowledge_matrix as matrix
+    if not matrix.is_matrix_owner_runtime():
+        return False
+    if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
         return False
     if os.environ.get("GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED", "").strip().lower() != "true":
         return False
@@ -86,6 +86,7 @@ def register_external_source_metadata(matrix=None) -> dict:
     import database
     if matrix is None:
         import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     sources = load_external_source_manifest()
     # Use the matrix's live taxonomy when available; the fixed allowlist keeps
     # isolated unit-test adapters and reduced deployments fail-closed and compatible.
@@ -189,6 +190,7 @@ def register_subject_research_tasks(matrix=None) -> dict:
     import database
     if matrix is None:
         import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_writer()
     out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "status_counts": {}, "worker_status": "not_deployed", "errors": []}
     for topic, query, jurisdiction, priority in SUBJECT_RESEARCH_TASKS:
         try:
@@ -243,7 +245,10 @@ def run_agent_drawpoint_smoke() -> dict:
         return {"total": 0, "passed": 0, "failed": 0,
                 "error_code": type(exc).__name__, "agents": []}
     agents = []
+    from greenco_agent_communication import CLONE_AGENT_IDS
     for ai_id, point in AGENT_DRAW_POINTS.items():
+        if ai_id not in CLONE_AGENT_IDS:
+            continue
         try:
             result = get_agent_knowledge(ai_id, point["starter_queries"][0], limit=3)
             count = int(result.get("result_count", 0))
@@ -262,6 +267,9 @@ def run_agent_drawpoint_smoke() -> dict:
 def catalog_diagnostics() -> dict:
     """Return titles/paths for uncategorized docs and names of pending categories/files."""
     import database
+    import greenco_knowledge_matrix as matrix
+    if not matrix.is_matrix_owner_runtime():
+        return None
     with database.connection() as conn:
         uncategorized = conn.execute(
             """SELECT d.document_id::text AS document_id,d.title,
@@ -286,7 +294,8 @@ def catalog_diagnostics() -> dict:
 
 
 def run_if_enabled() -> dict | None:
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != TEST_SERVICE_ID:
+    import greenco_knowledge_matrix as matrix
+    if not matrix.is_matrix_owner_runtime():
         return None
     if os.environ.get("GREENCO_KNOWLEDGE_BOOTSTRAP", "").strip().lower() != "true":
         return None
@@ -295,7 +304,6 @@ def run_if_enabled() -> dict | None:
     import database
     if not database.database_url() or not database.ping():
         raise RuntimeError("Knowledge bootstrap requires a reachable configured database.")
-    import greenco_knowledge_matrix as matrix
     import greenco_knowledge_catalog as catalog
 
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=database_ready", flush=True)

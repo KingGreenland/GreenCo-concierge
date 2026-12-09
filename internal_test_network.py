@@ -9,9 +9,10 @@ from __future__ import annotations
 import ipaddress
 import socket
 
+import greenco_runtime_identity
 
 MAX_TIMEOUT_SECONDS = 2.0
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+CLONE_SERVICE_ID = greenco_runtime_identity.logical_service_id()
 
 
 def probe_explicit_target(host: str, port: int, *,

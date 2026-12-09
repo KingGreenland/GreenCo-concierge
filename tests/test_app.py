@@ -1,4 +1,5 @@
 import json
+import os
 import app
 import http.client
 import threading
@@ -45,6 +46,26 @@ class ConciergeHTTPTests(unittest.TestCase):
         result = response.status, response.headers, response.read()
         connection.close()
         return result
+
+    def test_clone_widget_allows_only_configured_website_frame_origins(self):
+        with patch.object(app, "is_clone_deployment", return_value=True), \
+             patch.dict(os.environ, {
+                 "GREENCO_CLONE_ALLOWED_ORIGINS": "https://greenco-global-website-client.onrender.com",
+             }):
+            status, headers, body = self.get("/concierge-widget")
+        self.assertEqual(status, 200)
+        self.assertIn("frame-ancestors 'self' https://greenco-global-website-client.onrender.com",
+                      headers.get("Content-Security-Policy", ""))
+        self.assertIsNone(headers.get("X-Frame-Options"))
+        self.assertIn(b"SpeechRecognition", body)
+
+    def test_clone_widget_remains_same_origin_only_without_allowlist(self):
+        with patch.object(app, "is_clone_deployment", return_value=True), \
+             patch.dict(os.environ, {"GREENCO_CLONE_ALLOWED_ORIGINS": ""}):
+            status, headers, _ = self.get("/concierge-widget")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("X-Frame-Options"), "SAMEORIGIN")
+        self.assertIn("frame-ancestors 'self'", headers.get("Content-Security-Policy", ""))
 
     def test_ai_registry_diagnostic_is_safe_and_actionable(self):
         self.assertEqual(
@@ -1426,6 +1447,89 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), network)
 
+    def test_clone_internal_progress_endpoint_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/internal-progress")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"].lower())
+
+    def test_clone_internal_progress_endpoint_reads_and_exports_local_ledger(self):
+        import greenco_internal_progress
+        sample = [{"component_id": "greenco-librarian-clone", "event_type": "agent.progress_reported"}]
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(greenco_internal_progress, "read_events", return_value=sample),
+            patch.object(greenco_internal_progress, "verify_ledger", return_value={"verified": True, "checked": 1}),
+            patch.object(greenco_internal_progress, "export_jsonl", return_value('{"event_type":"agent.progress_reported"}\\n')),
+        ):
+            status, _, body = self.get("/api/clone-interface/internal-progress?mode=events")
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)["events"], sample)
+            export_status, export_headers, export_body = self.get("/api/clone-interface/internal-progress?mode=export")
+        self.assertEqual(export_status, 200)
+        self.assertIn("application/x-ndjson", export_headers.get("Content-Type", ""))
+        self.assertEqual(export_headers.get("Cache-Control"), "no-store")
+        self.assertIn(b"agent.progress_reported", export_body)
+    def test_clone_status_degrades_gracefully_when_language_catalog_is_unavailable(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch("greenco_language_intelligence.clone_language_catalog_status",
+                  side_effect=RuntimeError("catalog unavailable")),
+        ):
+            status, _, body = self.get("/api/clone-interface/status")
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["language_volume"]["catalog_runtime"]["status"], "unavailable")
+        self.assertFalse(result["language_volume"]["agent_acknowledgements_verified"])
+
+    def test_language_context_endpoint_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/communication/language-context?agent_id=greenco-librarian")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"].lower())
+
+    def test_language_context_endpoint_returns_shared_profile(self):
+        sample = {
+            "agent_id": "greenco-librarian",
+            "language_package": {"language_id": "en-us", "state": "draft"},
+            "read_access": True,
+            "matrix_persistence_verified": False,
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.greenco_agent_communication, "language_context_for", return_value=sample),
+        ):
+            status, _, body = self.get("/api/clone-interface/communication/language-context?agent_id=greenco-librarian")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), sample)
+
+    def test_english_reference_endpoint_returns_bounded_section(self):
+        sample = {"agent_id": "greenco-librarian", "section": "Purpose",
+                  "content": "Shared readable English baseline", "truncated": False}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(app.greenco_agent_communication, "english_reference_for", return_value=sample),
+        ):
+            status, _, body = self.get(
+                "/api/clone-interface/communication/english-reference?agent_id=greenco-librarian&section=Purpose"
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), sample)
+
     def test_remote_coordinator_report_requires_https_and_verified_signature(self):
         coordinator_id = "11111111-1111-4111-8111-111111111111"
         metrics = {"tested_capacity": 20, "active_workloads": 8, "queued_workloads": 0,
@@ -1563,6 +1667,96 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 404)
         self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
+
+    def test_clone_portability_endpoint_requires_clone_token(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+        ):
+            status, _, body = self.get("/api/clone-interface/portability")
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"].lower())
+
+    def test_clone_portability_endpoint_returns_secret_free_audit(self):
+        import greenco_portability
+        sample = {
+            "package_id": "greenco-concierge-evolution-test",
+            "migration_ready": False,
+            "secret_values_returned": False,
+            "blockers": ["Database isolation remains unverified."],
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch.object(greenco_portability, "inspect_package", return_value=sample),
+        ):
+            status, _, body = self.get("/api/clone-interface/portability")
+        self.assertEqual(status, 200)
+        self.assertFalse(json.loads(body)["migration_ready"])
+        self.assertFalse(json.loads(body)["secret_values_returned"])
+
+    def test_clone_communication_capabilities_endpoint_lists_clone_agents(self):
+        with patch.object(app, "is_clone_deployment", return_value=True):
+            status, _, body = self.get("/api/clone-interface/communication/capabilities")
+        self.assertEqual(status, 200)
+        payload = json.loads(body)
+        self.assertEqual(payload["scope"], "clone_owned_agents_only")
+        self.assertEqual(len(payload["agents"]), 15)
+        self.assertFalse(payload["durable_matrix_persistence"])
+
+    def test_clone_writing_endpoint_rejects_missing_provider_and_cost_consent(self):
+        import model_gateway
+        payload = {
+            "agent_id": "greenco-librarian",
+            "operation": "draft",
+            "content": "Public sample text.",
+            "data_sensitivity": "public",
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_authorized", return_value=True),
+            patch.object(model_gateway, "generate_concierge_reply") as provider,
+        ):
+            status, _, body = self.post("/api/clone-interface/writing/generate", payload)
+        self.assertEqual(status, 403)
+        self.assertFalse(json.loads(body).get("external_call_performed", True))
+        provider.assert_not_called()
+
+    def test_clone_writing_endpoint_passes_explicit_consent_to_writer(self):
+        import greenco_agent_communication
+        payload = {
+            "agent_id": "greenco-librarian",
+            "operation": "draft",
+            "content": "Public sample text.",
+            "target_locale": "en-US",
+            "tone": "clear and professional",
+            "data_sensitivity": "public",
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+        }
+        expected = {"agent_id": "greenco-librarian", "persisted": False, "output": "Draft"}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_authorized", return_value=True),
+            patch.object(greenco_agent_communication, "generate_agent_writing", return_value=expected) as writer,
+        ):
+            status, _, body = self.post("/api/clone-interface/writing/generate", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), expected)
+        writer.assert_called_once_with(
+            "greenco-librarian",
+            operation="draft",
+            content="Public sample text.",
+            target_locale="en-US",
+            tone="clear and professional",
+            data_sensitivity="public",
+            provider_processing_approved=True,
+            model_usage_cost_approved=True,
+        )
 
 if __name__ == "__main__":
     unittest.main()

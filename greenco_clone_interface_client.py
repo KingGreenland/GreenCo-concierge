@@ -14,7 +14,28 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 DEFAULT_BASE_URL = "https://greenco-concierge-evolution-test.onrender.com"
 EXPECTED_CONCIERGE_ID = "greenco-concierge-evolution-test"
 EXPECTED_INTERFACE_ID = "greenco-clone-interface.v1"
+DEFAULT_RENDER_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 MAX_MESSAGE_CHARS = 1200
+
+
+def _configured_public_host() -> str:
+    configured = os.environ.get("GREENCO_CLONE_PUBLIC_HOST", "").strip().lower()
+    if configured:
+        return configured
+    public_url = (os.environ.get("GREENCO_CLONE_PUBLIC_URL")
+                  or os.environ.get("GREENCO_CLONE_CONCIERGE_URL")
+                  or os.environ.get("GREENCO_CLONE_BASE_URL")
+                  or DEFAULT_BASE_URL).strip()
+    return (urlparse(public_url).hostname or "").lower()
+
+
+def _expected_service_identity() -> str:
+    return (
+        os.environ.get("RENDER_SERVICE_ID", "").strip()
+        or os.environ.get("GREENCO_CLONE_SERVICE_ID", "").strip()
+        or os.environ.get("GREENCO_CLONE_ID", "").strip()
+        or DEFAULT_RENDER_SERVICE_ID
+    )
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -32,13 +53,25 @@ class CloneInterfaceNotReady(CloneInterfaceError):
 
 class CloneConciergeClient:
     def __init__(self, base_url: str | None = None, token: str | None = None, timeout: int = 20):
-        self.base_url = (base_url or os.environ.get("GREENCO_CLONE_CONCIERGE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = (
+            base_url
+            or os.environ.get("GREENCO_CLONE_BASE_URL")
+            or os.environ.get("GREENCO_CLONE_PUBLIC_URL")
+            or os.environ.get("GREENCO_CLONE_CONCIERGE_URL")
+            or DEFAULT_BASE_URL
+        ).rstrip("/")
         self.token = token or os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
         self.timeout = max(5, min(int(timeout), 60))
         parsed_base = urlparse(self.base_url)
         host = (parsed_base.hostname or "").lower()
-        if parsed_base.scheme != "https" or host != "greenco-concierge-evolution-test.onrender.com":
-            raise ValueError("Clone client requires HTTPS to the exact clone host; Master Concierge fallback is disabled.")
+        expected_host = _configured_public_host()
+        if (parsed_base.scheme != "https" or not host or host != expected_host
+                or parsed_base.username or parsed_base.password or parsed_base.port):
+            raise ValueError("Clone client requires HTTPS to the configured Clone host; Master Concierge fallback is disabled.")
+        self.expected_host = expected_host
+        self.expected_service_id = _expected_service_identity()
+        if not self.expected_service_id:
+            raise ValueError("GREENCO_CLONE_SERVICE_ID or an explicit Clone runtime identity is required.")
         if not self.token:
             raise ValueError("GREENCO_CLONE_INTERFACE_TOKEN is required for non-browser clients.")
 
@@ -88,11 +121,12 @@ class CloneConciergeClient:
         concierge = data.get("concierge") or {}
         if concierge.get("id") != EXPECTED_CONCIERGE_ID:
             raise CloneInterfaceError("Response identity does not match the isolated clone.")
-        if concierge.get("service_id") != "srv-dc9j8jou01pc73a9sa10":
-            raise CloneInterfaceError("Response service ID does not match the isolated clone.")
+        if concierge.get("service_id") != self.expected_service_id:
+            raise CloneInterfaceError("Response service identity does not match the configured Clone.")
         response_url = urlparse(concierge.get("url", ""))
-        if response_url.scheme != "https" or (response_url.hostname or "").lower() != "greenco-concierge-evolution-test.onrender.com":
-            raise CloneInterfaceError("Response URL does not match the isolated clone.")
+        if (response_url.scheme != "https" or (response_url.hostname or "").lower() != self.expected_host
+                or response_url.username or response_url.password):
+            raise CloneInterfaceError("Response URL does not match the configured Clone host.")
         if data.get("master_concierge_connected") is not False:
             raise CloneInterfaceError("Clone isolation check failed; request stopped.")
         return data
@@ -120,8 +154,8 @@ class CloneConciergeClient:
             raise CloneInterfaceError("Command response did not identify the clone interface.")
         if identity.get("concierge_id") != EXPECTED_CONCIERGE_ID:
             raise CloneInterfaceError("Command response identity mismatch; no fallback was attempted.")
-        if identity.get("service_id") != "srv-dc9j8jou01pc73a9sa10":
-            raise CloneInterfaceError("Command response service ID mismatch.")
+        if identity.get("service_id") != self.expected_service_id:
+            raise CloneInterfaceError("Command response service identity mismatch.")
         if identity.get("master_concierge_connected") is not False:
             raise CloneInterfaceError("Master isolation check failed; response rejected.")
         return data

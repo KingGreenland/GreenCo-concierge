@@ -81,6 +81,50 @@ class OperationalLogTests(unittest.TestCase):
         self.assertIn("greenco_operational_events_no_truncate", sql)
         self.assertIn("BEFORE TRUNCATE", sql)
 
+    def test_clone_uses_internal_progress_ledger_before_database_isolation(self):
+        local_result = {
+            "recorded": True, "durable": False, "storage_scope": "container_local",
+            "event_id": "local-event", "event_hash": "abc",
+        }
+        with patch.object(logs.greenco_runtime_identity, "is_clone_runtime", return_value=True), \
+             patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ISOLATED": "false"}), \
+             patch("greenco_internal_progress.record_event", return_value=local_result) as local_write, \
+             patch.object(logs.database, "connection") as database_connection:
+            result = logs.record_event("greenco-librarian", "agent.self_reported", metadata={"note": "Readable status"})
+        self.assertTrue(result["recorded"])
+        self.assertFalse(result["durable"])
+        self.assertEqual(result["storage"], "clone_internal_progress_ledger")
+        self.assertEqual(result["system_id"], "greenco-librarian-clone")
+        local_write.assert_called_once()
+        database_connection.assert_not_called()
+
+    def test_clone_operating_log_reads_local_agent_stream(self):
+        event = {
+            "event_id": "local-event", "occurred_at": "2026-12-08T00:00:00+00:00",
+            "event_type": "agent.self_reported", "severity": "info",
+            "actor_id": None, "correlation_id": None, "metadata": {"note": "Readable"},
+            "previous_hash": None, "event_hash": "abc", "storage_scope": "container_local",
+        }
+        with patch.object(logs.greenco_runtime_identity, "is_clone_runtime", return_value=True), \
+             patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ISOLATED": "false"}), \
+             patch("greenco_internal_progress.read_events", return_value=[dict(event, component_id="greenco-librarian-clone")]) as local_read, \
+             patch.object(logs.database, "connection") as database_connection:
+            rows = logs.read_events("greenco-librarian")
+        self.assertEqual(rows[0]["system_id"], "greenco-librarian-clone")
+        self.assertEqual(rows[0]["metadata"]["note"], "Readable")
+        local_read.assert_called_once_with(component_id="greenco-librarian-clone", limit=1000)
+        database_connection.assert_not_called()
+
+    def test_master_bound_log_identity_is_rejected_in_clone(self):
+        with patch.object(logs.greenco_runtime_identity, "is_clone_runtime", return_value=True):
+            with self.assertRaisesRegex(logs.OperationalLogError, "Master-bound"):
+                logs.record_event("greenco-master-control", "agent.self_reported")
+
+    def test_unknown_system_cannot_create_clone_operating_log_stream(self):
+        with patch.object(logs.greenco_runtime_identity, "is_clone_runtime", return_value=True):
+            with self.assertRaisesRegex(logs.OperationalLogError, "outside the Clone"):
+                logs.record_event("unregistered-master-agent", "agent.self_reported")
+
     def test_hash_chain_verifies_and_detects_tampering(self):
         system_id = "greenco-librarian"
         event1 = {

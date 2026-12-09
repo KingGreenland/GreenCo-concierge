@@ -15,23 +15,19 @@ import uuid
 from typing import Any, Callable
 
 import database
+import greenco_runtime_identity
 
 ALLOWED_DOMAINS = {"general", "security", "software", "program_creation", "research", "operations", "video", "member_support", "billing", "finance", "investment", "payments", "infrastructure", "identity", "creator", "engineering", "manufacturing", "legal", "testing", "knowledge"}
 STATUSES = {"queued", "processing", "blocked_approval", "completed", "retry_wait", "dead_letter"}
 MAX_PAYLOAD_BYTES = 64_000
 
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
-MASTER_SERVICE_ID = "srv-dc83l9tg1s2s738k9cfg"
+CLONE_SERVICE_ID = greenco_runtime_identity.logical_service_id()
+MASTER_SERVICE_ID = greenco_runtime_identity.RENDER_MASTER_SERVICE_ID
 
 
 def current_service_scope() -> str:
-    """Return the fixed work-queue ownership partition for this Render service."""
-    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-    if service_id == CLONE_SERVICE_ID:
-        return "clone"
-    if service_id == MASTER_SERVICE_ID:
-        return "master"
-    return "local"
+    """Return the fixed work-queue ownership partition for this program runtime."""
+    return greenco_runtime_identity.service_scope()
 
 
 def worker_enabled_by_environment() -> bool:
@@ -50,6 +46,14 @@ WORK_ORDER_HEARTBEAT_INTERVAL_SECONDS = 30
 
 class WorkOrderError(ValueError):
     """Invalid work-order data or worker configuration."""
+
+
+def require_clone_database_isolation() -> None:
+    if (
+        greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+    ):
+        raise WorkOrderError("Clone database isolation is not verified; work-order database access is blocked.")
 
 
 def _clean_text(value: Any, field: str, maximum: int, *, required: bool = True) -> str:
@@ -96,6 +100,7 @@ def _json_object(value: Any, field: str) -> dict:
 
 
 def initialize() -> None:
+    require_clone_database_isolation()
     database.initialize_once()
     # The AI registry is required to enforce per-AI lifecycle and concurrency policy.
     import greenco_ai_registry
@@ -194,6 +199,9 @@ def initialize() -> None:
 
 class PostgresWorkOrderStore:
     """PostgreSQL persistence with atomic claims, idempotency and lease recovery."""
+
+    def __init__(self):
+        require_clone_database_isolation()
 
     def enqueue(self, item: dict) -> dict:
         if not isinstance(item, dict):

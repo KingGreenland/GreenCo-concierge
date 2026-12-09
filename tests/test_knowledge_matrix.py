@@ -1,10 +1,43 @@
 import unittest
+import os
 import uuid
 from contextlib import contextmanager
 from unittest.mock import patch
 import greenco_knowledge_matrix as matrix
 
 class KnowledgeMatrixUnitTests(unittest.TestCase):
+    def setUp(self):
+        self.clone_env = patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        })
+        self.clone_env.start()
+
+    def tearDown(self):
+        self.clone_env.stop()
+
+    def test_matrix_owner_is_portable_and_master_identity_overrides_flags(self):
+        self.assertTrue(matrix.is_matrix_owner_runtime())
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": matrix.greenco_runtime_identity.RENDER_MASTER_SERVICE_ID,
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": matrix.greenco_runtime_identity.CLONE_CONCIERGE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        }):
+            self.assertFalse(matrix.is_matrix_owner_runtime())
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.require_matrix_writer()
+
+    def test_matrix_writes_fail_closed_without_clone_owner_flag(self):
+        with patch.dict(os.environ, {"GREENCO_MATRIX_OWNER": "not-clone"}):
+            self.assertFalse(matrix.is_matrix_owner_runtime())
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.require_matrix_writer()
+
     def test_chunking_produces_overlapping_chunks(self):
         content=("alpha beta gamma delta epsilon\n"*90).strip()
         chunks=matrix._chunk_text(content,chunk_chars=300,overlap=40)
@@ -159,5 +192,41 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(result["completion_kind"],"knowledge_retrieval")
         self.assertEqual(len(result["results"]),1)
+
+    def test_matrix_search_fails_closed_without_clone_owner(self):
+        with patch.dict(os.environ, {"GREENCO_MATRIX_OWNER": "not-clone"}):
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.search("English language")
+
+    def test_repository_source_url_uses_portable_branch_setting(self):
+        with patch.dict(os.environ, {"GREENCO_GIT_BRANCH": "integration/clone-portable-brain-language-2026-12-08"}):
+            url = matrix.repository_source_url("knowledge/languages/english-language-volume-1.md")
+        self.assertIn("/blob/integration/clone-portable-brain-language-2026-12-08/", url)
+
+    def test_repository_version_label_uses_portable_commit_setting(self):
+        with patch.dict(os.environ, {"GREENCO_GIT_COMMIT": "abc123def456"}):
+            self.assertEqual(matrix.repository_version_label(), "abc123def456")
+
+    def test_matrix_database_access_is_blocked_before_connection_without_isolation(self):
+        with patch.dict(os.environ, {"GREENCO_CLONE_MATRIX_ISOLATED": "false"}):
+            with patch.object(matrix.database, "database_url", return_value="postgres://not-used"), \
+                 patch.object(matrix.database, "connection") as connection, \
+                 patch.object(matrix, "_SCHEMA_READY", None):
+                with self.assertRaises(matrix.KnowledgeMatrixError):
+                    matrix.ensure_schema()
+                connection.assert_not_called()
+
+    def test_matrix_ownership_read_is_blocked_before_isolation_without_connection(self):
+        with patch.dict(os.environ, {"GREENCO_CLONE_MATRIX_ISOLATED": "false"}):
+            with patch.object(matrix.database, "database_url", return_value="postgres://not-used"), \
+                 patch.object(matrix.database, "connection") as connection:
+                with self.assertRaises(matrix.KnowledgeMatrixError):
+                    matrix.matrix_ownership_status()
+                connection.assert_not_called()
+
+    def test_matrix_owner_flag_is_not_enough_without_isolation_gate(self):
+        with patch.dict(os.environ, {"GREENCO_CLONE_MATRIX_ISOLATED": "false", "GREENCO_MATRIX_OWNER": "clone"}):
+            self.assertFalse(matrix.is_clone_matrix_runtime())
+            self.assertFalse(matrix.is_matrix_owner_runtime())
 
 if __name__=="__main__": unittest.main()

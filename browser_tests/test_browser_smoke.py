@@ -1,6 +1,9 @@
 import json
 import os
 import unittest
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -25,6 +28,40 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def tearDown(self):
         self.page.close()
+
+    def test_standalone_website_client_embeds_clone_widget_and_checks_messages(self):
+        website_root = Path(__file__).resolve().parents[1] / "website"
+        handler = partial(SimpleHTTPRequestHandler, directory=str(website_root))
+        static_server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        import threading
+        thread = threading.Thread(target=static_server.serve_forever, daemon=True)
+        thread.start()
+        clone_url = "https://greenco-concierge-evolution-test.onrender.com"
+        self.page.route(
+            clone_url + "/concierge-widget",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="text/html",
+                body="<html><body><script>parent.postMessage({type:'greenco-concierge-minimize'}, '*');</script></body></html>",
+            ),
+        )
+        try:
+            response = self.page.goto(
+                "http://127.0.0.1:%s/" % static_server.server_address[1],
+                wait_until="networkidle",
+            )
+            self.assertEqual(response.status, 200)
+            self.assertEqual(self.page.locator("#concierge").get_attribute("src"),
+                             clone_url + "/concierge-widget")
+            self.assertEqual(self.page.locator("#open-brain").get_attribute("href"), clone_url)
+            expect(self.page.locator("#concierge")).to_have_class("minimized", timeout=5000)
+            self.assertIn("Concierge minimized", self.page.locator("#connection").inner_text())
+            self.assertNotIn("GREENCO_CLONE_INTERFACE_TOKEN",
+                             (website_root / "config.js").read_text(encoding="utf-8"))
+        finally:
+            static_server.shutdown()
+            static_server.server_close()
+            thread.join(timeout=2)
 
     def test_homepage_renders_and_primary_navigation_works(self):
         response = self.page.goto(BASE_URL, wait_until="networkidle")
@@ -391,6 +428,33 @@ class BrowserSmokeTests(unittest.TestCase):
         # than sampling the message count immediately after the click.
         frame.locator(".msg").nth(2).wait_for(state="visible", timeout=5000)
         self.assertGreaterEqual(frame.locator(".msg").count(), 3)
+
+
+    def test_concierge_widget_speech_controls_are_optional_and_typed_input_remains_available(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(BASE_URL, wait_until="networkidle")
+        home_response = self.page.request.get(BASE_URL + "/")
+        self.assertIn("microphone=(self)", home_response.headers.get("permissions-policy", ""))
+        member_response = self.page.request.get(BASE_URL + "/member")
+        self.assertIn("microphone=()", member_response.headers.get("permissions-policy", ""))
+        widget_response = self.page.request.get(BASE_URL + "/concierge-widget")
+        self.assertEqual(widget_response.status, 200)
+        self.assertIn("microphone=(self)", widget_response.headers.get("permissions-policy", ""))
+        self.page.get_by_role("button", name="Ask GreenCo").click()
+        frame = self.page.frame_locator("#greenco-concierge-frame")
+        expect(frame.locator("#mic")).to_be_visible()
+        expect(frame.locator("#speak")).to_be_visible()
+        expect(frame.locator("#stop-speech")).to_be_visible()
+        textbox = frame.get_by_role("textbox", name="Your request")
+        textbox.fill("A typed request remains available.")
+        self.assertEqual(textbox.input_value(), "A typed request remains available.")
+        speak = frame.locator("#speak")
+        self.assertEqual(speak.get_attribute("aria-pressed"), "false")
+        speak.click()
+        self.assertEqual(speak.get_attribute("aria-pressed"), "true")
+        speak.click()
+        self.assertEqual(speak.get_attribute("aria-pressed"), "false")
+        frame.locator("#stop-speech").click()
 
     def test_initial_mobile_page_payload_is_bounded(self):
         self.page.set_viewport_size({"width": 390, "height": 844})

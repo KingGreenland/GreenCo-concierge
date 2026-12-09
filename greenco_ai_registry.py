@@ -10,11 +10,19 @@ import json
 import os
 import re
 import threading
+
+import greenco_runtime_identity
 from datetime import datetime, timezone
 
 
 def _database():
     # Keep registry validation/import independent of the optional database driver.
+    # Clone database access is blocked until the owner has verified isolation.
+    if (
+        greenco_runtime_identity.is_clone_runtime()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+    ):
+        raise RuntimeError("Clone database isolation is not verified; AI registry database access is blocked.")
     import database
     return database
 
@@ -55,11 +63,18 @@ def _text(value, field, maximum=160, required=True):
 def _scope_ai_id(value):
     """Give Clone runtime components distinct registry identities in shared storage."""
     value = _ai_id(value)
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+    if not greenco_runtime_identity.is_clone_runtime():
         return value
-    if value == "greenco-concierge-evolution-test" or value.endswith("-clone"):
-        return value
-    return value + "-clone"
+    if value in {"greenco-master-control", "greenco-coordination-ai", "greenco-master-concierge"}:
+        raise AIRegistryError("Master-bound identities are excluded from the Clone registry.")
+    import greenco_agent_communication
+    clone_registry_ids = set(greenco_agent_communication.CLONE_WRITING_CAPABLE_IDS)
+    base_id = value[:-6] if value.endswith("-clone") else value
+    if base_id not in clone_registry_ids:
+        raise AIRegistryError("AI identity is outside the Clone registry allowlist.")
+    if base_id == "greenco-concierge-evolution-test":
+        return base_id
+    return base_id + "-clone"
 
 
 def _ai_id(value):
@@ -383,7 +398,7 @@ def list_ais(availability=None, limit=200):
         raise AIRegistryError("limit must be an integer from 1 to 500.")
     if availability is not None:
         availability = _availability(availability)
-    clone_runtime = os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    clone_runtime = greenco_runtime_identity.is_clone_runtime()
     scope_clause = " AND (ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test')" if clone_runtime else ""
     with _database().connection() as conn:
         if availability:
@@ -405,7 +420,7 @@ def discover_ais(*, stale_after_seconds=300, limit=200):
         raise AIRegistryError("stale_after_seconds must be between 30 and 86400.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise AIRegistryError("limit must be an integer from 1 to 500.")
-    clone_runtime = os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+    clone_runtime = greenco_runtime_identity.is_clone_runtime()
     scope_filter = "WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test'" if clone_runtime else ""
     with _database().connection() as conn:
         rows = conn.execute("""
@@ -433,7 +448,7 @@ def list_events(ai_id=None, limit=200):
                 (ai_id, limit),
             ).fetchall()
         else:
-            if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+            if greenco_runtime_identity.is_clone_runtime():
                 rows = conn.execute(
                     "SELECT * FROM greenco_ai_registry_events WHERE ai_id LIKE '%-clone' OR ai_id='greenco-concierge-evolution-test' ORDER BY recorded_at DESC,event_id DESC LIMIT %s",
                     (limit,),
@@ -588,15 +603,78 @@ CORE_AI_COMPONENTS = (
         "module_ref": "video_evolution.py",
         "capabilities": ["video_request_detection", "production_brief_planning", "feedback_revision_proposals"],
     },
+    {
+        "ai_id": "greenco-clone-control",
+        "name": "GreenCo Clone Control",
+        "role": "Clone-only coordination, authority boundaries, routing and operating records",
+        "working_as": "Owns Clone-scoped intake, work-order routing, safety boundaries, conflict resolution and verified handoffs without Master fallback.",
+        "domain": "operations",
+        "version": "greenco-clone-control/1.0.0",
+        "module_ref": "greenco_clone_control.py",
+        "capabilities": ["clone_only_coordination", "work_order_routing", "authority_boundaries", "operating_records"],
+    },
+    {
+        "ai_id": "greenco-system-maintenance",
+        "name": "GreenCo System Maintenance",
+        "role": "Clone system maintenance, health and recovery coordination",
+        "working_as": "Reviews Clone health evidence, coordinates bounded maintenance checks, records failures and prepares reversible recovery actions for owner approval.",
+        "domain": "operations",
+        "version": "greenco-system-maintenance/1.0.0",
+        "module_ref": "greenco_system_maintenance.py",
+        "capabilities": ["health_audit", "maintenance_planning", "recovery_coordination", "tester_synchronization"],
+    },
+    {
+        "ai_id": "greenco-knowledge-research-worker",
+        "name": "GreenCo Knowledge Research Worker",
+        "role": "Bounded knowledge research and source evidence preparation",
+        "working_as": "Runs approved research tasks, records source provenance and quality, and prepares candidate reference material for Librarian review before indexing.",
+        "domain": "knowledge",
+        "version": "greenco-knowledge-research-worker/1.0.0",
+        "module_ref": "greenco_knowledge_research_worker.py",
+        "capabilities": ["bounded_research", "source_quality_review", "provenance_capture", "librarian_handoff"],
+    },
+    {
+        "ai_id": "greenco-coordinator-worker",
+        "name": "GreenCo Coordinator Worker",
+        "role": "Clone-scoped work-order execution and lease management",
+        "working_as": "Claims only eligible Clone-scoped work orders, enforces dependencies and idempotency, and reports evidence-backed completion or blockers.",
+        "domain": "operations",
+        "version": "greenco-coordinator-worker/1.0.0",
+        "module_ref": "coordinator_work_orders.py",
+        "capabilities": ["work_order_claims", "dependency_checks", "idempotent_execution", "lease_recovery", "completion_evidence"],
+    },
 )
+ 
+
+MASTER_BOUND_AI_IDS = frozenset({
+    "greenco-master-concierge",
+    "greenco-master-control",
+    "greenco-coordination-ai",
+})
+
+
+def components_for_runtime():
+    """Return only identities owned by the current runtime."""
+    if greenco_runtime_identity.is_clone_runtime():
+        from greenco_agent_communication import CLONE_WRITING_CAPABLE_IDS
+        allowed = CLONE_WRITING_CAPABLE_IDS
+    elif greenco_runtime_identity.is_master_runtime():
+        allowed = MASTER_BOUND_AI_IDS
+    else:
+        return ()
+    return tuple(item for item in CORE_AI_COMPONENTS if item["ai_id"] in allowed)
 
 
 def register_core_components():
-    """Seed core identities without overwriting live state or mislabeling refreshes as creations."""
+    """Seed only identities owned by the current runtime without cross-registration."""
+    components = components_for_runtime()
+    if not components:
+        return {"registered": [], "new_entries": [], "excluded_count": len(CORE_AI_COMPONENTS),
+                "status": "blocked_unknown_runtime"}
     ensure_schema()
     inserted = []
     with _database().connection() as conn:
-        for item in CORE_AI_COMPONENTS:
+        for item in components:
             row = conn.execute("""
                 INSERT INTO greenco_ai_registry
                     (ai_id,name,role,working_as,domain,version,module_ref,capabilities,availability,availability_note)
@@ -628,4 +706,8 @@ def register_core_components():
                     item.get("version"), item["module_ref"], json.dumps(item["capabilities"]),
                     item["ai_id"],
                 ))
-    return {"registered": [item["ai_id"] for item in CORE_AI_COMPONENTS], "new_entries": inserted}
+    return {
+        "registered": [item["ai_id"] for item in components],
+        "new_entries": inserted,
+        "excluded_count": len(CORE_AI_COMPONENTS) - len(components),
+    }
