@@ -17,6 +17,14 @@ class CloneWorkbenchRosterTests(unittest.TestCase):
         )
 
 
+    def test_every_clone_agent_module_binding_resolves_to_source(self):
+        for agent_id, module_name in app.CLONE_AGENT_MODULES.items():
+            with self.subTest(agent_id=agent_id, module=module_name):
+                if module_name == "__main__":
+                    self.assertEqual(agent_id, "greenco-concierge-evolution-test")
+                    continue
+                self.assertTrue(Path(module_name + ".py").is_file(), module_name)
+
     def test_every_clone_service_ai_has_workbench_capabilities(self):
         for agent_id in app.CLONE_AGENT_TEST_COMPONENTS:
             with self.subTest(agent_id=agent_id):
