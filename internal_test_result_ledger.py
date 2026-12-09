@@ -101,6 +101,8 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
     metadata = {
         "run_id": run_id,
         "run_kind": run_kind,
+        "evidence_state": "reported_not_independently_verified",
+        "independently_verified": False,
         "commit_sha": commit_sha,
         "service_id": service_id,
         "profile": profile,
