@@ -595,9 +595,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"}); return
             try:
                 connection_checker_store.verify_schema()
+                scanner_readiness = connection_checker_fetch.malware_scanner_readiness()
                 self.json_response(200, {"version": connection_checker_store.VERSION,
-                    "mode": "temporary_postgres_control_plane", "outbound_fetch_enabled": True,
+                    "mode": "temporary_postgres_control_plane",
+                    "outbound_fetch_enabled": True,
                     "outbound_fetch_mode": "owner_initiated_bounded_https_quarantine",
+                    "malware_scanner": scanner_readiness,
+                    "gate_activation_allowed": scanner_readiness.get("ready") is True,
                     "inbound_matrix_access": "unchanged_and_restricted",
                     "sessions": connection_checker_store.recent(),
                     "quarantine": connection_checker_fetch.list_quarantine()})
@@ -1857,6 +1861,7 @@ class Handler(BaseHTTPRequestHandler):
                 connection_checker_store.verify_schema()
                 action = payload.get("action")
                 if action == "activate":
+                    connection_checker_fetch.require_malware_scanner()
                     result = connection_checker_store.activate(actor, payload.get("purpose", "Temporary research session")); code = 201
                 elif action == "request":
                     result = connection_checker_store.request_download(payload.get("session_id"), actor, payload.get("url")); code = 201
@@ -1865,6 +1870,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif action == "fail":
                     result = connection_checker_store.update_transfer(payload.get("session_id"), payload.get("transfer_id"), actor, "fail", error_code=payload.get("error_code")); code = 200
                 elif action == "fetch":
+                    connection_checker_fetch.require_malware_scanner()
                     result = connection_checker_fetch.fetch_to_quarantine(payload.get("session_id"), payload.get("transfer_id"), actor); code = 200
                 elif action == "review":
                     decision = payload.get("decision")
