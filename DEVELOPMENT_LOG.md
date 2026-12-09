@@ -1362,3 +1362,21 @@ The owner has asked that the three separately started projects be tracked as **I
 - Explicitly prohibits covert neural/biometric collection, unauthorized stimulation, AI self-authorization, device takeover, firmware exploitation, signal injection, jamming, and improvised shutdown of medical/assistive devices.
 - This is a committed policy/architecture foundation, not a completed enforcement implementation. Data-flow inventory, shared enforcement middleware, module integration, adversarial tests, independent review, and runtime verification remain open. No device connector or neural-device control capability is claimed.
 - Master/main was not modified. No deployment, external device access, spending, or live testing was performed.
+
+## 2026-12-09 — Coordinated 13-profile workforce operating plan
+
+**Direction recorded:** Make the Clone workforce operate as one coordinated, self-checking system from initial activation—not as disconnected agents or chat windows.
+
+**Execution sequence**
+1. Complete the existing master-register reconciliation before declaring the roadmap reconciled or closing CLONE-TASK-025.
+2. Complete and verify common language capability and authorized Matrix/Librarian knowledge access for each applicable Clone agent.
+3. Reconcile the 13 independent tester profiles against the actual service roster and verify tester coverage; profiles must not be represented as 13 running processes.
+4. Prove the complete controlled workflow: Concierge intake → Coordinator/work queue → assigned specialist → independent tester → recorded evidence/result → Concierge status update.
+5. Verify worker health/heartbeat, restart and recovery, idempotent work handling, duplicate prevention, bounded parallelism, failure reporting, and audit logs.
+6. Only after the preceding gates pass, seek authorization for continuous operation.
+
+**Completion standard:** No task is complete based solely on an agent's self-report. Each assignment must produce a durable artifact or measurable result, pass an independent check appropriate to its risk, and have its evidence and status recorded before dependent work is released.
+
+**Safety and scope constraints:** Active Clone branch only. Master/main remains untouched. No deployment, public testing, paid commitment, or spending without explicit approval. Do not activate the worker or open the Matrix/live-information gate until the required isolation, authorization, and fail-closed checks are independently verified. Do not claim 13 agents are running or operating 24/7 unless live runtime evidence proves it.
+
+**Status:** PLAN RECORDED; implementation and runtime acceptance remain open. This entry records the operating direction and sequence, not completion of the listed work.
