@@ -192,6 +192,10 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "\n".join(f"- {item}" for item in checks) +
         "\n\nLimitations: this is deterministic, inspectable symbolic reasoning—not a trained general-purpose language model. It can structure problem-solving, but it cannot independently establish truth or perform actions."
     )
+    import greenco_agent_knowledge
+    shared_knowledge = greenco_agent_knowledge.draw_for_agent(
+        "greenco-reasoning-core", text, limit=5
+    )
     return {
         "status": "reasoned",
         "engine": VERSION,
@@ -203,6 +207,7 @@ def analyze(message: str, conversation: Any = None) -> dict:
         "risks": _unique(risks, 4),
         "verification": checks,
         "knowledge_sources": knowledge,
+        "shared_knowledge_context": shared_knowledge,
         "knowledge_library_version": "greenco-developer-library/1.0.0",
         "cross_sector_logic": logic_blueprint,
         "message": summary,
