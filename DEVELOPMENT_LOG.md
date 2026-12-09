@@ -1185,3 +1185,13 @@ The owner has asked that the three separately started projects be tracked as **I
 - Expanded the English corpus to 22 indexed volumes, including an original practical glossary and an original slang/idiom starter guide. Both are in the portable bundle manifest; the per-agent source-access test now expects all 22 volumes.
 - The public-domain Webster dictionary and a comprehensive external slang corpus are not copied into the repository. Those require source verification, rights/provenance review, and a separate approved ingestion step.
 - No test runner has produced a completed result for these changes. GitHub Actions remain pending/queued or cancelled; local repository execution is blocked by unavailable GitHub network access. Do not treat authored tests as passed.
+
+
+## 2026-12-09 — Exact Clone database identity gate
+
+- Strengthened `database.py`: Clone database access now requires the exact Clone Render service ID, `GREENCO_CLONE_DB_ISOLATED=true`, and a syntactically valid owner-configured `GREENCO_CLONE_DATABASE_NAME`. Each normal and protected read-only connection checks PostgreSQL `current_database()` against that expected name before application code receives the connection.
+- Added tests for missing expected database name, mismatched actual database name, and the positive synthetic Clone connection path. Updated the read-only diagnostic test fixture for the new identity check.
+- Added the expected database-name check to the portable runtime manifest and persistent task register.
+- This deliberately fails closed until the correct Clone database name is verified and configured by an authorized owner. It does not inspect or reveal connection strings, and no Render environment variables or credentials were changed.
+- Exact source commits for this gate and its tests: `5ef8a58e88e487fa9085f73095f7a7def9f97f7f`, `a14d287b7caeb362c3dd62530237d2fbc8dd03d6`, and `6b4d57ad59c60f69500fdaeef3a9e985478d670a`.
+- Tests remain authored but unexecuted; GitHub Actions has not supplied a completed runner. The live database identity is not verified.
