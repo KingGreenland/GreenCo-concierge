@@ -405,3 +405,19 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Component auto-connect run #1876: **success** on the same exact head.
 - This verifies source/CI behavior only. CodeQL was not run for this exact head; PR #139 remains open with a different base branch and is not approved for merge. The live Render Clone remains on deployment `3eabcf51a3fb4c38f86e16e41f1634a424376e60`; no deployment or setting change occurred.
 - Remaining internal-test foundations are still open: durable central test ledger (requires database isolation and migration review), safe scheduler (must remain disabled until singleton/restart behavior and durable persistence are verified), protected read-only runtime diagnostics, exact Clone DB identity proof, actual disposable sandbox execution, and all-agent live acceptance.
+
+
+## 2026-12-09 — System Monitor lifecycle hardening
+
+- Updated `greenco_system_monitor.py` so collection requires the exact Clone service, a configured database URL, and the database layer's Clone-isolation write gate. This prevents monitor schema creation/metrics writes when the DB gate is closed.
+- Added singleton thread control, a bounded stop operation, robust 15–900 second interval parsing, and regression coverage for wrong-service denial, closed write-gate denial, duplicate-start prevention, stop behavior, invalid intervals, invalid ports, and the 12-target probe ceiling.
+- Exact source head `408d974bdaaf1af0199cd71b876335c381582535`; security/regression run #8782 **success**, 1,602 tests, 39 skipped, zero failures; component auto-connect run #1880 **success**.
+- This is source/CI evidence only. No deployment or live monitor heartbeat/metrics persistence was verified. The Monitor remains inactive unless the Clone DB write gate is open.
+
+## 2026-12-09 — break-glass audit route safety refinement (PR #140 branch)
+
+- Found and removed request-time `CREATE TABLE` from `/api/recovery/break-glass`. The route now uses a read-only `to_regclass` check and inserts the one-time token audit record only into a pre-migrated table through `break_glass_recovery.record_token_use()`.
+- Added explicit migration `migrations/20261209_break_glass_recovery.sql` with a unique token ID and an append-only trigger rejecting UPDATE/DELETE. Added unit tests for missing-schema fail-closed behavior and no request-time DDL.
+- Added disposable-PostgreSQL acceptance tests and wired them into the PR #140 PostgreSQL workflow. They are running on exact head `63168cf7bdaac5fe9712bb14044b7ee9172e57f4`; no migration has been applied to the live Clone database.
+- Prior exact head `f67391bb957d6fa40b85ea64d37eab8f2dfcbb07` passed 1,221 regression tests, CodeQL, Conversation AI, and disposable-PostgreSQL acceptance. Newer exact-head checks remain pending at this checkpoint.
+- PR #140 remains draft/unmerged and is based on `feature/concierge-evolution-coordinator`, not the Render-configured Clone branch. No deployment or gate activation occurred.
