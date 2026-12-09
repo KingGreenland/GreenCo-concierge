@@ -1,0 +1,143 @@
+{
+  "schema_version": "greenco.clone-runtime-manifest.v1",
+  "product": "GreenCo Clone Concierge",
+  "release_track": "isolated_feature_development",
+  "source_repository": "KingGreenland/GreenCo-concierge",
+  "source_branch": "fix/librarian-retrieval-observability-and-gap-gating",
+  "service_scope": "clone",
+  "service_id": "srv-dc9j8jou01pc73a9sa10",
+  "entrypoint": "app.py",
+  "python_runtime": {
+    "recommended": "3.12.10",
+    "minimum": "3.11",
+    "version_file": ".python-version"
+  },
+  "dependency_manifest": "requirements.txt",
+  "commands": {
+    "install": "python -m pip install -r requirements.txt",
+    "start": "python app.py",
+    "test": "python -m unittest discover -v",
+    "integrity_check": "python scripts/verify_clone_bundle.py"
+  },
+  "required_files": [
+    ".python-version",
+    "requirements.txt",
+    "README.md",
+    "app.py",
+    "CLONE_MASTER_BUILD_PLAN.md",
+    "CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md",
+    "CLONE_TASK_EXECUTION_REGISTER.md",
+    "docs/CLONE_MASTER_COMPLETION_LEDGER.md",
+    "docs/CLONE_CONCIERGE_INTERFACE.md",
+    "internal_test_system.py",
+    "internal_test_access.py",
+    "greenco_agent_tester.py",
+    "greenco_system_maintenance.py",
+    "greenco_operational_log.py",
+    "greenco_program_workbench.py",
+    "greenco_clone_mcp_bridge.py",
+    "greenco_clone_interface_client.py",
+    "fix_coding_ai.py",
+    "program_creation_ai.py",
+    "program_evolution_ai.py",
+    "model_gateway.py",
+    "sandbox_runner.py",
+    "database.py",
+    "owner_auth.py",
+    "greenco_ai_registry.py",
+    "greenco_knowledge_matrix.py",
+    "greenco_knowledge_retrieval.py",
+    "greenco_knowledge_catalog.py",
+    "greenco_language_intelligence.py",
+    "greenco_knowledge_research_worker.py",
+    "internal_recovery_controller.py",
+    "tests/test_greenco_program_workbench.py",
+    "tests/test_clone_agent_workbench_roster.py",
+    "tests/test_sandbox_runner.py",
+    "tests/test_clone_mcp_bridge.py"
+  ],
+  "excluded_paths": [
+    ".git/",
+    "__pycache__/",
+    "*.pyc",
+    ".venv/",
+    "venv/",
+    "node_modules/",
+    ".env*",
+    "*secret*",
+    "*credential*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "data/",
+    "uploads/",
+    "user_uploads/",
+    "customer_data/",
+    "program-artifacts/"
+  ],
+  "optional_integrations": [
+    {
+      "id": "render_sandboxes",
+      "module": "sandbox_runner.py",
+      "default_state": "disabled",
+      "activation_requirements": [
+        "compatible_render_sdk",
+        "python_3_11_or_later",
+        "explicit_sandbox_group",
+        "owner_enabled_flag",
+        "per_run_owner_approval",
+        "deny_all_egress"
+      ]
+    },
+    {
+      "id": "external_model_provider",
+      "module": "model_gateway.py",
+      "default_state": "disabled",
+      "activation_requirements": [
+        "protected_provider_credentials",
+        "owner_approved_processing",
+        "owner_approved_model_usage_cost",
+        "public_non_sensitive_input"
+      ]
+    },
+    {
+      "id": "knowledge_matrix",
+      "module": "greenco_knowledge_matrix.py",
+      "default_state": "write_gate_closed_until_clone_database_isolation_verified",
+      "activation_requirements": [
+        "verified_clone_database_identity",
+        "clone_scope_isolation",
+        "owner_approved_matrix_activation"
+      ]
+    },
+    {
+      "id": "github_change_proposals",
+      "module": "greenco_program_workbench.py",
+      "default_state": "in_memory_proposals_only",
+      "activation_requirements": [
+        "durable_clone_proposal_store",
+        "protected_feature_branch_adapter",
+        "owner_approval_per_change"
+      ]
+    }
+  ],
+  "authority": {
+    "no_master_fallback": true,
+    "master_resources_included": false,
+    "secrets_included": false,
+    "repository_mutation_by_workbench": false,
+    "code_execution_by_workbench": false,
+    "production_deployment_authorized": false,
+    "paid_infrastructure_authorized": false,
+    "public_release_authorized": false
+  },
+  "portability": {
+    "core_application_source_included": true,
+    "provider_adapters_separated": true,
+    "clean_install_test": "pending",
+    "full_test_suite": "pending",
+    "runtime_acceptance": "pending",
+    "note": "This manifest describes the source bundle. It does not include credentials, user data, database contents, paid provider resources, or a deployed runtime."
+  }
+}
