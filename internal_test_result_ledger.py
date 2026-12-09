@@ -1,0 +1,145 @@
+"""Append-only evidence index for Clone internal test runs.
+
+Only compact, redacted summaries and result identifiers/statuses are logged.
+The canonical detailed report remains with its caller; the event hash binds the
+recorded summary to the run. PostgreSQL persistence is governed by the existing
+Clone-only operational-log gate; otherwise the sink is explicitly ephemeral.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import uuid
+from collections import Counter
+from typing import Any
+
+DEFAULT_SYSTEM_ID = "greenco-concierge-evolution-test"
+MAX_RESULT_ROWS = 500
+
+
+class TestResultLedgerError(ValueError):
+    pass
+
+
+def _result_rows(report: dict) -> list[dict]:
+    rows = report.get("results")
+    if not isinstance(rows, list):
+        rows = []
+    normalized = []
+    for index, row in enumerate(rows[:MAX_RESULT_ROWS]):
+        if not isinstance(row, dict):
+            continue
+        identifier = row.get("test_id") or row.get("check_id") or row.get("ai_id") or f"result-{index + 1:04d}"
+        status = row.get("status") or row.get("state")
+        if status not in {"passed", "failed", "error", "blocked", "not_run", "inconclusive", "ready", "degraded", "offline", "busy"}:
+            if row.get("accepted") is True:
+                status = "passed"
+            elif row.get("accepted") is False or row.get("failed", 0):
+                status = "failed"
+            else:
+                status = "unknown"
+        normalized.append({
+            "id": str(identifier)[:120],
+            "status": str(status),
+        })
+    nested = report.get("reports")
+    if isinstance(nested, list):
+        for index, row in enumerate(nested[:MAX_RESULT_ROWS]):
+            if not isinstance(row, dict):
+                continue
+            identifier = row.get("ai_id") or f"agent-{index + 1:03d}"
+            status = "passed" if row.get("accepted") is True and row.get("failed", 0) == 0 else "failed"
+            normalized.append({"id": str(identifier)[:120], "status": status})
+    return normalized[:MAX_RESULT_ROWS]
+
+
+def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
+                    system_id: str = DEFAULT_SYSTEM_ID) -> dict:
+    if not isinstance(run_kind, str) or not re.fullmatch(r"[a-z][a-z0-9_.-]{1,79}", run_kind):
+        raise TestResultLedgerError("run_kind must be a bounded identifier.")
+    if not isinstance(report, dict):
+        raise TestResultLedgerError("test report must be an object.")
+    if context is not None and not isinstance(context, dict):
+        raise TestResultLedgerError("run context must be an object.")
+
+    context = context or {}
+    commit_sha = context.get("commit_sha")
+    if commit_sha is not None and (
+        not isinstance(commit_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", commit_sha)
+    ):
+        raise TestResultLedgerError("commit_sha must be a full lowercase Git commit hash.")
+    service_id = context.get("service_id")
+    if service_id is not None and (not isinstance(service_id, str) or len(service_id) > 120):
+        raise TestResultLedgerError("service_id is invalid.")
+    profile = context.get("profile")
+    if profile is not None and (not isinstance(profile, str) or len(profile) > 80):
+        raise TestResultLedgerError("profile is invalid.")
+
+    rows = _result_rows(report)
+    counts = Counter(row["status"] for row in rows)
+    supplied_summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
+    summary = {
+        key: value for key, value in supplied_summary.items()
+        if key in {"tests_run", "passed", "failed", "checks_run", "source_modules_parsed"}
+        and isinstance(value, int) and not isinstance(value, bool)
+    }
+    if not summary:
+        summary = {"result_rows_recorded": len(rows), "passed": counts.get("passed", 0),
+                   "failed": counts.get("failed", 0) + counts.get("error", 0)}
+
+    evidence = {
+        "run_kind": run_kind,
+        "status": str(report.get("status") or report.get("state") or ("passed" if report.get("accepted") is True else "unknown"))[:40],
+        "summary": summary,
+        "results": rows,
+    }
+    digest = hashlib.sha256(
+        json.dumps(evidence, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    run_id = str(uuid.uuid4())
+    metadata = {
+        "run_id": run_id,
+        "run_kind": run_kind,
+        "commit_sha": commit_sha,
+        "service_id": service_id,
+        "profile": profile,
+        "summary": summary,
+        "result_status_counts": dict(counts),
+        "result_count": len(rows),
+        "result_rows_truncated": len(report.get("results", [])) > MAX_RESULT_ROWS if isinstance(report.get("results"), list) else False,
+        "result_sha256": digest,
+        "recovery_drill_status": context.get("recovery_drill_status"),
+        "execution_performed": report.get("safety", {}).get("project_code_executed", False)
+            if isinstance(report.get("safety"), dict) else False,
+        "deployment_performed": report.get("safety", {}).get("deployment_performed", False)
+            if isinstance(report.get("safety"), dict) else False,
+    }
+    severity = "error" if counts.get("failed", 0) or counts.get("error", 0) else "info"
+    try:
+        import greenco_operational_log
+        recorded = greenco_operational_log.record_event(
+            system_id, "internal_test.run_recorded", severity=severity,
+            correlation_id=run_id, metadata=metadata,
+        )
+    except Exception as exc:
+        return {
+            "run_id": run_id,
+            "recorded": False,
+            "durable": False,
+            "persistence": "failed",
+            "error_code": type(exc).__name__,
+            "result_sha256": digest,
+        }
+
+    durable = recorded.get("durable") is True if isinstance(recorded, dict) else False
+    return {
+        "run_id": run_id,
+        "recorded": recorded.get("recorded") is True if isinstance(recorded, dict) else False,
+        "durable": durable,
+        "persistence": "postgresql_append_only" if durable else "local_ephemeral_hash_chained",
+        "event_id": recorded.get("event_id") if isinstance(recorded, dict) else None,
+        "event_hash": recorded.get("event_hash") if isinstance(recorded, dict) else None,
+        "result_sha256": digest,
+        "result_count": len(rows),
+    }
