@@ -18,7 +18,9 @@ Production/master: unchanged; no deployment performed
 ## Additional agent-access increment
 
 - `internal_test_access.py`: shared fail-closed API for loaded agents to read the component registry, inspect source inventory/safety invariants, plan non-privileged checks, and request the offline suite. Agent identity is attribution only; protected tests, database, network, sandbox, deployment, secrets, and Matrix mutation are unavailable through this API.
-- Clone app startup binds that interface to the currently loaded Concierge, Coordinator, Librarian, language, reasoning, program creation, coding, and Evolver modules. This is process-local binding, not proof that every independently deployed worker has imported or used it.
+- Clone app startup binds that interface to the loaded Concierge, Coordinator, Librarian, language, reasoning, program creation, coding, Evolver, Creator, Video, integration, and supporting specialist modules. Each receives the same fail-closed interface; this is process-local binding, not proof that every independently deployed worker has imported or used it.
+- All 14 registered AI knowledge draw points now include the shared `writing_communication` topic, so each agent can request the same English-language reference material through the existing Librarian/Matrix client rather than maintaining separate language stores.
+- The owner console now exposes authenticated inventory and offline-test controls. Test runs are not reported as passed unless the append-only audit ledger confirms durable evidence.
 
 ## Acceptance status
 
@@ -31,9 +33,9 @@ GitHub Actions were triggered by draft PR #167 against the active clone branch. 
 3. English volume indexing into the actual Matrix, verified retrieval by each authorized AI, and durable provenance records.
 4. Expanded rights-cleared vocabulary, idiom, slang, regional usage, pronunciation, and multilingual volumes; no proprietary dictionary text is copied.
 5. Speech-to-text and text-to-speech provider/runtime integration, consent, voice controls, rate limits, and load tests.
-6. Owner-authenticated test-system endpoints and dashboard; current test engine is an offline Python module, not a deployed control panel.
-7. Per-agent test plans and actual adapter tests for Concierge, Librarian, Coordinator, Evolver, Coder, Program Creator, and other registered specialists.
-8. Append-only redacted PostgreSQL test/agent ledger is now implemented behind a dedicated table initializer and strict read-only event reader. Runtime persistence remains unverified until the clone's database grants permit the isolated audit-table operation; without durable evidence, runs are reported inconclusive. Scheduler, clone identity verification, protected read-only acceptance, allowlisted network diagnostics, and bounded loopback smoke tests remain open.
+6. Owner-authenticated inventory and offline-run endpoints plus an owner-console panel are implemented on the integration branch. Runtime availability and durable evidence persistence remain unverified until the clone runtime and database permissions are tested.
+7. Shared test access is bound to the loaded specialist modules and all 14 registered AI draw points share the writing/language topic. Per-agent behavioral suites and independently deployed worker bindings still require verification.
+8. Append-only redacted PostgreSQL test/agent ledger, dedicated audit-table initializer, strict read-only event reader, and agent-operation logging API are implemented. Runtime persistence remains unverified until the clone's database grants permit the isolated audit-table operation; without durable evidence, runs are reported inconclusive. Scheduled runs, clone identity verification, protected read-only acceptance, allowlisted network diagnostics, and bounded loopback smoke tests remain open.
 9. Isolated code-generation/execution sandbox, dependency and license scanning, secret scanning, static analysis, unit/integration/security acceptance, artifact provenance, and reproducible rollback.
 10. End-to-end program lifecycle: requirements -> architecture -> implementation -> sandbox tests -> review -> owner approval -> release. No production deployment or external side effect is authorized by this work.
 
