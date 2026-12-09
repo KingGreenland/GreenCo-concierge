@@ -1380,3 +1380,14 @@ The owner has asked that the three separately started projects be tracked as **I
 **Safety and scope constraints:** Active Clone branch only. Master/main remains untouched. No deployment, public testing, paid commitment, or spending without explicit approval. Do not activate the worker or open the Matrix/live-information gate until the required isolation, authorization, and fail-closed checks are independently verified. Do not claim 13 agents are running or operating 24/7 unless live runtime evidence proves it.
 
 **Status:** PLAN RECORDED; implementation and runtime acceptance remain open. This entry records the operating direction and sequence, not completion of the listed work.
+
+
+## 2026-12-09 — safety case and failure-containment architecture
+
+**Scope:** Active Clone branch only.
+
+Added `SAFETY_CASE_AND_FAILURE_CONTAINMENT_ARCHITECTURE.md` (commit `538912ab3114cfc9c48bb915d761de2f04527c6a`) and extended `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md` with safety-case test profiles (commit `d3b60829d04e77bbb8b3254ae134772e2395e23e`). The architecture separates informational, reversible, consequential, safety-relevant and life-critical use classes; requires a deterministic policy gate independent of AI agents; binds approval to exact actions; separates proposer/executor/verifier; defines safe degraded/isolated/hold/recovery states; and requires hazard-to-evidence traceability, independent negative tests and recovery tests.
+
+**Stage:** Design/specification committed. Runtime enforcement and test implementation are still open. This is not certification, does not establish life-critical readiness, and does not authorize real-world device control or autonomous emergency decisions.
+
+**Next:** Continue existing CLONE-TASK-037/047 and isolation/orchestration/testing dependencies; inspect current source before implementation. No Master/main changes, deployment, worker activation, live Matrix/Internet gate opening, spending, or external actions.
