@@ -740,7 +740,7 @@ def decorate_clone_interface_result(result):
         result["writing_language"] = {
             "version": greenco_agent_communication.VERSION,
             "scope": "clone_owned_agents_only",
-            "agent_count": len(greenco_agent_communication.CLONE_AGENT_IDS),
+            "agent_count": len(greenco_agent_communication.CLONE_WRITING_CAPABLE_IDS),
             "default_communication": "plain_language",
             "capabilities": sorted(greenco_agent_communication.CAPABILITIES),
             "memory_note_policy": "decision_summaries_evidence_assumptions_and_next_steps",
@@ -1222,7 +1222,7 @@ class Handler(BaseHTTPRequestHandler):
                         "bounded_intent_routing": True,
                         "program_plan_handoff": True,
                         "writing_and_language": "shared_catalog_loaded_in_memory_matrix_indexing_pending",
-                        "writing_language_agent_count": len(greenco_agent_communication.CLONE_AGENT_IDS),
+                        "writing_language_agent_count": len(greenco_agent_communication.CLONE_WRITING_CAPABLE_IDS),
                         "speech_input": "optional_browser_native_with_typed_fallback",
                         "speech_output": "optional_browser_native_with_text_fallback",
                         "durable_language_rollout": False,
@@ -1309,7 +1309,7 @@ class Handler(BaseHTTPRequestHandler):
                 "capabilities": sorted(greenco_agent_communication.CAPABILITIES),
                 "agents": [
                     greenco_agent_communication.capabilities_for(agent_id)
-                    for agent_id in sorted(greenco_agent_communication.CLONE_AGENT_IDS)
+                    for agent_id in sorted(greenco_agent_communication.CLONE_WRITING_CAPABLE_IDS)
                 ],
                 "durable_matrix_persistence": False,
                 "model_assisted_writing": {
