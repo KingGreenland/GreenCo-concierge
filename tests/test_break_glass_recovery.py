@@ -61,6 +61,38 @@ class BreakGlassRecoveryTests(unittest.TestCase):
         with self.assertRaises(recovery.RecoveryAuthError):
             recovery.verify_token(token, action="diagnostics", now=1060)
 
+
+    def test_record_token_use_checks_existing_schema_and_inserts_without_ddl(self):
+        from unittest.mock import Mock
+        connection = Mock()
+        connection.execute.return_value.fetchone.return_value = {
+            "table_name": "break_glass_recovery_events"
+        }
+        claims = {"jti": "a" * 32}
+        self.assertTrue(recovery.record_token_use(connection, claims, "diagnostics"))
+        statements = [call.args[0].strip().upper() for call in connection.execute.call_args_list]
+        self.assertEqual(len(statements), 2)
+        self.assertTrue(statements[0].startswith("SELECT TO_REGCLASS"))
+        self.assertTrue(statements[1].startswith("INSERT INTO BREAK_GLASS_RECOVERY_EVENTS"))
+        self.assertFalse(any(statement.startswith(("CREATE", "ALTER", "DROP")) for statement in statements))
+
+    def test_record_token_use_fails_closed_when_migration_is_missing(self):
+        from unittest.mock import Mock
+        connection = Mock()
+        connection.execute.return_value.fetchone.return_value = {"table_name": None}
+        with self.assertRaises(recovery.RecoveryAuthError):
+            recovery.record_token_use(connection, {"jti": "a" * 32}, "diagnostics")
+        self.assertEqual(connection.execute.call_count, 1)
+
+    def test_record_token_use_rejects_invalid_claims_and_action(self):
+        from unittest.mock import Mock
+        connection = Mock()
+        with self.assertRaises(recovery.RecoveryAuthError):
+            recovery.record_token_use(connection, {"jti": "bad"}, "diagnostics")
+        with self.assertRaises(recovery.RecoveryAuthError):
+            recovery.record_token_use(connection, {"jti": "a" * 32}, "shell")
+        connection.execute.assert_not_called()
+
     def test_policy_exposes_no_privileged_mutation(self):
         policy = recovery.public_policy()
         self.assertFalse(policy["deployment_actions"])
