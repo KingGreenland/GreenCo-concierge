@@ -126,6 +126,16 @@ class ProgramWorkbenchTests(unittest.TestCase):
                 with self.assertRaises(workbench.WorkbenchError):
                     workbench.read_source("greenco-librarian", "safe.py", ROOT)
 
+    def test_workbench_is_registered_in_independent_test_catalog(self):
+        import internal_test_system
+        component = next(
+            item for item in internal_test_system.COMPONENTS
+            if item["id"] == "program_workbench"
+        )
+        self.assertEqual(component["module"], "greenco_program_workbench.py")
+        self.assertEqual(component["safe_tests"], ["static", "synthetic"])
+        self.assertEqual(component["protected_tests"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
