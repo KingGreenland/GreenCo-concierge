@@ -33,7 +33,7 @@ def service_capabilities() -> dict:
         "available_to_active_agents": True,
         "capabilities": ["read_component_registry", "read_source_inventory",
                          "read_safety_invariants", "plan_offline_tests",
-                         "run_offline_static_synthetic_and_simulated_suite"],
+                         "run_offline_static_synthetic_and_simulated_suite", "append_agent_operation_log"],
         "unavailable_capabilities": ["protected_database_queries", "live_network_probes",
                                      "sandbox_execution", "production_matrix_mutation",
                                      "secret_access", "permission_changes", "deployment",
