@@ -8,8 +8,14 @@ from __future__ import annotations
 import re
 import os
 
-LANGUAGE_FOUNDATION_QUERY = "English grammar sentence structure reading comprehension writing vocabulary"
-LANGUAGE_FOUNDATION_TITLES = {"english-language-foundation", "english-vocabulary-starter-glossary"}
+LANGUAGE_FOUNDATION_QUERY = "English grammar spelling sentence structure reading comprehension writing vocabulary dictionary definitions slang idioms speech pronunciation language identification multilingual translation localization"
+LANGUAGE_FOUNDATION_TITLES = {
+    "english-language-foundation",
+    "english-vocabulary-starter-glossary",
+    "english-slang-and-idiom-starter-guide",
+    "vocabulary-writing-and-communication-foundations",
+    "matrix-language-intelligence-and-adaptation-service",
+}
 
 AGENT_DRAW_POINTS = {
     "greenco-concierge-evolution-test": {
@@ -186,12 +192,12 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
         diagnostics["postgres_attempted"] = True
         import greenco_knowledge_matrix
         language_rows = greenco_knowledge_matrix.search(
-            LANGUAGE_FOUNDATION_QUERY, limit=3, jurisdiction_code=None
+            LANGUAGE_FOUNDATION_QUERY, limit=5, jurisdiction_code=None
         )
         language_foundation = [
             item for item in (language_rows or [])
             if isinstance(item, dict) and item.get("title") in LANGUAGE_FOUNDATION_TITLES
-        ][:1]
+        ][:5]
         diagnostics["language_foundation_available"] = bool(language_foundation)
         for query in queries:
             rows = greenco_knowledge_matrix.search(
