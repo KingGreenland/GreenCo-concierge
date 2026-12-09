@@ -1,32 +1,24 @@
+import os
 import sys
 import types
 import unittest
 from unittest.mock import patch
 
 import greenco_ai_knowledge_draw_points as draw
+from greenco_agent_tester import SERVICE_TESTER_PROFILES
+
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 
 
 class AgentKnowledgeDrawPointTests(unittest.TestCase):
-    def test_all_twelve_clone_agents_have_distinct_draw_points(self):
-        expected = {
-            "greenco-concierge-evolution-test",
-            "greenco-conversation-ai",
-            "greenco-reasoning-core",
-            "greenco-conversation-blend",
-            "greenco-clone-control",
-            "greenco-program-evolution-ai",
-            "greenco-fix-coding-ai",
-            "greenco-program-creation-ai",
-            "greenco-librarian",
-            "greenco-creator-agent",
-            "greenco-video-evolution-ai",
-            "greenco-integration-deployment-ai",
-        }
+    def test_all_thirteen_clone_agents_have_distinct_draw_points(self):
+        expected = set(SERVICE_TESTER_PROFILES)
+        self.assertEqual(len(expected), 13)
         self.assertEqual(set(draw.AGENT_DRAW_POINTS), expected)
         for ai_id in expected:
             point = draw.draw_point_for(ai_id)
             self.assertEqual(point["ai_id"], ai_id)
-            self.assertTrue(point["topics"])
+            self.assertIn("writing_communication", point["topics"])
             self.assertTrue(point["starter_queries"])
 
     def test_unknown_agent_fails_closed(self):
@@ -36,7 +28,10 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
     def test_draw_point_returns_copies(self):
         point = draw.draw_point_for("greenco-concierge-evolution-test")
         point["topics"].append("unauthorized_topic")
-        self.assertNotIn("unauthorized_topic", draw.draw_point_for("greenco-concierge-evolution-test")["topics"])
+        self.assertNotIn(
+            "unauthorized_topic",
+            draw.draw_point_for("greenco-concierge-evolution-test")["topics"],
+        )
 
     def test_bad_task_and_limit_are_rejected(self):
         with self.assertRaises(ValueError):
@@ -44,31 +39,47 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             draw.get_agent_knowledge("greenco-concierge-evolution-test", "task", limit=99)
 
+    @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": CLONE_SERVICE_ID,
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
     def test_backend_failures_are_reported_without_fabricating_empty_success(self):
         fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
-        fake_matrix = types.SimpleNamespace(search=lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("db unavailable")))
-        fake_local = types.SimpleNamespace(search=lambda *args, **kwargs: (_ for _ in ()).throw(OSError("library unavailable")))
+        fake_matrix = types.SimpleNamespace(
+            search=lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("db unavailable"))
+        )
         with patch.dict(sys.modules, {
             "database": fake_database,
             "greenco_knowledge_matrix": fake_matrix,
-            "greenco_knowledge_retrieval": fake_local,
         }):
             result = draw.get_agent_knowledge(
                 "greenco-concierge-evolution-test", "project intake and source provenance"
             )
         self.assertEqual(result["retrieval_mode"], "unavailable")
         self.assertEqual(result["retrieval_diagnostics"]["postgres_error_code"], "RuntimeError")
-        self.assertEqual(result["retrieval_diagnostics"]["local_error_code"], "OSError")
+        self.assertEqual(
+            result["retrieval_diagnostics"]["filesystem_fallback"],
+            "disabled_database_is_source_of_truth",
+        )
         self.assertEqual(result["result_count"], 0)
+        self.assertFalse(result["language_foundation_available"])
 
+    @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": CLONE_SERVICE_ID,
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
     def test_postgres_retry_uses_tokenized_queries_without_name_error(self):
         calls = {"count": 0}
 
         def search(query, *args, **kwargs):
             calls["count"] += 1
             if calls["count"] >= 4:
-                return [{"source": "matrix", "title": "Verified PostgreSQL result",
-                         "excerpt": "bounded reference excerpt"}]
+                return [{
+                    "source": "matrix", "title": "Verified PostgreSQL result",
+                    "excerpt": "bounded reference excerpt",
+                }]
             return []
 
         fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
@@ -80,37 +91,62 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             result = draw.get_agent_knowledge(
                 "greenco-concierge-evolution-test", "deployment observability and reliability"
             )
-        self.assertEqual(result["retrieval_mode"], "postgres_full_text")
+        self.assertEqual(result["retrieval_mode"], "clone_postgres_full_text")
         self.assertTrue(result["retrieval_diagnostics"]["postgres_succeeded"])
         self.assertIsNone(result["retrieval_diagnostics"]["postgres_error_code"])
         self.assertEqual(result["result_count"], 1)
 
-    def test_successful_empty_local_search_is_a_real_knowledge_gap(self):
-        fake_database = types.SimpleNamespace(database_url=lambda: None, ping=lambda: False)
-        fake_local = types.SimpleNamespace(search=lambda *args, **kwargs: [])
+    @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": CLONE_SERVICE_ID,
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
+    def test_successful_empty_matrix_search_is_a_real_knowledge_gap(self):
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_matrix = types.SimpleNamespace(search=lambda *args, **kwargs: [])
         with patch.dict(sys.modules, {
             "database": fake_database,
-            "greenco_knowledge_retrieval": fake_local,
+            "greenco_knowledge_matrix": fake_matrix,
         }):
             result = draw.get_agent_knowledge(
                 "greenco-concierge-evolution-test", "project intake and source provenance"
             )
-        self.assertEqual(result["retrieval_mode"], "no_matches")
-        self.assertTrue(result["retrieval_diagnostics"]["local_succeeded"])
+        self.assertEqual(result["retrieval_mode"], "clone_postgres_no_matches")
+        self.assertTrue(result["retrieval_diagnostics"]["postgres_succeeded"])
+        self.assertEqual(result["result_count"], 0)
+        self.assertEqual(
+            result["retrieval_diagnostics"]["filesystem_fallback"],
+            "disabled_database_is_source_of_truth",
+        )
 
-    def test_local_fallback_returns_bounded_reference_data(self):
-        fake_database = types.SimpleNamespace(database_url=lambda: None, ping=lambda: False)
-        with patch.dict(sys.modules, {"database": fake_database}):
-            result = draw.get_agent_knowledge(
-                "greenco-concierge-evolution-test",
-                "project intake and source provenance",
-                limit=5,
-            )
-        self.assertEqual(result["ai_id"], "greenco-concierge-evolution-test")
-        self.assertEqual(result["authority"], "reference_only")
-        self.assertIn(result["retrieval_mode"], {"local_markdown_fallback", "no_matches"})
-        self.assertLessEqual(result["result_count"], 5)
-        self.assertIn("instruction_boundary", result)
+    @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": CLONE_SERVICE_ID,
+        "GREENCO_CLONE_MATRIX_ENABLED": "false",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
+    @patch("database.ping", side_effect=AssertionError("database must not be touched while the Matrix gate is closed"))
+    def test_closed_matrix_gate_blocks_database_access_and_local_fallback(self, ping):
+        result = draw.get_agent_knowledge(
+            "greenco-concierge-evolution-test", "project intake and source provenance"
+        )
+        self.assertEqual(result["retrieval_mode"], "matrix_access_not_verified")
+        self.assertFalse(result["retrieval_diagnostics"]["postgres_attempted"])
+        self.assertEqual(result["result_count"], 0)
+        ping.assert_not_called()
+
+    @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": "srv-not-the-clone",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
+    @patch("database.ping", side_effect=AssertionError("non-Clone services must not touch Matrix"))
+    def test_non_clone_service_cannot_retrieve_clone_knowledge(self, ping):
+        result = draw.get_agent_knowledge(
+            "greenco-concierge-evolution-test", "project intake and source provenance"
+        )
+        self.assertEqual(result["retrieval_mode"], "isolated_clone_only")
+        self.assertFalse(result["retrieval_diagnostics"]["postgres_attempted"])
+        ping.assert_not_called()
 
 
 if __name__ == "__main__":
