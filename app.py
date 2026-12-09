@@ -27,7 +27,12 @@ if (__name__ == "__main__"
                         "te", "trailer", "upgrade", "content-length", "host"
                     }
                 }
-                headers["Host"] = self.headers.get("Host", "greenco-concierge-evolution-test.onrender.com")
+                headers["Host"] = self.headers.get(
+                    "Host",
+                    _clone_bootstrap_os.environ.get(
+                        "GREENCO_CLONE_PUBLIC_HOST", "greenco-concierge-evolution-test.onrender.com"
+                    ),
+                )
                 connection = _clone_http_client.HTTPConnection("127.0.0.1", _clone_internal_port, timeout=30)
                 connection.request(self.command, self.path, body=body, headers=headers)
                 response = connection.getresponse()
