@@ -15,7 +15,10 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from scripts.verify_clone_bundle import verify_bundle, _contained_file
+try:
+    from scripts.verify_clone_bundle import verify_bundle, _contained_file
+except ModuleNotFoundError:
+    from verify_clone_bundle import verify_bundle, _contained_file
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_NAME = "greenco-clone-source-bundle.zip"
