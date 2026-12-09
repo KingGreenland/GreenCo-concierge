@@ -109,6 +109,75 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(report["safety"]["project_code_executed"])
         self.assertFalse(report["safety"]["matrix_changed"])
 
+    def test_clone_site_acceptance_requires_clone_identity_and_bearer_auth(self):
+        path = "/api/clone-interface/internal-testing/run-site-acceptance"
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=False),
+            patch("app.run_clone_site_acceptance") as run_acceptance,
+        ):
+            status, _, body = self.post(path, {})
+        self.assertEqual(status, 401)
+        self.assertIn("bearer token", json.loads(body)["error"])
+        run_acceptance.assert_not_called()
+
+        with (
+            patch.object(app, "is_clone_deployment", return_value=False),
+            patch("app.run_clone_site_acceptance") as run_acceptance,
+        ):
+            status, _, body = self.post(path, {})
+        self.assertEqual(status, 404)
+        run_acceptance.assert_not_called()
+
+    def test_clone_site_acceptance_returns_report_only_after_authenticated_clone_run(self):
+        path = "/api/clone-interface/internal-testing/run-site-acceptance"
+        report = {
+            "accepted": True,
+            "state": "ready",
+            "summary": {"checks_run": 12, "passed": 12, "failed": 0},
+            "safety": {
+                "network_accessed": False,
+                "database_accessed": False,
+                "repository_mutated": False,
+                "project_code_executed": False,
+                "sandbox_started": False,
+                "deployment_performed": False,
+                "master_fallback_used": False,
+            },
+        }
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+            patch("app._initialize_clone_agent_testers"),
+            patch("app.run_clone_site_acceptance", return_value=report) as run_acceptance,
+        ):
+            status, headers, body = self.post(path, {})
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(result["clone_id"], "greenco-concierge-evolution-test")
+        self.assertFalse(result["master_included"])
+        self.assertEqual(result["site_acceptance"], report)
+        run_acceptance.assert_called_once()
+
+    def test_clone_site_acceptance_failure_is_not_reported_as_success(self):
+        path = "/api/clone-interface/internal-testing/run-site-acceptance"
+        report = {"accepted": False, "state": "degraded", "summary": {"checks_run": 12, "passed": 11, "failed": 1}}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch.object(Handler, "clone_interface_token_authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+            patch("app._initialize_clone_agent_testers"),
+            patch("app.run_clone_site_acceptance", return_value=report),
+        ):
+            status, _, body = self.post(path, {})
+        self.assertEqual(status, 503)
+        self.assertFalse(json.loads(body)["site_acceptance"]["accepted"])
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
