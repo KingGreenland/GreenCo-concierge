@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 40 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 55 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -57,3 +57,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `feature/dead-letter-oversight-2026-12-06` | `b3e69ba2b79df0a5f70229a503c2f727a2c583c7` | diverged | 10 | 1335 | `n/a` | 10 |
 | `feature/delivery-ip-release-integration` | `ecdeee616820c510e05b3a0aa9390754f8b8f2e5` | diverged | 239 | 2781 | `n/a` | 239 |
 | `feature/delivery-ip-release-integration-ci` | `5926bb589c472db8c13525074818f72e2f656e20` | diverged | 246 | 2781 | `n/a` | 246 |
+
+| `feature/delivery-ip-release-test-coverage` | `8a32efdd06b963da85fe9dfba568b86d64f82ea4` | diverged | 242 | 2781 | `n/a` | 242 |
+| `feature/delivery-ip-release-test-coverage-v2` | `020f7ad82714454f6d53e4d2ec19d39eff7b35aa` | diverged | 243 | 2781 | `n/a` | 243 |
+| `feature/delivery-ui-validated-form` | `020f7ad82714454f6d53e4d2ec19d39eff7b35aa` | diverged | 243 | 2781 | `n/a` | 243 |
+| `feature/digital-commons-control-plane` | `d78757aa511e6a885e88751754666899c9f0065d` | diverged | 40 | 3175 | `n/a` | 40 |
+| `feature/durable-learning-aggregates` | `1ce363a67680d9edd992a3fc3673e7d3b4a52c86` | diverged | 8 | 2774 | `n/a` | 8 |
+| `feature/emergency-call-handoff` | `927489b58666734f19519ec1f946e77e75e6cb4a` | behind | 0 | 3144 | `n/a` | 0 |
+| `feature/emergency-dispatch-script` | `46ec14c38fcb5c614c7dd6fe563dca14c3fcf9ff` | behind | 0 | 3077 | `n/a` | 0 |
+| `feature/english-language-volume-integration-2026-12-08` | `3520a72aac3bcf78d4d09265d092b50c558a0cb2` | diverged | 10 | 908 | `n/a` | 10 |
+| `feature/evolver-engineering-system` | `be1b01bb1c8a62f324c6eaa5ebb8d5d908262ace` | diverged | 3 | 1202 | `n/a` | 3 |
+| `feature/final-program-readiness-and-central-connector` | `1b30cce9b115dfb96f70b084e9761081b0a7b6c9` | behind | 0 | 2726 | `n/a` | 0 |
+| `feature/find-me-emergency-discovery-2026-12-06` | `758dcc74b94a4dc041cbeea98ac5f304748dc85e` | diverged | 354 | 1339 | `n/a` | 354 |
+| `feature/fix-coding-ai-coordinator` | `dc9988c7c72198b6b6f13969b1135cda386485ca` | diverged | 5 | 2194 | `n/a` | 5 |
+| `feature/game-creator-advanced-bidding` | `2f14e76f29c17b2b6fc70822b14dcaa33726a9c9` | behind | 0 | 2966 | `n/a` | 0 |
+| `feature/global-investment-intelligence-manager` | `489bed2f819638c55c6231cbeec5feb62ce40cff` | diverged | 39 | 2774 | `n/a` | 39 |
+| `feature/global-market-reconnaissance-agent` | `3fb21ed3f7eb45eaeeac83fa3ac90e797ecc55d7` | diverged | 42 | 2774 | `n/a` | 42 |
