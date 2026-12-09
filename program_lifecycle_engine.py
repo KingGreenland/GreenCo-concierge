@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import json
 from typing import Any, Callable, Mapping
 
 import fix_coding_ai
@@ -61,13 +62,9 @@ def _adapter_result(callback: Callable, name: str, payload: dict) -> dict:
 
 
 def _evidence_digest(files: Mapping[str, str]) -> str:
-    digest = hashlib.sha256()
-    for path, source in sorted(files.items()):
-        digest.update(path.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(source.encode("utf-8"))
-        digest.update(b"\0")
-    return digest.hexdigest()
+    canonical = json.dumps(dict(sorted(files.items())), sort_keys=True,
+                           separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def run_program_lifecycle(
