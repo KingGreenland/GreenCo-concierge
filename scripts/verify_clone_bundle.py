@@ -46,7 +46,7 @@ def _safe_relative_path(value: Any) -> str | None:
     excluded_dirs = {"data", "uploads", "user_uploads", "customer_data", "private",
                      "secrets", "program-artifacts", ".git", ".venv", "venv",
                      "__pycache__", "node_modules", ".pytest_cache", ".mypy_cache",
-                     ".ruff_cache", "coverage", "dist", "build"}
+                     ".ruff_cache", "coverage", "dist", "build", "member_data", "database_backups"}
     if any(part.startswith(".") for part in parts[:-1]):
         return None
     if any(part.lower() in excluded_dirs for part in parts[:-1]):
@@ -60,7 +60,7 @@ def _safe_relative_path(value: Any) -> str | None:
     ) or bool(re.search(r"(?:^|[._-])token(?:[._-]|$)", filename))
     if ".env" in filename or sensitive_name:
         return None
-    if filename.endswith((".pem", ".key", ".p12", ".pfx", ".crt", ".cer", ".db", ".sqlite", ".sqlite3", ".log", ".zip", ".tar", ".gz", ".bak", ".dump")):
+    if filename.endswith((".pem", ".key", ".p12", ".pfx", ".crt", ".cer", ".db", ".sqlite", ".sqlite3", ".log", ".zip", ".tar", ".gz", ".bak", ".dump", ".sql")):
         return None
     return value
 
