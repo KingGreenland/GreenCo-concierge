@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 130 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 145 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -153,3 +153,19 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `greenco-global-core-v1` | `d18fb26cd6c80bd769b8d30fb84e15af868d1cc5` | diverged | 57 | 1995 | `n/a` | 57 |
 | `growth/ai-collaboration-revenue` | `671453690a6759180ae734ab521846aa6e9bf6d8` | diverged | 6 | 3553 | `n/a` | 6 |
 | `infra/render-postgres-connection` | `2e2e4aa66c1e31041f3471cbe05d20bfaba4936a` | diverged | 2 | 3553 | `n/a` | 2 |
+
+| `integration/ai-coder-on-unified-master` | `60d79652b712f72a485cbb273e7879de7497ebea` | diverged | 165 | 2238 | `n/a` | 165 |
+| `integration/clone-portable-brain-language-2026-12-08` | `96161d2e3531855a64eb3c2d557b33ffa9aef1c4` | diverged | 369 | 790 | `n/a` | 369 |
+| `integration/clone-writing-language-2026-12-08` | `c3f4a3c856c941ba7d2df3236f7d927cfe3e7bad` | behind | 0 | 808 | `n/a` | 0 |
+| `integration/concierge-reconciliation-2026-12-06` | `a34965f6287fd33b121130872e786fe9b550f328` | diverged | 1 | 1333 | `n/a` | 1 |
+| `integration/growth-ai-on-current-main` | `ebc278d197b1d09582e330ba2b2576fbc411660f` | diverged | 5 | 3268 | `n/a` | 5 |
+| `integration/repair-union-2026-12-06` | `d1a0258af43aa40692e9edae21f0151ec694f921` | diverged | 391 | 1333 | `n/a` | 391 |
+| `integration/unified-private-acceptance` | `8f7f91e01dc7a8c7ffa623058bd32146f7e7149e` | diverged | 32 | 2631 | `n/a` | 32 |
+| `integration/unified-product-acceptance` | `f8a4878bd48d87946be275bf196f2372ee2ce91e` | diverged | 94 | 2238 | `n/a` | 94 |
+| `main` | `37970458d54aade7e5c58bd233ee64478e232671` | diverged | 147 | 3175 | `n/a` | 147 |
+| `master-coordinator-activation` | `6706c72bfe34c1afaa4a38c574d2bd5cea393a4d` | diverged | 150 | 2238 | `n/a` | 150 |
+| `project/adaptive-coordinator-v2` | `151c6ee6b888751e64d1ce9173d98baaef600a7e` | diverged | 16 | 1560 | `n/a` | 16 |
+| `recovery/baseline-before-safeguards-2026-12-02` | `c3ebc17f881b19469180f37755edc01fb629ce26` | behind | 0 | 3565 | `n/a` | 0 |
+| `review/clone-writing-language-communications-2026-12-08` | `b58e61a3cea5a6c2a0bcaa7ae11184ebca285dfe` | diverged | 144 | 908 | `n/a` | 144 |
+| `safety/deployed-evolver-runtime-2026-12-06-7e0d546` | `7e0d546629e4ebd4c16222517314859f4281edb3` | behind | 0 | 1339 | `n/a` | 0 |
+| `safety/founder-ci-base` | `c76a87e6933bb7c5c646f2f3ea1b56c2f9812f92` | diverged | 37 | 1339 | `n/a` | 37 |
