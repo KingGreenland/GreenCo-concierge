@@ -30,6 +30,9 @@ def start_maintenance_loop() -> bool:
         return False
     if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
         return False
+    import database
+    if not database.database_writes_enabled():
+        return False
     import threading
     import time
 
@@ -44,7 +47,7 @@ def start_maintenance_loop() -> bool:
             time.sleep(interval)
             try:
                 import database
-                if not database.database_url() or not database.ping():
+                if not database.database_writes_enabled() or not database.database_url() or not database.ping():
                     print("GreenCo knowledge maintenance skipped: database unavailable", flush=True)
                     continue
                 import greenco_knowledge_catalog
@@ -367,6 +370,9 @@ def start_research_worker_if_ready(bootstrap_result) -> dict:
         return {"started": False, "reason": "clone_matrix_isolation_not_verified"}
     if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
         return {"started": False, "reason": "clone_matrix_access_gate_disabled"}
+    import database
+    if not database.database_writes_enabled():
+        return {"started": False, "reason": "clone_database_isolation_not_verified"}
     if not isinstance(bootstrap_result, dict) or not bootstrap_result.get("schema_initialized"):
         return {"started": False, "reason": "knowledge_bootstrap_not_verified"}
     indexing = bootstrap_result.get("indexing")
@@ -386,8 +392,10 @@ def run_if_enabled() -> dict | None:
     if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
         return {"status": "blocked", "reason": "clone_matrix_access_gate_disabled"}
     import database
+    if not database.database_writes_enabled():
+        return {"status": "blocked", "reason": "clone_database_isolation_not_verified"}
     if not database.database_url() or not database.ping():
-        raise RuntimeError("Knowledge bootstrap requires a reachable configured database.")
+        return {"status": "blocked", "reason": "clone_database_connection_not_verified"}
     import greenco_knowledge_matrix as matrix
     import greenco_knowledge_catalog as catalog
 
