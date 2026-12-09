@@ -240,3 +240,8 @@ These are real repository work packages discovered while reconstructing the user
 
 - Clone status now surfaces the workbench contract and sandbox readiness metadata to connected agents.
 - Sandbox readiness now verifies actual installed SDK and Python versions, not only package presence. Requires Render SDK >=1.10.0, Python >=3.11, explicit workspace credentials, explicit sandbox group, and owner-controlled enablement. No sandbox was provisioned.
+
+## 2026-12-08 — portable Clone runtime manifest and verifier
+
+- Added the source runtime manifest and offline integrity verifier. The verifier is registered in the internal component catalog, callable by agent facades and exposed as an authenticated Clone MCP tool.
+- Bundle integrity checks are source-only. Clean installation, full automated test suite and runtime acceptance remain pending; the manifest keeps release_ready=false until those gates pass.
