@@ -1867,7 +1867,11 @@ class Handler(BaseHTTPRequestHandler):
                 elif action == "fetch":
                     result = connection_checker_fetch.fetch_to_quarantine(payload.get("session_id"), payload.get("transfer_id"), actor); code = 200
                 elif action == "review":
-                    result = connection_checker_fetch.quarantine_review(payload.get("quarantine_id"), payload.get("decision"), actor); code = 200
+                    decision = payload.get("decision")
+                    scanner = connection_checker_fetch.clamd_scanner if decision == "approved" else None
+                    result = connection_checker_fetch.quarantine_review(
+                        payload.get("quarantine_id"), decision, actor, scanner=scanner
+                    ); code = 200
                 elif action == "seal":
                     result = connection_checker_store.seal(payload.get("session_id"), actor); code = 200
                 elif action == "close":
