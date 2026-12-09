@@ -56,6 +56,16 @@ CLONE_LOG_IDS = (
 )
 
 
+def _validate_clone_target() -> None:
+    parsed = urlparse(CLONE_BASE)
+    if (parsed.scheme != "https" or not parsed.hostname
+            or parsed.hostname.lower() != CLONE_PUBLIC_HOST
+            or parsed.username or parsed.password or parsed.port):
+        raise RuntimeError("Clone bridge requires HTTPS to the configured Clone host.")
+    if not CLONE_SERVICE_ID:
+        raise RuntimeError("Clone service identity is not configured.")
+
+
 def _audit(method, outcome, request_id):
     # The host captures stdout as a diagnostic stream; the Clone's internal ledger is the progress record.
     print(json.dumps({
@@ -75,11 +85,7 @@ def _request(path, method="GET", payload=None):
     if not token:
         raise RuntimeError("Clone interface token is not configured")
     body = None if payload is None else json.dumps(payload).encode("utf-8")
-    parsed_base = urlparse(CLONE_BASE)
-    if (parsed_base.scheme != "https" or not parsed_base.hostname
-            or parsed_base.hostname.lower() != CLONE_PUBLIC_HOST
-            or parsed_base.username or parsed_base.password or parsed_base.port):
-        raise RuntimeError("Clone bridge requires HTTPS to the configured Clone host.")
+    _validate_clone_target()
     req = Request(CLONE_BASE + path, data=body, method=method, headers={
         "Authorization": "Bearer " + token,
         "Content-Type": "application/json",
