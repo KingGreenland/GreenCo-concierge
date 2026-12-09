@@ -599,9 +599,22 @@ def work_order_status(work_order_id: str) -> dict:
         import coordinator_work_orders
         if coordinator_work_orders.current_service_scope() != "clone":
             return {"status": "blocked", "reason": "not_clone_scope"}
-        order = coordinator_work_orders.PostgresWorkOrderStore().get_work_order(work_order_id)
+        store = coordinator_work_orders.PostgresWorkOrderStore()
+        order = store.get_work_order(work_order_id)
         if order is None:
             return {"status": "not_found", "reason": "not_in_clone_queue"}
+        dependency_statuses = []
+        dependencies = order.get("dependencies") if isinstance(order.get("dependencies"), list) else []
+        for dependency_id in dependencies[:8]:
+            dependency = store.get_work_order(dependency_id)
+            if dependency:
+                dependency_statuses.append({
+                    "work_order_id": dependency.get("work_order_id"),
+                    "status": dependency.get("status"),
+                    "evidence_ref": dependency.get("evidence_ref"),
+                    "last_error_code": dependency.get("last_error_code"),
+                })
+        order["dependency_statuses"] = dependency_statuses
         return {
             "status": "available",
             "owner_identity": OWNER_AI_ID,
