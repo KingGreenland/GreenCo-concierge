@@ -229,7 +229,10 @@ def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None
     draw = get_agent_knowledge(ai_id, task, limit=limit, jurisdiction_code=jurisdiction_code)
     gap_request = None
     retrieval_mode = draw.get("retrieval_mode", "unknown")
-    retrieval_available = retrieval_mode not in {"unavailable", "unknown", "client_error"}
+    retrieval_available = retrieval_mode not in {
+        "unavailable", "unknown", "client_error",
+        "matrix_access_not_verified", "isolated_clone_only",
+    }
     if queue_gaps and draw.get("result_count", 0) == 0 and retrieval_available:
         gap_request = submit_request(
             objective=task, subjects=AGENT_DRAW_POINTS[ai_id]["topics"],
