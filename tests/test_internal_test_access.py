@@ -6,6 +6,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 import internal_test_access as access
+import greenco_operational_log
 
 
 class SharedAgentTestAccessTests(unittest.TestCase):
