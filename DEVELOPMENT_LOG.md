@@ -1294,3 +1294,17 @@ The owner has asked that the three separately started projects be tracked as **I
 - Exact Clone-only branch head `d6e8969fc9061861381b17d47acc608c8f280dfc` completed GitHub Actions regression run `48385674660`: **1,652 tests passed, 39 skipped, zero failures**. Both new evidence-ledger regression tests executed and passed.
 - Exact same head completed CodeQL run `48385674643` with successful analysis and result upload.
 - This verifies repository regression/security checks only. It does not establish a live deployed Clone, live Matrix write/read acceptance, durable DB-backed logging, worker startup/heartbeat/restart recovery, or sandboxed program execution. The 100-case program-evolution qualification remains 0/100 end-to-end executions.
+
+## 2026-12-09 — Concierge-to-testing integration and per-agent qualification
+
+- Added deterministic domain-specific profile checks for all 13 Clone service-level AIs and registered each check in its independent agent tester.
+- Site acceptance now synchronizes tester overlays once, runs all 13 agent testers, and fails if any agent's profile contract is missing, failed, or has pending overlay work.
+- English-language acceptance now checks all 13 agent facades for access to the English foundation, vocabulary glossary, slang/idiom guide, and programming foundation. Agent knowledge interfaces are proposal-only; direct Matrix ingestion remains blocked pending Librarian/owner review.
+- Added Clone Control and Concierge response reporting for durable work orders: a queued-for-owner-review work order is shown with its ID and is no longer misreported as ephemeral or as an actively dispatched worker. Worker dispatch remains unverified and disabled.
+- Restricted Program Studio code generation, artifact retrieval, and sandbox routes to the exact Clone Render service identity. The sandbox runner now refuses Master/unknown service identities.
+- Program Studio sandbox execution receipts now record source SHA-256, owner-approved run reference, sandbox ID, exit code, execution state, and deployment=false in the evidence ledger. Blocked/cancelled executions are warnings, not successful test passes.
+- Added fake-provider adapter tests for deny-all network policy, explicit sandbox group selection, no guest API-key forwarding, cancellation, termination/cleanup, and fail-closed execution enablement.
+- Expanded Evolver's deterministic rubric qualification to **100/100 cases**: 97 distinct missing-evidence combinations, one logic-failure case, one handoff-failure case, and one known-good case. Every proposed upgrade is checked for owner approval and non-execution safety gates. This is explicitly **rubric-only** and does not count as program source execution.
+- Verification on exact source head `e5b2807a110793d185c6def614e387601664409d`: GitHub Actions run `48389700146` passed **1,677 tests; 39 skipped; zero failures**. The 100-case rubric test and all 13 agent profile contract tests passed. CodeQL run `48389700170` was still in progress at log time.
+- Prior exact source head `7f4d3a9aebe67a0ebe09213be74ff4edf39a1cbd` passed 1,674 tests (39 skipped) and CodeQL; the later 100-case rubric change initially exposed a safety-criteria mismatch, which was corrected and then passed at `e5b2807a110793d185c6def614e387601664409d`.
+- No deployment, merge, production/master change, live Matrix mutation, DB migration/write, external network-gate activation, paid resource creation, or real sandbox execution was performed.
