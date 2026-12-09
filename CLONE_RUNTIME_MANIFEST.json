@@ -18,7 +18,7 @@
     "start": "python app.py",
     "test": "python -m unittest discover -v",
     "integrity_check": "python scripts/verify_clone_bundle.py",
-    "build_bundle": "python scripts/build_clone_bundle.py --output /tmp/greenco-clone-source-bundle.zip"
+    "build_bundle": "python -m scripts.build_clone_bundle --output /tmp/greenco-clone-source-bundle.zip"
   },
   "required_files": [
     ".python-version",
