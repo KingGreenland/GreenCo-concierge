@@ -386,6 +386,22 @@ class AgentTestAccess:
         })
         return result
 
+    def submit_program_change_proposal(self, changes, repository_root=None) -> dict:
+        """Persist a hash-pinned proposal as an approval-blocked Clone work order."""
+        import greenco_program_workbench as workbench
+        import greenco_program_proposal_store as proposal_store
+        proposal = workbench.propose_changes(self.agent_id, changes, repository_root)
+        persistence = proposal_store.persist_proposal(proposal, self.agent_id)
+        proposal["persistence"] = persistence
+        _record_agent_event(self.agent_id, "program_workbench.proposal_submission", {
+            "proposal_id": proposal.get("proposal_id"),
+            "persistence_status": persistence.get("status"),
+            "persisted": persistence.get("persisted") is True,
+            "work_order_id": persistence.get("work_order_id"),
+            "source_mutated": False,
+        })
+        return proposal
+
     def verify_portable_bundle(self, repository_root=None) -> dict:
         from scripts.verify_clone_bundle import verify_bundle
         root = repository_root or Path(__file__).resolve().parent
