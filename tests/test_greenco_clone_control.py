@@ -343,7 +343,8 @@ class CloneControlTests(unittest.TestCase):
     ])
     def test_stale_or_incomplete_live_roster_fails_closed(self, discover, enqueue):
         result = greenco_clone_control.submit_coordinated_work_order({
-            "domain": "software", "objective": "Test", "required_capabilities": ["code_diagnostics"]
+            "domain": "software", "objective": "Test", "required_capabilities": ["code_diagnostics"],
+            "payload": {"operation": "diagnose_and_propose_repair"}
         })
         self.assertEqual(result["status"], "unassigned")
         self.assertFalse(result["queued"])
