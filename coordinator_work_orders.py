@@ -1235,6 +1235,8 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     # contribution; it never claims the helper executed arbitrary domain actions.
     def support_worker(job: dict) -> dict:
         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        if payload.get("operation") != "cross_trained_support_review":
+            raise WorkOrderError("Unsupported cross-trained support operation.")
         ai_id = _clean_text(payload.get("ai_id"), "ai_id", 120)
         if current_service_scope() != "clone":
             raise WorkOrderError("Cross-trained support is Clone-only.")
