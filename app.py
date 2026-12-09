@@ -259,7 +259,7 @@ CLONE_AGENT_MODULES = {
     "greenco-program-evolution-ai": "program_evolution_ai",
     "greenco-fix-coding-ai": "fix_coding_ai",
     "greenco-program-creation-ai": "program_creation_ai",
-    "greenco-librarian": "librarian_orchestrator",
+    "greenco-filing-system-clone": "greenco_filing_system",
     "greenco-conversation-ai": "greenco_conversation_ai",
     "greenco-reasoning-core": "greenco_reasoning_core",
     "greenco-conversation-blend": "greenco_conversation_blend",
@@ -274,7 +274,7 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-program-evolution-ai": "evolver",
     "greenco-fix-coding-ai": "coder_and_repair_review",
     "greenco-program-creation-ai": "program_creation_ai",
-    "greenco-librarian": "librarian_and_knowledge",
+    "greenco-filing-system-clone": "librarian_and_knowledge",
     "greenco-conversation-ai": "clone_concierge",
     "greenco-reasoning-core": "logic_and_training",
     "greenco-conversation-blend": "clone_concierge",
@@ -294,7 +294,7 @@ CLONE_OPERATING_LOG_IDS = frozenset({
     "greenco-program-evolution-ai",
     "greenco-fix-coding-ai",
     "greenco-program-creation-ai",
-    "greenco-librarian",
+    "greenco-filing-system-clone",
     "greenco-conversation-ai",
     "greenco-reasoning-core",
     "greenco-conversation-blend",
@@ -710,7 +710,7 @@ def register_runtime_ai_status():
             ("greenco_master_control", "greenco-master-control"),
             ("fix_coding_ai", "greenco-fix-coding-ai"),
             ("program_creation_ai", "greenco-program-creation-ai"),
-            ("librarian_orchestrator", "greenco-librarian"),
+            ("greenco_filing_system", "greenco-filing-system-clone"),
             ("creator_agent", "greenco-creator-agent"),
             ("video_evolution", "greenco-video-evolution-ai"),
             ("integration_deployment_ai", "greenco-integration-deployment-ai"),
@@ -2496,8 +2496,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Knowledge matrix database is not configured"})
             else:
                 try:
-                    import greenco_knowledge_matrix
-                    self.json_response(200, greenco_knowledge_matrix.matrix_status())
+                    import greenco_filing_system
+                    self.json_response(200, greenco_filing_system.matrix_status())
                 except Exception:
                     self.json_response(503, {"error": "Knowledge matrix status is unavailable"})
         elif path == "/api/admin/knowledge/research-tasks":
@@ -2507,12 +2507,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Knowledge matrix database is not configured"})
             else:
                 try:
-                    import greenco_knowledge_matrix
+                    import greenco_filing_system
                     params = parse_qs(parsed.query)
                     status = params.get("status", [None])[0]
                     limit_value = params.get("limit", ["50"])[0]
                     limit = int(limit_value)
-                    tasks = greenco_knowledge_matrix.list_research_tasks(status=status, limit=limit)
+                    tasks = greenco_filing_system.list_research_tasks(status=status, limit=limit)
                     self.json_response(200, {
                         "tasks": tasks,
                         "task_count": len(tasks),
@@ -2958,19 +2958,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Knowledge matrix database is not configured"})
                 return
             if rate_limited(self.client_address[0], bucket_name="librarian-request", maximum=10):
-                self.json_response(429, {"error": "Librarian request limit reached"})
+                self.json_response(429, {"error": "Filing System request limit reached"})
                 return
             payload = self.read_json(12000)
             if not isinstance(payload, dict):
-                self.json_response(400, {"error": "A structured Librarian request is required"})
+                self.json_response(400, {"error": "A structured Filing System request is required"})
                 return
             allowed = {"objective", "subjects", "jurisdiction_code", "priority"}
             if set(payload) - allowed:
-                self.json_response(400, {"error": "Unsupported Librarian request fields"})
+                self.json_response(400, {"error": "Unsupported Filing System request fields"})
                 return
             try:
-                import librarian_orchestrator
-                result = librarian_orchestrator.submit_request(
+                import greenco_filing_system
+                result = greenco_filing_system.submit_request(
                     objective=payload.get("objective"),
                     subjects=payload.get("subjects"),
                     requested_by="administrator",
@@ -2981,12 +2981,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 self.json_response(202, {
                     "request": result,
-                    "message": "Librarian request queued. Local indexing runs only when the coordinator worker is enabled; external research remains gated for review."
+                    "message": "Filing System request queued. Local indexing runs only when the coordinator worker is enabled; external research remains gated for review."
                 })
-            except librarian_orchestrator.LibrarianRequestError as exc:
+            except greenco_filing_system.LibrarianRequestError as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception:
-                self.json_response(503, {"error": "Librarian request could not be queued"})
+                self.json_response(503, {"error": "Filing System request could not be queued"})
             return
         if path == "/api/admin/knowledge/index-local-library":
             if not self.same_origin_request():
@@ -3002,8 +3002,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(429, {"error": "Knowledge indexing limit reached"})
                 return
             try:
-                import greenco_knowledge_matrix
-                result = greenco_knowledge_matrix.index_local_library()
+                import greenco_filing_system
+                result = greenco_filing_system.index_local_library()
                 self.json_response(200 if not result["errors"] else 207, {
                     "indexing": result,
                     "message": "Internal knowledge library indexing finished; review the counts and errors before queueing external research."
@@ -6056,7 +6056,7 @@ def start_operational_log_audit_background():
                 except urllib.error.HTTPError as exc:
                     api_smoke[key] = exc.code
             librarian_url = base + "?" + urllib.parse.urlencode({
-                "system_id": "greenco-librarian", "limit": 5
+                "system_id": "greenco-filing-system-clone", "limit": 5
             })
             with urllib.request.urlopen(
                 urllib.request.Request(librarian_url, headers=headers), timeout=8
@@ -6199,7 +6199,7 @@ def start_knowledge_background_tasks():
             daemon=True,
         ).start()
         operational_log.record_event(
-            "greenco-librarian", "librarian.bootstrap_completed",
+            "greenco-filing-system-clone", "librarian.bootstrap_completed",
             metadata={
                 "bootstrap_status": (bootstrap_result or {}).get("status", "not_started"),
                 "maintenance_started": bool(maintenance_started),
@@ -6207,7 +6207,7 @@ def start_knowledge_background_tasks():
         )
     except Exception as exc:
         operational_log.record_error(
-            "greenco-librarian", "knowledge_bootstrap", exc, severity="error"
+            "greenco-filing-system-clone", "knowledge_bootstrap", exc, severity="error"
         )
         print("GreenCo knowledge bootstrap failed: " + type(exc).__name__, flush=True)
 
