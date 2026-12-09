@@ -121,5 +121,28 @@ class IndependentAgentTesterTests(unittest.TestCase):
         self.assertEqual(tester.state, READY)
 
 
+    def test_clone_service_tester_roster_has_twelve_clone_roles_and_excludes_master_routes(self):
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+        self.assertEqual(len(SERVICE_TESTER_PROFILES), 12)
+        self.assertNotIn("greenco-master-control", SERVICE_TESTER_PROFILES)
+        self.assertNotIn("greenco-master-concierge", SERVICE_TESTER_PROFILES)
+        self.assertNotIn("greenco-coordination-ai", SERVICE_TESTER_PROFILES)
+        expected = {
+            "greenco-program-evolution-ai",
+            "greenco-fix-coding-ai",
+            "greenco-program-creation-ai",
+            "greenco-librarian",
+            "greenco-concierge-evolution-test",
+            "greenco-conversation-ai",
+            "greenco-reasoning-core",
+            "greenco-conversation-blend",
+            "greenco-clone-control",
+            "greenco-creator-agent",
+            "greenco-video-evolution-ai",
+            "greenco-integration-deployment-ai",
+        }
+        self.assertEqual(set(SERVICE_TESTER_PROFILES), expected)
+
+
 if __name__ == "__main__":
     unittest.main()
