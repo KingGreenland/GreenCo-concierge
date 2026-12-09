@@ -112,6 +112,32 @@ class InternalTestResultLedgerTests(unittest.TestCase):
         self.assertEqual(metadata["summary"]["tests_run"], 1)
         self.assertEqual(record.call_args.kwargs["severity"], "error")
 
+    def test_execution_context_requires_and_records_valid_artifact_hash(self):
+        with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
+            ledger.record_test_run("program_sandbox_execution", {"status": "passed"}, context={
+                "artifact_sha256": "a" * 64,
+                "approval_ref": "run-approval-001",
+                "sandbox_id": "sbx-example",
+                "exit_code": 0,
+            })
+        metadata = record.call_args.kwargs["metadata"]
+        self.assertEqual(metadata["artifact_sha256"], "a" * 64)
+        self.assertEqual(metadata["approval_ref"], "run-approval-001")
+        self.assertEqual(metadata["sandbox_id"], "sbx-example")
+        self.assertEqual(metadata["exit_code"], 0)
+
+    def test_invalid_execution_artifact_hash_is_rejected(self):
+        with self.assertRaises(ledger.TestResultLedgerError):
+            ledger.record_test_run("program_sandbox_execution", {}, context={"artifact_sha256": "bad"})
+
+    def test_blocked_execution_is_logged_as_warning_not_success(self):
+        with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
+            ledger.record_test_run("program_sandbox_execution", {
+                "status": "blocked",
+                "results": [{"test_id": "sandbox_process_exit", "status": "blocked"}],
+            })
+        self.assertEqual(record.call_args.kwargs["severity"], "warning")
+
     def test_result_row_count_is_bounded(self):
         report = {"results": [{"test_id": f"test-{i}", "status": "passed"} for i in range(700)]}
         with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
