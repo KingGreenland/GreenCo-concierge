@@ -35,8 +35,8 @@ def _safe_relative_path(value: Any) -> str | None:
     if any(part.lower() in excluded_dirs for part in parts[:-1]):
         return None
     filename = parts[-1].lower()
-    if filename.startswith(".env") or any(
-        marker in filename for marker in ("secret", "credential", "private_key", "id_rsa", "id_ed25519")
+    if ".env" in filename or any(
+        marker in filename for marker in ("secret", "credential", "private_key", "id_rsa", "id_ed25519", "token", "password", "api_key", "apikey")
     ):
         return None
     if filename.endswith((".pem", ".key", ".p12", ".pfx", ".crt", ".cer")):
