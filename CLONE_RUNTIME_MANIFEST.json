@@ -140,7 +140,14 @@
     "knowledge/developer/testing-debugging-and-reliability-foundations.md",
     "knowledge/developer/vocabulary-writing-and-communication-foundations.md",
     "knowledge/developer/web-api-security.md",
-    "knowledge/developer/web-research-source-acquisition-and-download-operations.md"
+    "knowledge/developer/web-research-source-acquisition-and-download-operations.md",
+    "scripts/monthly_system_maintenance.py",
+    "scripts/seed_kjv_knowledge.py",
+    ".github/workflows/tests.yml",
+    ".github/workflows/codeql.yml",
+    ".github/workflows/component-autoconnect.yml",
+    ".github/workflows/greenco-conversation-ai-tests.yml",
+    ".github/workflows/greenco-postgres-acceptance.yml"
   ],
   "excluded_paths": [
     ".git/",
@@ -177,7 +184,13 @@
     "*.bak",
     "*.dump",
     "member_data/",
-    "database_backups/"
+    "database_backups/",
+    "render.yaml",
+    ".github/workflows/browser-smoke.yml",
+    ".github/workflows/member-acceptance.yml",
+    ".github/workflows/uptime-monitor.yml",
+    "scripts/generate_owner_secret_file.py",
+    "scripts/postgres_backup.py"
   ],
   "optional_integrations": [
     {
