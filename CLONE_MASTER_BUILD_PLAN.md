@@ -155,3 +155,5 @@ Every assignment follows: identify → investigate → plan → implement → te
 ## 9. Explicit non-goals for this plan
 
 This plan does not authorize resuming or deleting Master, merging divergent branches wholesale, enabling production payments, purchasing infrastructure, enabling unrestricted autonomous agents, changing credentials, exposing the database, or publishing the Clone.
+
+- Do not use the repository's legacy `render.yaml` as a Clone deployment blueprint: it points at a different historical branch and a named database. It is excluded from the portable bundle. Generate and validate a new Clone-only deployment specification only after the Clone database/service identity gates pass and the owner approves deployment.
