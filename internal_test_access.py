@@ -91,8 +91,34 @@ def run_shared_offline_suite(agent_id: str, repository_root) -> dict:
     result["requested_by_agent"] = requester
     result["access_service_version"] = VERSION
     result["execution_authorized"] = False
-    # A pass is not durable until the append-only ledger is connected and confirms the record.
-    result["ledger_status"] = "not_integrated"
-    if result.get("status") == "passed":
+    # A run is not reported as passed until its evidence is durably recorded.
+    try:
+        import internal_test_ledger
+        record = internal_test_ledger.record_test_run(
+            actor_id=requester, status=result["status"],
+            summary="Shared offline static, synthetic, and fake-adapter test suite",
+            code_revision=__import__("os").environ.get("RENDER_GIT_COMMIT"),
+            environment_id=__import__("os").environ.get("RENDER_SERVICE_ID") or "local",
+            profile=result.get("suite", "offline_static_synthetic_simulation"),
+            details=result.get("summary", {}),
+        )
+        result["ledger_status"] = "persisted"
+        result["ledger"] = record
+    except Exception as exc:
+        result["ledger_status"] = "unavailable"
+        result["ledger_error_type"] = type(exc).__name__
         result["status"] = "inconclusive"
     return result
+
+
+def record_agent_operation(agent_id: str, component_id: str, summary: str,
+                           status: str = "completed", details: dict | None = None) -> dict:
+    """Append a redacted agent operation to the shared audit ledger."""
+    requester = _requester(agent_id)
+    if not isinstance(component_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,119}", component_id):
+        raise AgentTestAccessError("A valid component identifier is required.")
+    import internal_test_ledger
+    return internal_test_ledger.record_agent_operation(
+        actor_id=requester, component_id=component_id,
+        summary=str(summary)[:500], status=status, details=details,
+    )
