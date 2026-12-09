@@ -1275,3 +1275,32 @@ Read exact commit check-runs for PR #121/#125/#126/#127:
 - **#127** head `5bb22add88c924c9efd15dc4c7458ed4b1cb9bc6`: CodeQL, test, KJV knowledge acceptance and PostgreSQL acceptance checks passed.
 
 These are checks on their exact historical PR heads. They do not prove those changes are on the current Clone head, and do not substitute for live shared-database identity, Clone/Master isolation, Matrix retrieval, heartbeat, Find Me, emergency runtime or end-to-end verification. #121 failure remains open; #125/#126/#127 remain unmerged, branch-dependent candidates requiring selective source review.
+
+
+## 2026-12-09 — full actual-issue body audit and existing-task crosswalk (CLONE-TASK-025)
+
+Preserved all 15 full GitHub issue bodies, metadata, update timestamps and source URLs in `docs/GITHUB_ISSUE_REQUIREMENTS_AUDIT_2026-12-09.md` (commit `01d067af75dd2acc6f628be6ead8a1d87b789898`); read-back verified all 15 issue sections and complete file length.
+
+Issue-to-existing-task crosswalk (no new IDs):
+- #1 public collaboration/product readiness: 028, 038, 043, 029; public dashboard itself is not proof of operational capabilities.
+- #90/#91 Video Evolution benchmark, source rights, isolated renderer and evidence: 033.
+- #93 finance 24-hour paper simulation: 032, with no live runner evidence and no real funds.
+- #98 Knowledge Matrix taxonomy, source rights, retrieval and self-learning: 004–008, 017–020, 035.
+- #100 resumable knowledge population: 004–008, 020, 035, 036.
+- #117/#118 overnight Evolver monitoring, recovery, queue safety and explicit NO-GO: 002, 015, 022, 026, 037, 040, 001. Issue #118 explicitly forbids expanded/unsupervised night service until release blockers pass.
+- #120 read-only system inventory: 025, 027, 011, 040.
+- #152 seven pending self-report items: 014, 022, 040, with DB isolation prerequisite 001; do not clear or retry before isolation.
+- #153 ChatGPT-to-Clone MCP bridge: 003, 014, 038, with authenticated Clone-only command gateway and approval gates; no direct bridge is proven connected.
+- #155 knowledge research worker: 001, 002, 004, 008, 015, 026; worker was reported not deployed, external ingestion disabled.
+- #156 Clone/Master database isolation and preservation: 001, 026, 020; highest-priority hard blocker, with no DB secret values read and no changes authorized.
+- #158 internal test foundation reconciliation: 010, 013, 016, 040; explicitly prohibits stale app/database snapshot replacement, DDL before isolation, or scheduler activation before singleton/resource tests.
+- #165 unified Concierge–Matrix–Agent build order: 000, 014, 017–023, 010; plan exists but is not proven in live queue and agents have not been shown to acknowledge it.
+
+Important requirements surfaced from the complete bodies:
+- The test service had historically reported public ingress `0.0.0.0/0`, degraded monitor state, queue/dead-letter/backlog counts, and unresolved DB separation in #117/#118. These are dated historical issue claims, not a current live measurement; they require read-only revalidation before acting.
+- #118's decision is explicit NO-GO for expanded/unsupervised night service; no flag/worker/deploy/ingress/DB action is authorized.
+- #120 is strictly read-only and forbids tests/probes or writes where isolation is unclear.
+- #153 requires an authenticated MCP host restricted to Clone service identity and six allowlisted commands; no Master fallback.
+- #156's database expiry date and resource metadata are issue-reported values, not live-confirmed current status.
+
+**Stage:** Complete full-body retrieval and initial crosswalk for all 15 actual issues. CLONE-TASK-025 remains IN PROGRESS because PR bodies/reviews/comments/files/workflows across all 153 PRs, transcript exports, branch content conflict/supersession, backup/restore, and per-task acceptance evidence remain outstanding. No issue or task is marked complete by this audit.
