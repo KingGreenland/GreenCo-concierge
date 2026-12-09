@@ -15,6 +15,8 @@ from typing import Any
 
 SCHEMA_VERSION = "greenco.clone-runtime-manifest.v1"
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
+MAX_REQUIRED_FILE_BYTES = 5_000_000
+MAX_TOTAL_BUNDLE_BYTES = 50_000_000
 
 _EMBEDDED_SECRET_PATTERNS = (
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
@@ -174,12 +176,19 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
 
     verified_files = []
     missing_files = []
+    total_verified_bytes = 0
     for relative in required_files:
         target = _contained_file(root, relative)
         if target is None:
             missing_files.append(relative if _safe_relative_path(relative) else "<invalid-path>")
             continue
+        size = target.stat().st_size
+        if size > MAX_REQUIRED_FILE_BYTES or total_verified_bytes + size > MAX_TOTAL_BUNDLE_BYTES:
+            missing_files.append(relative)
+            errors.append("required_file_size_limit_exceeded:" + relative)
+            continue
         raw = target.read_bytes()
+        total_verified_bytes += len(raw)
         try:
             decoded = raw.decode("utf-8")
         except UnicodeDecodeError:
@@ -281,6 +290,7 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
         "release_ready": release_ready,
         "required_file_count": len(required_files),
         "verified_file_count": len(verified_files),
+        "total_verified_bytes": total_verified_bytes,
         "missing_or_unsafe_files": missing_files,
         "verified_files": verified_files,
         "runtime": {
