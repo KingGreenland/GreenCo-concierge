@@ -48,11 +48,13 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
         service = get_clone_language_service(reset=True)
         status = clone_language_catalog_status()
         self.assertEqual(len(service.repo.packages), 36)
-        self.assertEqual(len(service.repo.agents), 11)
+        self.assertEqual(len(service.repo.agents), 15)
         self.assertEqual(status["packages_loaded_in_memory"], 36)
         self.assertEqual(status["human_language_profiles"], 29)
         self.assertEqual(status["technical_language_profiles"], 7)
-        self.assertEqual(status["clone_agents_registered"], 11)
+        self.assertEqual(status["clone_agents_registered"], 15)
+        self.assertEqual(status["specialist_agents_registered"], 11)
+        self.assertEqual(status["system_components_registered"], 4)
         self.assertEqual(status["released_packages"], 0)
         self.assertEqual(status["rollouts_started"], 0)
         self.assertEqual(status["storage_mode"], "in_memory")
@@ -67,6 +69,17 @@ class BuiltinLanguageCatalogTests(unittest.TestCase):
         self.assertEqual(context["delivery_state"], "shared_registry_reference_not_installed")
         self.assertFalse(context["agent_installation_verified"])
         self.assertFalse(context["matrix_persistence_verified"])
+
+    def test_system_components_are_registered_in_the_shared_language_catalog(self):
+        for component_id in (
+            "greenco-clone-control",
+            "greenco-system-maintenance",
+            "greenco-knowledge-research-worker",
+            "greenco-coordinator-worker",
+        ):
+            context = get_agent_language_context(component_id, "en-us", "1.0.0")
+            self.assertTrue(context["read_access"])
+            self.assertEqual(context["agent_id"], component_id)
 
     def test_communication_contract_exposes_shared_language_context(self):
         from greenco_agent_communication import language_context_for
