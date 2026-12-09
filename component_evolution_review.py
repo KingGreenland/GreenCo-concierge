@@ -3,7 +3,7 @@
 Research is supplied through an injected adapter; this module has no network
 access by default. It validates provenance, freshness, corroboration and
 compatibility, then emits a reviewable proposal. It never edits, executes,
-installs, or deploys an organ.
+installs, or deploys an program.
 """
 from __future__ import annotations
 
@@ -310,7 +310,7 @@ def run_component_review(*, profile: dict, research_adapter: Callable[..., list[
         "research_request": request,
         "instruction": (
             "Propose measurable improvements beyond the researched operating standard. "
-            "Consider whether to upgrade the existing organ or propose a separate program. "
+            "Consider whether to upgrade the existing program or propose a separate program. "
             "Do not write, execute, install, or deploy code."
         ),
     })
@@ -341,7 +341,7 @@ def review_component(*, profile: dict, evidence: list[dict],
                      evolution_candidates: list[dict], as_of: str,
                      evolver_run_id: str | None = None,
                      evolver_completed: bool = False) -> dict:
-    """Compare an organ to researched standards and run an evolution proposal pass."""
+    """Compare an program to researched standards and run an evolution proposal pass."""
     review_date = _date(as_of, "as_of")
     component = _validate_profile(profile)
     sources = _validate_evidence(evidence, review_date)
@@ -394,10 +394,10 @@ def review_component(*, profile: dict, evidence: list[dict],
         rationale = "The completed Evolver pass produced no evidence-supported candidate with a positive benefit-risk score."
     elif best["requires_new_program"] or not best["compatible"]:
         decision = "create_new_program"
-        rationale = "The strongest evidence-supported improvement is not safely compatible with the existing organ."
+        rationale = "The strongest evidence-supported improvement is not safely compatible with the existing program."
     else:
         decision = "upgrade_existing"
-        rationale = "The strongest evidence-supported improvement is compatible with the existing organ."
+        rationale = "The strongest evidence-supported improvement is compatible with the existing program."
 
     return {
         "system_version": SYSTEM_VERSION,
