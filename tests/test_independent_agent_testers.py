@@ -33,7 +33,7 @@ class IndependentAgentTesterTests(unittest.TestCase):
             "greenco-program-evolution-ai",
             "greenco-fix-coding-ai",
             "greenco-program-creation-ai",
-            "greenco-librarian",
+            "greenco-filing-system-clone",
             "greenco-concierge-evolution-test",
             "greenco-clone-control",
         )
@@ -45,7 +45,7 @@ class IndependentAgentTesterTests(unittest.TestCase):
             self.assertTrue(tester.run()["accepted"])
 
     def test_state_and_history_are_not_shared(self):
-        first = create_agent_tester("greenco-librarian")
+        first = create_agent_tester("greenco-filing-system-clone")
         second = create_agent_tester("greenco-fix-coding-ai")
         first.set_offline("maintenance")
         self.assertEqual(first.state, OFFLINE)
@@ -55,7 +55,7 @@ class IndependentAgentTesterTests(unittest.TestCase):
 
     def test_failed_check_marks_only_own_tester_degraded(self):
         first = create_agent_tester("greenco-program-creation-ai")
-        second = create_agent_tester("greenco-librarian")
+        second = create_agent_tester("greenco-filing-system-clone")
         first.register_check("known_failure", lambda context: False)
         report = first.run()
         self.assertEqual(report["state"], DEGRADED)
@@ -70,12 +70,12 @@ class IndependentAgentTesterTests(unittest.TestCase):
         self.assertNotIn("secret", str(report))
 
     def test_duplicate_check_rejected(self):
-        tester = create_agent_tester("greenco-librarian")
+        tester = create_agent_tester("greenco-filing-system-clone")
         with self.assertRaises(AgentTesterError):
             tester.register_check("tester_identity", lambda context: True)
 
     def test_returned_reports_cannot_mutate_private_history(self):
-        tester = create_agent_tester("greenco-librarian")
+        tester = create_agent_tester("greenco-filing-system-clone")
         report = tester.run()
         report["results"][0]["status"] = "tampered"
         history = tester.history()
@@ -88,12 +88,12 @@ class IndependentAgentTesterTests(unittest.TestCase):
 
     def test_agent_tester_writes_to_its_own_operating_stream(self):
         import greenco_agent_tester
-        tester = create_agent_tester("greenco-librarian")
+        tester = create_agent_tester("greenco-filing-system-clone")
         with patch.object(greenco_agent_tester.operational_log, "record_event") as record:
             report = tester.run()
         self.assertTrue(report["accepted"])
         agent_calls = [call for call in record.call_args_list
-                       if call.args[0] == "greenco-librarian"]
+                       if call.args[0] == "greenco-filing-system-clone"]
         recorded = [call.args[1] for call in agent_calls]
         self.assertIn("agent_test.requested", recorded)
         self.assertIn("agent_test.completed", recorded)
@@ -131,7 +131,7 @@ class IndependentAgentTesterTests(unittest.TestCase):
             "greenco-program-evolution-ai",
             "greenco-fix-coding-ai",
             "greenco-program-creation-ai",
-            "greenco-librarian",
+            "greenco-filing-system-clone",
             "greenco-concierge-evolution-test",
             "greenco-conversation-ai",
             "greenco-reasoning-core",
