@@ -36,6 +36,11 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         with self.assertRaises(client.KnowledgeClientError):
             client.resolve_agent_id("software", "greenco-unregistered-ai")
 
+    @patch.dict("os.environ", {
+        "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
     def test_retrieval_uses_librarian_and_marks_results_reference_only(self):
         expected = {
             "knowledge_state": "drawn",
