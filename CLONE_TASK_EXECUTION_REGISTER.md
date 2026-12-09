@@ -234,3 +234,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - **Verification:** new exact-head workflow runs are queued, not passed. Latest observed PR workflows: disposable PostgreSQL acceptance and conversation AI tests were queued; earlier security/regression workflow was cancelled. No local or deployed runtime evidence is available yet.
 - **Safety:** no Render settings changed, no worker opt-in enabled, no live queue writes, no Matrix ingestion, no Master changes, no deployment and no spending.
 - **Open acceptance:** CLONE-TASK-022 remains open until the live Clone database/scope audit, worker heartbeat, safe indexing work order, adapter completion and Concierge evidence readback pass end-to-end. CLONE-TASK-023 remains open until chat-to-coordinator behavior is explicitly designed and tested, live lead/helper execution and parent dependency completion are verified, and each agent's evidence is returned to the Concierge. CLONE-TASK-020 remains open until all 20 volumes are indexed and read-after-write retrieval is proven for all 12 active Clone agents.
+
+
+## Helper approval boundary refinement — 2026-12-09
+
+- The helper `support` operation is limited to local role-specific knowledge retrieval and structured reasoning, with no source writes, external calls, spending, publication or protected actions. It is therefore queued as a non-protected internal subtask and does not require a separate approval click.
+- The accountable lead work order remains owner-approval-gated. It cannot be claimed until all helper dependencies have completed. This gives the Concierge one approval boundary for the consequential lead task while still preserving helper evidence and per-agent concurrency.
+- Standing instructions bumped to `clone-standing-instructions:v4`; operating-cycle seed bumped to `clone-operating-cycle:v5`, with the version included in the idempotency key.
