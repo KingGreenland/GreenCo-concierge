@@ -10,7 +10,7 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
         for module in (
             "program_evolution_ai", "program_creation_ai", "fix_coding_ai",
             "coordinator_work_orders", "concierge_coordination_ai",
-            "concierge_evolution_coordinator", "concierge_ai_bridge",
+            "concierge_evolution_coordinator", "concierge_ai_bridge",\n            "greenco_knowledge_client", "librarian_orchestrator",\n            "greenco_reasoning_core", "greenco_master_control",\n            "greenco_conversation_ai", "greenco_conversation_blend",\n            "greenco_language_intelligence",
         ):
             self.assertIn(module, source)
         self.assertIn("Agent identity is attribution only", source)
