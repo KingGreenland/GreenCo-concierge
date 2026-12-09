@@ -1325,6 +1325,36 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 self.json_response(200, {"authenticated": True, "email": self.authenticated_email()})
+        elif path == "/api/admin/internal-testing/assessment":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    report = internal_test_access.assess_source_inventory(
+                        "greenco-admin", ROOT
+                    )["assessment"]
+                    self.json_response(200, report)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Internal testing inventory is temporarily unavailable",
+                        "error_type": type(exc).__name__,
+                    })
+        elif path == "/api/admin/internal-testing/run-offline":
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+            else:
+                try:
+                    report = internal_test_access.run_shared_offline_suite(
+                        "greenco-admin", ROOT
+                    )
+                    self.json_response(200, report)
+                except Exception as exc:
+                    self.json_response(503, {
+                        "status": "inconclusive",
+                        "error": "Offline internal test suite could not complete",
+                        "error_type": type(exc).__name__,
+                    })
         elif path == "/api/admin/participation-products":
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"})
