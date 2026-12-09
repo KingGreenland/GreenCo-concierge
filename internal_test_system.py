@@ -21,6 +21,16 @@ COMPONENTS = (
     {"id":"logic_and_training","module":"greenco_logic_training.py","domain":"ai_quality","dependencies":["greenco_logic_system.py","greenco_training_engine.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"sandbox_gate","module":"sandbox_runner.py","domain":"execution_security","dependencies":["artifact_security.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"recovery_and_incident_response","module":"concierge_recovery.py","domain":"resilience","dependencies":["critical_event_detection.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only","capacity_smoke"]},
+    {"id":"conversation_ai","module":"greenco_conversation_ai.py","domain":"language","dependencies":["greenco_language_intelligence.py","greenco_knowledge_client.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"conversation_blend","module":"greenco_conversation_blend.py","domain":"language","dependencies":["greenco_conversation_ai.py","greenco_knowledge_client.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"reasoning_core","module":"greenco_reasoning_core.py","domain":"reasoning","dependencies":["greenco_knowledge_client.py","librarian_orchestrator.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"coordination_concierge_ai","module":"concierge_coordination_ai.py","domain":"orchestration","dependencies":["coordinator_work_orders.py","coordinator_governance.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"creator_agent","module":"creator_agent.py","domain":"creation","dependencies":["creator_integrations.py","model_gateway.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"video_evolution_ai","module":"video_evolution.py","domain":"creation","dependencies":["model_gateway.py","artifact_security.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"integration_deployment_ai","module":"integration_deployment_ai.py","domain":"integration","dependencies":["model_gateway.py","artifact_security.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"knowledge_matrix_service","module":"greenco_knowledge_matrix.py","domain":"knowledge","dependencies":["database.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
+    {"id":"language_package_service","module":"greenco_language_intelligence.py","domain":"language","dependencies":["greenco_knowledge_matrix.py","greenco_knowledge_client.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"internal_test_service","module":"internal_test_system.py","domain":"testing","dependencies":["internal_test_access.py","internal_test_ledger.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
 }
 
 TEST_MODES = {
