@@ -85,7 +85,10 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
     worker_configured = (
         os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
     )
-    assignment = {"status": "not_requested", "queued": False, "execution_performed": False}
+    assignment = {
+        "status": "pending_runtime_verification" if worker_configured else "not_requested",
+        "queued": False, "execution_performed": False,
+    }
     understanding = response.get("understanding", {}) if isinstance(response, dict) else {}
     explicit_build = (
         isinstance(understanding, dict)
@@ -242,6 +245,10 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             "state": state,
             "active_work_order_id": item.get("active_work_order_id"),
         })
+        # Stale/offline identities cannot safely participate in assignment and
+        # must not trigger a database lookup just to reject the stale roster.
+        if item.get("signal_fresh") is not True or availability == "offline":
+            continue
         active_id = coordinator_work_orders.active_work_order_for_ai(raw_id)
         if active_id:
             active_assignments.append({
