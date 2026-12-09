@@ -16,11 +16,28 @@ INQUIRY_RETENTION_DAYS = 365
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 
 
+def expected_clone_database_name() -> str:
+    """Return the owner-configured exact database name; never infer it from a URL."""
+    value = os.environ.get("GREENCO_CLONE_DATABASE_NAME", "").strip()
+    return value if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}", value) else ""
+
+
+def database_identity_matches(conn) -> bool:
+    """Verify the connected PostgreSQL database against the owner-configured Clone name."""
+    expected = expected_clone_database_name()
+    if not expected:
+        return False
+    row = conn.execute("SELECT current_database() AS database_name").fetchone()
+    actual = row.get("database_name") if isinstance(row, dict) else (row[0] if row else None)
+    return isinstance(actual, str) and actual == expected
+
+
 def database_writes_enabled() -> bool:
-    """Permit normal database access only after explicit Clone isolation approval."""
+    """Permit database access only after Clone isolation and exact DB-name attestation."""
     return (
         os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
         and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
+        and bool(expected_clone_database_name())
     )
 
 
@@ -449,6 +466,8 @@ def connection():
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
     with component_autoconnect.database_connection(url) as conn:
+        if not database_identity_matches(conn):
+            raise RuntimeError("Connected database does not match the owner-configured Clone database identity.")
         yield conn
 
 
@@ -468,6 +487,8 @@ def read_only_connection():
     ) as conn:
         with conn.transaction():
             conn.execute("SET TRANSACTION READ ONLY")
+            if not database_identity_matches(conn):
+                raise RuntimeError("Connected database does not match the owner-configured Clone database identity.")
             yield conn
 
 
