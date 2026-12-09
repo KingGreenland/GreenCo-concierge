@@ -49,7 +49,7 @@ The current conversation engine is GreenCo's local intent-classification and sym
 
 ## Agent program workbench
 
-The Clone exposes a governed source workbench to connected AI agents and the authenticated Clone MCP bridge. Every loaded in-repository service module receives its own `internal_test_access` facade; the facade now provides:
+The Clone exposes a governed source workbench to connected AI agents and the authenticated Clone MCP bridge. Each of the 12 Clone service-level AI roles receives its own `internal_test_access` facade, and the Clone knowledge-research worker receives a separate non-privileged facade even though it is not counted as a service-level tester profile. Master identities are excluded. The facade now provides:
 
 - `program_workbench_capabilities()` — declares available and unavailable operations.
 - `program_source_inventory(repository_root)` — returns a bounded allowlisted source inventory with SHA-256 hashes and sizes.
