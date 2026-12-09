@@ -1252,11 +1252,15 @@ def work_order_scope_inventory() -> dict:
 
 def capability_report() -> dict:
     configured = {
-        "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment"],
+        "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment",
+                     "reasoning", "risk_analysis", "dependency_analysis"],
         "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
         "operations": ["clone_coordination", "owner_authority_boundaries"],
         "engineering": ["component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"],
         "software": ["code_diagnostics", "code_repair_proposal"],
+        "program_creation": ["program_design", "program_scaffolding", "api_design"],
+        "creator": ["product_design", "engineering_design", "workflow_design"],
+        "video": ["video_production", "media_quality", "storyboarding"],
     }
     if os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
         configured["software"].insert(0, "supervised_training")
