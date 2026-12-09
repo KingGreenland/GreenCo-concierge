@@ -72,7 +72,6 @@ def verify_schema():
   row = conn.execute(query).fetchone()
  if not row:
   raise CheckerError("Connection Checker schema is unavailable")
- missing = [name for name in required if row.get(name.split("connection_checker_")[-1])]
  # Use explicit result aliases above; fail closed on absent tables.
  missing = [name for name, alias in (
   ("connection_checker_sessions", "sessions"),
