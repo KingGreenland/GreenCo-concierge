@@ -36,6 +36,10 @@ jobs:
           python-version: "3.12"
       - name: Install application dependencies
         run: pip install -r requirements.txt
+      - name: Verify break-glass audit migration on disposable PostgreSQL
+        env:
+          GREENCO_BREAK_GLASS_POSTGRES_ACCEPTANCE: "1"
+        run: python -m unittest discover -s tests -p 'test_break_glass_recovery_postgres.py' -v
       - name: Run coordinator PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_coordinator_*_postgres.py' -v
       - name: Run AI registry PostgreSQL acceptance tests
