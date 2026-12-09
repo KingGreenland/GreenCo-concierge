@@ -1474,3 +1474,8 @@ Recovered further Dec 2–6 context: Dec 3 security blueprint (passkeys/FIDO2, T
 ## 2026-12-09 — task 025 reconciliation checkpoint
 
 Current register checkpoint: `5806ebb55840b87bc7030adf5f764f02e7425115`. Full PR descriptions 153/153 and issue bodies 15/15 preserved; 160 branch refs inventoried, 159 ancestry comparisons completed; four duplicate tip pairs identified; no tags/releases; historical PR and conversation excerpts mapped to existing task IDs. Task 025 remains in progress and task 024 remains open because full transcript exports, remaining PR diff/review/CI crosswalk, branch conflict/supersession, mirror/restore proof and per-task evidence are not complete. Latest exact active-branch CI had no fully completed result at the time of the checkpoint; prior documentation-only checkpoint passed both workflows. Do not mark the current head as CI-accepted.
+
+
+## 2026-12-09 — PR #139 full changed-file inventory
+
+Preserved the complete 219-file changed-file inventory for active-branch PR #139 in `docs/PR_139_CHANGED_FILE_SCOPE_2026-12-09.md` (commit `2948a2ede700476ed35c34b18b149bfa9646cf31`); read-back verified all 219 entries. PR #139 is a broad integration diff against historical `feature/concierge-evolution-coordinator`, spanning runtime, database, agent, Matrix, language, workbench, testing, safety and knowledge files. It is not a narrow or release-ready change. No merge or retarget.
