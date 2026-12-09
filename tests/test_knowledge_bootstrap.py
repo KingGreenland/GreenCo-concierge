@@ -157,8 +157,9 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             database_url=lambda: "configured", ping=lambda: True, connection=fake_connection
         )
         def fake_search(query, limit=5, jurisdiction_code=None):
-            if query == "English grammar sentence structure reading comprehension writing vocabulary":
-                return [{"title": "english-language-foundation"}]
+            from greenco_ai_knowledge_draw_points import LANGUAGE_FOUNDATION_QUERY, LANGUAGE_FOUNDATION_TITLES
+            if query == LANGUAGE_FOUNDATION_QUERY:
+                return [{"title": title.replace("-", " ")} for title in sorted(LANGUAGE_FOUNDATION_TITLES)]
             expected = {query: title for title, query in bootstrap.VOLUME_RETRIEVAL_QUERIES}.get(query)
             if expected:
                 return [{"title": expected}]
