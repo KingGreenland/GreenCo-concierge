@@ -131,6 +131,35 @@ class CloneSelfReportingLanguageTests(unittest.TestCase):
         op_write.assert_called_once()
         enqueue.assert_not_called()
 
+    def test_clone_system_component_can_self_report_before_database_isolation(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "",
+            "GREENCO_CLONE_INTERNAL_MODE": "true",
+            "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+        }), patch("greenco_internal_progress.record_event", return_value={
+            "recorded": True, "durable": False, "storage_scope": "container_local",
+        }) as local_write, patch.object(
+            operational_log, "record_event", return_value={"recorded": True, "durable": False}
+        ) as op_write, patch.object(reporting._CLONE_REPORT_QUEUE, "put_nowait") as enqueue:
+            result = reporting.submit(
+                "greenco-system-maintenance",
+                operational_state="busy",
+                evolution_state="improving",
+                implementation_state="functional",
+                current_location="clone",
+                current_activity="Recorded a system maintenance status.",
+                evolution_notes="Outcome: status recorded. Evidence: local test.",
+                evidence="Local system component acceptance test.",
+            )
+        self.assertEqual(result["status"], "local_only")
+        self.assertTrue(result["progress_recorded"])
+        self.assertTrue(result["operating_log_recorded"])
+        self.assertTrue(result["database_writes_deferred"])
+        local_write.assert_called_once()
+        op_write.assert_called_once()
+        enqueue.assert_not_called()
+
     def test_clone_submit_rejects_master_bound_identity_before_local_logging(self):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "",
