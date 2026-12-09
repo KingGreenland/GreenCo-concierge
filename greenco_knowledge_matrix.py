@@ -580,7 +580,12 @@ def matrix_status():
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
         out["approved_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='approved'").fetchone()["n"]
         out["pending_sources"]=c.execute("SELECT COUNT(*) AS n FROM knowledge_sources WHERE review_status='pending'").fetchone()["n"]
-    return {"version":VERSION,"database_schema":"initialized",**out}
+    return {
+        "version": VERSION, "database_schema": "initialized", **out,
+        "system_id": "greenco-filing-system-clone",
+        "system_name": "GreenCo Clone Filing and Knowledge System",
+        "owner": "clone_concierge", "master_connected": False,
+    }
 
 def self_report():
     """Register the one authoritative Clone filing and knowledge backend."""
