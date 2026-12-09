@@ -96,10 +96,12 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None) -> dict:
     }
 
 
-def verify_clone_queue_readiness(*, service_id: str, database_ping, scope_inventory) -> dict:
+def verify_clone_queue_readiness(*, service_id: str, database_ping, scope_inventory,\n                                matrix_enabled: bool = False) -> dict:
     """Fail closed unless DB responds and the service identity is the exact Clone."""
     if service_id != CLONE_SERVICE_ID:
         return {"ready": False, "reason": "not_clone_service"}
+    if matrix_enabled is not True:
+        return {"ready": False, "reason": "clone_matrix_gate_disabled"}
     try:
         if not database_ping():
             return {"ready": False, "reason": "database_unavailable"}
