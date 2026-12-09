@@ -78,3 +78,6 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 
 
 | CLONE-TASK-019 | 100 | Reconcile and implement the full Clone capability/program/knowledge catalog: universal readers, writing/language, coding/build tools, Matrix volumes, training curricula, program factory and tests. | knowledge / software / engineering / testing | `CLONE_CAPABILITY_PROGRAM_AND_KNOWLEDGE_CATALOG.md`; P-001–P-035 inventory; K-001–K-022 coverage; per-agent capability evidence; Clone-only acceptance tests. | OPEN — catalog specification committed; source inventory, implementation and runtime acceptance remain outstanding |
+
+
+| CLONE-TASK-020 | 100 | Populate the Clone knowledge library with original GreenCo-authored foundations for language, software/program building, reasoning, testing, data/API integration, and safe agent coordination; index and verify access. | knowledge / Librarian / testing | `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md`; six authored volumes; Matrix ingestion run; read-after-write retrieval; per-agent access and denial tests. | IN PROGRESS — six knowledge documents and volume index committed to the isolated feature branch; Matrix ingestion, per-agent runtime retrieval, and unattended worker verification remain outstanding |
