@@ -41,6 +41,17 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(result["reason"], "clone_matrix_access_gate_disabled")
 
+    def test_bootstrap_requires_explicit_matrix_enable_flag(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID,
+            "GREENCO_KNOWLEDGE_BOOTSTRAP": "true",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+            "GREENCO_CLONE_MATRIX_ENABLED": "false",
+        }):
+            result = bootstrap.run_if_enabled()
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "clone_matrix_access_gate_disabled")
+
     def test_maintenance_loop_requires_test_service_and_explicit_switch(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED": "true"}):
             self.assertFalse(bootstrap.start_maintenance_loop())
