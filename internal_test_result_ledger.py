@@ -115,7 +115,14 @@ def record_test_run(run_kind: str, report: dict, *, context: dict | None = None,
         "deployment_performed": report.get("safety", {}).get("deployment_performed", False)
             if isinstance(report.get("safety"), dict) else False,
     }
-    severity = "error" if counts.get("failed", 0) or counts.get("error", 0) else "info"
+    report_status = str(report.get("status") or report.get("state") or "").lower()
+    failed_report = (
+        report.get("accepted") is False
+        or report_status in {"failed", "degraded", "error"}
+        or counts.get("failed", 0) > 0
+        or counts.get("error", 0) > 0
+    )
+    severity = "error" if failed_report else "info"
     try:
         import greenco_operational_log
         recorded = greenco_operational_log.record_event(
