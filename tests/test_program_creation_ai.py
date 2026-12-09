@@ -174,5 +174,72 @@ class ProgramCreationAITests(unittest.TestCase):
                 "languages": ["Python\x00"],
             })
 
+
+    def test_lifecycle_project_generator_uses_multi_file_provider_adapter(self):
+        files = {
+            "main.py": "def run():\\n    return 'ok'\\n",
+            "tests/test_main.py": "def test_run():\\n    assert True\\n",
+        }
+        with patch("model_gateway.generate_project", return_value={
+            "files": files, "provider": "openai", "model": "test-model", "file_count": 2,
+        }) as provider:
+            result = lifecycle_project_generator({
+                "operation": "create",
+                "request": {
+                    "title": "Lifecycle project",
+                    "description": "Create a safe Python project.",
+                    "data_sensitivity": "public",
+                    "constraints": ["Use standard library"],
+                },
+                "provider_processing_approved": True,
+                "model_usage_cost_approved": True,
+            })
+        provider.assert_called_once()
+        self.assertEqual(result["files"], files)
+        self.assertFalse(result["execution_enabled"])
+        self.assertFalse(result["deployment_enabled"])
+        self.assertTrue(result["human_review_required"])
+        self.assertTrue(provider.call_args.args[0]["provider_processing_approved"])
+        self.assertTrue(provider.call_args.args[0]["model_usage_cost_approved"])
+
+    def test_lifecycle_project_repair_requires_existing_files_and_findings(self):
+        with self.assertRaises(ProgramRequestError):
+            lifecycle_project_generator({
+                "operation": "repair",
+                "request": {
+                    "title": "Repair",
+                    "description": "Repair a safe project.",
+                    "data_sensitivity": "public",
+                    "constraints": [],
+                },
+                "provider_processing_approved": True,
+                "model_usage_cost_approved": True,
+            })
+
+    def test_lifecycle_project_repair_passes_complete_context_to_generator(self):
+        files = {
+            "main.py": "def run():\\n    return 'fixed'\\n",
+            "tests/test_main.py": "def test_run():\\n    assert True\\n",
+        }
+        with patch("model_gateway.generate_project", return_value={
+            "files": files, "provider": "openai", "model": "test-model", "file_count": 2,
+        }) as provider:
+            result = lifecycle_project_generator({
+                "operation": "repair",
+                "request": {
+                    "title": "Repair",
+                    "description": "Repair a safe project.",
+                    "data_sensitivity": "public",
+                    "constraints": [],
+                },
+                "existing_files": {"main.py": "def run():\\n    return None\\n"},
+                "findings": [{"code": "TEST_FAIL", "detail": "Expected fixed return value."}],
+                "provider_processing_approved": True,
+                "model_usage_cost_approved": True,
+            })
+        self.assertEqual(result["operation"], "repair")
+        self.assertIn("Existing project and findings JSON", provider.call_args.args[0]["description"])
+        self.assertIn("Return the complete project", provider.call_args.args[0]["constraints"])
+
 if __name__ == "__main__":
     unittest.main()
