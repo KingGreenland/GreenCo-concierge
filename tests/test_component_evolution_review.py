@@ -364,7 +364,8 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
             evolver_run_id="synthetic-evolver-run-8", evolver_completed=True,
         )
         self.assertEqual(result["decision"], "retain_and_monitor")
-        self.assertFalse(result["proposed_change"]["eligible_for_proposal"])
+        self.assertIsNone(result["proposed_change"])
+        self.assertFalse(result["evolution_pass"]["ranked_candidates"][0]["eligible_for_proposal"])
         self.assertFalse(result["apply_performed"])
 
 
