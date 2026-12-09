@@ -402,3 +402,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 | CLONE-TASK-002 / 015 / 016 — queue worker and durable task execution | OPEN / BLOCKED ON RUNTIME GATES | No worker was activated. Need confirmed Render workspace, verified Clone database identity, exact-head CI pass, Clone-only queue-scope checks, then heartbeat/lease/retry/restart evidence. |
 
 The 13 tester identities are the current source-defined Clone roster, including the knowledge research worker. Master identities remain excluded. No runtime acceptance or completion status is inferred from these source changes.
+
+
+### Database identity hardening added 2026-12-09
+
+- Source now requires `GREENCO_CLONE_DATABASE_NAME` to be configured in addition to exact Clone service identity and `GREENCO_CLONE_DB_ISOLATED=true`.
+- Every normal database connection and owner-approved read-only diagnostic verifies `SELECT current_database()` matches that exact configured name before returning the connection to application code.
+- This is an additional fail-closed identity check, not proof the Render environment variable is currently configured. The owner must confirm the intended Render workspace and verify the actual database name before the flag can be set. No Render environment variable or credential was changed by this work.
