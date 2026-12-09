@@ -132,6 +132,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         fake_matrix = types.SimpleNamespace(
             TOPICS=topics,
             JURISDICTIONS=jurisdictions,
+            validate_local_library_manifest=lambda: {"valid": True, "expected_volumes": 22, "paths": ["knowledge/developer/english-language-foundation.md"]},
             ensure_schema=lambda: None,
             register_source=lambda **kwargs: {"source_id": str(uuid.uuid4())},
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
@@ -154,6 +155,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             with patch.dict(sys.modules, modules):
                 result = bootstrap.run_if_enabled()
         self.assertTrue(result["schema_initialized"])
+        self.assertEqual(result["volume_manifest"]["expected_volumes"], 22)
+
         self.assertEqual(result["matrix"]["documents"], 2)
         self.assertEqual(result["catalog"]["counts"]["files"], 2)
         self.assertEqual(result["taxonomy"]["domain_count"], 1)
