@@ -539,9 +539,17 @@ def run_forever(*, interval_seconds=DEFAULT_POLL_SECONDS):
         raise FederationWorkerError("Federation worker is disabled; explicit service configuration is required.")
     if not isinstance(interval_seconds, int) or not 5 <= interval_seconds <= 300:
         raise FederationWorkerError("Worker interval must be between 5 and 300 seconds.")
-    initialize()
+    initialized = False
     while True:
-        run_once()
+        try:
+            if not initialized:
+                initialize()
+                initialized = True
+            run_once()
+        except Exception as exc:
+            # A transient database or peer failure must not permanently kill the worker.
+            initialized = False
+            print("GreenCo federation worker cycle failed: " + type(exc).__name__)
         time.sleep(interval_seconds)
 
 
@@ -557,6 +565,8 @@ def capability_report():
         "runtime_secret_provider_interface": True,
         "environment_secret_adapter": True,
         "worker_default_enabled": False,
+        "worker_enabled_by_environment": os.environ.get(WORKER_ENABLED_ENV, "").strip().lower() == "true",
+        "worker_runtime_verified": False,
         "deployed_background_worker": False,
         "owner_admin_peer_registry": True,
         "live_peer_registration": False,

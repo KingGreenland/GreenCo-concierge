@@ -1,11 +1,14 @@
 import hashlib
 import os
 import re
+import threading
 from datetime import datetime, timezone
 from contextlib import contextmanager
 
 import psycopg
 from psycopg.rows import dict_row
+
+import email_validation
 
 INQUIRY_RETENTION_DAYS = 365
 
@@ -305,6 +308,112 @@ SCHEMA_STATEMENTS = (
     """,
     "CREATE INDEX IF NOT EXISTS program_sandbox_runs_owner_created_idx ON program_sandbox_runs (owner_email, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS program_sandbox_runs_status_updated_idx ON program_sandbox_runs (status, updated_at)",
+    """
+    CREATE TABLE IF NOT EXISTS agent_learning_signals (
+        signal_id VARCHAR(32) PRIMARY KEY,
+        domain VARCHAR(40) NOT NULL,
+        outcome VARCHAR(16) NOT NULL CHECK (outcome IN ('completed','partial','blocked','failed')),
+        issue VARCHAR(400) NOT NULL,
+        lesson VARCHAR(400) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS agent_learning_domain_created_idx ON agent_learning_signals (domain, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS agent_evolution_proposals (
+        proposal_id VARCHAR(32) PRIMARY KEY,
+        title VARCHAR(140) NOT NULL,
+        domain VARCHAR(40) NOT NULL,
+        rationale VARCHAR(800) NOT NULL,
+        proposed_change VARCHAR(1200) NOT NULL,
+        protected_areas JSONB NOT NULL DEFAULT '[]'::jsonb,
+        blocked_areas JSONB NOT NULL DEFAULT '[]'::jsonb,
+        status VARCHAR(40) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        reviewed_at TIMESTAMPTZ,
+        execution_authorized BOOLEAN NOT NULL DEFAULT FALSE,
+        deployment_authorized BOOLEAN NOT NULL DEFAULT FALSE
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS agent_evolution_proposals_created_idx ON agent_evolution_proposals (created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_tasks (
+        task_id VARCHAR(32) PRIMARY KEY,
+        member_id VARCHAR(128) NOT NULL,
+        title VARCHAR(160) NOT NULL,
+        details VARCHAR(2000) NOT NULL DEFAULT '',
+        priority VARCHAR(12) NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high')),
+        status VARCHAR(16) NOT NULL DEFAULT 'open'
+            CHECK (status IN ('open','in_progress','blocked','completed','cancelled')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_tasks_member_created_idx ON concierge_tasks (member_id, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_intelligence_packages (
+        package_id UUID PRIMARY KEY,
+        task VARCHAR(240) NOT NULL,
+        scope VARCHAR(120) NOT NULL,
+        status VARCHAR(40) NOT NULL,
+        integrity_sha256 CHAR(64) NOT NULL,
+        package JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_intelligence_packages_created_idx ON concierge_intelligence_packages (created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_coordinator_nodes (
+        coordinator_id UUID PRIMARY KEY,
+        parent_id UUID REFERENCES concierge_coordinator_nodes(coordinator_id),
+        display_name VARCHAR(120) NOT NULL,
+        domain VARCHAR(40) NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'active'
+            CHECK (status IN ('active','degraded','paused','retired')),
+        runtime_mode VARCHAR(32) NOT NULL DEFAULT 'logical_shared_process',
+        generation INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0),
+        tested_capacity INTEGER NOT NULL DEFAULT 1 CHECK (tested_capacity >= 1),
+        active_workloads INTEGER NOT NULL DEFAULT 0 CHECK (active_workloads >= 0),
+        reported_active_workloads INTEGER NOT NULL DEFAULT 0 CHECK (reported_active_workloads >= 0),
+        queued_workloads INTEGER NOT NULL DEFAULT 0 CHECK (queued_workloads >= 0),
+        p95_latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (p95_latency_ms >= 0),
+        success_rate DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK (success_rate BETWEEN 0 AND 1),
+        quality_score DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK (quality_score BETWEEN 0 AND 1),
+        error_rate DOUBLE PRECISION NOT NULL DEFAULT 0.0 CHECK (error_rate BETWEEN 0 AND 1),
+        assigned_scopes JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_by VARCHAR(40) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_coordinator_nodes_parent_idx ON concierge_coordinator_nodes (parent_id, status)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_coordinator_scale_requests (
+        request_id UUID PRIMARY KEY,
+        requested_by VARCHAR(40) NOT NULL,
+        domain VARCHAR(40) NOT NULL,
+        reason VARCHAR(1000) NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'accepted'
+            CHECK (status IN ('accepted','created','rejected','deferred')),
+        coordinator_id UUID REFERENCES concierge_coordinator_nodes(coordinator_id),
+        request_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_coordinator_scale_requests_created_idx ON concierge_coordinator_scale_requests (created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS concierge_coordinator_workload_reservations (
+        reservation_id UUID PRIMARY KEY,
+        coordinator_id UUID NOT NULL REFERENCES concierge_coordinator_nodes(coordinator_id),
+        workload_domain VARCHAR(40) NOT NULL,
+        workload_scope VARCHAR(120),
+        status VARCHAR(16) NOT NULL DEFAULT 'active'
+            CHECK (status IN ('active','released','expired')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        completed_at TIMESTAMPTZ
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS concierge_coordinator_reservations_active_idx ON concierge_coordinator_workload_reservations (coordinator_id, status)",
 )
 
 
@@ -332,6 +441,213 @@ def ping():
         return False
 
 
+
+def store_coordination_package(package):
+    """Persist a validated coordinator packet without executing its contents."""
+    import json
+    with connection() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO concierge_intelligence_packages (
+                package_id, task, scope, status, integrity_sha256, package
+            ) VALUES (%s, %s, %s, %s, %s, %s::jsonb)
+            RETURNING package_id, task, scope, status, integrity_sha256, created_at
+            """,
+            (
+                package["package_id"], package["task"], package["scope"],
+                package["status"], package["integrity_sha256"],
+                json.dumps(package),
+            ),
+        ).fetchone()
+        return row
+
+
+def list_coordination_packages(limit=25):
+    import json
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise ValueError("limit must be an integer")
+    limit = max(1, min(100, limit))
+    with connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT package FROM concierge_intelligence_packages
+            ORDER BY created_at DESC LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+        return [row["package"] if isinstance(row["package"], dict) else json.loads(row["package"]) for row in rows]
+
+
+def get_coordination_package(package_id):
+    import json
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT package FROM concierge_intelligence_packages WHERE package_id = %s",
+            (package_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return row["package"] if isinstance(row["package"], dict) else json.loads(row["package"])
+
+
+def create_coordinator_node(node):
+    """Create a logical coordinator in the shared matrix; no cloud service is provisioned."""
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO concierge_coordinator_nodes (
+                coordinator_id, parent_id, display_name, domain, status, runtime_mode,
+                generation, tested_capacity, assigned_scopes, created_by
+            ) VALUES (%s, %s, %s, %s, %s, 'logical_shared_process', %s, %s, %s::jsonb, %s)
+            RETURNING *
+            """,
+            (node["coordinator_id"], node.get("parent_id"), node["display_name"], node["domain"],
+             node.get("status", "active"), node["generation"], node["tested_capacity"],
+             json.dumps(node["assigned_scopes"]), node["created_by"]),
+        ).fetchone()
+
+
+def list_coordinator_nodes():
+    import json
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM concierge_coordinator_nodes ORDER BY generation, created_at"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def update_coordinator_metrics(coordinator_id, metrics, remote_authenticated=False):
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET tested_capacity = %s, reported_active_workloads = %s, queued_workloads = %s,
+                p95_latency_ms = %s, success_rate = %s, quality_score = %s,
+                error_rate = %s, status = CASE WHEN status = 'paused' THEN 'paused' ELSE %s END,
+                runtime_mode = CASE WHEN %s THEN 'remote_connected' ELSE runtime_mode END,
+                updated_at = NOW()
+            WHERE coordinator_id = %s
+            RETURNING *
+            """,
+            (metrics["tested_capacity"], metrics["active_workloads"], metrics["queued_workloads"],
+             metrics["p95_latency_ms"], metrics["success_rate"], metrics["quality_score"],
+             metrics["error_rate"], metrics["status"], remote_authenticated, coordinator_id),
+        ).fetchone()
+
+
+def commit_coordinator_node(coordinator_id, metrics):
+    """Activate a paused candidate only after the master-level validation gate."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET tested_capacity=%s, reported_active_workloads=0, queued_workloads=0,
+                p95_latency_ms=%s, success_rate=%s, quality_score=%s, error_rate=%s,
+                status='active', updated_at=NOW()
+            WHERE coordinator_id=%s AND status='paused' AND parent_id IS NOT NULL
+            RETURNING *
+            """,
+            (metrics["tested_capacity"], metrics["p95_latency_ms"], metrics["success_rate"],
+             metrics["quality_score"], metrics["error_rate"], coordinator_id),
+        ).fetchone()
+
+
+def reserve_coordinator_workload(coordinator_id, domain, scope=None):
+    """Atomically reserve one verified capacity slot and return its unique lease."""
+    with connection() as conn:
+        row = conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET active_workloads = active_workloads + 1, updated_at = NOW()
+            WHERE coordinator_id = %s AND status = 'active'
+              AND active_workloads < LEAST(
+                  tested_capacity,
+                  COALESCE((SELECT max_active_workloads FROM concierge_coordinator_governance
+                            WHERE concierge_coordinator_governance.coordinator_id = concierge_coordinator_nodes.coordinator_id),
+                           tested_capacity)
+              )
+            RETURNING coordinator_id
+            """,
+            (coordinator_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        import uuid
+        return conn.execute(
+            """
+            INSERT INTO concierge_coordinator_workload_reservations (
+                reservation_id, coordinator_id, workload_domain, workload_scope
+            ) VALUES (%s, %s, %s, %s)
+            RETURNING reservation_id, coordinator_id, workload_domain, workload_scope, status, created_at
+            """,
+            (str(uuid.uuid4()), coordinator_id, domain, scope),
+        ).fetchone()
+
+
+def release_coordinator_workload(reservation_id):
+    """Release a lease exactly once; repeated completion calls are harmless."""
+    with connection() as conn:
+        row = conn.execute(
+            """
+            UPDATE concierge_coordinator_workload_reservations
+            SET status = 'released', completed_at = NOW()
+            WHERE reservation_id = %s AND status = 'active'
+            RETURNING coordinator_id
+            """,
+            (reservation_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_nodes
+            SET active_workloads = GREATEST(0, active_workloads - 1), updated_at = NOW()
+            WHERE coordinator_id = %s
+            RETURNING coordinator_id, active_workloads, tested_capacity
+            """,
+            (row["coordinator_id"],),
+        ).fetchone()
+
+
+def create_coordinator_scale_request(request):
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO concierge_coordinator_scale_requests (
+                request_id, requested_by, domain, reason, status, request_payload
+            ) VALUES (%s, %s, %s, %s, 'accepted', %s::jsonb)
+            RETURNING *
+            """,
+            (request["request_id"], request["requested_by"], request["domain"],
+             request["reason"], json.dumps(request["request_payload"])),
+        ).fetchone()
+
+
+def complete_coordinator_scale_request(request_id, coordinator_id):
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_coordinator_scale_requests
+            SET status = 'created', coordinator_id = %s
+            WHERE request_id = %s AND status = 'accepted'
+            RETURNING *
+            """,
+            (coordinator_id, request_id),
+        ).fetchone()
+
+
+def list_coordinator_scale_requests(limit=50):
+    limit = max(1, min(int(limit), 200))
+    with connection() as conn:
+        return conn.execute(
+            "SELECT * FROM concierge_coordinator_scale_requests ORDER BY created_at DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
+
+
 def initialize():
     with connection() as conn:
         for statement in SCHEMA_STATEMENTS:
@@ -342,6 +658,31 @@ def initialize():
             (INQUIRY_RETENTION_DAYS,),
         )
         conn.execute("DELETE FROM program_artifacts WHERE expires_at <= NOW()")
+
+
+_INITIALIZE_LOCK = threading.Lock()
+_INITIALIZED_DATABASE_URL = None
+_INITIALIZE_ADVISORY_KEY = 741092812
+
+
+def initialize_once():
+    """Run base-schema DDL once per process and serialize first-time initialization across instances."""
+    global _INITIALIZED_DATABASE_URL
+    current_url = database_url()
+    if not current_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    if _INITIALIZED_DATABASE_URL == current_url:
+        return
+    with _INITIALIZE_LOCK:
+        if _INITIALIZED_DATABASE_URL == current_url:
+            return
+        with connection() as lock_conn:
+            lock_conn.execute("SELECT pg_advisory_lock(%s)", (_INITIALIZE_ADVISORY_KEY,))
+            try:
+                initialize()
+            finally:
+                lock_conn.execute("SELECT pg_advisory_unlock(%s)", (_INITIALIZE_ADVISORY_KEY,))
+        _INITIALIZED_DATABASE_URL = current_url
 
 
 def create_inquiry(name, email, interest, message):
@@ -643,7 +984,7 @@ def record_external_participation_agreement(data):
         raise ValueError("A valid agreement version is required")
     if not re.fullmatch(r"[a-f0-9]{64}", terms_hash):
         raise ValueError("The final agreement SHA-256 must be 64 hexadecimal characters")
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", accepted_email):
+    if not email_validation.is_valid_email(accepted_email):
         raise ValueError("A valid accepting customer email is required")
     if not method or len(method) > 80 or not evidence_ref or len(evidence_ref) > 240:
         raise ValueError("An external signature method and evidence reference are required")
@@ -1302,4 +1643,118 @@ def get_program_sandbox_run(run_id, owner_email):
             WHERE run_id = %s AND owner_email = %s
             """,
             (run_id, owner_email),
+        ).fetchone()
+
+
+def create_agent_learning_signal(signal):
+    """Persist a minimized, non-sensitive coding-agent learning signal."""
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO agent_learning_signals (signal_id, domain, outcome, issue, lesson)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING signal_id, domain, outcome, issue, lesson, created_at
+            """,
+            (signal["id"], signal["domain"], signal["outcome"], signal["issue"], signal["lesson"]),
+        ).fetchone()
+
+
+def list_agent_learning_signals(limit=500):
+    limit = max(1, min(int(limit), 2000))
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT signal_id, domain, outcome, issue, lesson, created_at
+            FROM agent_learning_signals ORDER BY created_at DESC LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+
+
+def create_agent_evolution_proposal(proposal):
+    """Persist an owner-reviewable improvement proposal."""
+    import json
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO agent_evolution_proposals (
+                proposal_id, title, domain, rationale, proposed_change,
+                protected_areas, blocked_areas, status, execution_authorized,
+                deployment_authorized
+            ) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, FALSE, FALSE)
+            RETURNING *
+            """,
+            (
+                proposal["id"], proposal["title"], proposal["domain"], proposal["rationale"],
+                proposal["proposed_change"], json.dumps(proposal["protected_areas"]),
+                json.dumps(proposal["blocked_areas"]), proposal["status"],
+            ),
+        ).fetchone()
+
+
+def list_agent_evolution_proposals(limit=200):
+    limit = max(1, min(int(limit), 1000))
+    with connection() as conn:
+        return conn.execute(
+            "SELECT * FROM agent_evolution_proposals ORDER BY created_at DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
+
+
+def review_agent_evolution_proposal(proposal_id, decision):
+    """Atomically review a proposal; protected areas cannot pass this gate."""
+    status = "rejected" if decision == "reject" else "approved_for_isolated_build"
+    authorized = decision == "approve_for_isolated_build"
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE agent_evolution_proposals
+            SET status = %s, reviewed_at = NOW(), execution_authorized = %s,
+                deployment_authorized = FALSE
+            WHERE proposal_id = %s
+              AND jsonb_array_length(blocked_areas) = 0
+              AND status = 'awaiting_owner_review'
+            RETURNING *
+            """,
+            (status, authorized, str(proposal_id)),
+        ).fetchone()
+
+
+def create_concierge_task(task_id, member_id, title, details="", priority="normal"):
+    with connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO concierge_tasks (task_id, member_id, title, details, priority)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING task_id, member_id, title, details, priority, status, created_at, updated_at
+            """,
+            (task_id, str(member_id), title, details, priority),
+        ).fetchone()
+
+
+def list_concierge_tasks(member_id, limit=100):
+    limit = max(1, min(int(limit), 200))
+    with connection() as conn:
+        return conn.execute(
+            """
+            SELECT task_id, member_id, title, details, priority, status, created_at, updated_at
+            FROM concierge_tasks WHERE member_id = %s
+            ORDER BY created_at DESC LIMIT %s
+            """,
+            (str(member_id), limit),
+        ).fetchall()
+
+
+def update_concierge_task(task_id, member_id, *, status):
+    allowed = {"open", "in_progress", "blocked", "completed", "cancelled"}
+    if status not in allowed:
+        raise ValueError("Unsupported task status")
+    with connection() as conn:
+        return conn.execute(
+            """
+            UPDATE concierge_tasks SET status = %s, updated_at = NOW()
+            WHERE task_id = %s AND member_id = %s
+            RETURNING task_id, member_id, title, details, priority, status, created_at, updated_at
+            """,
+            (status, str(task_id), str(member_id)),
         ).fetchone()

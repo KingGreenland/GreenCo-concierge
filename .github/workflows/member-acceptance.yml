@@ -3,7 +3,7 @@ name: GreenCo disposable member acceptance
 on:
   workflow_dispatch:
   push:
-    branches: ['main']
+    branches: ['main', 'feature/concierge-evolution-coordinator']
   pull_request:
     branches: ['main', 'integration/**']
     types: [opened, synchronize, reopened]
@@ -63,9 +63,17 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Run PostgreSQL project persistence tests
         run: python -m unittest discover -s tests -p 'test_member_projects_postgres.py' -v
+      - name: Run PostgreSQL coordinator network acceptance tests
+        run: python -m unittest discover -s tests -p 'test_coordinator_network_postgres.py' -v
       - name: Run PostgreSQL complaint evidence persistence tests
         run: python -m unittest discover -s tests -p 'test_complaint_reporting_postgres.py' -v
       - name: Run PostgreSQL member artifact persistence tests
         run: python -m unittest discover -s tests -p 'test_member_artifacts_postgres.py' -v
+      - name: Run PostgreSQL coordinator governance tests
+        run: python -m unittest discover -s tests -p 'test_coordinator_governance_postgres.py' -v
+      - name: Run PostgreSQL AI registry persistence tests
+        run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
+      - name: Run PostgreSQL coordinator work-order capability tests
+        run: python -m unittest discover -s tests -p 'test_coordinator_work_orders_postgres.py' -v
       - name: Run member acceptance scenarios
         run: python -m unittest discover -s browser_acceptance -v

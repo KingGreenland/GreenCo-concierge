@@ -201,13 +201,15 @@ def grant_license(member_id, license_code, permissions, authorized_by,
         """, (license_id, str(member_id), license_code, product_ref,
               json.dumps(sorted(set(permissions))), terms_version, agreement_ref,
               authorized_by[:180], approval_ref[:180], expires_at)).fetchone()
+    # Audit the identifier actually persisted by the database RETURNING clause.
+    license_id = row["license_id"]
     try:
         import member_identity
         member_identity.record_event(member_id, "license.assigned", "license", license_id,
                                       {"license_code": license_code, "approval_ref": approval_ref[:100]})
     except ImportError:
         pass
-    return row["license_id"]
+    return license_id
 
 
 def change_license_status(member_id, license_id, new_status, authorized_by, approval_ref):
@@ -245,6 +247,48 @@ def associate_sale(member_id, transaction_ref, gross_amount_minor,
         source_type, str(transaction_ref), gross_amount_minor=gross_amount_minor,
         commission_base_minor=commission_base_minor, currency=currency,
         metadata=metadata,
+    )
+
+
+def associate_program_income(member_id, transaction_ref, program_ref,
+                             gross_amount_minor, eligible_revenue_minor,
+                             currency, *, settlement_status,
+                             settlement_evidence_ref, accepted_agreement_ref,
+                             metadata=None):
+    """Record a 5% preview attribution with settlement and agreement references.
+
+    The trusted caller must verify settlement and accepted terms before calling.
+    This adapter validates that references are present; it does not verify provider
+    signatures, settlement truth, or agreement authenticity. It writes an internal
+    preview event only and never charges, collects, splits, transfers, or pays funds.
+    """
+    transaction_ref = _clean_audit_text(transaction_ref, "Transaction reference", 120)
+    program_ref = _clean_audit_text(program_ref, "Program reference", 120)
+    if settlement_status != "settled":
+        raise CommercialAccessError("Only settled program-income transactions may be attributed.")
+    settlement_evidence_ref = _clean_audit_text(
+        settlement_evidence_ref, "Settlement evidence reference", 180
+    )
+    accepted_agreement_ref = _clean_audit_text(accepted_agreement_ref, "Accepted agreement reference", 180)
+    if metadata is not None and not isinstance(metadata, dict):
+        raise CommercialAccessError("Event metadata must be an object.")
+    safe_metadata = dict(metadata or {})
+    safe_metadata.update({
+        "program_ref": program_ref,
+        "settlement_status": settlement_status,
+        "settlement_evidence_ref": settlement_evidence_ref,
+        "accepted_agreement_ref": accepted_agreement_ref,
+    })
+    return record_commercial_event(
+        member_id,
+        "program-income:" + transaction_ref,
+        "program.income.attributed",
+        "program_income",
+        transaction_ref,
+        gross_amount_minor=gross_amount_minor,
+        commission_base_minor=eligible_revenue_minor,
+        currency=currency,
+        metadata=safe_metadata,
     )
 
 
@@ -329,9 +373,28 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
             event_id = row["event_id"]
         else:
             existing = conn.execute("""
-                SELECT event_id::text AS event_id FROM member_commercial_events
+                SELECT event_id::text AS event_id, event_type, source_type, source_ref,
+                       license_id::text AS license_id, gross_amount_minor,
+                       commission_base_minor, currency, metadata
+                FROM member_commercial_events
                 WHERE member_id=%s::uuid AND idempotency_key=%s
             """, (str(member_id), idempotency_key)).fetchone()
+            if not existing:
+                raise CommercialAccessError("The existing idempotency record could not be verified.")
+            same_event = (
+                existing["event_type"] == event_type
+                and existing["source_type"] == source_type
+                and existing["source_ref"] == source_ref
+                and existing["license_id"] == license_id
+                and int(existing["gross_amount_minor"]) == gross
+                and int(existing["commission_base_minor"]) == base
+                and (existing["currency"] or None) == currency
+                and (existing["metadata"] or {}) == safe_metadata
+            )
+            if not same_event:
+                raise CommercialAccessError(
+                    "This idempotency key is already associated with different commercial event data."
+                )
             event_id = existing["event_id"]
     if created:
         try:

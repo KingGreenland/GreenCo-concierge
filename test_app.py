@@ -113,7 +113,9 @@ class ConciergeHTTPTests(unittest.TestCase):
                     self.assertFalse(payload["capabilities"]["admin_queue"])
                     self.assertFalse(payload["capabilities"]["accounts"])
                     self.assertFalse(payload["capabilities"]["payments"])
-                    self.assertFalse(payload["capabilities"]["ai_agent_runtime"])
+                    # Local deterministic Concierge logic is active; external model runtime remains separately disabled.
+                    self.assertTrue(payload["capabilities"]["ai_agent_runtime"])
+                    self.assertFalse(payload["capabilities"]["external_model_runtime"])
                     self.assertTrue(all(value is False for value in payload["payment_methods"].values()))
                     self.assertIn("no-store", headers.get("Cache-Control", ""))
 
@@ -564,6 +566,9 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_independent_ip_guard_precheck_accepts_complete_evidence_for_model_review(self):
         case = {
+            "product_id": "GC-TEST-1",
+            "product_name": "Synthetic Test Product",
+            "jurisdictions": "US",
             "protection_route": "patent_application",
             "patent_search_status": "completed",
             "protection_package_presented": True,

@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 import re
 from typing import Any
 
+from ai_workforce import ADJACENT_BUILD_RULE
+
 MAX_BRIEF_LENGTH = 12_000
 MAX_TITLE_LENGTH = 160
 
@@ -58,6 +60,8 @@ class ProgramPlan:
     required_approvals: tuple[str, ...]
     execution_enabled: bool
     deployment_enabled: bool
+    adjacent_build_rule: dict[str, Any]
+    commercial_terms: dict[str, Any]
     created_at: str
 
 
@@ -67,6 +71,41 @@ class ProgramRequestError(ValueError):
 
 class ProgramSafetyBlock(ProgramRequestError):
     """Raised when a brief explicitly requests malicious software."""
+
+
+def adjacent_build_rule_as_dict() -> dict[str, Any]:
+    return {
+        **ADJACENT_BUILD_RULE,
+        "required_artifacts": list(ADJACENT_BUILD_RULE["required_artifacts"]),
+        "prohibited_automatic_actions": list(ADJACENT_BUILD_RULE["prohibited_automatic_actions"]),
+    }
+
+
+def program_commercial_terms() -> dict[str, Any]:
+    """Expose the approved pricing direction without activating collection."""
+    return {
+        "customer_upfront_creation_fee_minor": 0,
+        "customer_upfront_creation_fee": "none",
+        "participation_rate_bps": 500,
+        "participation_scope": "eligible settled revenue attributable to a GreenCo-created or materially adapted program",
+        "billing_trigger": "eligible settled transaction after an accepted agreement",
+        "collection_enabled": False,
+        "preview_ledger_adapter": "member_commercial.associate_program_income",
+        "required_preview_inputs": [
+            "settlement_status=settled",
+            "settlement_evidence_ref",
+            "accepted_agreement_ref",
+        ],
+        "ledger_behavior": "5 percent attribution preview only; no charge, collection, split, transfer or payout",
+        "provider_usage_costs": "separate owner-approved per-request cost; never an automatic customer charge",
+        "activation_requirements": [
+            "accepted written customer agreement",
+            "provider-supported transaction attribution and signed webhook verification",
+            "refund, dispute, chargeback and reconciliation handling",
+            "legal, tax and accounting review",
+            "explicit owner approval to activate collection",
+        ],
+    }
 
 
 def _clean_list(values: Any, field: str) -> tuple[str, ...]:
@@ -86,6 +125,18 @@ def _clean_list(values: Any, field: str) -> tuple[str, ...]:
                 raise ProgramRequestError(f"{field} contains unsupported control characters.")
             cleaned.append(value)
     return tuple(dict.fromkeys(cleaned))
+
+
+
+def request_coordinator_capacity(domain: str, reason: str, capacity_report: dict, assigned_scopes=None) -> dict:
+    """Submit a measured capacity request to the Coordination AI."""
+    import concierge_coordination_ai
+    try:
+        return concierge_coordination_ai.receive_child_creation_request(
+            "program_creation_ai", domain, reason, capacity_report, assigned_scopes
+        )
+    except concierge_coordination_ai.CoordinationError as exc:
+        raise ProgramRequestError(str(exc)) from None
 
 
 def classify_category(description: str) -> str:
@@ -179,5 +230,112 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         required_approvals=tuple(approvals),
         execution_enabled=False,
         deployment_enabled=False,
+        adjacent_build_rule=adjacent_build_rule_as_dict(),
+        commercial_terms=program_commercial_terms(),
         created_at=datetime.now(timezone.utc).isoformat(),
     )
+
+
+def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
+    """Generate one reviewable source artifact through the consent-gated model gateway.
+
+    This function never writes files, executes generated code, or deploys. Provider
+    processing and cost approval are required for each request; the owner-controlled
+    MODEL_USAGE_ENABLED switch and protected credentials are also required.
+    """
+    if not isinstance(payload, dict):
+        raise ProgramRequestError("A program-generation request is required.")
+    request = build_program_request(payload)
+    language = payload.get("language", "python")
+    if not isinstance(language, str):
+        raise ProgramRequestError("language must be text.")
+    import model_gateway
+    import fix_coding_ai
+
+    generated = model_gateway.generate_source({
+        "title": request.title,
+        "description": request.description,
+        "language": language,
+        "constraints": list(request.constraints),
+        "data_sensitivity": request.data_sensitivity,
+        "provider_processing_approved": payload.get("provider_processing_approved") is True,
+        "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
+    }, opener=opener)
+
+    extension = {
+        "python": "py", "javascript": "js", "typescript": "ts",
+        "html": "html", "css": "css",
+    }.get(language)
+    if extension is None:
+        raise ProgramRequestError("The requested generation language is not supported.")
+    review = fix_coding_ai.review_source({
+        "title": request.title,
+        "language": language,
+        "source": generated["source"],
+        "file_manifest": ["main." + extension],
+        "project_context": request.description[:4000],
+    })
+    if review["repair_required"]:
+        status = "generated_needs_repair"
+    elif review["status"] == "partial_static_review":
+        status = "generated_needs_full_validation"
+    else:
+        status = "generated_for_review"
+    return {
+        "kind": "greenco_program_source_artifact",
+        "status": status,
+        "request": asdict(request),
+        "adjacent_build_rule": adjacent_build_rule_as_dict(),
+        "commercial_terms": program_commercial_terms(),
+        "artifact": {
+            "filename": "main." + extension,
+            "language": language,
+            "source": generated["source"],
+            "provider": generated["provider"],
+            "model": generated["model"],
+        },
+        "coding_review": review,
+        "required_next_steps": [
+            "Review the complete generated source and every static finding.",
+            "Run supported parser/compiler and project-specific tests in an isolated workspace.",
+            "Review dependencies, licenses, secrets, privacy and source provenance.",
+            "Obtain explicit approval before any execution against non-synthetic data.",
+        ],
+        "source_written": False,
+        "execution_enabled": False,
+        "deployment_enabled": False,
+        "human_review_required": True,
+        "provider_processing_approved": payload.get("provider_processing_approved") is True,
+        "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
+    }
+
+
+def self_report():
+    """Register Program Creation AI with its real planning/generation limits."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-program-creation-ai",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="program_creation_ai.py / loaded Concierge runtime",
+        current_activity="Creates structured program plans and consent-gated source-generation requests; waiting for approved provider configuration and isolated validation.",
+        evolution_notes="Generated source is review-only; no file writes, code execution, or deployment occur in this component.",
+        evidence="Module self-report during application startup",
+        registration={
+            "ai_id": "greenco-program-creation-ai",
+            "name": "GreenCo Program Creation AI",
+            "role": "Requirements planning and supervised program source generation",
+            "working_as": "Turns approved briefs into structured plans and, when external processing and cost are explicitly approved, generates a reviewable source artifact for Fix Coding AI validation.",
+            "domain": "software",
+            "version": "program-creation-ai/0.2.0",
+            "module_ref": "program_creation_ai.py",
+            "capabilities": ["requirements_analysis", "program_planning", "supervised_source_generation", "coding_ai_handoff"],
+        },
+    )
+
+
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-program-creation-ai: %s" % type(_registration_error).__name__)

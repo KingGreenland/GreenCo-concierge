@@ -77,6 +77,81 @@ class BusinessMatrixValidationTests(unittest.TestCase):
         update_call = update_conn.execute.call_args_list[1]
         self.assertEqual(update_call.args[1], [True, True, company_id, company_id, member_id])
 
+    def test_assigned_manager_can_change_its_company_settings(self):
+        company_id = "00000000-0000-0000-0000-000000000001"
+        member_id = "00000000-0000-0000-0000-000000000002"
+        update_conn = MagicMock()
+        read_conn = MagicMock()
+        update_conn.__enter__.return_value = update_conn
+        read_conn.__enter__.return_value = read_conn
+        update_conn.execute.return_value.fetchone.return_value = {"role": "manager"}
+        read_conn.execute.return_value.fetchone.return_value = {
+            "company_id": company_id, "business_name": "Example",
+            "concierge_name": "Example Concierge", "role": "manager",
+            "plant_automation_enabled": False, "opportunity_matching_enabled": False,
+            "created_at": None, "updated_at": None,
+        }
+        with patch("business_tenants.database.connection", side_effect=[update_conn, read_conn]):
+            result = business_tenants.update_settings(member_id, company_id, {"concierge_name": "Local Manager"})
+        self.assertEqual(result["role"], "manager")
+        update_sql = update_conn.execute.call_args_list[1].args[0]
+        self.assertIn("member_id = %s::uuid", update_sql)
+        self.assertIn("role IN ('owner','admin','manager')", update_sql)
+
+    def test_cross_tenant_read_is_scoped_to_authenticated_member(self):
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+        connection.execute.return_value.fetchone.return_value = None
+        with patch("business_tenants.database.connection", return_value=connection):
+            result = business_tenants.get_business(
+                "00000000-0000-0000-0000-000000000002",
+                "00000000-0000-0000-0000-000000000001",
+            )
+        self.assertIsNone(result)
+        sql, params = connection.execute.call_args.args
+        self.assertIn("m.member_id = %s::uuid AND b.company_id = %s::uuid", sql)
+        self.assertEqual(params, ("00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000001"))
+
+    def test_invalid_member_id_cannot_list_any_tenant(self):
+        with self.assertRaises(business_tenants.BusinessMatrixError):
+            business_tenants.list_businesses("not-a-member")
+
+    def test_owner_can_assign_manager_only_within_company(self):
+        company_id = "00000000-0000-0000-0000-000000000001"
+        owner_id = "00000000-0000-0000-0000-000000000002"
+        manager_id = "00000000-0000-0000-0000-000000000003"
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+        connection.execute.side_effect = [
+            MagicMock(fetchone=MagicMock(return_value={"role": "owner"})),
+            MagicMock(),
+            MagicMock(fetchone=MagicMock(return_value={
+                "company_id": company_id, "business_name": "Example",
+                "concierge_name": "Example Concierge", "role": "manager",
+                "plant_automation_enabled": False, "opportunity_matching_enabled": False,
+                "created_at": None, "updated_at": None,
+            })),
+        ]
+        with patch("business_tenants.database.connection", return_value=connection):
+            result = business_tenants.assign_member_role(owner_id, company_id, manager_id, "manager")
+        self.assertEqual(result["role"], "manager")
+        assignment_sql, assignment_params = connection.execute.call_args_list[1].args
+        self.assertIn("company_id, member_id, role", assignment_sql)
+        self.assertEqual(assignment_params, (company_id, manager_id, "manager"))
+
+    def test_operator_cannot_assign_company_roles(self):
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+        connection.execute.return_value.fetchone.return_value = {"role": "operator"}
+        with patch("business_tenants.database.connection", return_value=connection):
+            with self.assertRaises(PermissionError):
+                business_tenants.assign_member_role(
+                    "00000000-0000-0000-0000-000000000002",
+                    "00000000-0000-0000-0000-000000000001",
+                    "00000000-0000-0000-0000-000000000003",
+                    "manager",
+                )
+
     def test_member_role_cannot_change_company_settings(self):
         connection = MagicMock()
         connection.__enter__.return_value = connection

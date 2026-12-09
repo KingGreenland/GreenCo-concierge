@@ -342,3 +342,34 @@ def capability_report() -> dict[str, Any]:
             "sandbox_execution": False, "live_plant_control": False, "opt_in_aggregate_learning": True,
         },
     }
+
+
+def self_report():
+    """Register this specialist with truthful capability and execution boundaries."""
+    from greenco_ai_self_reporting import submit
+    return submit(
+        "greenco-creator-agent",
+        operational_state="idle",
+        evolution_state="evolving",
+        implementation_state="partially_functional",
+        current_location="creator_agent.py / loaded Concierge runtime",
+        current_activity="Loaded; awaiting an approved creator assignment.",
+        evolution_notes="Converts approved ideas and technical specifications into requirements, design plans and parametric starter models; vision-provider, external CAD integrations and physical plant actuation are not enabled.",
+        evidence="Module self-report during application startup",
+        registration={
+            "ai_id": "greenco-creator-agent",
+            "name": "GreenCo Creator Agent",
+            "role": "Requirements-to-design and parametric starter-model planning",
+            "working_as": "Converts approved ideas and technical specifications into requirements, design plans and parametric starter models; vision-provider, external CAD integrations and physical plant actuation are not enabled.",
+            "domain": "creator",
+            "version": "greenco-creator-agent/0.1.0",
+            "module_ref": "creator_agent.py",
+            "capabilities": ["requirements_to_design","parametric_starter_models","workflow_automation_planning","cad_automation_planning","industrial_read_only_design"],
+        },
+    )
+
+
+try:
+    self_report()
+except Exception as _registration_error:
+    print("GreenCo AI initial registration failed for greenco-creator-agent: %s" % type(_registration_error).__name__)

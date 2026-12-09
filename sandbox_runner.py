@@ -33,13 +33,14 @@ def status() -> dict:
     except (ImportError, ValueError):
         sdk_installed = False
     credentials = bool(os.environ.get("RENDER_API_KEY", "").strip()
-                       and os.environ.get("RENDER_WORKSPACE_ID", "").strip()
-                       and os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip())
+                       and os.environ.get("RENDER_WORKSPACE_ID", "").strip())
     enabled = os.environ.get("PROGRAM_SANDBOX_ENABLED", "").strip().lower() == "true"
     return {
         "provider": "render_sandboxes",
         "sdk_installed": sdk_installed,
         "credentials_configured": credentials,
+        "sandbox_group_configured": bool(os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()),
+        "group_selection": "configured_group" if os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip() else "Render default group",
         "configured": sdk_installed and credentials,
         "enabled": enabled and sdk_installed and credentials,
         "network_policy": "deny-all",
@@ -70,11 +71,15 @@ async def _execute_async(source: str, on_created=None, should_cancel=None) -> di
         local_source = Path(tmp) / "main.py"
         local_source.write_text(source, encoding="utf-8")
         try:
-            sandbox = await sandboxes.create(
-                sandbox_group_id=os.environ["RENDER_SANDBOX_GROUP_ID"].strip(),
-                timeout_seconds=SANDBOX_RUNTIME_SECONDS,
-                network_policy=NetworkPolicy(type="deny-all"),
-            )
+            create_options = {
+                "timeout_seconds": SANDBOX_RUNTIME_SECONDS,
+                "network_policy": NetworkPolicy(type="deny-all"),
+            }
+            # Render creates/uses its default sandbox group when no group is selected.
+            group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
+            if group_id:
+                create_options["sandbox_group_id"] = group_id
+            sandbox = await sandboxes.create(**create_options)
             if on_created is not None:
                 on_created(sandbox.id)
             if await cancellation_requested():

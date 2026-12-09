@@ -78,7 +78,7 @@ class SecureConciergeTransportTests(unittest.TestCase):
             transport._message_payload(payload, COMPANY, transport.concierge_id_for_company(COMPANY))
 
     def test_endpoint_role_must_be_a_supported_string(self):
-        with self.assertRaises(transport.SecureCommunicationError):
+        with self.assertRaises(transport.SecureCommunicationUnauthorized):
             transport.create_or_rotate_endpoint(MEMBER, COMPANY, [])
 
     def test_hmac_signing_binds_method_path_timestamp_nonce_and_exact_body(self):

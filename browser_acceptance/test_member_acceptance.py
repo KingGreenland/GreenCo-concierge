@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from cryptography.fernet import Fernet
 
 import member_accounts
@@ -336,9 +336,9 @@ class MemberAcceptance(unittest.TestCase):
                 {"email": email_a, "recovery_code": recovery_codes[0],
                  "password": "Another-Recovery-Password-842!"},
             )
-            # The shared loopback client has reached the auth rate limit by this point.
-            # Verify the underlying one-time-code consumer rejects reuse independently.
-            self.assertEqual(reused["status"], 429, reused["body"])
+            # Consumed backup codes use the same generic rejection as unknown codes.
+            self.assertEqual(reused["status"], 400, reused["body"])
+            self.assertEqual(reused["body"]["error"], "The email or backup code was not accepted.")
             self.assertFalse(member_accounts.recover_password_with_code(
                 email_a, recovery_codes[0], "Another-Recovery-Password-842!"
             ))
@@ -506,7 +506,7 @@ class MemberAcceptance(unittest.TestCase):
             self.assertEqual(page.locator('a.call').get_attribute("href"), "tel:911")
             self.assertEqual(page.locator("#person").input_value(), "Synthetic Emergency Member")
             page.locator("#locate").click()
-            page.wait_for_function("document.getElementById('coords').value.length > 0")
+            expect(page.locator("#coords")).not_to_have_value("", timeout=10000)
             page.locator("#prepare").click()
             statement = page.locator("#statement").input_value()
             self.assertIn("40.500000, -78.400000", statement)
@@ -555,14 +555,16 @@ class MemberAcceptance(unittest.TestCase):
                 self.api_json(page_b, "/api/business-matrices/" + matrix_id)["status"], 404
             )
 
+            # The free baseline license can create/read a matrix but cannot manage
+            # company settings. Tenant membership alone must not bypass licensing.
             updated = self.api_json(page_a, "/api/business-matrices/" + matrix_id, "PATCH", {
                 "plant_automation_enabled": True,
             })
-            self.assertEqual(updated["status"], 200, updated["body"])
-            self.assertTrue(updated["body"]["business_matrix"]["plant_automation_enabled"])
-            self.assertTrue(updated["body"]["business_matrix"]["human_acceptance_required"])
-            self.assertFalse(updated["body"]["business_matrix"]["automatic_material_purchase"])
-            self.assertFalse(updated["body"]["business_matrix"]["machine_dispatch_enabled"])
+            self.assertEqual(updated["status"], 403, updated["body"])
+            self.assertIn("business matrix management", updated["body"]["error"])
+            still_disabled = self.api_json(page_a, "/api/business-matrices/" + matrix_id)
+            self.assertEqual(still_disabled["status"], 200)
+            self.assertFalse(still_disabled["body"]["business_matrix"]["plant_automation_enabled"])
         finally:
             context_a.close()
             context_b.close()

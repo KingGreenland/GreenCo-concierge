@@ -188,6 +188,110 @@ class MemberCommercialTests(unittest.TestCase):
                 currency="USD",
             )
 
+    def test_program_income_is_attributed_per_transaction_at_five_percent_without_payment(self):
+        with patch("member_commercial.record_commercial_event", return_value="event-1") as record:
+            result = member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "sale-2026-00042",
+                "program-inventory-suite",
+                12500,
+                10000,
+                "USD",
+                settlement_status="settled",
+                settlement_evidence_ref="provider-event-123",
+                accepted_agreement_ref="signed-agreement-123",
+                metadata={"channel": "external_store"},
+            )
+        self.assertEqual(result, "event-1")
+        args = record.call_args
+        self.assertEqual(
+            args.args[1:5],
+            (
+                "program-income:sale-2026-00042",
+                "program.income.attributed",
+                "program_income",
+                "sale-2026-00042",
+            ),
+        )
+        self.assertEqual(args.kwargs["gross_amount_minor"], 12500)
+        self.assertEqual(args.kwargs["commission_base_minor"], 10000)
+        self.assertEqual(args.kwargs["currency"], "USD")
+        self.assertEqual(args.kwargs["metadata"]["program_ref"], "program-inventory-suite")
+        self.assertEqual(args.kwargs["metadata"]["channel"], "external_store")
+
+    def test_program_income_rejects_invalid_program_or_transaction_reference(self):
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "bad\x00transaction",
+                "program-1",
+                100,
+                100,
+                "USD",
+                settlement_status="pending",
+                settlement_evidence_ref="provider-event-1",
+                accepted_agreement_ref="agreement-1",
+            )
+        with self.assertRaises(member_commercial.CommercialAccessError):
+            member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "transaction-1",
+                "bad\x00program",
+                100,
+                100,
+                "USD",
+                settlement_status="settled",
+                settlement_evidence_ref="provider-event-1",
+                accepted_agreement_ref="agreement-1",
+            )
+
+    def test_program_income_requires_settlement_and_agreement_evidence(self):
+        member_id = "00000000-0000-0000-0000-000000000001"
+        valid = {
+            "settlement_status": "settled",
+            "settlement_evidence_ref": "provider-event-1",
+            "accepted_agreement_ref": "accepted-agreement-1",
+        }
+        cases = [
+            {**valid, "settlement_evidence_ref": ""},
+            {**valid, "accepted_agreement_ref": ""},
+            {**valid, "settlement_status": "settled "},
+        ]
+        for index, evidence in enumerate(cases):
+            with self.subTest(case=index):
+                with patch("member_commercial.record_commercial_event") as record:
+                    with self.assertRaises(member_commercial.CommercialAccessError):
+                        member_commercial.associate_program_income(
+                            member_id, f"transaction-evidence-{index}", "program-1",
+                            100, 100, "USD", **evidence,
+                        )
+                    record.assert_not_called()
+
+    def test_program_income_metadata_cannot_override_audit_evidence(self):
+        with patch("member_commercial.record_commercial_event", return_value="event-2") as record:
+            member_commercial.associate_program_income(
+                "00000000-0000-0000-0000-000000000001",
+                "transaction-evidence-override",
+                "program-authoritative",
+                100,
+                100,
+                "USD",
+                settlement_status="settled",
+                settlement_evidence_ref="verified-provider-event",
+                accepted_agreement_ref="accepted-agreement",
+                metadata={
+                    "program_ref": "forged-program",
+                    "settlement_status": "pending",
+                    "settlement_evidence_ref": "forged-evidence",
+                    "accepted_agreement_ref": "forged-agreement",
+                },
+            )
+        metadata = record.call_args.kwargs["metadata"]
+        self.assertEqual(metadata["program_ref"], "program-authoritative")
+        self.assertEqual(metadata["settlement_status"], "settled")
+        self.assertEqual(metadata["settlement_evidence_ref"], "verified-provider-event")
+        self.assertEqual(metadata["accepted_agreement_ref"], "accepted-agreement")
+
     def test_creation_and_communication_are_distinct_associations(self):
         with patch("member_commercial.record_commercial_event", side_effect=["c1", "m1"]) as record:
             self.assertEqual(member_commercial.associate_creation("member", "creation-1"), "c1")
@@ -221,7 +325,7 @@ class MemberCommercialTests(unittest.TestCase):
             member_id,
             "license.assigned",
             "license",
-            license_id,
+            result,
             {"license_code": "greenco.creator.pro", "approval_ref": "approval-123"},
         )
 
