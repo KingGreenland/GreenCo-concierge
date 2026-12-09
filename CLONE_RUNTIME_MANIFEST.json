@@ -122,6 +122,7 @@
     "human_connection_flow.py",
     "integration_deployment_ai.py",
     "internal_recovery_controller.py",
+    "internal_runtime_surface_inventory.py",
     "internal_test_access.py",
     "internal_test_capacity.py",
     "internal_test_database.py",
