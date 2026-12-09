@@ -1,7 +1,7 @@
 """"Offline, side-effect-free foundation for GreenCo's internal test system."""
 from pathlib import Path
 
-SYSTEM_VERSION = "greenco-internal-test-system/0.4.1"
+SYSTEM_VERSION = "greenco-internal-test-system/0.4.2"
 
 COMPONENTS = (
     {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -29,6 +29,7 @@ COMPONENTS = (
     {"id":"clone_portable_bundle","module":"scripts/verify_clone_bundle.py","domain":"packaging","dependencies":["CLONE_RUNTIME_MANIFEST.json","requirements.txt"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"clone_bundle_packager","module":"scripts/build_clone_bundle.py","domain":"packaging","dependencies":["scripts/verify_clone_bundle.py","CLONE_RUNTIME_MANIFEST.json"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"knowledge_research_worker","module":"greenco_knowledge_research_worker.py","domain":"knowledge_research","dependencies":["greenco_knowledge_matrix.py","greenco_knowledge_catalog.py","greenco_knowledge_retrieval.py","greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"clone_site_acceptance_tester","module":"greenco_site_acceptance_tester.py","domain":"site_acceptance","dependencies":["greenco_agent_tester.py","scripts/verify_clone_bundle.py","internal_test_system.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"private_network_probe","module":"internal_test_network.py","domain":"network_diagnostics","dependencies":["database.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"read_only_database_acceptance","module":"internal_test_database.py","domain":"database_diagnostics","dependencies":["database.py","greenco_operational_log.py","greenco_ai_registry.py","greenco_knowledge_matrix.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"local_capacity_smoke","module":"internal_test_capacity.py","domain":"local_capacity","dependencies":["app.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
