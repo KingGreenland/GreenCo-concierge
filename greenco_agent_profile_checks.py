@@ -157,14 +157,14 @@ def _check_reasoning_core():
         report.get("status") == "reasoned"
         and bool(report.get("goal"))
         and bool(report.get("plan"))
-        and report.get("context", {}).get("persistent_memory") is False
+        and report.get("conversation_context", {}).get("persistent_memory") is False
     )
     return _result(
         passed,
         "Reasoning Core returns a structured goal and plan with bounded session context.",
         status=report.get("status"),
         plan_steps=len(report.get("plan", [])),
-        persistent_memory=report.get("context", {}).get("persistent_memory"),
+        persistent_memory=report.get("conversation_context", {}).get("persistent_memory"),
     )
 
 
