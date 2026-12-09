@@ -57,6 +57,7 @@ class AISelfRegistrationTests(unittest.TestCase):
         self.assertEqual(result, {"ai_id": "log-down-worker"})
         record_event.assert_called_once()
 
+    @patch.object(reporting, "_REGISTRY_SCHEMA_READY", False)
     @patch("greenco_ai_registry.report_self_status", return_value={"ai_id": "new-worker"})
     @patch("greenco_ai_registry.register_ai")
     @patch("greenco_ai_registry.get_ai", return_value=None)
@@ -64,7 +65,6 @@ class AISelfRegistrationTests(unittest.TestCase):
     def test_first_self_report_registers_before_reporting(
         self, ensure_schema, get_ai, register_ai, report
     ):
-        reporting._REGISTRY_SCHEMA_READY = False
         result = reporting.submit(
             "new-worker",
             operational_state="idle",
