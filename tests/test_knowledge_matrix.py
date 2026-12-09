@@ -1,5 +1,6 @@
 import unittest
 import uuid
+import json
 import tempfile
 from pathlib import Path
 from contextlib import contextmanager
@@ -181,6 +182,14 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertIn("english-language-foundation.md", names)
         self.assertIn("vocabulary-writing-and-communication-foundations.md", names)
         self.assertGreaterEqual(len(paths), 10)
+
+    def test_all_indexed_volumes_are_in_portable_runtime_manifest(self):
+        paths = matrix._expected_library_volume_paths(matrix.ROOT / "knowledge")
+        manifest = json.loads((matrix.ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
+        required = set(manifest["required_files"])
+        for path in paths:
+            with self.subTest(path=path.name):
+                self.assertIn(path.relative_to(matrix.ROOT).as_posix(), required)
 
     def test_volume_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
