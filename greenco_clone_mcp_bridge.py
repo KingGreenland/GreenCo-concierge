@@ -250,7 +250,7 @@ def _call_tool(name, args):
             raise RuntimeError("Clone identity or isolation check failed")
         from scripts.verify_clone_bundle import verify_bundle
         return _json_result(verify_bundle())
-    if name in {"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes", "submit_program_change_proposal"}:
+    if name in {"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes", "submit_program_change_proposal", "qualification_campaign_preflight"}:
         status = _request("/api/clone-interface/status")
         if (status.get("concierge", {}).get("id") != CLONE_ID
                 or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID
@@ -259,8 +259,8 @@ def _call_tool(name, args):
         if name == "qualification_campaign_preflight":
             import clone_qualification_campaign
             return _json_result(clone_qualification_campaign.preflight())
+        import greenco_program_workbench as workbench
         if name == "program_source_inventory":
-            import greenco_program_workbench as workbench
             return _json_result(workbench.inventory("greenco-clone-mcp-bridge"))
         if name == "read_program_source":
             path = args.get("path")
