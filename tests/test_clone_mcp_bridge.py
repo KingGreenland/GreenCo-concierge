@@ -14,6 +14,22 @@ GOOD_STATUS = {
 
 
 class CloneMCPBridgeTests(unittest.TestCase):
+    def test_migrated_clone_host_is_accepted_only_when_explicitly_configured(self):
+        with patch.object(bridge, "CLONE_BASE", "https://brain.example.org"), \
+             patch.object(bridge, "CLONE_PUBLIC_HOST", "brain.example.org"), \
+             patch.object(bridge, "CLONE_SERVICE_ID", "greenco-concierge-evolution-test"):
+            bridge._validate_clone_target()
+
+    def test_bridge_rejects_host_mismatch_and_non_https(self):
+        with patch.object(bridge, "CLONE_BASE", "http://brain.example.org"), \
+             patch.object(bridge, "CLONE_PUBLIC_HOST", "brain.example.org"):
+            with self.assertRaisesRegex(RuntimeError, "HTTPS"):
+                bridge._validate_clone_target()
+        with patch.object(bridge, "CLONE_BASE", "https://master.example.org"), \
+             patch.object(bridge, "CLONE_PUBLIC_HOST", "brain.example.org"):
+            with self.assertRaisesRegex(RuntimeError, "HTTPS"):
+                bridge._validate_clone_target()
+
     def test_status_checks_clone_identity_and_master_isolation(self):
         with patch.object(bridge, "_request", return_value=GOOD_STATUS):
             result = bridge._call_tool("clone_status", {})
