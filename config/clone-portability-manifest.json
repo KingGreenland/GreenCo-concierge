@@ -147,7 +147,8 @@
     "greenco_evolution_handoff.py",
     "greenco_ai_knowledge_draw_points.py",
     "ai_workforce.py",
-    "automation_capabilities.py"
+    "automation_capabilities.py",
+    "central_concierge_connector.py"
   ],
   "knowledge_roots": [
     "knowledge/"
