@@ -284,18 +284,21 @@ class SandboxRunnerTests(unittest.TestCase):
             with self.assertRaises(sandbox_runner.SandboxUnavailable):
                 sandbox_runner.execute_python("print('hello')")
 
-    def test_render_default_sandbox_group_is_supported(self):
+    def test_render_sandbox_requires_an_explicit_group_and_compatible_sdk(self):
         env = {
-            "RENDER_API_KEY": "test-token",
+            "RENDER_API_KEY": "x" * 48,
             "RENDER_WORKSPACE_ID": "tea-test",
+            "RENDER_SANDBOX_GROUP_ID": "sbxg-test",
             "PROGRAM_SANDBOX_ENABLED": "true",
         }
-        with patch.dict(os.environ, env, clear=True), patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()):
+        with patch.dict(os.environ, env, clear=True), \
+             patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()), \
+             patch.object(sandbox_runner.metadata, "version", return_value="1.10.0"):
             status = sandbox_runner.status()
         self.assertTrue(status["configured"])
         self.assertTrue(status["enabled"])
-        self.assertEqual(status["group_selection"], "Render default group")
-        self.assertFalse(status["sandbox_group_configured"])
+        self.assertEqual(status["group_selection"], "explicit_configured_group")
+        self.assertTrue(status["sandbox_group_configured"])
 
     def test_source_size_is_checked_before_sandbox_creation(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
