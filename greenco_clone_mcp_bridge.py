@@ -257,8 +257,7 @@ def _call_tool(name, args):
                 or status.get("master_concierge_connected") is not False):
             raise RuntimeError("Clone identity or isolation check failed")
         if name == "qualification_campaign_preflight":
-            import clone_qualification_campaign
-            return _json_result(clone_qualification_campaign.preflight())
+            return _json_result(_request("/api/clone-interface/internal-testing/qualification"))
         import greenco_program_workbench as workbench
         if name == "program_source_inventory":
             return _json_result(workbench.inventory("greenco-clone-mcp-bridge"))
