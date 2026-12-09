@@ -258,6 +258,28 @@ def review_source(payload):
     repair_needed = any(item["severity"] in {"critical", "high", "medium"} for item in findings)
     validation_level = "parser_validated" if language in {"python", "json", "toml"} else "heuristic_only"
     repair_instructions = [item["repair"] for item in findings]
+    shared_knowledge = {
+        "knowledge_state": "unavailable",
+        "retrieval_mode": "not_requested",
+        "results": [],
+        "result_count": 0,
+        "authority": "reference_only",
+    }
+    try:
+        import greenco_agent_knowledge
+        shared_knowledge = greenco_agent_knowledge.draw_for_agent(
+            "greenco-fix-coding-ai",
+            "Secure source review and diagnostics for " + title + " in " + language + ". " + project_context[:700],
+            limit=5,
+        )
+    except Exception as exc:
+        # Knowledge enrichment is optional: a Matrix outage must never break static review.
+        shared_knowledge = {
+            **shared_knowledge,
+            "knowledge_state": "unavailable",
+            "retrieval_mode": "client_error",
+            "error_code": type(exc).__name__,
+        }
     handoff = {
         "recipient": "program_creation_ai",
         "task": "repair_existing_generated_program",
@@ -267,6 +289,7 @@ def review_source(payload):
         "project_context": project_context,
         "file_manifest": safe_manifest,
         "findings": findings,
+        "repair_required": repair_needed,
         "shared_knowledge_context": shared_knowledge,
         "instructions": repair_instructions,
         "constraints": [
@@ -305,12 +328,6 @@ def review_source(payload):
             "detail": "No supported static-review findings were detected. This is not proof of runtime correctness; parser, integration, dependency, security and acceptance tests remain necessary.",
             "impact": 2, "urgency": 1, "confidence": 3, "effort": 1,
         })
-    import greenco_agent_knowledge
-    shared_knowledge = greenco_agent_knowledge.draw_for_agent(
-        "greenco-fix-coding-ai",
-        "Secure source review and diagnostics for " + title + " in " + language + ". " + project_context[:700],
-        limit=5,
-    )
     return {
         "kind": "greenco_fix_coding_review",
         "status": "repair_recommended" if repair_needed else (
