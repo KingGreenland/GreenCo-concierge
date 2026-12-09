@@ -33,7 +33,8 @@ class SharedKnowledgeContextTests(unittest.TestCase):
         retrieve.assert_not_called()
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
-                               "GREENCO_CLONE_MATRIX_ENABLED": "true"})
+                               "GREENCO_CLONE_MATRIX_ENABLED": "true",
+                               "GREENCO_CLONE_MATRIX_ISOLATED": "true"})
     @patch("greenco_knowledge_client.retrieve_for_agent", return_value=SAMPLE_CONTEXT)
     def test_enabled_clone_uses_role_aware_client_without_automatic_gap_flood(self, retrieve):
         result = greenco_agent_knowledge.draw_for_agent(
@@ -78,7 +79,7 @@ class SharedKnowledgeContextTests(unittest.TestCase):
         self.assertEqual(creator.knowledge_context["knowledge_state"], "available")
         self.assertEqual(video["shared_knowledge_context"]["knowledge_state"], "available")
         self.assertEqual(integration["shared_knowledge_context"]["knowledge_state"], "available")
-        self.assertEqual(draw.call_count, 6)
+        self.assertEqual(draw.call_count, 4)
 
 
 if __name__ == "__main__":
