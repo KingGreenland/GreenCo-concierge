@@ -21,7 +21,7 @@ button[hidden]{display:none}button:disabled{opacity:.45;cursor:not-allowed}
 <section id="panel" aria-label="GreenCo conversational concierge">
 <header><div><strong>GREENCO CLONE CONCIERGE</strong><small id="connection-status">Connecting to isolated clone…</small></div><button id="close" type="button" aria-label="Minimize concierge">−</button></header>
 <div id="messages" aria-live="polite"><div class="msg">Hi. Tell me what you need in your own words. I'll use the conversation to find the right place and avoid unnecessary questions.</div></div>
-<div id="hint">Connected only to the isolated evolution-test clone · master Concierge routing is disabled</div>
+<div id="hint">Connected only to the isolated evolution-test clone · master Concierge routing is disabled · voice is optional; microphone starts only when tapped. Your browser may process audio; review the transcript before sending.</div>
 <form id="send"><input id="message" maxlength="1200" autocomplete="off" placeholder="What would you like to do?" aria-label="Your request"><button id="voice" type="button" hidden aria-label="Start voice input">🎙</button><button id="speak" type="button" hidden disabled>Read aloud</button><button type="submit">Send</button></form>
 </section>
 <script>
@@ -60,7 +60,7 @@ if("speechSynthesis" in window && typeof window.SpeechSynthesisUtterance==="func
   if(!lastAssistantText)return;
   try{
    window.speechSynthesis.cancel();
-   const utterance=new SpeechSynthesisUtterance(lastAssistantText);
+   const utterance=new window.SpeechSynthesisUtterance(lastAssistantText);
    utterance.lang=navigator.language||"en-US";
    window.speechSynthesis.speak(utterance);
   }catch(_){hint.textContent="Read-aloud is unavailable. You can continue reading the reply.";}
