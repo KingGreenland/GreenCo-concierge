@@ -480,6 +480,60 @@ class CoordinatorWorkerTests(unittest.TestCase):
         self.assertFalse(result["authority_granted"])
         self.assertFalse(result["execution_performed"])
 
+    def test_completed_helper_evidence_is_passed_to_lead_adapter(self):
+        from coordinator_work_orders import PostgresWorkOrderStore
+
+        class DependencyStore(PostgresWorkOrderStore):
+            def __init__(self):
+                self.completed_result = None
+
+            def get_work_order(self, work_order_id):
+                return {
+                    "work_order_id": work_order_id,
+                    "status": "completed",
+                    "evidence_ref": "helper:evidence",
+                    "result": {"support_report": {
+                        "support_ai_id": "greenco-librarian-clone",
+                        "contributes": ["knowledge_curation"],
+                        "support_status": "reference_support_ready",
+                    }},
+                }
+
+            def heartbeat(self, work_order_id, worker_id):
+                return True
+
+            def complete(self, work_order_id, worker_id, result):
+                self.completed_result = result
+                return True
+
+            def fail(self, *args):
+                return "retry_wait"
+
+        store = DependencyStore()
+        received = {}
+
+        def lead_adapter(job):
+            received["dependency_evidence"] = job.get("dependency_evidence")
+            return {"verified": True, "evidence_ref": "lead:completed"}
+
+        worker = CoordinatorWorker(store=store, adapters={"knowledge": lead_adapter})
+        with patch("greenco_worker_notes.record_note"):
+            result = worker._dispatch_claimed({
+                "work_order_id": "00000000-0000-4000-8000-000000000002",
+                "domain": "knowledge", "objective": "Use helper evidence",
+                "attempts": 1, "max_attempts": 3, "payload": {},
+                "dependencies": ["00000000-0000-4000-8000-000000000001"],
+            })
+        self.assertEqual(result["completed"], 1)
+        self.assertEqual(
+            received["dependency_evidence"][0]["support_report"]["support_ai_id"],
+            "greenco-librarian-clone",
+        )
+        self.assertEqual(
+            store.completed_result["dependency_evidence"][0]["evidence_ref"],
+            "helper:evidence",
+        )
+
     def test_generic_work_order_without_declared_capabilities_is_not_claimed(self):
         row = job(80, 1, domain="general")
         store = MemoryStore([row])
