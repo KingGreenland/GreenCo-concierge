@@ -198,3 +198,30 @@ GreenCo's core business is creating and owning useful programs. Program Creation
 **Acceptance criteria:** standalone documented Librarian program; verified durable Matrix operations; per-volume compression from creation and safe one-at-a-time migration; source-linked searchable knowledge; verified per-agent access controls; human-readable language volumes and handoffs; tested multilingual/speech interfaces if activated; a separately specified and tested GreenCo language prototype; independent Evolver review; measured performance, security, recovery, and rollback evidence.
 
 **Resume order:** finish active clone integration/regression work first. Then create a detailed Librarian/Library subtask register and architecture; inspect current runtime/schema; implement and verify the Librarian foundation before bulk knowledge population or broad agent rollout. Build the GreenCo language prototype as a separately gated workstream within this project. Keep all work on the isolated clone branch.
+
+
+## Mandatory preflight checkpoint — Concierge identity and safe language migration
+
+**Checkpoint ID:** `CLONE-GATE-LANGUAGE-MIGRATION-001`  
+**Requirement:** Before any GreenCo-language migration, runtime replacement, or broad refactor is designed or applied, the responsible agents and reviewers must consult this checkpoint and record its completion in the task register and development log.
+
+The Concierge must remain able to identify and operate its verified system at every migration stage. It must not infer its identity solely from the source code or language currently in use.
+
+Required safeguards:
+
+1. **Language-independent system blueprint:** maintain a versioned, readable architecture and operating blueprint describing the Concierge's purpose, responsibilities, modules/programs, agents, interfaces, dependencies, data stores, permissions, and recovery paths.
+2. **Verified program/component registry:** record each component's stable identity, purpose, owner/role, interface contract, active version, implementation language/runtime, dependencies, health/verification state, and known-good rollback version.
+3. **Compatibility boundary:** use documented, versioned interfaces/adapters so existing-language and GreenCo-language programs can interoperate during gradual migration. Do not assume the new language replaces operating systems, drivers, platform runtimes, or existing compilers.
+4. **Separate language foundation:** specify and test the GreenCo language, toolchain/runtime, diagnostics, documentation, and security model independently before making it a dependency of the working Concierge.
+5. **One-component-at-a-time migration:** preserve the working implementation; build the candidate alongside it; run equivalent functional, integration, security, performance, and compatibility tests; compare results; and record evidence before proposing activation.
+6. **Independent verification and approval:** the component's author or Evolver cannot solely approve its own migration. Require independent test evidence and the owner's explicit approval before changing protected runtime behavior or activating a replacement.
+7. **Reversible activation:** retain the last verified implementation, registry entry, configuration, and recovery procedure. Test rollback before activation; automatically fail closed to the known-good version when required compatibility or health checks fail.
+8. **Self-migration restriction:** the Concierge or language toolchain must never rewrite, disable, or bypass its own identity blueprint, registry, test gates, permission boundaries, audit trail, or rollback mechanism as part of a self-upgrade.
+9. **Human-readable state and audit:** at each stage record what version is running, what has and has not migrated, what remains compatible, test evidence, approvals, blockers, and the exact recovery action. Reports must be understandable in ordinary language, with structured details/code supplementary.
+10. **No big-bang conversion:** no wholesale rewrite or switch-over. The existing Concierge remains the operational reference until the new implementation has passed acceptance and an owner-approved staged transition.
+
+**Completion evidence required:** blueprint and registry schemas; compatibility contract; language/toolchain conformance results; per-component before/after test reports; independent review; rollback drill evidence; migration ledger; and owner approval. A design note or passing unit test alone does not close this gate.
+
+**Mandatory review prompt for every relevant work session:** Before changing Concierge architecture, language, runtime, program interfaces, or migration logic, check `CLONE-GATE-LANGUAGE-MIGRATION-001`, confirm the blueprint/registry and last-known-good recovery state, and update this checkpoint if any safeguard or dependency changes.
+
+**Status:** Requirement documented; implementation and runtime verification remain open. This gate does not authorize migration, production changes, merge, deployment, external actions, or spending.
