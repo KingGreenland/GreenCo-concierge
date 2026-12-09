@@ -710,7 +710,7 @@ def register_runtime_ai_status():
             ("greenco_master_control", "greenco-master-control"),
             ("fix_coding_ai", "greenco-fix-coding-ai"),
             ("program_creation_ai", "greenco-program-creation-ai"),
-            ("greenco_filing_system", "greenco-filing-system-clone"),
+            ("greenco_knowledge_matrix", "greenco-filing-system-clone"),
             ("creator_agent", "greenco-creator-agent"),
             ("video_evolution", "greenco-video-evolution-ai"),
             ("integration_deployment_ai", "greenco-integration-deployment-ai"),
