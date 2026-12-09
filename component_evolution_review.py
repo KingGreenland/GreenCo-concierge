@@ -3,7 +3,7 @@
 Research is supplied through an injected adapter; this module has no network
 access by default. It validates provenance, freshness, corroboration and
 compatibility, then emits a reviewable proposal. It never edits, executes,
-installs, or deploys an program.
+installs, or deploys a program.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ TRUSTED_SOURCE_REGISTRY = {
         "publisher": "Cybersecurity and Infrastructure Security Agency",
         "authorities": ("government_standard", "government_advisory"),
     },
-    "owasp.org": {
+    "owaspsamm.org": {
         "publisher": "OWASP Foundation",
         "authorities": ("recognized_standard",),
     },
