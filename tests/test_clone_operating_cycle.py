@@ -1,0 +1,71 @@
+import unittest
+from unittest.mock import Mock
+
+import clone_operating_cycle as cycle
+
+
+class CloneOperatingCycleTests(unittest.TestCase):
+    def test_refuses_non_clone_scope_without_enqueue(self):
+        enqueue = Mock()
+        result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="master")
+        self.assertFalse(result["seeded"])
+        self.assertEqual(result["reason"], "not_clone_scope")
+        enqueue.assert_not_called()
+
+    def test_seeds_only_the_fixed_safe_index_operation(self):
+        enqueue = Mock(return_value={"work_order_id": "test-id", "status": "queued"})
+        result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="clone")
+        self.assertTrue(result["seeded"])
+        kwargs = enqueue.call_args.kwargs
+        self.assertEqual(kwargs["domain"], "knowledge")
+        self.assertEqual(kwargs["payload"]["operation"], "index_local_library")
+        self.assertEqual(kwargs["idempotency_key"], cycle.SEED_IDEMPOTENCY_KEY)
+        self.assertFalse(kwargs["requires_approval"])
+        self.assertEqual(kwargs["required_capabilities"], ["knowledge_matrix_index"])
+
+    def test_queue_error_is_reported_without_claiming_success(self):
+        result = cycle.seed_approved_operating_cycle(
+            enqueue=Mock(side_effect=RuntimeError("private connection detail")),
+            service_scope="clone",
+        )
+        self.assertFalse(result["seeded"])
+        self.assertEqual(result["reason"], "queue_unavailable")
+        self.assertEqual(result["error_code"], "RuntimeError")
+        self.assertNotIn("private connection detail", str(result))
+
+    def test_readiness_requires_exact_clone_identity_and_database(self):
+        inventory = {"read_only": True, "entries": [], "legacy_unscoped_present": False}
+        ok = cycle.verify_clone_queue_readiness(
+            service_id=cycle.CLONE_SERVICE_ID,
+            database_ping=lambda: True,
+            scope_inventory=lambda: inventory,
+        )
+        self.assertTrue(ok["ready"])
+        self.assertFalse(ok["master_claims_allowed"])
+        self.assertFalse(ok["legacy_claims_allowed"])
+        denied = cycle.verify_clone_queue_readiness(
+            service_id="master-service",
+            database_ping=lambda: True,
+            scope_inventory=lambda: inventory,
+        )
+        self.assertFalse(denied["ready"])
+        self.assertEqual(denied["reason"], "not_clone_service")
+
+    def test_readiness_fails_closed_on_database_or_audit_failure(self):
+        inventory = {"read_only": True, "entries": []}
+        no_db = cycle.verify_clone_queue_readiness(
+            service_id=cycle.CLONE_SERVICE_ID,
+            database_ping=lambda: False,
+            scope_inventory=lambda: inventory,
+        )
+        self.assertEqual(no_db["reason"], "database_unavailable")
+        no_audit = cycle.verify_clone_queue_readiness(
+            service_id=cycle.CLONE_SERVICE_ID,
+            database_ping=lambda: True,
+            scope_inventory=lambda: {},
+        )
+        self.assertEqual(no_audit["reason"], "scope_audit_unavailable")
+
+
+if __name__ == "__main__":
+    unittest.main()
