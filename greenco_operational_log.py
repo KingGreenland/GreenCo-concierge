@@ -423,8 +423,6 @@ def list_systems(*, limit: int = 500) -> list[dict]:
                     system_id = rows[-1].get("system_id")
                     if not isinstance(system_id, str):
                         continue
-                    if not (system_id.endswith("-clone") or system_id == "greenco-concierge-evolution-test"):
-                        continue
                     summaries.append({
                         "system_id": system_id,
                         "event_count": len(rows),
