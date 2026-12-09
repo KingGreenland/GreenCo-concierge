@@ -381,3 +381,5 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The separate `database.read_only_connection()` is restricted to bounded protected diagnostics on the exact Clone service with explicit owner approval.
 - Operational logs now use the same central gate and fall back to local hash-chained JSONL streams. This closes direct app/agent logging paths that would otherwise bypass the facade's local-only behavior.
 - Added database access gate tests and included them in the portable manifest. Matrix write authorization remains separate.
+
+- Portable manifest now includes all active Clone agent modules, all 48 developer knowledge volumes, selected offline/security/acceptance workflows and KJV/maintenance seed scripts. It explicitly excludes the legacy root `render.yaml`, public smoke/uptime workflows, secret-generation utility and database-backup script. Manifest exclusions are now enforced by the verifier rather than merely documented.
