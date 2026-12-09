@@ -310,8 +310,11 @@ def run_agent_drawpoint_smoke() -> dict:
         try:
             result = get_agent_knowledge(ai_id, point["starter_queries"][0], limit=3)
             count = int(result.get("result_count", 0))
+            language_available = result.get("language_foundation_available") is True
             agents.append({
-                "ai_id": ai_id, "passed": count > 0, "result_count": count,
+                "ai_id": ai_id, "passed": count > 0 and language_available,
+                "result_count": count,
+                "language_foundation_available": language_available,
                 "retrieval_mode": result.get("retrieval_mode", "unknown"),
                 "retrieval_diagnostics": result.get("retrieval_diagnostics", {}),
             })
