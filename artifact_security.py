@@ -20,6 +20,8 @@ MAX_ARTIFACT_BYTES = 10 * 1024 * 1024
 CLAMD_TIMEOUT_SECONDS = 5
 CLAMD_MAX_REPLY_BYTES = 1024
 CHUNK_BYTES = 64 * 1024
+# Harmless EICAR test signature used only to verify that ClamAV detects a known test pattern.
+EICAR_TEST_BYTES = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 
 ALLOWED_UPLOAD_TYPES = {
     "application/pdf", "image/jpeg", "image/png", "image/gif",
@@ -205,3 +207,20 @@ def scanner_status() -> dict[str, Any]:
         "fail_closed": True,
         "uploads_allowed_without_scan": False,
     }
+
+
+
+def scanner_self_test() -> dict[str, Any]:
+    """Require a private, reachable ClamAV daemon that detects the harmless EICAR test pattern."""
+    status = scanner_status()
+    if status.get("status") != "healthy":
+        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
+    try:
+        result = scan_with_clamd(EICAR_TEST_BYTES)
+    except MalwareDetected:
+        return {"ready": True, "reason": "eicar_signature_detected", "scanner": status}
+    except ScannerUnavailable:
+        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
+    if result == "clean":
+        return {"ready": False, "reason": "eicar_signature_not_detected", "scanner": status}
+    return {"ready": False, "reason": "unexpected_scanner_result", "scanner": status}
