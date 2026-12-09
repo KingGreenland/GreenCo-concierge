@@ -22,6 +22,18 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             with self.assertRaises(matrix.KnowledgeMatrixError): matrix._url(bad)
     def test_tokens_remove_common_words(self):
         self.assertEqual(matrix._tokens("How to configure DNS records"),["configure","dns","records"])
+    def test_internal_clone_library_uri_is_valid(self):
+        self.assertEqual(
+            matrix._url("greenco://clone/library/knowledge/developer/english.md"),
+            "greenco://clone/library/knowledge/developer/english.md",
+        )
+        for bad in (
+            "greenco://master/library/knowledge/english.md",
+            "greenco://clone/library/../../secrets.txt",
+            "greenco://clone/other/english.md",
+        ):
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix._url(bad)
     def test_create_or_get_research_task_reuses_active_task_after_advisory_lock(self):
         existing = {
             "task_id": "task-existing", "query_text": "DNS: configure resolver",
