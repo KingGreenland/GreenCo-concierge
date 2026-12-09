@@ -1479,3 +1479,8 @@ Current register checkpoint: `5806ebb55840b87bc7030adf5f764f02e7425115`. Full PR
 ## 2026-12-09 — PR #139 full changed-file inventory
 
 Preserved the complete 219-file changed-file inventory for active-branch PR #139 in `docs/PR_139_CHANGED_FILE_SCOPE_2026-12-09.md` (commit `2948a2ede700476ed35c34b18b149bfa9646cf31`); read-back verified all 219 entries. PR #139 is a broad integration diff against historical `feature/concierge-evolution-coordinator`, spanning runtime, database, agent, Matrix, language, workbench, testing, safety and knowledge files. It is not a narrow or release-ready change. No merge or retarget.
+
+
+## 2026-12-09 — PR #166 main-targeting changed-file inventory
+
+Preserved all 547 current changed-file rows for PR #166 in `docs/PR_166_MAIN_TARGET_CHANGED_FILE_INVENTORY_2026-12-09.md` (commit `f33c23b7060802efe48ac653379355574113354b`); read-back verified. PR #166's head tracks the active Clone branch but its base remains `main`. Its changed-file count grew from 543 to 547 as the Clone branch advanced. This confirms it must not be merged or retargeted; no main change was made.
