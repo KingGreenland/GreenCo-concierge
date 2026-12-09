@@ -75,8 +75,23 @@ class ConnectionCheckerTests(unittest.TestCase):
         )
         self.assertEqual(result["close_reason"], "administrator_manual_close")
 
+    def test_manual_close_refuses_pending_transfers(self):
+        transfer = self.request()
+        with self.assertRaisesRegex(ConnectionCheckerError, "transfers are pending"):
+            self.checker.close(self.session, actor="owner-1", role="administrator")
+        self.checker.mark_failed(
+            self.session, transfer, actor="librarian-1", role="librarian",
+            error_code="cancelled_for_close"
+        )
+        result = self.checker.close(self.session, actor="owner-1", role="administrator")
+        self.assertEqual(result["status"], "closed")
+
     def test_closed_session_rejects_transfer_completion(self):
         transfer = self.request()
+        self.checker.mark_failed(
+            self.session, transfer, actor="librarian-1", role="librarian",
+            error_code="cancelled_for_close"
+        )
         self.checker.close(self.session, actor="owner-1", role="administrator")
         with self.assertRaises(ConnectionCheckerError):
             self.start_and_register(transfer)
