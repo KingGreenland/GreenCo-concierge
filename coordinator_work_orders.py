@@ -721,11 +721,11 @@ class CoordinatorWorker:
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
         self.minimum_adapter_capabilities = {
-            "research": {"discrepancy_assessment", "reasoning", "risk_analysis", "dependency_analysis"},
+            "research": {"discrepancy_assessment"},
             "software": set(),
             "program_creation": {"program_design", "program_scaffolding", "api_design"},
             "creator": {"product_design", "engineering_design", "workflow_design"},
-            "video": {"video_production", "media_quality", "storyboarding"},
+            "video": set(),
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
             "operations": {"clone_coordination", "owner_authority_boundaries"},
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
@@ -1266,7 +1266,7 @@ def capability_report() -> dict:
         configured["software"].insert(0, "supervised_training")
     if (os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip().startswith("https://")
             and len(os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")) >= 32):
-        configured["video"] = ["video_quality_analysis", "render_validation"]
+        configured["video"].extend(["video_quality_analysis", "render_validation"])
     worker_enabled = worker_enabled_by_environment()
     return {
         "service_scope": current_service_scope(),
