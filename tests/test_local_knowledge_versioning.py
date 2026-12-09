@@ -106,5 +106,22 @@ class LocalLibraryVersionTests(unittest.TestCase):
         connection.assert_not_called()
 
 
+    def test_volume_manifest_requires_every_registered_document(self):
+        with __import__("tempfile").TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
+                "| K-001 | `english.md` | English | All agents |\n"
+                "| K-013 | `programming.md` | Programming | Creator |\n",
+                encoding="utf-8",
+            )
+            (root / "english.md").write_text("English foundation", encoding="utf-8")
+            (root / "programming.md").write_text("Programming foundation", encoding="utf-8")
+            paths = greenco_knowledge_matrix._expected_library_volume_paths(root)
+            self.assertEqual([x.name for x in paths], ["english.md", "programming.md"])
+            (root / "programming.md").unlink()
+            with self.assertRaisesRegex(Exception, "Registered knowledge volumes are missing"):
+                greenco_knowledge_matrix._expected_library_volume_paths(root)
+
+
 if __name__ == "__main__":
     unittest.main()
