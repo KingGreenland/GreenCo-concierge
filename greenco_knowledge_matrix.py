@@ -179,10 +179,37 @@ def index_local_library():
                            if p.is_file() and p.suffix.lower() in allowed_suffixes):
             out["documents_seen"]+=1
             try:
-                content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
+                content=path.read_text(encoding="utf-8")
+                rel=path.relative_to(ROOT).as_posix()
                 url="greenco://clone/library/"+rel
-                src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="clone_internal_library",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest(),"repository_ref":os.environ.get("GREENCO_KNOWLEDGE_SOURCE_REF","feature-branch-provenance-only")})
-                result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
+                content_digest=hashlib.sha256(content.encode()).hexdigest()
+                source_version="sha256-"+content_digest[:16]
+                # Keep prior versions for provenance, but remove them from active
+                # retrieval before registering the exact new content version.
+                with database.connection() as c:
+                    c.execute(
+                        "UPDATE knowledge_sources SET review_status='superseded',updated_at=NOW() "
+                        "WHERE canonical_url=%s AND version_label<>%s AND review_status='approved'",
+                        (url, source_version),
+                    )
+                src=register_source(
+                    canonical_url=url,
+                    title=path.stem.replace("-"," ").replace("_"," "),
+                    publisher="GreenCo Global",
+                    source_type="clone_internal_library",
+                    license_status="internal",
+                    review_status="approved",
+                    version_label=source_version,
+                    metadata={
+                        "repository_path":rel,
+                        "sha256":content_digest,
+                        "repository_ref":os.environ.get("GREENCO_KNOWLEDGE_SOURCE_REF","unrecorded"),
+                    },
+                )
+                result=ingest_document(
+                    src["source_id"], content, title=path.stem,
+                    metadata={"repository_path":rel,"sha256":content_digest},
+                )
                 try:
                     import greenco_knowledge_catalog
                     greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\n" + content)
