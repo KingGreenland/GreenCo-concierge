@@ -1,6 +1,7 @@
 import unittest
 
 from component_evolution_review import (
+    CONTROL_DOMAINS,
     EvolutionReviewError,
     build_research_queries,
     review_component,
@@ -321,9 +322,7 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
             evolution_candidates=[], as_of="2026-12-08",
         )
         self.assertFalse(result["research"]["coverage_complete"])
-        self.assertEqual(result["research"]["missing_controls"], list(
-            __import__("component_evolution_review").CONTROL_DOMAINS
-        ))
+        self.assertEqual(result["research"]["missing_controls"], list(CONTROL_DOMAINS))
 
 
 if __name__ == "__main__":
