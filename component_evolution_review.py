@@ -133,6 +133,13 @@ def queue_librarian_research(profile: dict, submit_request: Callable[..., dict])
     )
     if not isinstance(queued, dict):
         raise EvolutionReviewError("The Librarian adapter returned an invalid queue receipt.")
+    receipt_id = queued.get("work_order_id") or queued.get("request_id")
+    receipt_status = queued.get("status")
+    if (not isinstance(receipt_id, str) or not receipt_id.strip()
+            or receipt_status not in ("queued", "accepted")):
+        raise EvolutionReviewError(
+            "The Librarian queue receipt must include a request ID and queued/accepted status."
+        )
     return {
         "component_id": request["component_id"],
         "component_version": request["component_version"],
