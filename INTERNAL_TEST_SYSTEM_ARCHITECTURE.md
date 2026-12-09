@@ -184,6 +184,17 @@ This addition is a catalog and evidence gate, not an execution runtime:
 - No 100-case end-to-end execution has occurred. Current verified campaign
   result remains 0/100 executed and 0/100 passed.
 
+The agent test-access facade also exposes
+`submit_program_change_proposal()`. It creates a hash-pinned workbench
+proposal and passes it to `greenco_program_proposal_store.py`, which stores
+the diff as a Clone-scoped `software` work order with
+`requires_approval=true`. Persistence is refused unless the exact Clone
+service scope and existing Clone database-write isolation gate are both
+verified. The queue payload is size-bounded and path/hash validated. This
+adapter does not initialize schemas, apply source changes, execute programs,
+commit, or deploy. With the current database gate closed, submissions return
+a blocked status and do not touch the database.
+
 The authenticated Clone test gateway also exposes
 `POST /api/clone-interface/internal-testing/run-site-acceptance`. It is
 Clone-only, HTTPS-only, bearer-token protected, rate-limited, accepts only an
