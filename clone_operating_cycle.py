@@ -63,7 +63,15 @@ def seed_approved_operating_cycle(*, enqueue=None, service_scope=None, matrix_ch
     if service_scope != CLONE_SCOPE:
         return {"status": "blocked", "reason": "not_clone_scope", "seeded": False}
     import os
-    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
+        return {
+            "status": "blocked",
+            "reason": "isolated_clone_only",
+            "seeded": False,
+            "protected_actions_included": False,
+        }
+    if (os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true"
+            or os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"):
         return {
             "status": "blocked",
             "reason": "matrix_access_not_verified",
