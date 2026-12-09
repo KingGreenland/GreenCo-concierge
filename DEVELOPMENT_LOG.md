@@ -1258,3 +1258,12 @@ The owner has asked that the three separately started projects be tracked as **I
 - Microphone starts only after a user tap. Recognition fills the text field but does not submit automatically; the user reviews and presses Send. Typed text remains available when speech is unsupported or permission is denied. Read-aloud is user-triggered and cancelled on new submission or widget close.
 - Added an explicit notice that the browser may process audio, and documented that raw audio is not recorded or retained by this widget. No MediaRecorder or getUserMedia audio capture/upload was added.
 - Added static interface acceptance tests and included them in the portable runtime manifest. Browser/device acceptance is still pending; this is not proof speech works on every browser or device.
+
+
+## 2026-12-09 — Prevent accidental Master database connections before network access
+
+- Added a separate owner-configured `GREENCO_CLONE_DATABASE_HOST` allowlist. Both writable application connections and protected read-only diagnostics now compare the hostname parsed from `DATABASE_URL` to the exact expected Clone host before opening a PostgreSQL connection.
+- After the host allowlist passes, the connection still verifies `SELECT current_database()` against `GREENCO_CLONE_DATABASE_NAME`. This creates two independent identity checks: host before connect, database name after connect.
+- Updated database gate and read-only diagnostic tests for exact host configuration, including a negative test proving a Master-host URL is rejected before the connector is called.
+- Updated runtime manifest and task register. The actual Clone host/name are intentionally not guessed or set; they must be read from the confirmed Render workspace and owner-approved Clone database configuration.
+- Tests remain unexecuted; no Render connection, credential read, environment change, or database access was performed.
