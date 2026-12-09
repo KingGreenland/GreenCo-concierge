@@ -1304,3 +1304,21 @@ Important requirements surfaced from the complete bodies:
 - #156's database expiry date and resource metadata are issue-reported values, not live-confirmed current status.
 
 **Stage:** Complete full-body retrieval and initial crosswalk for all 15 actual issues. CLONE-TASK-025 remains IN PROGRESS because PR bodies/reviews/comments/files/workflows across all 153 PRs, transcript exports, branch content conflict/supersession, backup/restore, and per-task acceptance evidence remain outstanding. No issue or task is marked complete by this audit.
+
+
+## 2026-12-09 — active-workstream PR dependency and changed-file crosswalk
+
+Full descriptions for all **153 PRs** have been preserved in `docs/GITHUB_PULL_REQUEST_BODY_AUDIT_2026-12-09.md` (commit `d9a606718aaaf6cd16a2aa40268d65ac0827c160`); full bodies and exact head/base refs/SHAs were read back. The 79 currently open PRs (including drafts) require task-level review; closed PRs must still be checked for merged vs closed-unmerged status and possible branch dependencies.
+
+High-priority Clone workstream review:
+- **#139** is the current active branch's PR, open/non-draft, but its base is the historical `feature/concierge-evolution-coordinator` @ `4ae34ab1a38a95ea8bff72c94663f7735a9b3b00`, not main and not a current verified release candidate. It contains **218 changed files**, +33,779/−721, so it is a broad historical integration diff, not a safe narrow change. Head at this observation: `d9a606718aaaf6cd16a2aa40268d65ac0827c160`. Do not merge wholesale.
+- **#141** was previously recorded as merged and establishes the initial internal-test foundation on the active branch. **#142** is a 41-file draft based on older active Clone SHA `8d75f25295a7b71c42acf16c1c91fcb392302e31`, adding ledger, scheduler, simulator and bootstrap modules. **#143** (24 files) is closed but unmerged and depends on #142; **#145** (29 files) is an open draft depending on #143; **#146** (25 files) is closed but unmerged and depends on #145. Do not infer integration from dependency names or PR closure. Reconcile unique test contracts only; no scheduler or DB schema until isolation.
+- **#147** and **#148** (Clone command gateway) are closed but unmerged; their source is not automatically in the current branch. **#154** is an open 5-file hardening PR based on older active Clone SHA `4009065f004503c7d48378057c1e27c969363c2d`; issue #153 still requires an authenticated end-to-end bridge round-trip.
+- **#150** English Volume 1 (5 files), **#151** source classification/monthly maintenance (6 files), **#154** MCP bridge hardening (5 files), **#160** Clone tester isolation (6 files), **#162** Matrix ownership/writing/language (47 files), **#163** progress ledger/migration (19 files), **#164** portable brain/language (96 files), and **#168** internal testing coverage (31 files) are all based on older active Clone SHAs or require separate review. None is merged.
+- **#157** PostgreSQL acceptance timeouts is based on historical `feature/concierge-evolution-coordinator`, not current Clone.
+- **#159** non-blocking completion control is a documentation/recovery-control change based on older Clone SHA `4009065f...`; do not assume runtime implementation from docs alone.
+- **#139/#166** both track the active Clone branch as head but target different historical bases; #166 targets main and is a hard no-merge/no-retarget conflict.
+
+Initial existing-task mapping: #139→025/024/047 and broad architecture IDs; #142/#143/#145/#146→010/013/016/020/035/040; #147/#148/#154→003/014/038; #150→004/005/008/020; #151→009/020/035/040; #160→001/013/040; #162/#164→004–008/017–020/035; #163→009/016/040; #168→010/013/039/040. These are traceability leads, not acceptance decisions.
+
+**Stage:** All 153 PR bodies preserved; priority changed-file lists and dependencies reviewed. Remaining: exact changed-file lists and diff/test/review/CI analysis for the remaining PRs, particularly 79 open PRs, plus task-level evidence mapping. CLONE-TASK-025 remains IN PROGRESS.
