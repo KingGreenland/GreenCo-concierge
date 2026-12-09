@@ -681,6 +681,23 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("valid handoff", json.loads(body)["error"])
 
+
+    def test_program_generation_rejects_master_before_database_or_model_access(self):
+        with (
+            patch.object(app, "is_clone_deployment", return_value=False),
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(app.database, "initialize", side_effect=AssertionError("Master DB must not be touched")),
+            patch.object(app.model_gateway, "generate_source") as generate,
+        ):
+            status, _, body = self.post("/api/programs/generate", {
+                "title": "Demo", "description": "Create a demo", "language": "python",
+                "data_sensitivity": "public", "provider_processing_approved": True,
+                "model_usage_cost_approved": True,
+            })
+        self.assertEqual(status, 404)
+        self.assertIn("Clone-only", json.loads(body)["error"])
+        generate.assert_not_called()
+
     def test_program_generation_checks_storage_before_external_model_call(self):
         payload = {
             "title": "Inventory Tool", "description": "Create a public inventory application",
