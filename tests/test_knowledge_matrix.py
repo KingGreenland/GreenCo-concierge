@@ -244,9 +244,8 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
                 matrix._expected_library_volume_paths(root)
 
     def test_matrix_connection_check_uses_read_only_session(self):
-        class Connection:
-            def execute(self, sql):
-                self.sql = sql
+        class Cursor:
+            def fetchone(self):
                 return {
                     "knowledge_sources": True,
                     "knowledge_documents": True,
@@ -254,6 +253,10 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
                     "knowledge_research_tasks": True,
                     "knowledge_test_cases": True,
                 }
+        class Connection:
+            def execute(self, sql):
+                self.sql = sql
+                return Cursor()
 
         fake = Connection()
 
