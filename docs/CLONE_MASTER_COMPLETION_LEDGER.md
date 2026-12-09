@@ -421,3 +421,18 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Added disposable-PostgreSQL acceptance tests and wired them into the PR #140 PostgreSQL workflow. They are running on exact head `63168cf7bdaac5fe9712bb14044b7ee9172e57f4`; no migration has been applied to the live Clone database.
 - Prior exact head `f67391bb957d6fa40b85ea64d37eab8f2dfcbb07` passed 1,221 regression tests, CodeQL, Conversation AI, and disposable-PostgreSQL acceptance. Newer exact-head checks remain pending at this checkpoint.
 - PR #140 remains draft/unmerged and is based on `feature/concierge-evolution-coordinator`, not the Render-configured Clone branch. No deployment or gate activation occurred.
+
+
+## 2026-12-09 — CLONE-TASK-025 reconciliation checkpoint
+
+Scope: read-only repository reconciliation on `fix/librarian-retrieval-observability-and-gap-gating`; no runtime/database/service changes.
+
+- Confirmed `internal_test_simulator.py` exists on this branch (blob `65e988929a2861e49d538ee81780f6d0a42bd14d`) and `tests/test_internal_test_simulator.py` exists (blob `f02c96878d1c1f42cedbd1c3b862fb5b64a81c4f`). This corrects the earlier missing-module inventory in issue #158. Test source checks at least seven fake-adapter contracts, zero failures, and safety invariants; tests were not executed in this session.
+- Confirmed `internal_test_ledger.py`, `internal_test_scheduler.py`, and `greenco_bootstrap.py` are absent at repository root on this branch. No DDL, scheduler activation, bootstrap/start-command change, or deployment is authorized by this reconciliation.
+- PR #142 remains a source candidate only. Reuse the already-present simulator and tests; evaluate any remaining contract gaps before porting. Decide whether hash-chained operating logs satisfy durable test-run query/retention needs before proposing a separate ledger; database isolation must be proven before any schema change.
+- PR #139 remains open for review; its stated retrieval-failure visibility and research-gap gating changes are not accepted via wholesale merge. Compare the exact changed files and dependencies against the active branch and port only minimal, independently tested changes after review.
+- PR #166 remains draft and explicitly non-mergeable (2,601 commits / 505 changed files; exact-head CI pending; no live worker, Matrix ingestion, or per-agent read-after-write acceptance). It is not a release candidate and must not be merged or deployed.
+- Earlier branch inventory recorded 160 branch heads (136 diverged, 23 behind, none identical). Continue mapping each relevant PR's unique changes to the assignment register; do not infer completion from PR descriptions or branch existence.
+- Clone/Master database separation and verified backup/restore remain unproven. No database writes, migrations, external allowlist changes, credential reads, deployments, or paid resources were used.
+
+**CLONE-TASK-025 status: IN PROGRESS.** Remaining gates: finish exact PR/file/dependency reconciliation; map every surviving change to stable task IDs; verify an approved backup and restore path without exposing secrets; recover and reconcile the remaining conversation transcripts; then update the register with exact test/runtime evidence and rollback references. Do not close this task until those gates are satisfied.
