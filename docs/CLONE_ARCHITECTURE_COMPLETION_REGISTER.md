@@ -159,3 +159,17 @@ Established the governing two-tier product model and whole-concierge reliability
 - Initial source review confirms useful foundations in `greenco_system_monitor.py`, `internal_test_system.py`, `internal_test_simulator.py`, `internal_test_ledger.py`, `program_evolution_ai.py`, `evolution_governance.py`, `greenco_evolution_handoff.py`, and `concierge_evolution_coordinator.py`. Their source presence is not proof of live operation.
 - Status: **architecture/model baseline recorded; full module/issue audit, function-to-specialist map, reliability control plane, tool evaluation/installation, live runtime acceptance, alert delivery, repair automation, and restore/rollback drills remain open.**
 - No production/master changes, merge, deployment, public testing, Matrix writes, paid provider calls, or external spending occurred.
+
+
+### Reliability-model audit addendum — 2026-12-09
+
+The follow-on issue-body audit identified release-blocking historical facts requiring revalidation before runtime activity:
+
+- Clone/Master database separation is unproven; historical records report both services had a database URL setting while only one Render PostgreSQL resource was listed. Do not inspect Master or perform Clone database reads/writes, Matrix indexing, queue drains, worker starts, migrations, or deployment until a non-secret isolation proof and least-privilege boundary are independently established.
+- The recorded free PostgreSQL resource expiry is 2027-01-01 16:10:58 UTC; backup destination and restore verification are unresolved. No paid replacement is authorized.
+- Branch lineage is fragmented across `feature/clone-capability-integration`, `feature/concierge-evolution-coordinator`, and `fix/librarian-retrieval-observability-and-gap-gating`; the current PR #167 is draft and does not establish which source head is actually deployed.
+- Issue #155 historically recorded 21 queued research tasks with no deployed worker; #152 recorded seven pending self-reports. These must be reconciled by stable IDs and idempotency, not cleared.
+- The Connection Checker quarantine approval remains fail-closed without a verified malware scanner. External ingestion remains disabled.
+- Render sandbox, provider-backed generation, and paid resources remain behind explicit enablement, provider, worker, and spending gates.
+
+The new model document now records the reviewed high-priority issue-body findings, subsystem clusters, initial tool research, and immediate blocker order. Full remaining issue-body, branch diff, module, schema, and runtime audit remains open. These findings supersede any assumption that the current draft branch alone is a proven live Clone runtime.
