@@ -2761,6 +2761,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/clone-interface/internal-testing/run-offline",
             "/api/clone-interface/internal-testing/run-agent-tests",
             "/api/clone-interface/internal-testing/run-protected-diagnostics",
+            "/api/clone-interface/internal-testing/run-site-acceptance",
         }:
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
@@ -2780,6 +2781,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 _initialize_clone_agent_testers()
+                if path.endswith("/run-site-acceptance"):
+                    report = run_clone_site_acceptance()
+                    accepted = report.get("accepted") is True
+                    self.json_response(200 if accepted else 503, {
+                        "clone_id": "greenco-concierge-evolution-test",
+                        "master_included": False,
+                        "site_acceptance": report,
+                    })
+                    return
                 if path.endswith("/run-protected-diagnostics"):
                     result = run_protected_clone_diagnostics()
                     status_code = 200 if result and result.get("passed") is True else 503
