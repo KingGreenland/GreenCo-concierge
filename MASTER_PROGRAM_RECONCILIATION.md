@@ -354,3 +354,54 @@ Three additional requirements were identified from the latest owner instructions
 - **CORE-06 — Health and recovery:** existing health/status routes, scheduled monitoring, database connectivity checks and artifact integrity provide partial coverage. A database backup/restore drill, durable artifact recovery, deployment rollback rehearsal, worker/job recovery and incident-alert ownership remain open.
 
 These additions do not change the release order. Continue P0 reliability and release-candidate verification before enabling customer intake, model calls, browser execution, federation workers, IP reviewer, payments or financial operations.
+
+
+## 11. Single-active-work control — December 9, 2026
+
+**Purpose:** Stop requirement accumulation from turning into parallel, unfinished build legs. This section supplements the existing five-way audit rule; it does not replace or weaken it.
+
+### 11.1 Three-layer work view
+
+1. **Master backlog:** Every user-approved requirement, correction, dependency, blocker and deferred idea remains recorded in this reconciliation register or its linked addenda. Do not create a competing master list.
+2. **Active work card:** Exactly one build leg is active at a time. Its card must state the objective, source authority, dependencies, exact files/branch/commit, acceptance criteria, tests, current blocker and next action.
+3. **Completion evidence:** A work card closes only after implementation, applicable tests, verification, documentation and recovery/rollback notes are recorded. A discussion, plan, code draft or HTTP 200 is not completion.
+
+### 11.2 Mandatory work sequence
+
+For each active work card, complete these stages in order:
+
+1. **Capture:** Record the requirement and its source; distinguish owner instruction from proposal.
+2. **Reconcile:** Search this register, linked addenda, prior work, branches, pull requests and logs before creating or changing anything.
+3. **Specify:** Record scope, dependencies, acceptance criteria, security/privacy constraints and rollback.
+4. **Implement:** Make the smallest reversible change on the authorized isolated candidate branch. Do not touch production/main or enable public-facing tests without approval.
+5. **Test:** Run the focused tests, then the required regression/security/integration tests for the change.
+6. **Verify:** Confirm exact commit, test run, integration behavior and—only when authorized—runtime/deployment behavior.
+7. **Record and close:** Add evidence and remaining limitations; close only when all mandatory acceptance criteria pass.
+8. **Advance:** Only then activate the next dependent backlog item.
+
+### 11.3 No-skip / no-parallel rules
+
+- Do not start a later dependent build leg while the current leg is open.
+- Do not silently drop, merge away, rename or mark complete an unfinished requirement.
+- A blocker does not authorize skipping ahead. Record the blocker, evidence, owner/external dependency and precise next action; pause dependent work.
+- New requests are captured in the backlog immediately. They do not displace the active work card unless the owner explicitly changes priority.
+- A genuinely independent emergency/security correction may interrupt only when necessary to protect data, security or service integrity; record the interruption and resume the active card afterward.
+- Do not create another master register. Keep one controlling register and link detailed test logs/specifications from it.
+- Status vocabulary and five-way evidence requirements remain those in MASTER_AUDIT_DISCREPANCY_RULE.md.
+
+### 11.4 Current active work card
+
+**Work ID:** CTRL-01  
+**Objective:** Establish and verify this single-active-work control against the existing GreenCo master register without creating a duplicate register.  
+**Authority:** Owner instruction in the December 9, 2026 conversation: record every discussed requirement; finish current work before the next build leg; preserve lists and do not skip important steps.  
+**Branch:** `integration/unified-product-acceptance` (isolated candidate; not production).  
+**Acceptance criteria:**
+- [ ] This protocol is committed in the existing controlling register.
+- [ ] The commit is fetched back and the exact text/branch is verified.
+- [ ] The current active build leg is explicitly selected from the existing audit/backlog, with dependencies and acceptance criteria.
+- [ ] No later build leg starts until that active leg is closed with evidence.
+**Status:** IN PROGRESS until the commit is fetched back and verified. This is a documentation/control change only; it does not claim that the software capabilities in the backlog are implemented or operational.
+
+### 11.5 Next-leg selection rule
+
+After CTRL-01 closes, the next active card must be selected by reviewing the existing master checklist and current repository/runtime evidence. Do not assume the ten conversational summary items are ten independent build projects, and do not create duplicates for work already tracked under existing IDs. Select the earliest unresolved prerequisite on the controlling dependency path, then work only that card to closure.
