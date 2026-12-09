@@ -375,6 +375,7 @@ def get_clone_language_service(*, reset: bool = False) -> LanguageService:
 
 def clone_language_catalog_status() -> dict:
     """Return truthful in-memory language and agent readiness counts."""
+    from greenco_agent_communication import CLONE_AGENT_IDS, CLONE_SYSTEM_COMPONENT_IDS
     service = get_clone_language_service()
     packages = list(service.repo.packages.values())
     human_count = sum(package.kind == "human" for package in packages)
@@ -387,8 +388,8 @@ def clone_language_catalog_status() -> dict:
         "human_language_profiles": human_count,
         "technical_language_profiles": technical_count,
         "clone_agents_registered": len(service.repo.agents),
-        "specialist_agents_registered": len(__import__("greenco_agent_communication").CLONE_AGENT_IDS),
-        "system_components_registered": len(__import__("greenco_agent_communication").CLONE_SYSTEM_COMPONENT_IDS),
+        "specialist_agents_registered": len(CLONE_AGENT_IDS),
+        "system_components_registered": len(CLONE_SYSTEM_COMPONENT_IDS),
         "released_packages": released_count,
         "rollouts_started": rollout_count,
         "storage_mode": "in_memory",
