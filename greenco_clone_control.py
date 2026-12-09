@@ -90,9 +90,9 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
     explicit_build = (
         isinstance(understanding, dict)
         and understanding.get("intent") == "program"
-        and bool(re.search(r"\b(build|create|write|develop|implement|make)\\b", message, re.I))
-        and bool(re.search(r"\b(program|app|application|website|tool|script|software|game)\\b", message, re.I))
-        and not bool(re.search(r"\b(how do i|how can i|teach me|explain|what is|what does)\\b", message, re.I))
+        and bool(re.search(r"\b(build|create|write|develop|implement|make)\b", message, re.I))
+        and bool(re.search(r"\b(program|app|application|website|tool|script|software|game)\b", message, re.I))
+        and not bool(re.search(r"\b(how do i|how can i|teach me|explain|what is|what does)\b", message, re.I))
     )
     if explicit_build:
         try:
