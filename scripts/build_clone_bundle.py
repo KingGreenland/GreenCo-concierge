@@ -50,6 +50,8 @@ def build_bundle(repository_root: str | Path = DEFAULT_ROOT,
         output = Path(output_path)
     if output.is_symlink():
         raise BundleBuildError("Bundle output path cannot be a symlink.")
+    if output.name in {"", ".", ".."} or output.suffix.lower() != ".zip":
+        raise BundleBuildError("Bundle output must be a named .zip file.")
     output_parent = output.parent.resolve()
     if not output_parent.is_dir():
         raise BundleBuildError("Bundle output directory must already exist.")
