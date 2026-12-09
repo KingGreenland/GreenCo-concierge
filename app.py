@@ -239,6 +239,7 @@ import internal_test_system
 import internal_test_access as internal_test_access_service
 import greenco_agent_tester
 import greenco_system_maintenance
+import greenco_knowledge_research_worker
 import internal_recovery_controller
 import internal_test_network
 import internal_test_database
@@ -265,6 +266,7 @@ CLONE_AGENT_MODULES = {
     "greenco-creator-agent": "creator_agent",
     "greenco-video-evolution-ai": "video_evolution",
     "greenco-integration-deployment-ai": "integration_deployment_ai",
+    "greenco-knowledge-research-worker": "greenco_knowledge_research_worker",
 }
 CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-concierge-evolution-test": "clone_concierge",
@@ -347,8 +349,14 @@ def _initialize_clone_agent_testers():
                 module = sys.modules.get(module_name)
                 if module is None or module_name == "__main__":
                     continue
+                if ai_id not in CLONE_AGENT_TEST_ACCESS:
+                    # The local research worker is a Clone-owned worker, not one of the
+                    # 12 service-level tester profiles; it still receives its own
+                    # non-privileged source workbench and operating-log facade.
+                    CLONE_AGENT_TEST_ACCESS[ai_id] = internal_test_access_service.create_agent_access(ai_id)
                 module.internal_test_access = CLONE_AGENT_TEST_ACCESS[ai_id]
-                module.agent_tester = CLONE_AGENT_TESTERS[ai_id]
+                if ai_id in CLONE_AGENT_TESTERS:
+                    module.agent_tester = CLONE_AGENT_TESTERS[ai_id]
 
             CLONE_CONCIERGE_TEST_ACCESS = CLONE_AGENT_TEST_ACCESS["greenco-concierge-evolution-test"]
             CLONE_CONCIERGE_TESTER = CLONE_AGENT_TESTERS["greenco-concierge-evolution-test"]
