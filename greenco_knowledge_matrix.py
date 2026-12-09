@@ -201,37 +201,70 @@ def _index_local_library_document(path: Path, content: str) -> dict:
             "content_sha256": content_digest}
 
 
+def _expected_library_volume_paths(knowledge_root: Path) -> list[Path]:
+    """Read the volume index and verify every listed authored volume exists."""
+    index_path = knowledge_root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md"
+    if not index_path.is_file():
+        raise KnowledgeMatrixError("Knowledge volume index is missing.")
+    index_text = index_path.read_text(encoding="utf-8")
+    names = re.findall(r"^\|\s*K-[^|]*\|\s*`([^`]+)`\s*\|",
+                       index_text, flags=re.MULTILINE)
+    if not names:
+        raise KnowledgeMatrixError("Knowledge volume index contains no registered volumes.")
+    paths = [knowledge_root / name for name in names]
+    missing = [path.name for path in paths if not path.is_file()]
+    if missing:
+        raise KnowledgeMatrixError("Registered knowledge volumes are missing: " + ", ".join(missing[:10]))
+    return paths
+
+
 def index_local_library():
-    ensure_schema(); run_id=str(uuid.uuid4())
+    ensure_schema()
+    run_id=str(uuid.uuid4())
     out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
     with database.connection() as c:
         c.execute("INSERT INTO knowledge_ingestion_runs(run_id,status) VALUES(%s::uuid,'running')",(run_id,))
-    if KNOWLEDGE_DIR.parent.exists():
-        # Index every supported knowledge artifact under knowledge/, not just
-        # developer/*.md. This includes subject guides and source registers.
-        knowledge_root = KNOWLEDGE_DIR.parent
+    knowledge_root = KNOWLEDGE_DIR.parent
+    try:
+        expected_paths = _expected_library_volume_paths(knowledge_root)
+        out["expected_volumes"] = len(expected_paths)
+    except Exception as exc:
+        out["errors"].append({"path":"KNOWLEDGE_LIBRARY_VOLUME_INDEX.md",
+                              "error_code":"volume_manifest_"+type(exc).__name__})
+    if knowledge_root.exists():
         allowed_suffixes = {".md", ".txt", ".rst", ".yaml", ".yml", ".json"}
         for path in sorted(p for p in knowledge_root.rglob("*")
                            if p.is_file() and p.suffix.lower() in allowed_suffixes):
             out["documents_seen"]+=1
+            rel=path.relative_to(ROOT).as_posix()
             try:
                 content=path.read_text(encoding="utf-8")
-                rel=path.relative_to(ROOT).as_posix()
                 result=_index_local_library_document(path, content)
                 try:
                     import greenco_knowledge_catalog
-                    greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\n" + content)
+                    greenco_knowledge_catalog.classify_document(
+                        result["document_id"], path.stem + "\n" + content
+                    )
                 except Exception as exc:
                     out["errors"].append({"path":rel,"error_code":"catalog_"+type(exc).__name__})
-                out["documents_added"]+=1; out["chunks_added"]+=result["chunks_added"]
-            except Exception as exc: out["errors"].append({"path":rel,"error_code":type(exc).__name__})
-    with database.connection() as c:
-        c.execute("UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",("partial" if out["errors"] else "completed",out["documents_seen"],out["documents_added"],out["chunks_added"],"ingestion_errors" if out["errors"] else None,run_id))
+                out["documents_added"]+=1
+                out["chunks_added"]+=result["chunks_added"]
+            except Exception as exc:
+                out["errors"].append({"path":rel,"error_code":type(exc).__name__})
+    if out["documents_seen"] == 0:
+        out["errors"].append({"path":"knowledge/","error_code":"library_empty"})
     try:
         import greenco_knowledge_catalog
         out["catalog_scan"] = greenco_knowledge_catalog.scan_files()
     except Exception as exc:
         out["errors"].append({"path":"knowledge_catalog_scan","error_code":type(exc).__name__})
+    with database.connection() as c:
+        c.execute(
+            "UPDATE knowledge_ingestion_runs SET status=%s,documents_seen=%s,documents_added=%s,chunks_added=%s,error_code=%s,completed_at=NOW() WHERE run_id=%s::uuid",
+            ("partial" if out["errors"] else "completed", out["documents_seen"],
+             out["documents_added"], out["chunks_added"],
+             "ingestion_errors" if out["errors"] else None, run_id),
+        )
     return out
 
 def search(query,*,limit=5,jurisdiction_code=None):
