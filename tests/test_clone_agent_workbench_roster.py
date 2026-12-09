@@ -13,6 +13,17 @@ class CloneWorkbenchRosterTests(unittest.TestCase):
             "greenco_knowledge_research_worker",
         )
 
+
+    def test_every_clone_service_ai_has_workbench_capabilities(self):
+        for agent_id in app.CLONE_AGENT_TEST_COMPONENTS:
+            with self.subTest(agent_id=agent_id):
+                facade = internal_test_access.create_agent_access(agent_id)
+                capabilities = facade.program_workbench_capabilities()
+                self.assertIn("allowlisted_source_read", capabilities["available"])
+                self.assertIn("static_multi_file_review", capabilities["available"])
+                self.assertIn("hash_pinned_change_proposals", capabilities["available"])
+                self.assertIn("repository_write", capabilities["not_available"])
+
     def test_research_worker_can_receive_its_own_non_privileged_workbench(self):
         facade = internal_test_access.create_agent_access("greenco-knowledge-research-worker")
         caps = facade.program_workbench_capabilities()
