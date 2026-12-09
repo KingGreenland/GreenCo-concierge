@@ -345,5 +345,28 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         self.assertFalse(result["evidence_verified"])
 
 
+    def test_completed_evolver_with_no_candidates_retains_current_program(self):
+        result = review_component(
+            profile=self.profile, evidence=self.evidence,
+            evolution_candidates=[], as_of="2026-12-08",
+            evolver_run_id="synthetic-evolver-run-7", evolver_completed=True,
+        )
+        self.assertEqual(result["decision"], "retain_and_monitor")
+        self.assertIsNone(result["proposed_change"])
+        self.assertFalse(result["apply_performed"])
+        self.assertTrue(result["owner_review_required"])
+
+    def test_candidate_with_negative_benefit_risk_score_is_not_proposed(self):
+        low_value = dict(self.candidate, expected_uplift=5, estimated_risk=20)
+        result = review_component(
+            profile=self.profile, evidence=self.evidence,
+            evolution_candidates=[low_value], as_of="2026-12-08",
+            evolver_run_id="synthetic-evolver-run-8", evolver_completed=True,
+        )
+        self.assertEqual(result["decision"], "retain_and_monitor")
+        self.assertFalse(result["proposed_change"]["eligible_for_proposal"])
+        self.assertFalse(result["apply_performed"])
+
+
 if __name__ == "__main__":
     unittest.main()
