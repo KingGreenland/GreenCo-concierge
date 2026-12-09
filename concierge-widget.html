@@ -13,6 +13,7 @@ header strong{color:#baf477;letter-spacing:.08em}header small{display:block;colo
 form{display:flex;gap:8px;padding:11px;border-top:1px solid #294735;background:#102219}
 input{min-width:0;flex:1;border:1px solid #456447;border-radius:20px;background:#08140e;color:#fff;padding:11px}
 button{border:0;border-radius:20px;background:#baf477;color:#102016;font-weight:800;padding:9px 14px;cursor:pointer}
+button[hidden]{display:none}button:disabled{opacity:.45;cursor:not-allowed}
 #close{background:transparent;color:#edf6ef;padding:4px 8px}
 #hint{font-size:10px;color:#a2b5a7;padding:0 13px 9px}
 @media(max-width:440px){#panel{border-radius:16px}}
@@ -21,14 +22,53 @@ button{border:0;border-radius:20px;background:#baf477;color:#102016;font-weight:
 <header><div><strong>GREENCO CLONE CONCIERGE</strong><small id="connection-status">Connecting to isolated clone…</small></div><button id="close" type="button" aria-label="Minimize concierge">−</button></header>
 <div id="messages" aria-live="polite"><div class="msg">Hi. Tell me what you need in your own words. I'll use the conversation to find the right place and avoid unnecessary questions.</div></div>
 <div id="hint">Connected only to the isolated evolution-test clone · master Concierge routing is disabled</div>
-<form id="send"><input id="message" maxlength="1200" autocomplete="off" placeholder="What would you like to do?" aria-label="Your request"><button>Send</button></form>
+<form id="send"><input id="message" maxlength="1200" autocomplete="off" placeholder="What would you like to do?" aria-label="Your request"><button id="voice" type="button" hidden aria-label="Start voice input">🎙</button><button id="speak" type="button" hidden disabled>Read aloud</button><button type="submit">Send</button></form>
 </section>
 <script>
 const messages=document.getElementById("messages"),form=document.getElementById("send"),input=document.getElementById("message");
-const history=[];
+const voiceButton=document.getElementById("voice"),speakButton=document.getElementById("speak");
+const hint=document.getElementById("hint"),history=[];
+let recognition=null,lastAssistantText="";
+const SpeechRecognitionAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognitionAPI){
+ voiceButton.hidden=false;
+ voiceButton.addEventListener("click",()=>{
+  if(recognition){try{recognition.stop();}catch(_){ }return;}
+  try{
+   const engine=new SpeechRecognitionAPI();
+   engine.lang=navigator.language||"en-US";
+   engine.interimResults=false;
+   engine.maxAlternatives=1;
+   engine.onstart=()=>{voiceButton.textContent="■";hint.textContent="Listening… Review the transcript before sending.";};
+   engine.onresult=event=>{
+    const transcript=event.results&&event.results[0]&&event.results[0][0]&&event.results[0][0].transcript;
+    if(typeof transcript==="string"&&transcript.trim())input.value=transcript.trim().slice(0,1200);
+   };
+   engine.onerror=event=>{
+    const reason=event&&event.error==="not-allowed"?"Microphone permission was not granted.": "Voice input is unavailable right now.";
+    hint.textContent=reason+" You can continue typing.";
+   };
+   engine.onend=()=>{recognition=null;voiceButton.textContent="🎙";};
+   recognition=engine;
+   engine.start();
+  }catch(_){recognition=null;voiceButton.textContent="🎙";hint.textContent="Voice input could not start. You can continue typing.";}
+ });
+}
+if("speechSynthesis" in window && typeof window.SpeechSynthesisUtterance==="function"){
+ speakButton.hidden=false;
+ speakButton.addEventListener("click",()=>{
+  if(!lastAssistantText)return;
+  try{
+   window.speechSynthesis.cancel();
+   const utterance=new SpeechSynthesisUtterance(lastAssistantText);
+   utterance.lang=navigator.language||"en-US";
+   window.speechSynthesis.speak(utterance);
+  }catch(_){hint.textContent="Read-aloud is unavailable. You can continue reading the reply.";}
+ });
+}
 async function checkCloneConnection(){try{const r=await fetch("/api/clone-interface/status",{credentials:"same-origin"});const s=await r.json();const cloneIdentity=s.concierge?.id==="greenco-concierge-evolution-test"&&s.master_concierge_connected===false;if(r.ok&&s.status==="connected"&&s.interface_id==="greenco-clone-interface.v1"&&cloneIdentity){const matrixVerified=s.connection?.database_verified===true;document.getElementById("connection-status").textContent=matrixVerified?"Connected · clone + Matrix verified":"Connected · clone only; Matrix not verified";return true;}document.getElementById("connection-status").textContent="Clone runtime starting…";return false;}catch(_){document.getElementById("connection-status").textContent="Clone connection unavailable";return false;}}
 checkCloneConnection().then(connected=>{if(!connected){const retry=setInterval(async()=>{if(await checkCloneConnection())clearInterval(retry);},5000);}});
-function add(text,role="assistant",path){const node=document.createElement("div");node.className="msg "+(role==="user"?"user":"");node.textContent=text;if(path){const link=document.createElement("a");link.href=path;link.textContent="Open "+path;node.append(document.createElement("br"),link);}messages.append(node);messages.scrollTop=messages.scrollHeight;}
-form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;input.value="";add(message,"user");history.push({role:"user",content:message});try{const response=await fetch("/api/clone-interface/command",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,current_path:window.parent.location.pathname,conversation:history.slice(-6)})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Please try again.");add(data.message||"I couldn't complete that request.");history.push({role:"assistant",content:data.message||""});if(data.status==="navigate"&&data.actions?.[0]?.path){const target=data.actions[0].path;const note=document.createElement("div");note.className="msg";const link=document.createElement("a");link.href=target;link.textContent="Open "+(data.actions[0].label||"requested area");note.append(link);messages.append(note);if(target!==location.pathname){window.parent.location.href=target;}}}catch(err){add(err.message||"The concierge is temporarily unavailable.");}});
-document.getElementById("close").addEventListener("click",()=>{window.parent.postMessage({type:"greenco-concierge-minimize"},"*");});
+function add(text,role="assistant",path){if(role!=="user"){lastAssistantText=String(text||"");speakButton.disabled=!lastAssistantText;}const node=document.createElement("div");node.className="msg "+(role==="user"?"user":"");node.textContent=text;if(path){const link=document.createElement("a");link.href=path;link.textContent="Open "+path;node.append(document.createElement("br"),link);}messages.append(node);messages.scrollTop=messages.scrollHeight;}
+form.addEventListener("submit",async e=>{e.preventDefault();if(recognition){try{recognition.stop();}catch(_){}}if("speechSynthesis" in window)window.speechSynthesis.cancel();const message=input.value.trim();if(!message)return;input.value="";add(message,"user");history.push({role:"user",content:message});try{const response=await fetch("/api/clone-interface/command",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,current_path:window.parent.location.pathname,conversation:history.slice(-6)})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Please try again.");add(data.message||"I couldn't complete that request.");history.push({role:"assistant",content:data.message||""});if(data.status==="navigate"&&data.actions?.[0]?.path){const target=data.actions[0].path;const note=document.createElement("div");note.className="msg";const link=document.createElement("a");link.href=target;link.textContent="Open "+(data.actions[0].label||"requested area");note.append(link);messages.append(note);if(target!==location.pathname){window.parent.location.href=target;}}}catch(err){add(err.message||"The concierge is temporarily unavailable.");}});
+document.getElementById("close").addEventListener("click",()=>{if(recognition){try{recognition.stop();}catch(_){}}if("speechSynthesis" in window)window.speechSynthesis.cancel();window.parent.postMessage({type:"greenco-concierge-minimize"},"*");});
 </script></body></html>
