@@ -20,6 +20,18 @@ def clamd_scanner(data: bytes) -> bool:
     import artifact_security
     return artifact_security.scan_with_clamd(data) == "clean"
 
+
+def malware_scanner_readiness() -> dict:
+    import artifact_security
+    return artifact_security.scanner_self_test()
+
+
+def require_malware_scanner() -> dict:
+    readiness = malware_scanner_readiness()
+    if readiness.get("ready") is not True:
+        raise FetchError("malware_scanner_unavailable")
+    return readiness
+
 def _resolve_public(host,port):
  try: rows=socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)
  except OSError as e: raise FetchError("dns_resolution_failed") from e
