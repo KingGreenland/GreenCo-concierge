@@ -1484,3 +1484,8 @@ Preserved the complete 219-file changed-file inventory for active-branch PR #139
 ## 2026-12-09 — PR #166 main-targeting changed-file inventory
 
 Preserved all 547 current changed-file rows for PR #166 in `docs/PR_166_MAIN_TARGET_CHANGED_FILE_INVENTORY_2026-12-09.md` (commit `f33c23b7060802efe48ac653379355574113354b`); read-back verified. PR #166's head tracks the active Clone branch but its base remains `main`. Its changed-file count grew from 543 to 547 as the Clone branch advanced. This confirms it must not be merged or retargeted; no main change was made.
+
+
+## 2026-12-09 — issue #158 source-claim verification
+
+Verified issue #158's claimed unique modules against current Clone and PR #142 source. `internal_test_simulator.py` already exists on active Clone but differs from PR #142's version (active 12,638 chars vs PR142 10,811); issue claim that it is absent is stale. `internal_test_ledger.py`, `internal_test_scheduler.py`, and `greenco_bootstrap.py` are absent from active Clone but present in PR #142. The ledger creates a PostgreSQL table via `database.initialize()`; scheduler is optional background execution; bootstrap changes startup path. All three remain unported pending DB isolation, singleton/resource tests and disposable startup validation. PR #168's `internal_test_result_ledger.py` is a distinct alternative, also not present in active Clone. No DDL, worker activation or startup migration.
