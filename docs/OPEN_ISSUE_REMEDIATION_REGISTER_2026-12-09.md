@@ -57,3 +57,10 @@
 - The Render read-only Postgres connector attempt for issue #156 was blocked before SQL execution because the resource's external IP allowlist is empty. No allowlist entry was added. The required connector IPs were not added because the issue requires a narrowly reviewed/approved access method.
 - The Clone application's existing protected diagnostics reported two read-only checks passed, but the log does not expose a database identity fingerprint and does not compare the suspended Master's database target. This is not proof of separation.
 - CI for documentation/report commit `b3bfbf5e40982653c9cbdbc1492ca389daf2821b` passed Conversation AI, disposable PostgreSQL acceptance, regression/security tests, and CodeQL. The newer documentation-only register commit `9b5b8288dda86be0aa5d12a4ab92b064c0cb2a9f` has Conversation AI passed; regression, disposable PostgreSQL, and CodeQL were still running at the time of this snapshot.
+
+
+## Open pull-request portfolio
+
+A separate index now records all 78 open PRs, their workstream, head branch, base branch, draft/readiness state, and last update: [docs/OPEN_PULL_REQUEST_PORTFOLIO_INDEX_2026-12-09.md](OPEN_PULL_REQUEST_PORTFOLIO_INDEX_2026-12-09.md).
+
+This index does not close the PR audit. Each PR still needs full body/diff/review/CI/dependency analysis and a keep/port/supersede/duplicate/blocked decision before any integration. The 78 PRs are spread across many unrelated head/base branches; PR #167 is not the only candidate and must not be treated as the whole active development history.
