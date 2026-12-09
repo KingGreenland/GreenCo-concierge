@@ -926,3 +926,67 @@ The seven-day conversation retrieval also surfaced the following approved produc
 - Internal integration simulator ported from PR #142 to the active Clone branch; ten fake-adapter contracts are now executed by the existing offline suite and owner-authenticated test endpoint. Source/CI verified; no live queue, DB, network, sandbox or production module is touched.
 - System Monitor now requires exact Clone service identity and `database.database_writes_enabled()` before it can start or collect metrics. It uses one thread, robust interval clamping, a bounded stop operation and a 12-target maximum. Exact-head CI run #8782 passed 1,602 tests (39 skipped).
 - The worker remains disabled. No Render deployment, environment change, database migration, live work-order seed, or Internet-gate activation was performed.
+
+
+## CLONE-TASK-025 — evidence reconciliation addendum (2026-12-09)
+
+This addendum records the current repository evidence sweep. It supplements the ordered task rows; it does not replace their statuses or imply runtime acceptance.
+
+### Primary phase and dependency assignment for all 47 tasks
+
+Each task has one primary phase below. Cross-phase dependencies remain in the task's acceptance contract and the 14-phase build sequence.
+
+| Primary phase | Task IDs | Dependency / sequencing rule |
+|---|---|---|
+| Phase 0 — authority, audit and project control | 009, 011, 024, 025, 027, 037 | Owner authority, historical reconciliation and emergency stop precede autonomous work. |
+| Phase 1 — repository and Clone/Master isolation | 001, 042 | Requires verified Clone service/repository/database identity; precedes any shared Matrix access. |
+| Phase 2 — portable runtime and internal test foundation | 010, 040 | Requires Phase 1 isolation; static and synthetic tests precede any live execution. |
+| Phase 3 — Matrix, Librarian and knowledge integrity | 008, 018, 019, 020, 026, 035, 036 | Requires verified Clone database identity and safe read-only diagnostics; external acquisition remains separately gated. |
+| Phase 4 — language and common writing capability | 004, 005, 006, 007, 017 | Depends on the knowledge schema/retrieval controls in Phase 3; speech remains optional and provider/cost gated. |
+| Phase 5 — workforce, specialist parity and testers | 003, 012, 013, 021 | Depends on portable tests and language/retrieval contracts; profiles are not proof of running agents. |
+| Phase 6 — orchestration, queues and operating cycle | 000, 002, 014, 015, 016, 022, 023, 041 | Depends on verified isolation, test foundation, agent contracts and queue scope; worker remains disabled until readiness passes. |
+| Phase 7 — governed code/program creation and evolution | 039, 044, 045, 046 | Depends on secure isolated execution, provenance, test oracle, rollback and Phase 6 handoffs; no untrusted execution before isolation proof. |
+| Phase 8 — website and Owner Console | 028, 038 | Depends on secure identity, service boundaries, and the accepted Clone interface/API. |
+| Phase 9 — separate Video Evolution workstream | 033 | Separate branch/application and rights-cleared media; do not merge into Concierge. |
+| Phase 10 — communications and downloadable Concierge products | 034 | Depends on identity, licensing, secure device control and tested portable packages. |
+| Phase 11 — payments and revenue workflow | 029 | Depends on secure accounts, licensing, legal/provider approval and sandbox reconciliation. |
+| Phase 12 — manufacturing, vendors and finance simulation | 030, 031, 032 | Depends on data integrity, cost/provenance and safe isolated simulation; no commitments or real trades. |
+| Phase 13 — site federation and distributed hosting | 043 | Depends on accepted site identity/API boundaries, security, monitoring and independent rollback. |
+
+### Repository PR and issue crosswalk — evidence snapshot
+
+| Source | Mapped task(s) | Verified disposition / limitation |
+|---|---|---|
+| PR #168 — Clone internal-testing coverage | 010, 013, 017, 019, 027, 039, 040 | Separate draft branch, not merged/deployed. Exact code head `e5b2807a110793d185c6def614e387601664409d` regression workflow completed successfully; later log-only head `bf724d0e8946825e8420fc3c7dd30f88da3bad3c` has successful regression and CodeQL workflows. PR description records 1,677 passed / 39 skipped, 13 domain tester profiles and a 100-case deterministic rubric. This is not 100 real program executions; live DB/Matrix, worker heartbeat, sandbox isolation and deployment remain unverified. |
+| PR #166 — Clone coordinator operating cycle / program library | 000, 015, 016, 018, 020, 021, 022, 023 | Separate draft, explicitly not mergeable (2,601 commits / 505 files per PR description), not deployed. Head `4248907aa4e971a97635d0f91b692245dec069f7` workflow results include cancelled regression/CodeQL and failed disposable-PostgreSQL/conversation-AI jobs; component auto-connect passed. No live queue, worker, Matrix ingestion or agent retrieval proof. Do not merge. |
+| PR #167 — language, program logic and simulation contracts | 004–008, 017, 019, 039, 044 | Separate draft integration against the older feature branch. Contains original language references and a deterministic local SQLite project-version/migration demonstration. It is not provider-generated code, arbitrary-code sandbox proof, durable Matrix ingestion, speech runtime or deployment acceptance. |
+| PR #164 — portable Clone brain integration | 001, 004, 008, 017, 020, 027, 028, 034, 038 | Separate draft candidate; DB isolation flag remains false, database/Matrix access blocked, no deployment or migration. Language source is locally readable but Matrix indexing and durable per-agent retrieval are unverified. Explicitly overlaps PRs #162 and #163; do not merge those separately or merge this candidate without full acceptance. |
+| PRs #162, #163, #160 | 001, 008, 013, 017, 020, 037 | Open integration/ownership/logging work. Treat as overlapping source proposals until the consolidated candidate and DB isolation are verified; no automatic merge. |
+| PRs #161, #115, #143, #146, #147, #148, #141, #144 | 004–007, 010, 013, 017, 018, 037, 038 | Closed PR state is not itself proof of merge, current-branch integration or runtime acceptance. Verify merge commit and exact-head tests before closing mapped tasks. |
+| PRs #142, #145, #150, #151, #154, #159 | 004, 010, 013, 015, 018, 020, 026, 037 | Open proposals for internal testing, Librarian admission, English volume, source classification, MCP bridge and stop behavior. No deployment or live acceptance inferred from PR existence. |
+| PRs #82, #86, #87, #88, #94, #121, #125, #127–#130 | 018, 021–023, 028, 038, 041, 044 | Earlier coordinator, coding, agent workspace, routing and integration proposals. Histories/branches are divergent; review selectively, preserve originals, and do not wholesale merge. |
+| PRs #2–#5, #10–#11, #13–#27, #29, #33–#34, #37, #42, #44, #50, #60, #65–#76, #80, #83 | 028–034, 038–039, 044–046 and product requirements | Historical feature proposals and implementation records. PR state or old test results do not prove current Clone integration; each feature remains governed by its task-row evidence and release gates. |
+| Issues #156, #158, #165, #120 | 001, 010, 018, 024, 027, 037, 040 | Current blockers/requirements for database isolation and preservation, missing test modules, unified architecture order and read-only inventory. |
+| Issues #152, #153, #155 | 003, 013, 015, 018, 020, 023, 026 | Self-report reconciliation, authenticated MCP command gateway and knowledge-research worker activation. Worker activation remains blocked until Clone isolation and exact-head readiness pass. |
+| Issues #98, #100 | 018–020, 026, 035 | Matrix build/population and resumable knowledge-volume work; source/catalog presence is not Matrix ingestion or read-after-write proof. |
+| Issues #117, #118 | 037, 039, 045 | Evolver overnight operation and recovery controls; no autonomous/night operation until emergency stop, isolation and recovery are independently accepted. |
+| Issues #90, #91; issue #93 | 032, 033 | Separate Video Evolution benchmark and 24-hour finance simulation; neither has verified end-to-end runtime evidence in this audit. |
+
+### Explicit status corrections and non-equivalences
+
+- A closed PR is not necessarily merged. A merged PR is not necessarily present on the canonical Clone branch. A passing workflow on a different branch is not canonical-branch CI.
+- PR #168's 100-case rubric is a deterministic proposal/readiness rubric, not the separate 100-case program creation/repair/execution campaign. CLONE-TASK-039 remains 0/100 end-to-end execution cases.
+- PR #166's source-level operating-cycle and knowledge-volume claims do not establish live Clone DB identity, queue claim, worker heartbeat, Matrix ingestion or per-agent retrieval.
+- PR #167's local SQLite migration demonstration does not establish a secure arbitrary-code execution boundary or a model-backed universal program creator.
+- PR #164's source-level portable client/brain work does not establish a clean-host restore, persistent storage, live Matrix, or working owner authentication.
+- The user's corrected gate instruction is: open the Internet/Connection Checker gate for the approved Clone testing window, then close it when testing is finished. This is not equivalent to resuming the Render web service. No gate was activated in this audit because the current register's prerequisites remain unmet: Clone/Master database isolation is unverified, the current PR #140 gate implementation is not integrated/accepted on the canonical branch, and the malware-scanner callback is not configured. Keep the gate closed until those fail-closed prerequisites pass; then activate only for the authorized test window and verify closure after queue drain.
+- The exact canonical branch head recorded for this sweep is `65c04ac38a58860f27889636bd5d6da90956a405`; its push regression and component auto-connect workflows both completed successfully. This does not replace runtime acceptance.
+- Current personal-context retrieval has surfaced user-authored requirements across 2026-12-02 through 2026-12-09, including the $300/no-spend constraint, Clone-only target, device-control consent, future downloadable Master Concierge concept, Matrix/language/compression work, tester/logging requirements, and the gate open-then-close instruction. The available conversation retrieval is still a summarized index, not a complete export of every conversation. Do not mark CLONE-TASK-024/025 complete until every underlying conversation and source item has been enumerated and reconciled.
+
+### Remaining CLONE-TASK-025 work
+
+1. Retrieve and enumerate every conversation in the seven-day window, not only summary snippets; assign stable source references and map each user instruction/correction to task IDs.
+2. Enumerate all 97 branches and all relevant PRs/issues, recording exact head/base SHAs, merged status, changed files and task mapping. The current PR/issue sweep is a targeted crosswalk, not yet the complete 97-branch mirror.
+3. For every task row, verify canonical-branch source presence, exact-head CI/security results, runtime/deployment evidence, rollback point and owner approval gate. Keep "not checked" distinct from "failed" and "passed".
+4. Reconcile any newly discovered requirement into a unique task ID only if it is not already covered; preserve old task IDs and historical evidence.
+5. Close CLONE-TASK-024/025 only after the full source inventory and per-item evidence audit are complete; do not advance the build phase prematurely.
