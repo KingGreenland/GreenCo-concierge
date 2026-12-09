@@ -93,6 +93,7 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     active_layers = ["baseline_conversation_ai", "session_context"]
     unavailable_layers = ["general_purpose_language_model", "persistent_memory"]
     knowledge = []
+    language_foundation = []
     reasoning = None
     knowledge_backend = "none"
     database_configured = False
@@ -120,12 +121,15 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
                 queue_gaps=len(message.strip()) >= 40,
             )
             knowledge = knowledge_result.get("results", [])
+            language_foundation = knowledge_result.get("language_foundation", [])[:5]
             knowledge_backend = knowledge_result.get("retrieval_mode", "none")
             knowledge_state = knowledge_result.get("knowledge_state", "unknown")
             knowledge_gap_request = knowledge_result.get("gap_request")
             database_configured = knowledge_backend in {"postgres_full_text", "clone_postgres_full_text"}
             if database_configured and knowledge:
                 active_layers.append("postgres_knowledge_retrieval")
+            if database_configured and language_foundation:
+                active_layers.append("english_language_foundation")
             elif knowledge_state == "research_gap_queued":
                 active_layers.append("librarian_research_gap_pipeline")
             else:
@@ -156,8 +160,17 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
         except Exception:
             unavailable_layers.append("symbolic_reasoning")
 
-    if knowledge and not response.get("knowledge_sources"):
-        response["knowledge_sources"] = knowledge
+    reference_items = []
+    seen_reference_keys = set()
+    for item in [*language_foundation, *knowledge]:
+        if not isinstance(item, dict):
+            continue
+        key = (item.get("source_id"), item.get("chunk_id"), item.get("title"))
+        if key not in seen_reference_keys:
+            seen_reference_keys.add(key)
+            reference_items.append(item)
+    if reference_items and not response.get("knowledge_sources"):
+        response["knowledge_sources"] = reference_items
 
     response["intelligence_blend"] = {
         "status": "active" if len(active_layers) > 2 else "baseline_plus_context",
@@ -174,7 +187,13 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
                 "version": item.get("version"),
                 "source_id": item.get("source_id"),
             }
-            for item in knowledge
+            for item in reference_items
+        ],
+        "language_foundation_available": bool(language_foundation),
+        "language_foundation_references": [
+            {"title": item.get("title"), "source": item.get("source"),
+             "source_id": item.get("source_id"), "chunk_id": item.get("chunk_id")}
+            for item in language_foundation if isinstance(item, dict)
         ],
         "knowledge_backend": knowledge_backend,
         "knowledge_state": knowledge_state,
