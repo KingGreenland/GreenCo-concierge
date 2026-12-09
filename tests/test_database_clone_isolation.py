@@ -37,6 +37,14 @@ class CentralCloneDatabaseIsolationTests(unittest.TestCase):
                 )
         connector.assert_not_called()
 
+    def test_direct_complaint_connector_is_blocked_before_clone_isolation(self):
+        import complaint_reporting
+        with patch.dict(os.environ, self._clone_environment(False)), \
+             patch.object(complaint_reporting.psycopg, "connect") as connect:
+            with self.assertRaisesRegex(RuntimeError, "all database connections are blocked"):
+                complaint_reporting._db()
+        connect.assert_not_called()
+
     def test_master_service_identity_is_not_misclassified_as_clone(self):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
