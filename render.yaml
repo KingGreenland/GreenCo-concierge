@@ -28,13 +28,6 @@ services:
           name: greenco-concierge-clone-db
           property: connectionString
 
-databases:
-  - name: greenco-concierge-clone-db
-    plan: free
-    region: ohio
-    databaseName: greenco_concierge_clone_db
-    user: greenco_concierge_clone_db_user
-
   - type: web
     name: greenco-global-website-client
     runtime: static
@@ -54,3 +47,10 @@ databases:
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; frame-src https://greenco-concierge-evolution-test.onrender.com; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'"
+
+databases:
+  - name: greenco-concierge-clone-db
+    plan: free
+    region: ohio
+    databaseName: greenco_concierge_clone_db
+    user: greenco_concierge_clone_db_user
