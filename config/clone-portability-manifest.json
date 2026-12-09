@@ -148,7 +148,8 @@
     "greenco_ai_knowledge_draw_points.py",
     "ai_workforce.py",
     "automation_capabilities.py",
-    "central_concierge_connector.py"
+    "central_concierge_connector.py",
+    "piggyback_connectivity.py"
   ],
   "knowledge_roots": [
     "knowledge/"
