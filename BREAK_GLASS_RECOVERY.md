@@ -19,7 +19,7 @@ No write, deploy, restart, database, secret-readback, arbitrary URL, shell, or f
 
 Set `BREAK_GLASS_RECOVERY_SECRET` only in the development service's secret/environment settings after the owner has generated it locally with a password manager or secure random generator. Use at least 48 random characters. Never commit it, paste it into chat, put it in a URL, or print it in logs. It is not configured by this commit.
 
-The offline helper `issue_token(action=..., ttl_seconds=...)` creates a signed, action-scoped token with a maximum 15-minute lifetime. Generate it only in a trusted local environment where the secret is already available. Rotate the secret after every emergency use and revoke it immediately by removing the environment variable. The endpoint stores each token identifier in PostgreSQL under a unique constraint before returning data, making each token single-use. If the audit database is unavailable, the endpoint fails closed. Rotate the secret after every emergency use.
+The offline helper `issue_token(action=..., ttl_seconds=...)` creates a signed, action-scoped token with a maximum 15-minute lifetime. Generate it only in a trusted local environment where the secret is already available. Rotate the secret after every emergency use and revoke it immediately by removing the environment variable. The endpoint stores each token identifier in PostgreSQL under a unique constraint before returning data, making each token single-use. The audit table is created only by the explicit versioned SQL migration after Clone/Master database isolation is independently verified; the HTTP request path performs a read-only `to_regclass` check and an INSERT only, never DDL. If the migration or audit database is unavailable, the endpoint fails closed. Rotate the secret after every emergency use.
 
 ## Audit and fail-closed behavior
 
@@ -34,6 +34,10 @@ The application route must record recovery access before returning diagnostic da
 5. Record the recovery event and verify normal owner authentication after recovery.
 
 The application token does not authenticate to GitHub or the hosting provider.
+
+## Database migration
+
+Apply `migrations/20261209_break_glass_recovery.sql` only to the verified isolated Clone database after the database identity/isolation gate passes. Never apply it from application startup or an HTTP request. The migration creates the unique replay-protection audit table and rejects update/delete operations. No migration has been applied by this source change.
 
 ## Development setup
 
