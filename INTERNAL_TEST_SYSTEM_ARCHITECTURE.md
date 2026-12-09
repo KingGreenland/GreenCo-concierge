@@ -196,7 +196,10 @@ commit, or deploy. With the current database gate closed, submissions return
 a blocked status and do not touch the database.
 
 The authenticated Clone test gateway also exposes
-`POST /api/clone-interface/internal-testing/run-site-acceptance`. It is
+`GET /api/clone-interface/internal-testing/qualification` and
+`POST /api/clone-interface/internal-testing/run-site-acceptance`. The MCP
+bridge exposes `qualification_campaign_preflight` and
+`submit_program_change_proposal` as Clone-identity-checked tools. It is
 Clone-only, HTTPS-only, bearer-token protected, rate-limited, accepts only an
 empty JSON object, and returns HTTP 503 when the independent site-acceptance
 report is not accepted. It does not enable deployment, network probes,
