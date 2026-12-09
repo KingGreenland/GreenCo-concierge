@@ -139,6 +139,13 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertFalse(report["release_ready"])
         self.assertFalse(report["project_code_executed"])
 
+    def test_service_capabilities_advertise_engineering_and_bundle_tools(self):
+        capabilities = access.service_capabilities()
+        self.assertIn("program_source_inventory", capabilities["capabilities"])
+        self.assertIn("portable_bundle_integrity_verification", capabilities["capabilities"])
+        self.assertIn("repository_write", capabilities["unavailable_capabilities"])
+        self.assertTrue(capabilities["agent_identity_is_attribution_not_authorization"])
+
 
 if __name__ == "__main__":
     unittest.main()
