@@ -25,6 +25,14 @@ CLONE_AGENT_IDS = frozenset({
     "greenco-integration-deployment-ai",
 })
 
+CLONE_SYSTEM_COMPONENT_IDS = frozenset({
+    "greenco-clone-control",
+    "greenco-system-maintenance",
+    "greenco-knowledge-research-worker",
+    "greenco-coordinator-worker",
+})
+CLONE_WRITING_CAPABLE_IDS = CLONE_AGENT_IDS | CLONE_SYSTEM_COMPONENT_IDS
+
 CAPABILITIES = frozenset({
     "plain_language_explanations",
     "technical_and_business_writing",
@@ -64,8 +72,8 @@ def _text(value: object, field: str, *, optional: bool = False) -> str:
 
 def capabilities_for(agent_id: str) -> dict:
     """Return the shared writing/language capability contract for a Clone agent."""
-    if agent_id not in CLONE_AGENT_IDS:
-        raise CommunicationError("Agent is not in the approved Clone communication roster.")
+    if agent_id not in CLONE_WRITING_CAPABLE_IDS:
+        raise CommunicationError("Agent or system component is not in the approved Clone communication roster.")
     return {
         "agent_id": agent_id,
         "version": VERSION,
