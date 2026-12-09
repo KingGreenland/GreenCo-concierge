@@ -1,6 +1,9 @@
 import json
 import os
 import unittest
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -25,6 +28,40 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def tearDown(self):
         self.page.close()
+
+    def test_standalone_website_client_embeds_clone_widget_and_checks_messages(self):
+        website_root = Path(__file__).resolve().parents[1] / "website"
+        handler = partial(SimpleHTTPRequestHandler, directory=str(website_root))
+        static_server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        import threading
+        thread = threading.Thread(target=static_server.serve_forever, daemon=True)
+        thread.start()
+        clone_url = "https://greenco-concierge-evolution-test.onrender.com"
+        self.page.route(
+            clone_url + "/concierge-widget",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="text/html",
+                body="<html><body><script>parent.postMessage({type:'greenco-concierge-minimize'}, '*');</script></body></html>",
+            ),
+        )
+        try:
+            response = self.page.goto(
+                "http://127.0.0.1:%s/" % static_server.server_address[1],
+                wait_until="networkidle",
+            )
+            self.assertEqual(response.status, 200)
+            self.assertEqual(self.page.locator("#concierge").get_attribute("src"),
+                             clone_url + "/concierge-widget")
+            self.assertEqual(self.page.locator("#open-brain").get_attribute("href"), clone_url)
+            expect(self.page.locator("#concierge")).to_have_class("minimized", timeout=5000)
+            self.assertIn("Concierge minimized", self.page.locator("#connection").inner_text())
+            self.assertNotIn("GREENCO_CLONE_INTERFACE_TOKEN",
+                             (website_root / "config.js").read_text(encoding="utf-8"))
+        finally:
+            static_server.shutdown()
+            static_server.server_close()
+            thread.join(timeout=2)
 
     def test_homepage_renders_and_primary_navigation_works(self):
         response = self.page.goto(BASE_URL, wait_until="networkidle")
