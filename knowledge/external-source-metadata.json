@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_on": "2026-12-07",
+  "generated_on": "2026-12-09",
   "sources": [
     {
       "canonical_url": "https://html.spec.whatwg.org/multipage/",
@@ -1435,6 +1435,256 @@
         "content_stored": false,
         "rights_review": "pending",
         "purpose": "official subject reference"
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/660",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section A and B",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-660",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "A and B",
+        "ebook_number": 660
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/661",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section C",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-661",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "C",
+        "ebook_number": 661
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/662",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section D and E",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-662",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "D and E",
+        "ebook_number": 662
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/663",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section F, G, and H",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-663",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "F, G, and H",
+        "ebook_number": 663
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/664",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section I, J, K, and L",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-664",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "I, J, K, and L",
+        "ebook_number": 664
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/665",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section M, N, and O",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-665",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "M, N, and O",
+        "ebook_number": 665
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/666",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section P and Q",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-666",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "P and Q",
+        "ebook_number": 666
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/667",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section R",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-667",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "R",
+        "ebook_number": 667
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/668",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section S",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-668",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "S",
+        "ebook_number": 668
+      }
+    },
+    {
+      "canonical_url": "https://www.gutenberg.org/ebooks/669",
+      "title": "The Gutenberg Webster's Unabridged Dictionary: Section T, U, V, and W",
+      "publisher": "Project Gutenberg",
+      "source_type": "historical_dictionary",
+      "authority_level": "historical_reference",
+      "jurisdiction_code": "GLOBAL",
+      "version_label": "1913-Webster-Gutenberg-669",
+      "license_status": "link_only",
+      "review_status": "pending",
+      "topics": [
+        "writing_communication",
+        "research_science",
+        "records_cataloging"
+      ],
+      "metadata": {
+        "research_snapshot": "2026-12-09",
+        "content_stored": false,
+        "rights_review": "pending; inspect the copyright notice for this individual eBook before copying or ingesting",
+        "historical_limitations": "1913 reference; definitions and usage may be obsolete, biased, or offensive; verify current usage with current sources",
+        "purpose": "historical spelling, etymology, pronunciation, and vocabulary reference",
+        "segment": "T, U, V, and W",
+        "ebook_number": 669
       }
     }
   ]
