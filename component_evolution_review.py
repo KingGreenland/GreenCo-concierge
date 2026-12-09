@@ -368,6 +368,12 @@ def review_component(*, profile: dict, evidence: list[dict],
     sources = _validate_evidence(evidence, review_date)
     source_ids = {row["source_id"] for row in sources}
     candidates = _evolution_candidates(evolution_candidates, source_ids)
+    source_controls = {row["source_id"]: row["control"] for row in sources}
+    for candidate in candidates:
+        if not any(source_controls[ref] == candidate["control"] for ref in candidate["source_ids"]):
+            raise EvolutionReviewError(
+                "Every evolution candidate must cite at least one source for its own control domain."
+            )
     if not isinstance(evolver_completed, bool):
         raise EvolutionReviewError("evolver_completed must be a boolean.")
     if evolver_completed and (
@@ -406,14 +412,11 @@ def review_component(*, profile: dict, evidence: list[dict],
         ]
         coverage_complete = not missing_controls
     else:
-        missing_controls = [
-            control for control, assessment in by_control.items()
-            if assessment["independent_publisher_domains"] < 2
-        ]
         coverage_complete = any(
             assessment["independent_publisher_domains"] >= 2
             for assessment in by_control.values()
         )
+        missing_controls = [] if coverage_complete else list(CONTROL_DOMAINS)
 
     supported_candidates = [
         row for row in candidates
