@@ -379,8 +379,8 @@ def read_events(system_id: str, *, limit: int = 100,
             index = next((i for i, row in enumerate(events) if row.get("event_id") == before_event_id), None)
             if index is None:
                 return []
-            return events[max(0, index - limit):index]
-        return events[-limit:]
+            return list(reversed(events[max(0, index - limit):index]))
+        return list(reversed(events[-limit:]))
     ensure_schema()
     with database.connection() as conn:
         if before_event_id:
