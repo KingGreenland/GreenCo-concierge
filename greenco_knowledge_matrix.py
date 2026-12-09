@@ -235,6 +235,16 @@ def _expected_library_volume_paths(knowledge_root: Path) -> list[Path]:
             raise KnowledgeMatrixError("Registered knowledge volume is missing: " + candidate.name)
         paths.append(candidate)
     return paths
+def validate_local_library_manifest() -> dict:
+    """Validate all indexed authored volumes without touching the database."""
+    paths = _expected_library_volume_paths(KNOWLEDGE_DIR.parent)
+    return {
+        "valid": True,
+        "expected_volumes": len(paths),
+        "paths": [path.relative_to(ROOT).as_posix() for path in paths],
+    }
+
+
 def index_local_library():
     # Validate the complete authored-volume manifest before touching the database.
     # A malformed or incomplete index must not create a partial ingestion run.
