@@ -1148,6 +1148,8 @@ class Handler(BaseHTTPRequestHandler):
                         "conversation_router": True,
                         "bounded_intent_routing": True,
                         "program_plan_handoff": True,
+                        "program_workbench": __import__("greenco_program_workbench").capabilities(),
+                        "sandbox_runtime": sandbox_runner.status(),
                         "model_backed_autonomous_reasoning": False,
                         "unattended_external_actions": False,
                     },
