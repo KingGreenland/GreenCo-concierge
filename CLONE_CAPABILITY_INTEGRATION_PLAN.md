@@ -30,7 +30,11 @@ Production/master: unchanged; no deployment performed
 
 ## Acceptance status
 
-GitHub Actions were triggered by draft PR #167 against the active clone branch. At the time of this entry, checks were queued; queued is not a pass. The exact head must reach terminal results and every failure must be investigated before this increment can be accepted.
+**Offline code/CI acceptance: PASSED** for PR #167 head `bbab07fceedaad8f4fe10f20c5912e44be321c93` (2026-12-09). The final check set completed successfully: CodeQL; Python static analysis; PostgreSQL acceptance; KJV knowledge acceptance; and all regression test jobs. The two full regression runs each report **1,276 tests run, OK, 37 skipped**. The corrected AST side-effect fixture is included in this head.
+
+**Scope limitation:** this closes the current offline source/regression checkpoint only. It does not close the runtime acceptance items below: live clone service/agent identity verification; durable Matrix/Librarian reads and writes under authorized isolated credentials; real per-agent knowledge retrieval and contribution; live audit persistence; scheduled/worker behavior; isolated untrusted-code sandbox acceptance; provider-backed translation/speech; or full program lifecycle execution. These remain open/blocked until the isolated clone runtime and authorized test path are available. Do not represent CI success as proof of those runtime capabilities.
+
+Draft PR #167 remains open, unmerged, and targeted to `feature/concierge-evolution-coordinator`. No production/master changes, deployment, or public testing.
 
 ## Explicitly not complete
 
