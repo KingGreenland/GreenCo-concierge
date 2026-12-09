@@ -12,6 +12,7 @@ class CentralCloneDatabaseIsolationTests(unittest.TestCase):
             "GREENCO_CLONE_INTERNAL_MODE": "true",
             "GREENCO_CLONE_ID": "greenco-concierge-evolution-test",
             "GREENCO_CLONE_MATRIX_ISOLATED": "true" if isolated else "false",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_concierge_clone_db",
             "DATABASE_URL": "postgresql://not-used.invalid/clone",
         }
 
