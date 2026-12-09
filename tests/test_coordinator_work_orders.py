@@ -697,7 +697,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
     @patch("coordinator_work_orders.enqueue_work_order")
     def test_librarian_work_does_not_recursively_queue_completion_draw(self, enqueue):
         row = job(50, 1, domain="knowledge", required_capabilities=[
-            "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"
+            "filing_catalog_index", "filing_search_retrieval", "filing_request_intake"
         ])
         store = MemoryStore([row])
         worker = CoordinatorWorker(
