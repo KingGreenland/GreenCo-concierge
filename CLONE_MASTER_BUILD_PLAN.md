@@ -71,7 +71,7 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 - One independent tester per Clone service-level AI, with its own checks, lock, state and bounded history.
 - A separate site-level acceptance tester evaluates the complete Clone system.
 - Each tester reports ready, busy, offline or degraded truthfully.
-- Testers validate identity, assigned component, contracts, data boundaries, error handling, permissions, and regression cases.
+- Testers validate identity, assigned component, contracts, data boundaries, error handling, permissions, and regression cases. The program workbench is a first-class component in the independent test catalog with static and synthetic checks only.
 - Batch testing synchronizes shared overlays once, uses bounded work and records results in each Clone operating stream.
 - Recovery tests use synthetic state only and must prove rollback without touching production data.
 
