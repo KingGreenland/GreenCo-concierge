@@ -10,7 +10,7 @@ class SharedKnowledgeClientTests(unittest.TestCase):
         self.assertEqual(client.resolve_agent_id("program_creation"), "greenco-program-creation-ai")
         self.assertEqual(client.resolve_agent_id("creator"), "greenco-creator-agent")
         self.assertEqual(client.resolve_agent_id("video"), "greenco-video-evolution-ai")
-        self.assertEqual(client.resolve_agent_id("knowledge"), "greenco-librarian")
+        self.assertEqual(client.resolve_agent_id("knowledge"), "greenco-filing-system-clone")
 
     def test_resolves_all_coordinator_domains_to_existing_agents(self):
         expected = {
