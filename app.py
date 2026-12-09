@@ -362,11 +362,16 @@ def _register_clone_site_acceptance_checks():
             for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
                 try:
                     caps = facade.knowledge_capabilities()
+                    category_caps = caps.get("catalog_categories", {})
                     if (
                         caps.get("registered_clone_agent") is not True
                         or caps.get("mode") != "pending_review_proposal_only"
                         or caps.get("publishing_allowed") is not False
                         or caps.get("direct_ingestion_allowed") is not False
+                        or category_caps.get("proposal_allowed") is not True
+                        or category_caps.get("activation_requires_owner_approved_work_order") is not True
+                        or category_caps.get("retirement_requires_owner_approved_work_order") is not True
+                        or category_caps.get("physical_delete_allowed") is not False
                     ):
                         missing.append(ai_id)
                 except Exception:
