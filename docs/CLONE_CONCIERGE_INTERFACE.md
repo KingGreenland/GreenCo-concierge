@@ -64,3 +64,8 @@ The workbench is deliberately read-and-propose only. It excludes secrets, hidden
 The Clone declares Python 3.12.10 in `.python-version` and pins `render==1.13.0` in `requirements.txt`. Current official Render documentation specifies Python SDK 1.10.0 or later and Python 3.11 or later for Sandboxes; this source-level compatibility check therefore passes. The workspace sandbox group and runtime environment have not yet been verified. The existing `sandbox_runner.py` remains a separate, fail-closed execution gate. Render Sandbox execution requires the SDK, configured credentials, an explicitly selected sandbox group, an owner-controlled enable switch and per-run approval. It is not enabled by the workbench and does not receive the Render API key inside the guest.
 
 The authenticated `clone_status` response also reports the current program-workbench capability contract and the sandbox runtime readiness record (installed SDK version, Python compatibility, credential/group presence, deny-all policy and owner enablement state). These are readiness indicators only; the endpoint does not create a sandbox or enable execution.
+
+
+### Agent operating-log isolation
+
+Each agent facade has a separate local JSONL operating log under the runtime temporary directory. It remains local and non-durable until database identity and Clone service-scope isolation are proven. Database-backed reads/writes are enabled only when both the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are present. This is separate from the Matrix write gate. No Master service may satisfy the Clone service-ID check.
