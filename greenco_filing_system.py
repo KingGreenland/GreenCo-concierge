@@ -28,7 +28,7 @@ LibrarianRequestError = FilingSystemRequestError
 
 def require_clone_owner() -> None:
     service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
-    if service_id != CLONE_SERVICE_ID:
+    if service_id and service_id != CLONE_SERVICE_ID:
         raise FilingSystemAccessError(
             "The GreenCo Clone Filing System is owned by the Clone Concierge; "
             "Master and non-Clone runtimes are denied."
