@@ -245,3 +245,8 @@ These are real repository work packages discovered while reconstructing the user
 
 - Added the source runtime manifest and offline integrity verifier. The verifier is registered in the internal component catalog, callable by agent facades and exposed as an authenticated Clone MCP tool.
 - Bundle integrity checks are source-only. Clean installation, full automated test suite and runtime acceptance remain pending; the manifest keeps release_ready=false until those gates pass.
+
+## 2026-12-08 — portable Clone ZIP packager added
+
+- Added a deterministic source-only ZIP builder that packages only verified manifest-listed files and emits a build report. Output must be outside the repository; overwrite requires explicit opt-in.
+- Added unit tests and test-catalog registration. No package was built in the live Render service, no deployment occurred, and clean-install/full runtime acceptance remain pending.
