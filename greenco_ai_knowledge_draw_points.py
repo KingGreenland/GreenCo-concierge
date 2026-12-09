@@ -84,7 +84,7 @@ AGENT_DRAW_POINTS = {
                             "commercial software licensing copyright source provenance"],
     },
     "greenco-filing-system-clone": {
-        "name": "GreenCo Clone Filing System",
+        "name": "GreenCo Clone Filing and Knowledge System",
         "topics": ["records_cataloging", "research_science", "intellectual_property",
                    "law_compliance", "database_information", "writing_communication"],
         "starter_queries": ["authoritative filing provenance, document ownership, citation freshness",
