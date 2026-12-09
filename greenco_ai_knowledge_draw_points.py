@@ -8,7 +8,7 @@ from __future__ import annotations
 AGENT_DRAW_POINTS = {
     "greenco-master-concierge": {
         "name": "GreenCo Master Concierge",
-        "topics": ["ai_agent_engineering", "operations_reliability", "business_administration",
+        "topics": ["writing_communication", "ai_agent_engineering", "operations_reliability", "business_administration",
                    "customer_delivery", "records_cataloging", "security_privacy"],
         "starter_queries": ["request intake task decomposition specialist delegation",
                             "project status evidence provenance human approval",
@@ -16,7 +16,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-concierge-evolution-test": {
         "name": "GreenCo Concierge Evolution Test",
-        "topics": ["software_engineering", "cloud_server_operations", "system_administration",
+        "topics": ["writing_communication", "software_engineering", "cloud_server_operations", "system_administration",
                    "operations_reliability", "security_privacy"],
         "starter_queries": ["test strategy regression acceptance tests",
                             "deployment health logs rollback release verification",
@@ -32,7 +32,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-reasoning-core": {
         "name": "GreenCo Reasoning Core",
-        "topics": ["research_science", "software_engineering", "ai_agent_engineering",
+        "topics": ["writing_communication", "research_science", "software_engineering", "ai_agent_engineering",
                    "safety_quality_environment", "law_compliance"],
         "starter_queries": ["research method evidence quality falsifiable hypothesis",
                             "requirements constraints risk analysis verification plan",
@@ -48,7 +48,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-coordination-ai": {
         "name": "GreenCo Coordination AI",
-        "topics": ["ai_agent_engineering", "operations_reliability", "software_engineering",
+        "topics": ["writing_communication", "ai_agent_engineering", "operations_reliability", "software_engineering",
                    "business_administration", "customer_delivery"],
         "starter_queries": ["multi agent coordination work orders dependencies",
                             "conflict detection evidence arbitration escalation",
@@ -56,7 +56,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-master-control": {
         "name": "GreenCo Master Control",
-        "topics": ["security_privacy", "law_compliance", "operations_reliability",
+        "topics": ["writing_communication", "security_privacy", "law_compliance", "operations_reliability",
                    "system_administration", "accounting_ledger"],
         "starter_queries": ["identity authentication authorization least privilege",
                             "human approval audit trail change control rollback",
@@ -64,7 +64,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-program-evolution-ai": {
         "name": "GreenCo Program Evolution AI",
-        "topics": ["operations_reliability", "software_engineering", "research_science",
+        "topics": ["writing_communication", "operations_reliability", "software_engineering", "research_science",
                    "security_privacy", "business_administration", "records_cataloging"],
         "starter_queries": ["agent lifecycle evidence based evolution completion gates",
                             "resumable work queues observability retry dead letter recovery",
@@ -72,7 +72,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-fix-coding-ai": {
         "name": "GreenCo Fix Coding AI",
-        "topics": ["software_engineering", "security_privacy", "database_information",
+        "topics": ["writing_communication", "software_engineering", "security_privacy", "database_information",
                    "operations_reliability", "intellectual_property", "law_compliance"],
         "starter_queries": ["static analysis secure coding parser compiler testing",
                             "dependency provenance SBOM software license obligations",
@@ -80,7 +80,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-program-creation-ai": {
         "name": "GreenCo Program Creation AI",
-        "topics": ["software_engineering", "ai_agent_engineering", "web_design",
+        "topics": ["writing_communication", "software_engineering", "ai_agent_engineering", "web_design",
                    "database_information", "security_privacy", "intellectual_property"],
         "starter_queries": ["software requirements architecture acceptance criteria API design",
                             "safe source generation human review isolated test workflow",
@@ -96,7 +96,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-creator-agent": {
         "name": "GreenCo Creator Agent",
-        "topics": ["product_engineering", "safety_quality_environment", "research_science",
+        "topics": ["writing_communication", "product_engineering", "safety_quality_environment", "research_science",
                    "software_engineering", "greenco_domain"],
         "starter_queries": ["engineering design requirements dimensions materials tolerances",
                             "parametric CAD model validation manufacturing constraints",
@@ -112,7 +112,7 @@ AGENT_DRAW_POINTS = {
     },
     "greenco-integration-deployment-ai": {
         "name": "GreenCo Integration & Deployment AI",
-        "topics": ["software_engineering", "operations_reliability", "security_privacy",
+        "topics": ["writing_communication", "software_engineering", "operations_reliability", "security_privacy",
                    "database_information", "system_administration", "law_compliance"],
         "starter_queries": ["API contracts semantic versioning compatibility integration testing",
                             "reproducible release pipeline dependency and secret scanning",
