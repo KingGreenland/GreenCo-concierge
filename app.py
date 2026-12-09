@@ -387,11 +387,42 @@ def _register_clone_site_acceptance_checks():
             }
 
         def check_developer_knowledge(context):
-            facade = CLONE_AGENT_TEST_ACCESS["greenco-concierge-evolution-test"]
-            python_doc = facade.read_program_source("knowledge/developer/python-engineering.md")
-            english_doc = facade.read_program_source("knowledge/developer/english-language-foundation.md")
-            passed = bool(python_doc.get("content", "").strip() and english_doc.get("content", "").strip())
-            return {"passed": passed, "detail": "English and programming knowledge volumes are readable through the Clone workbench." if passed else "Developer knowledge volume is unavailable.", "evidence": {"python_sha256": python_doc.get("sha256"), "english_sha256": english_doc.get("sha256")}}
+            expected_agents = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            required_volumes = {
+                "python": "knowledge/developer/python-engineering.md",
+                "english": "knowledge/developer/english-language-foundation.md",
+                "vocabulary": "knowledge/developer/english-vocabulary-starter-glossary.md",
+                "slang_idioms": "knowledge/developer/english-slang-and-idiom-starter-guide.md",
+            }
+            missing = []
+            evidence = {}
+            for ai_id in sorted(expected_agents):
+                facade = CLONE_AGENT_TEST_ACCESS.get(ai_id)
+                if facade is None:
+                    missing.append(ai_id + ":facade")
+                    continue
+                agent_evidence = {}
+                for volume_key, relative_path in required_volumes.items():
+                    try:
+                        document = facade.read_program_source(relative_path)
+                        if not isinstance(document, dict) or not document.get("content", "").strip():
+                            missing.append(ai_id + ":" + volume_key)
+                            continue
+                        agent_evidence[volume_key + "_sha256"] = document.get("sha256")
+                    except Exception:
+                        missing.append(ai_id + ":" + volume_key)
+                evidence[ai_id] = agent_evidence
+            passed = not missing and expected_agents.issubset(set(CLONE_AGENT_TEST_ACCESS))
+            return {
+                "passed": passed,
+                "detail": "All %d Clone agent facades can read English, vocabulary, slang/idiom and programming foundations." % len(expected_agents) if passed else "Knowledge volumes are unavailable to: " + ",".join(missing[:20]),
+                "evidence": {
+                    "agents_expected": len(expected_agents),
+                    "agents_checked": len(evidence),
+                    "volumes_per_agent": len(required_volumes),
+                    "agent_volume_hashes": evidence,
+                },
+            }
 
         def check_portable_bundle(context):
             from scripts.verify_clone_bundle import verify_bundle
