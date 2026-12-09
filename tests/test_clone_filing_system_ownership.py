@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import greenco_filing_system as filing
+import greenco_knowledge_matrix as matrix
 
 
 class CloneFilingSystemOwnershipTests(unittest.TestCase):
@@ -20,6 +21,11 @@ class CloneFilingSystemOwnershipTests(unittest.TestCase):
     def test_clone_runtime_is_owner(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": filing.CLONE_SERVICE_ID}):
             filing.require_clone_owner()
+
+    def test_matrix_schema_access_denies_master_runtime_before_database_access(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"}):
+            with self.assertRaises(matrix.KnowledgeMatrixError):
+                matrix.ensure_schema()
 
     def test_public_identity_is_clone_owned(self):
         self.assertEqual(filing.SYSTEM_ID, "greenco-filing-system-clone")
