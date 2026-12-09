@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from program_lifecycle_engine import ProgramLifecycleError, run_program_lifecycle
 
@@ -15,7 +16,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
             "provider_processing_approved": False,
             "model_usage_cost_approved": False,
         }
-        self.files = {"main.py": "def greeting():\n    return 'hello'\n"}
+        self.files = {"main.py": "def greeting():\n    return 'hello'\n", "tests/test_main.py": "def test_greeting():\n    assert True\n"}
 
     def adapters(self, **overrides):
         calls = {"generated": [], "validated": [], "reviewed": [], "evolved": [], "persisted": []}
@@ -101,7 +102,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         adapters = self.adapters()
         generator, validator, reviewer, evolver, persist, calls = adapters
         outputs = iter([
-            {"files": {"main.py": "# TODO: unfinished\ndef greeting():\n    return 'hello'\n"}},
+            {"files": {"main.py": "def greeting():\n    pass\n"}},
             {"files": self.files},
         ])
         def changing_generator(packet):
@@ -121,7 +122,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         generator, validator, reviewer, evolver, persist, calls = adapters
         def broken_generator(packet):
             calls["generated"].append(packet)
-            return {"files": {"main.py": "# FIXME: still broken\ndef greeting():\n    return 'hello'\n"}}
+            return {"files": {"main.py": "def greeting():\n    pass\n"}}
         result = run_program_lifecycle(
             self.payload, generator=broken_generator, validator=validator,
             independent_reviewer=reviewer, evolver=evolver, persist_candidate=persist,
