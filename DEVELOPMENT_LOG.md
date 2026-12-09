@@ -1085,3 +1085,14 @@ This section supersedes any older status statements elsewhere in this document t
 - Previous passing checkpoint remains `b1d4ba3a531848432a5a5546c8b0c4531dcf96b9`: Python compilation and regression suite passed (1,185 passed, 37 skipped), Conversation AI, disposable PostgreSQL and disposable member acceptance passed. These results do not prove the current branch head or missing internal test engine is complete.
 - At current branch head `808b815b62fef85f46d845cd3a930d7901ce2a4c`, GitHub push workflows observed at audit time: security/regression, disposable PostgreSQL acceptance and Conversation AI queued; disposable member acceptance completed successfully. Queued is not a pass. No current full-suite success is claimed for this head.
 - Status correction: program/Matrix schemas = substantial, incomplete overall; internal testing system = foundation/design exists on a separate branch, not integrated into the active clone; end-to-end self-repair and acceptance = open. Next work must reconcile the testing PR into the active clone safely, inspect conflicts and dependencies, then run and record the complete acceptance matrix. Keep production/main untouched and do not deploy.
+
+
+### 2026-12-08 — Clone capability integration increment
+- Created isolated working branch `feature/clone-capability-integration` from active clone head `d6aaed5ebbec720133e3cf44ac19b3d4e7673790`; no master/production branch changes.
+- Opened draft PR #167 targeting `feature/concierge-evolution-coordinator`; not merged and not deployed.
+- Ported versioned language-package and agent-rollout service with tests; current persistence adapter is in-memory only.
+- Added original English language volume under `knowledge/developer/`, the exact directory configured by `greenco_knowledge_matrix.py` for local developer knowledge. Matrix indexing and per-agent retrieval are not yet verified.
+- Ported fake-adapter integration simulator and an offline AST/inventory testing engine with tests; no live database, network, Matrix write, model call, or code execution.
+- Added universal and domain-specific program logic contracts; generated code execution and deployment remain disabled.
+- Updated CI workflow branch filters so the integration branch is checked. Latest checks were queued at the time of this entry; no pass is claimed.
+- Remaining gates and exact limitations: see `CLONE_CAPABILITY_INTEGRATION_PLAN.md`.
