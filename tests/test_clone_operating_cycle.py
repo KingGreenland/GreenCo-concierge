@@ -33,6 +33,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertEqual(result["reason"], "not_clone_scope")
         enqueue.assert_not_called()
 
+    @patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ENABLED": "true"})
     def test_seeds_only_the_fixed_safe_index_operation(self):
         enqueue = Mock(return_value={"work_order_id": "test-id", "status": "queued"})
         result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="clone")
@@ -52,6 +53,15 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertEqual(kwargs["required_capabilities"], [
             "knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"
         ])
+
+    @patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ENABLED": "true"})
+    @patch.dict("os.environ", {"GREENCO_CLONE_MATRIX_ENABLED": "false"})
+    def test_seed_fails_closed_until_matrix_is_verified(self):
+        enqueue = Mock()
+        result = cycle.seed_approved_operating_cycle(enqueue=enqueue, service_scope="clone")
+        self.assertFalse(result["seeded"])
+        self.assertEqual(result["reason"], "matrix_access_not_verified")
+        enqueue.assert_not_called()
 
     def test_queue_error_is_reported_without_claiming_success(self):
         result = cycle.seed_approved_operating_cycle(
