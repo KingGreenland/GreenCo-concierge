@@ -21,6 +21,7 @@ class ProgramWorkbenchTests(unittest.TestCase):
         result = workbench.inventory("greenco-program-creation-ai", ROOT)
         self.assertGreater(result["file_count"], 0)
         self.assertIn("greenco_program_workbench.py", [row["path"] for row in result["files"]])
+        self.assertNotIn("render.yaml", [row["path"] for row in result["files"]])
         self.assertTrue(all("content" not in row for row in result["files"]))
         self.assertTrue(all(len(row["sha256"]) == 64 for row in result["files"]))
         self.assertFalse(result["repository_mutated"])
@@ -37,6 +38,12 @@ class ProgramWorkbenchTests(unittest.TestCase):
 
     def test_read_source_blocks_traversal_hidden_and_sensitive_paths(self):
         for path in ("../app.py", ".env", "secrets/token.py", ".git/config", "app.exe", "/etc/passwd", "C:/Windows/win.ini"):
+            with self.subTest(path=path), self.assertRaises(workbench.WorkbenchError):
+                workbench.read_source("greenco-librarian", path, ROOT)
+
+
+    def test_workbench_blocks_legacy_deployment_and_database_backup_files(self):
+        for path in ("render.yaml", "scripts/postgres_backup.py", "backups/clone.db"):
             with self.subTest(path=path), self.assertRaises(workbench.WorkbenchError):
                 workbench.read_source("greenco-librarian", path, ROOT)
 
