@@ -1291,3 +1291,13 @@ The owner has asked that the three separately started projects be tracked as **I
 - The task register was committed and fetched back from the canonical Clone branch. Consolidation commit: `24621e8bd3d17c1808592e6b4d3185bf497e777b`; status/ID reconciliation commit: `52da6c2ff84a6bc72d9a2f5a49a277bf45306200`; latest task-register blob after read-back: `ab9f5b6b25e0be167cd5f038bbc97a46fd5cd347`; follow-up product/PR/failure crosswalk commit: `8c4245de01e24134a857fa63af5b9566a174658c`.
 - **Status:** Source-list consolidation is committed and read-back verified. The seven-day conversation-by-conversation audit and per-item source/CI/runtime evidence reconciliation remain open under CLONE-TASK-024/025. No feature implementation, CI pass, Matrix write, deployment, worker activation, Master change, Render mutation, paid action or public release is claimed by this documentation work.
 - **Next active work:** Continue CLONE-TASK-025 to complete the historical conversation/issue/PR crosswalk and normalize every item's evidence/status. Do not start a later build phase until this audit work card is closed.
+
+
+## 2026-12-09 — additional historical instructions recovered and registered
+
+- A further prior-conversation retrieval pass surfaced explicit December 2–7 requirements not individually represented in the initial 000–040 task rows.
+- Added unique task IDs CLONE-TASK-041–046 to the single master register: seven-step Clone orchestration/PR #86; full mirror and integrity inventory of all 97 repository branches; Digital Commons/Ghost Space site-to-Concierge integration; Code AI Creator/PR #87 driver creation and cross-device integration; the standing “Evolve program” operational-parameter improvement command; and Game Creator/downloadable builds plus Advanced Bidding.
+- Preserved the user's constraint that GreenCo owns program logic/architecture; paid tools may be optional syntax/guideline/adapters only and require approval. Game pricing must be sourced before paid work; bidding remains advisory unless the owner approves a binding commitment.
+- These additions remain OPEN/PARTIAL; no implementation, branch mirror, site integration, game build, live AI reasoning or program activation is claimed.
+- Updated canonical task register commit: `cc553862f84e7f589f571725d2feb1c624f9497d`; resulting blob: `84b1e22bf18e0b021fb83161c9a37053a2cb5b66`.
+- CLONE-TASK-025 remains active: additional historical requirements can still be discovered, and exhaustive conversation/PR/issue-to-evidence reconciliation is not complete.
