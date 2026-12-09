@@ -1154,3 +1154,18 @@ This is a priority subset, not the complete 157-branch SHA inventory. It confirm
 - Corrected the inventory count: the register currently contains task IDs **000–047 (48 IDs)**, not “47 task IDs.” Do not renumber or create duplicates.
 - **CLONE-TASK-024 remains OPEN:** partial dated excerpts recovered; complete transcript enumeration, full request extraction and acceptance mapping remain outstanding.
 - **CLONE-TASK-025 remains IN PROGRESS:** current GitHub metadata inventory is recorded; detailed PR/issue content and changed-file crosswalk, all-branch ancestry/mirror integrity, and task-by-task CI/security/runtime/rollback/approval evidence remain outstanding.
+
+
+## 2026-12-09 — priority PR source-scope review (CLONE-TASK-025)
+
+Read-only inspection of PR detail and changed-file metadata for #160, #162–#168:
+
+- **#168** — open draft, head `fix/clone-internal-testing-coverage-2026-12-09` @ `bf724d0e8946825e8420fc3c7dd30f88da3bad3c`, base active Clone branch at older base SHA `65c04ac38a58860f27889636bd5d6da90956a405`, 31 files. Includes internal-test inventory, 13 deterministic tester profiles, qualification campaign, sandbox runner and evidence ledger. It is not merged; source claims and CI/runtime acceptance require independent exact-head verification.
+- **#167** — open draft, head `feature/clone-capability-integration` @ `030c5a494c954cc3d22728133fcdaefb70bb7d99`, base `feature/concierge-evolution-coordinator`, 66 files. Contains language service, program-creation logic, simulation contracts and test changes. Not based directly on the current canonical Clone head; do not merge wholesale.
+- **#166** — open draft, head equals active Clone branch @ `96fd6b572a503c17ccb43c768b156c902e1bd4ac`, base `main`, 541 files. Despite Clone-only description, its target is main. Do not merge, retarget or treat as safe Clone promotion. Existing FAIL-006/007 remain open.
+- **#164** — open draft, head `integration/clone-portable-brain-language-2026-12-08` @ `96161d2e3531855a64eb3c2d557b33ffa9aef1c4`, base active Clone at older SHA `2a97d0e07a3f0eb60c7e1e3f24b33c76a1f72674`, 96 files. Broad portable-brain, Matrix, language, interface, migration and site changes. It overlaps #162/#163 and requires file-level conflict analysis, not wholesale merge.
+- **#163** — open, non-draft, head `feature/clone-internal-progress-ledger-migration-2026-12-08` @ `6522f6b72ce1ecaf33664fefb010665526750fd8`, base active Clone at `c3f4a3c856c941ba7d2df3236f7d927cfe3e7bad`, 19 files. Ledger/migration implementation candidate; review integrity/security, portability and current-base compatibility before any selective integration.
+- **#162** — open, non-draft, head `review/clone-writing-language-communications-2026-12-08` @ `b58e61a3cea5a6c2a0bcaa7ae11184ebca285dfe`, base active Clone at `4009065f004503c7d48378057c1e27c969363c2d`, 47 files. Matrix ownership, writing/language and communication candidate; overlaps #164 and requires conflict/contract review.
+- **#160** — open, non-draft, head `fix/clone-only-tester-isolation-2026-12-08` @ `bd127ab1d4f30509b3a20226c4922e1ffa325f14`, base active Clone at `4009065f004503c7d48378057c1e27c969363c2d`, 6 files. Explicitly narrows tester/log access to Clone identities; candidate needs exact-head tests and comparison against current source.
+- This is a priority PR scope/changed-file review, not a complete audit of all 153 PRs. No PR was merged, retargeted or closed. No deployment, service, database, worker or Matrix gate was changed.
+- **CLONE-TASK-025 remains IN PROGRESS.** Next review: fetch changed-file/body/review/workflow evidence for remaining PRs and actual issue records; compare candidate changes against canonical Clone files and task acceptance before considering selective, tested changes.
