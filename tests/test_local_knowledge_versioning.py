@@ -120,7 +120,7 @@ class LocalLibraryVersionTests(unittest.TestCase):
             paths = greenco_knowledge_matrix._expected_library_volume_paths(root)
             self.assertEqual([x.name for x in paths], ["english.md", "programming.md"])
             (root / "developer" / "programming.md").unlink()
-            with self.assertRaisesRegex(Exception, "Registered knowledge volumes are missing"):
+            with self.assertRaisesRegex(Exception, "Registered knowledge volume is missing"):
                 greenco_knowledge_matrix._expected_library_volume_paths(root)
 
 
