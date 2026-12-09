@@ -111,9 +111,38 @@ def _tools():
          "inputSchema": {"type": "object", "properties": {
              "document_key": {"type": "string", "enum": [
                  "readme", "product_index", "program_reconciliation", "agent_platform_plan",
-                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger"
+                 "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger",
+                 "clone_build_plan", "clone_syntax_contract"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
+        {"name": "program_source_inventory", "description": "List allowlisted Clone source and documentation files with SHA-256 hashes and sizes. Secret files, private directories, generated folders, and Master resources are excluded.", 
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "read_program_source", "description": "Read one allowlisted UTF-8 source/document file from the isolated Clone repository. Paths are constrained; secrets, hidden directories, symlinks, and traversal are blocked.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "path": {"type": "string", "minLength": 1, "maxLength": 240}
+         }, "required": ["path"], "additionalProperties": False}},
+        {"name": "review_program_project", "description": "Run deterministic static review over a bounded supplied multi-file project. No code is executed, stored, committed, or deployed.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "title": {"type": "string", "maxLength": 160},
+             "project_context": {"type": "string", "maxLength": 4000},
+             "files": {"type": "array", "minItems": 1, "maxItems": 80, "items": {"type": "object",
+                 "properties": {"path": {"type": "string", "maxLength": 240},
+                                "source": {"type": "string", "maxLength": 256000},
+                                "language": {"type": "string", "enum": ["python", "javascript", "typescript", "html", "css", "json", "toml"]}},
+                 "required": ["path", "source"], "additionalProperties": False}}
+         }, "required": ["files"], "additionalProperties": False}},
+        {"name": "propose_program_changes", "description": "Prepare a hash-pinned unified diff proposal for existing or new allowlisted Clone source files. It never writes, commits, executes, or deploys; owner review and tests are required.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "changes": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "object",
+                 "properties": {"path": {"type": "string", "maxLength": 240},
+                                "content": {"type": "string", "maxLength": 256000},
+                                "expected_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+                 "required": ["path", "content"], "additionalProperties": False}}
+         }, "required": ["changes"], "additionalProperties": False}},
     ]
 
 
@@ -192,6 +221,33 @@ def _call_tool(name, args):
         result = _request("/api/clone-interface/command", "POST",
                           {"message": message, "conversation": clean})
         return _json_result(result)
+    if name in {"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}:
+        status = _request("/api/clone-interface/status")
+        if (status.get("concierge", {}).get("id") != CLONE_ID
+                or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID
+                or status.get("master_concierge_connected") is not False):
+            raise RuntimeError("Clone identity or isolation check failed")
+        import greenco_program_workbench as workbench
+        if name == "program_source_inventory":
+            return _json_result(workbench.inventory("greenco-clone-mcp-bridge"))
+        if name == "read_program_source":
+            path = args.get("path")
+            if not isinstance(path, str):
+                raise ValueError("path must be a source-relative string")
+            return _json_result(workbench.read_source("greenco-clone-mcp-bridge", path))
+        if name == "review_program_project":
+            files = args.get("files")
+            if not isinstance(files, list):
+                raise ValueError("files must be a list")
+            return _json_result(workbench.review_project(
+                "greenco-clone-mcp-bridge", files,
+                title=args.get("title", "Clone project review"),
+                project_context=args.get("project_context", ""),
+            ))
+        changes = args.get("changes")
+        if not isinstance(changes, list):
+            raise ValueError("changes must be a list")
+        return _json_result(workbench.propose_changes("greenco-clone-mcp-bridge", changes))
     if name == "site_inventory":
         # This service-side inventory intentionally exposes names, not secrets.
         from pathlib import Path
@@ -208,6 +264,8 @@ def _call_tool(name, args):
                 "README.md", "MASTER_PRODUCT_INDEX.md", "MASTER_PROGRAM_RECONCILIATION.md",
                 "AGENT_PLATFORM_PLAN.md", "docs/CLONE_CONCIERGE_INTERFACE.md",
                 "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
+                "CLONE_MASTER_BUILD_PLAN.md",
+                "CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md",
             ],
             "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
@@ -225,6 +283,8 @@ def _call_tool(name, args):
             "master_build_blueprint": "docs/MASTER_CAPABILITY_BUILD_BLUEPRINT.md",
             "tonight_workload": "docs/TONIGHT_CONTROLLED_WORKLOAD.md",
             "completion_ledger": "docs/CLONE_MASTER_COMPLETION_LEDGER.md",
+            "clone_build_plan": "CLONE_MASTER_BUILD_PLAN.md",
+            "clone_syntax_contract": "CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
@@ -262,7 +322,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use program_source_inventory and read_program_source to inspect allowlisted Clone code, review_program_project for static analysis, and propose_program_changes for hash-pinned diffs requiring owner review. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
