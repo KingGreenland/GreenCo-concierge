@@ -467,6 +467,7 @@ def coordinator_worker_loop():
                         or service_id != "srv-dc9j8jou01pc73a9sa10"
                         or not database.ping()):
                     raise RuntimeError("clone_worker_readiness_lost")
+                import clone_operating_cycle
                 coordinator_work_orders.initialize()
                 _CLONE_OPERATING_CYCLE_SEED = clone_operating_cycle.seed_approved_operating_cycle()
                 print("Clone operating-cycle seed: " + json.dumps(_CLONE_OPERATING_CYCLE_SEED, default=str), flush=True)
