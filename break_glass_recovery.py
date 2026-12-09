@@ -99,3 +99,23 @@ def public_policy() -> dict:
         "shell_or_file_access": False,
         "secret_readback": False,
     }
+
+
+def record_token_use(conn, claims: dict, action: str) -> bool:
+    """Append one replay-prevention record using a pre-migrated table; never run DDL."""
+    if action not in ALLOWED_ACTIONS or not isinstance(claims, dict):
+        raise RecoveryAuthError("Recovery audit request is invalid.")
+    token_id = claims.get("jti")
+    if not isinstance(token_id, str) or not _ID_RE.fullmatch(token_id):
+        raise RecoveryAuthError("Recovery audit request is invalid.")
+    row = conn.execute(
+        "SELECT to_regclass('public.break_glass_recovery_events') AS table_name"
+    ).fetchone()
+    table_name = row.get("table_name") if isinstance(row, dict) else (row[0] if row else None)
+    if not table_name:
+        raise RecoveryAuthError("Durable recovery audit storage is unavailable.")
+    conn.execute(
+        "INSERT INTO break_glass_recovery_events (token_jti, action, outcome) VALUES (%s, %s, %s)",
+        (token_id, action, "authorized"),
+    )
+    return True
