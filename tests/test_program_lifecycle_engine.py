@@ -290,7 +290,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
             "main.py": "def greeting():\n    return 'improved'\n",
             "tests/test_main.py": "import unittest\nclass TestUpgrade(unittest.TestCase):\n    def test_smoke(self):\n        self.assertTrue(True)\n",
         }
-        with patch("component_evolution_review.run_component_review", return_value=review) as run, \\
+        with patch("component_evolution_review.run_component_review", return_value=review) as run, \
              patch("program_creation_ai.lifecycle_project_generator", return_value={"files": generated_files}) as generate:
             result = component_evolver_second_pass(
                 payload, research_adapter=lambda request: [],
