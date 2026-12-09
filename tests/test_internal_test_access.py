@@ -44,6 +44,15 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         with self.assertRaises(access.AgentTestAccessError):
             access.assess_source_inventory("greenco-librarian", "/tmp")
 
+    def test_every_registered_agent_has_an_ast_checked_source_and_test_target(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(len(access.AGENT_TEST_TARGETS), 14)
+        for agent_id in access.AGENT_TEST_TARGETS:
+            profile = access.agent_test_profile(agent_id, root)
+            self.assertEqual(profile["coverage_status"], "source_and_test_ast_ready", profile)
+            self.assertFalse(profile["execution_authorized"])
+            self.assertFalse(profile["project_code_executed"])
+
     def test_agent_operation_log_preserves_agent_attribution(self):
         from unittest.mock import patch
         with patch("internal_test_ledger.record_agent_operation", return_value={"id": 7}) as record:
