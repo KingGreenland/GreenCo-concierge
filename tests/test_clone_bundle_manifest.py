@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +22,22 @@ class CloneBundleManifestTests(unittest.TestCase):
         self.assertFalse(report["project_code_executed"])
         self.assertFalse(report["repository_mutated"])
         self.assertIn("bundle_integrity_is_not_clean_install_or_runtime_acceptance", report["warnings"])
+
+    def test_manifest_includes_every_local_app_import(self):
+        app_source = (ROOT / "app.py").read_text(encoding="utf-8")
+        manifest = json.loads((ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
+        required = set(manifest["required_files"])
+        imported = set(re.findall(r"^\\s*(?:import|from)\\s+([A-Za-z_][A-Za-z0-9_]*)", app_source, flags=re.MULTILINE))
+        local_modules = set()
+        for name in imported:
+            module_file = ROOT / (name + ".py")
+            package_file = ROOT / name / "__init__.py"
+            if module_file.is_file():
+                local_modules.add(module_file.relative_to(ROOT).as_posix())
+            elif package_file.is_file():
+                local_modules.add(package_file.relative_to(ROOT).as_posix())
+        self.assertTrue(local_modules, "Expected app.py to have local Python modules")
+        self.assertEqual(local_modules - required, set())
 
     def test_path_policy_rejects_traversal_secrets_and_private_data(self):
         for value in ("../app.py", "/etc/passwd", "C:/Windows/win.ini",
