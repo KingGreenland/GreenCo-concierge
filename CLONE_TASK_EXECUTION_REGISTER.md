@@ -1129,3 +1129,14 @@ This is a priority subset, not the complete 157-branch SHA inventory. It confirm
 - **001:** Clone/Master database and queue separation is not yet independently proven.
 
 **Current next action:** Continue CLONE-TASK-025 and CLONE-TASK-024 evidence reconciliation. Do not activate workers, open the Internet/Matrix gate, perform live Matrix writes, use Render, deploy, spend, or modify Master/main as part of this reference update. This index is a stage-checked work reference, not a completion claim.
+
+
+## 2026-12-09 — refreshed GitHub inventory evidence for CLONE-TASK-025/042
+
+- Re-enumerated GitHub's repository branch API pages 1–2 (100 + 60): **160 current branch refs**, each with an exact head SHA. This supersedes the earlier 157-name snapshot as the current inventory; the earlier count remains historical evidence. Full table committed in `docs/CLONE_BRANCH_HEAD_INVENTORY_2026-12-09.md` (commit `689a420e1a5ebaf3aa63f0c0d2998602ae4280af`). This is a branch-head inventory, not yet a verified mirror/backup.
+- Enumerated all pull-request pages: **153 PRs** (page 1: 100; page 2: 53; page 3: empty).
+- Enumerated all issue collection pages and separated pull requests from actual issues: **15 actual issues** (14 on page 1, 1 on page 2); the same collection also contains the 153 PR records.
+- Rechecked PR #166 directly: it is open/draft, head `fix/librarian-retrieval-observability-and-gap-gating`, base `main`, and unmerged. This is a Master/main-targeting PR, not an acceptable Clone-only promotion path. Do not merge, retarget, or use it to authorize deployment. Preserve it for forensic review and use a separate Clone-targeted candidate only if later authorized.
+- The inventory update itself changed only the active Clone branch by adding the branch-head inventory document. The resulting branch head is `689a420e1a5ebaf3aa63f0c0d2998602ae4280af`; no other branch ref, PR, issue, service, database, worker, gate, or deployment was modified.
+- **CLONE-TASK-042 remains OPEN:** all 160 branch names and exact head SHAs are now recorded; ancestry/merge bases for the full set, tags, complete PR/issue-to-file/task crosswalk, verified mirror/backup, object-integrity and restore tests, and conflict/supersession analysis remain outstanding.
+- **CLONE-TASK-025 remains IN PROGRESS:** the current repository API inventory is now quantified (160 branches, 153 PRs, 15 actual issues), but exhaustive seven-day conversation source exports and per-item source/CI/security/runtime/rollback/approval reconciliation remain outstanding. The available prior-conversation context is summarized, not a full transcript export.
