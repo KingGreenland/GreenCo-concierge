@@ -204,6 +204,12 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         expected_agents = set(SERVICE_TESTER_PROFILES)
         self.assertEqual(len(expected_agents), 13)
         self.assertEqual(set(AGENT_DRAW_POINTS), expected_agents)
+        valid_topics = {key for key, _title in matrix.TOPICS}
+        for ai_id, point in AGENT_DRAW_POINTS.items():
+            with self.subTest(ai_id=ai_id):
+                self.assertTrue(point["topics"])
+                self.assertTrue(set(point["topics"]).issubset(valid_topics))
+                self.assertTrue(point["starter_queries"])
         self.assertNotIn("greenco-master-control", AGENT_DRAW_POINTS)
         self.assertNotIn("greenco-coordination-ai", AGENT_DRAW_POINTS)
         self.assertEqual(result["agent_drawpoint_smoke"]["total"], len(expected_agents))
