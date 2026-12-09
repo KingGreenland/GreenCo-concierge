@@ -269,25 +269,40 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
             evidence = librarian_matrix_research_adapter({"subjects": ["Program Lifecycle Engine"]})
         self.assertEqual(evidence, [])
 
-    def test_component_evolver_adapter_requires_completed_research_and_second_pass(self):
+    def test_component_evolver_adapter_generates_only_evidence_supported_upgrade(self):
         from program_lifecycle_engine import component_evolver_second_pass
         review = {
             "decision": "upgrade_existing",
-            "research": {"coverage_complete": True},
+            "proposed_change": {"description": "Improve validation and add regression coverage."},
+            "research": {"coverage_complete": True, "sources": [{"source_id": "nist-1"}]},
             "evolution_pass": {"second_pass_completed": True, "evolver_run_id": "run-123"},
         }
-        with patch("component_evolution_review.run_component_review", return_value=review) as run:
+        payload = {
+            "project_id": "lifecycle-fixture",
+            "manifest": {"title": "Fixture", "version": "0.1.0"},
+            "request": {"title": "Fixture", "description": "Create a Python utility.", "constraints": []},
+            "files": self.files,
+            "provider_processing_approved": True,
+            "model_usage_cost_approved": True,
+            "data_sensitivity": "public",
+        }
+        generated_files = {
+            "main.py": "def greeting():\\n    return 'improved'\\n",
+            "tests/test_main.py": "import unittest\\nclass TestUpgrade(unittest.TestCase):\\n    def test_smoke(self):\\n        self.assertTrue(True)\\n",
+        }
+        with patch("component_evolution_review.run_component_review", return_value=review) as run, \\
+             patch("program_creation_ai.lifecycle_project_generator", return_value={"files": generated_files}) as generate:
             result = component_evolver_second_pass(
-                {"project_id": "lifecycle-fixture", "manifest": {"title": "Fixture", "version": "0.1.0"}},
-                research_adapter=lambda request: [],
-                evolver_adapter=lambda request: {},
-                as_of="2026-12-09",
+                payload, research_adapter=lambda request: [],
+                evolver_adapter=lambda request: {}, as_of="2026-12-09",
             )
         run.assert_called_once()
+        generate.assert_called_once()
         self.assertTrue(result["completed"])
         self.assertTrue(result["accepted"])
+        self.assertTrue(result["upgrade_applied"])
+        self.assertEqual(result["files"], generated_files)
         self.assertEqual(result["run_id"], "run-123")
-
 
     def test_evolver_upgrade_must_pass_static_validation_and_new_independent_review(self):
         adapters = self.adapters()
