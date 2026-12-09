@@ -120,7 +120,19 @@
     "member_identity.py",
     "member_projects.py",
     "plant_marketplace.py",
-    "temporary_concierge_access.py"
+    "temporary_concierge_access.py",
+    "knowledge/languages/english-language-volume-1.md",
+    "knowledge/languages/human-language-foundations.md",
+    "knowledge/languages/programming-language-foundations.md",
+    "knowledge/languages/technical-writing-style-guide.md",
+    "knowledge/languages/language-acceptance-test-catalog.md",
+    "knowledge/languages/writing-and-language-workflows.md",
+    "knowledge/languages/source-register.md",
+    "knowledge/developer/clone-portable-brain-architecture.md",
+    "knowledge/developer/clone-internal-progress-ledger-and-migration.md",
+    "knowledge/developer/clone-audit-and-migration-control-register-2026-12-08.md",
+    "docs/CLONE_CONCIERGE_INTERFACE.md",
+    "docs/VIRTUAL_ACCEPTANCE_TEST_1.md"
   ],
   "knowledge_roots": [
     "knowledge/"
