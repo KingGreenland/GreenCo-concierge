@@ -206,10 +206,10 @@ def _call_tool(name, args):
         agents = capabilities.get("agents", [])
         from greenco_agent_communication import CLONE_WRITING_CAPABLE_IDS
         reported_ids = {item.get("agent_id") for item in agents if isinstance(item, dict)}
-        if capabilities.get("scope") != "clone_owned_agents_only" or reported_ids != set(CLONE_WRITING_CAPABLE_IDS) or len(agents) != len(CLONE_WRITING_CAPABLE_IDS):
-            raise RuntimeError("Clone communication roster verification failed")
         if {"greenco-master-control", "greenco-coordination-ai"} & reported_ids:
             raise RuntimeError("Master-bound identity found in Clone communication roster")
+        if capabilities.get("scope") != "clone_owned_agents_only" or reported_ids != set(CLONE_WRITING_CAPABLE_IDS) or len(agents) != len(CLONE_WRITING_CAPABLE_IDS):
+            raise RuntimeError("Clone communication roster verification failed")
         return _json_result(capabilities)
     if name == "read_language_catalog":
         _verify_clone_identity()
