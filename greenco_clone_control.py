@@ -471,8 +471,8 @@ def submit_work_order(payload: dict) -> dict:
     objective = payload.get("objective")
     if not isinstance(domain, str) or not domain.strip():
         raise ValueError("domain is required.")
-    if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 1800:
-        raise ValueError("objective must be non-empty text of at most 1,800 characters.")
+    if not isinstance(objective, str) or not objective.strip() or len(objective.strip()) > 500:
+        raise ValueError("objective must be non-empty text of at most 500 characters.")
     job_payload = payload.get("payload", {})
     if not isinstance(job_payload, dict):
         raise ValueError("payload must be a JSON object.")
