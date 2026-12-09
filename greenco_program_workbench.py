@@ -19,6 +19,7 @@ VERSION = "greenco-program-workbench/1.0.0"
 TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
 MAX_FILES = 500
 MAX_FILE_BYTES = 256_000
+MAX_REVIEW_TOTAL_BYTES = 2_000_000
 MAX_TOTAL_BYTES = 4_000_000
 MAX_PROPOSAL_FILES = 20
 MAX_PROPOSAL_BYTES = 1_000_000
@@ -248,6 +249,7 @@ def review_project(agent_id: str, files: list[dict[str, Any]], *,
         raise WorkbenchError("Provide between 1 and 80 source files for project review.")
     safe_files = []
     seen = set()
+    total_source_bytes = 0
     for item in files:
         if not isinstance(item, dict) or set(item) - {"path", "source", "language"}:
             raise WorkbenchError("Each review file must contain only path, source, and optional language.")
@@ -264,6 +266,9 @@ def review_project(agent_id: str, files: list[dict[str, Any]], *,
             raise WorkbenchError("Each source file must contain valid UTF-8 text.") from None
         if source_size > MAX_FILE_BYTES:
             raise WorkbenchError("Each source file must be UTF-8 text within the 256 KB limit.")
+        total_source_bytes += source_size
+        if total_source_bytes > MAX_REVIEW_TOTAL_BYTES:
+            raise WorkbenchError("The project review exceeds the 2 MB aggregate source limit.")
         _assert_no_embedded_credentials(source)
         safe_files.append({"path": path, "source": source, "language": item.get("language")})
     import fix_coding_ai
