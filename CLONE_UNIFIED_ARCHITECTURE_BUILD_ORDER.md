@@ -7,6 +7,41 @@
 **Master isolation:** Master Concierge, Master Control, and Master-directed queues are excluded. Do not read from, write to, claim work from, deploy to, or reactivate Master resources.  
 **Canonical development branch:** `fix/librarian-retrieval-observability-and-gap-gating`
 
+
+
+## 0. GreenCo initiative build pattern — governing principle
+
+**The AI agents are the backbone of every initiative build. The programs are the tools the AIs use to carry out the build.**
+
+This is the default GreenCo initiative pattern and applies to future Clone initiatives unless the owner explicitly changes it.
+
+- **Initiative = the outcome to build.** Start with the owner's objective, intended users, boundaries, success criteria, and constraints.
+- **AI agents = the coordinated workforce and backbone.** Concierge organizes the initiative, decomposes it into work, assigns specialist responsibilities, coordinates dependencies, reviews evidence, and reports progress. Specialist AIs contribute their reasoning and domain work; the Librarian supplies shared knowledge; the Evolver manages supervised improvement; testing and integration agents validate results.
+- **Programs = tools and working instruments.** Programs, services, APIs, databases, sandboxes, interfaces, libraries, and external integrations are resources selected and used by the agents. They are not a substitute for the AI workforce and do not become independent authorities.
+- **Shared foundation, reusable tools.** Agents should use common approved services and the Matrix where appropriate instead of creating disconnected duplicate systems. Each program must expose a documented interface, capability, owner/maintainer, permissions, dependencies, health signal, logs, and test contract.
+- **Build from the initiative outward.** Translate the objective into architecture and acceptance criteria; map the required agent roles; inventory and select existing programs/tools; identify missing tools; create bounded work orders; integrate the pieces through Concierge; then test the complete outcome.
+- **Agents must ask programs to support the initiative through defined interfaces.** A program's support response must state what it can do, what it cannot do, required inputs/outputs, dependencies, limits, permissions, failure modes, and test evidence. Agents must not assume a program supports a capability simply because it exists.
+- **No tool gets authority merely by being connected.** Agents operate within least-privilege scopes. Spending, external commitments, credential or permission changes, production actions, publication, destructive operations, and deployment remain subject to the applicable owner-approval gates.
+- **Initiative completion is outcome-based.** A collection of created programs or completed work orders is not itself success. The integrated initiative must meet its acceptance criteria, pass independent tests, produce evidence, and have a rollback and operating plan.
+
+### Standard initiative lifecycle
+
+1. Capture the owner's objective and preserve intent.
+2. Define outcomes, non-goals, constraints, risks, and measurable acceptance criteria.
+3. Concierge creates the initiative record, architecture plan, dependencies, and work breakdown.
+4. Map AI roles and request written capability/support assessments from each relevant agent.
+5. Inventory existing programs/tools; reuse, repair, or create only what is missing.
+6. Assign bounded work orders to agents and program owners/adapters.
+7. Integrate program outputs through shared contracts, Matrix knowledge, and Concierge orchestration.
+8. Run individual component tests, cross-agent tests, end-to-end initiative tests, security checks, and recovery tests.
+9. Evolver analyzes evidence and proposes controlled improvements; changes are retested and reversible.
+10. Concierge presents verified outcome, unresolved limitations, operating instructions, and next actions to the owner.
+
+### Required initiative records
+
+Every initiative must have: a stable initiative ID; owner objective; architecture/build plan; agent responsibility and support matrix; program/tool inventory and interface contracts; dependency map; ordered work register; risk/approval register; per-agent operating logs; test and evidence records; rollback checkpoint; and final outcome report.
+
+
 ## 1. Mission
 
 Build one coordinated Clone system in which the Concierge is the user-facing brain and central command point; the Matrix/Librarian is the shared, structured knowledge and language foundation; and every authorized Clone agent can use that foundation, perform its assigned specialist work, learn from verified knowledge, and return readable results through Concierge management.
