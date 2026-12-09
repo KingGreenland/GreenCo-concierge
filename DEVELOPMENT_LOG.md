@@ -1422,3 +1422,10 @@ Reviewed PR #168's 31 changed files, reviews/comments, commit checks and exact-h
 PR #166 remains an open draft targeting `main`, not the Clone branch, despite its head tracking the active Clone branch. It is not safe to merge or retarget.
 
 CLONE-TASK-025 remains in progress. No source merge, branch deletion, deployment, database operation, worker activation, Matrix gate change or Master/main modification occurred.
+
+
+## 2026-12-09 — additional conversation history recovered for task 024/025
+
+Recovered further dated excerpts for Dec 6–9: Clone-only authority and suspended main; 12-stage common worker logic with specialization layered per agent; historical unintegrated PRs #121 (adaptive workspaces), #125 (Librarian/Matrix and safety logic), #126 (Find Me/database/emergency contract), and #127 (specialist logic/work tables/heartbeats/emergency gating); unresolved live registration/heartbeat DB exception; PR #125/#126 CI/CodeQL success but live DB/Matrix/heartbeat/emergency behavior unverified; PR #127 stale Conversation AI version assertion; and the Dec 9 CLONE-TASK-020 save point for independent program creation/GreenCo language, explicitly not implementation/deployment evidence.
+
+CLONE-TASK-024 remains open because these are conversation summaries/excerpts, not full transcripts. CLONE-TASK-025 remains in progress pending exact current PR source/status review, complete PR/issue crosswalk and evidence mapping. No Master/main or production changes.
