@@ -594,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Administrator authentication required"}); return
             try:
-                connection_checker_store.initialize()
+                connection_checker_store.verify_schema()
                 self.json_response(200, {"version": connection_checker_store.VERSION,
                     "mode": "temporary_postgres_control_plane", "outbound_fetch_enabled": True,
                     "outbound_fetch_mode": "owner_initiated_bounded_https_quarantine",
@@ -1866,7 +1866,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(400, {"error": "Invalid Connection Checker request fields"}); return
             actor = self.authenticated_email() or "owner-admin"
             try:
-                connection_checker_store.initialize()
+                connection_checker_store.verify_schema()
                 action = payload.get("action")
                 if action == "activate":
                     result = connection_checker_store.activate(actor, payload.get("purpose", "Temporary research session")); code = 201
