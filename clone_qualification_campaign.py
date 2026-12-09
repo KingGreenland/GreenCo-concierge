@@ -106,7 +106,7 @@ def preflight(repository_root: str | Path | None = None, sandbox_status: dict | 
             "repository_mutated": False,
             "deployment_performed": False,
         },
-        "block_reason": None if gate_open else "A Clone-owned runner with independently verified isolation controls is not available.",
+        "block_reason": None if gate_ready else "A Clone-owned runner with independently verified isolation controls is not available.",
     }
 
 
