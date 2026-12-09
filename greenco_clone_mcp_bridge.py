@@ -335,7 +335,10 @@ def _call_tool(name, args):
                 "README.md", "AGENT_PLATFORM_PLAN.md",
                 "docs/CLONE_CONCIERGE_INTERFACE.md", "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
                 "knowledge/developer/clone-portable-brain-architecture.md",
+                "knowledge/developer/clone-internal-progress-ledger-and-migration.md",
                 "knowledge/developer/clone-audit-and-migration-control-register-2026-12-08.md",
+                "knowledge/languages/english-language-volume-1.md",
+                "knowledge/languages/source-register.md",
             ],
             "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
@@ -353,6 +356,10 @@ def _call_tool(name, args):
             "technical_writing_style_guide": "knowledge/languages/technical-writing-style-guide.md",
             "language_acceptance_tests": "knowledge/languages/language-acceptance-test-catalog.md",
             "english_language_volume_1": "knowledge/languages/english-language-volume-1.md",
+            "language_source_register": "knowledge/languages/source-register.md",
+            "portable_brain_architecture": "knowledge/developer/clone-portable-brain-architecture.md",
+            "clone_internal_progress_ledger": "knowledge/developer/clone-internal-progress-ledger-and-migration.md",
+            "clone_audit_migration_register": "knowledge/developer/clone-audit-and-migration-control-register-2026-12-08.md",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
