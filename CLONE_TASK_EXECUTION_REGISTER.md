@@ -1322,3 +1322,12 @@ High-priority Clone workstream review:
 Initial existing-task mapping: #139→025/024/047 and broad architecture IDs; #142/#143/#145/#146→010/013/016/020/035/040; #147/#148/#154→003/014/038; #150→004/005/008/020; #151→009/020/035/040; #160→001/013/040; #162/#164→004–008/017–020/035; #163→009/016/040; #168→010/013/039/040. These are traceability leads, not acceptance decisions.
 
 **Stage:** All 153 PR bodies preserved; priority changed-file lists and dependencies reviewed. Remaining: exact changed-file lists and diff/test/review/CI analysis for the remaining PRs, particularly 79 open PRs, plus task-level evidence mapping. CLONE-TASK-025 remains IN PROGRESS.
+
+
+## 2026-12-09 — refreshed current branch heads and tag/release inventory (CLONE-TASK-025/042)
+
+- Re-enumerated GitHub branches after the reconciliation documentation commits: **160 current refs**. Refreshed snapshot saved at `docs/CLONE_BRANCH_HEAD_INVENTORY_2026-12-09_LATEST.md`, commit `e8468f9e663ceb049a6afe2fbaab7ff015324b01`; read-back verified 160 branch rows. The inventory records the active Clone head immediately before its own inventory commit; the inventory commit then advanced the active branch.
+- Earlier ancestry audit remains a historical comparison against the recorded starting Clone head `1e1a4eb5780d7a8cc34287ac8e3b9ce0897aaa55`. Its 136-diverged/23-behind/0-identical result is a snapshot and not recalculated against later documentation-only commits.
+- GitHub releases endpoint returned **0 releases**. Git refs matching `refs/tags/` returned an empty list. No tagged release/backup artifact was found through these endpoints.
+- Branch names containing `backup/` are only named refs; no mirrored repository, full Git object backup, or restore test is proven. Do not call them verified backups.
+- **CLONE-TASK-025 remains IN PROGRESS; CLONE-TASK-042 remains OPEN.** Mirror/backup integrity and restore testing remain outstanding. No branch was rewritten/deleted and no merge or deployment occurred.
