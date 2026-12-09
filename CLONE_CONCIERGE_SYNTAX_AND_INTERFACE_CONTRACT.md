@@ -314,3 +314,11 @@ The source bundle is described by `CLONE_RUNTIME_MANIFEST.json`. It records the 
 The offline verifier `scripts/verify_clone_bundle.py` checks manifest schema, Clone-only authority flags, required-file presence and containment, symlink/path exclusions, embedded-credential patterns, Python runtime floor, pinned dependency versions, and acceptance state. Its limits are 1 MB per manifest, 500 required files, 5 MB per file, and 50 MB aggregate source. It never installs packages, executes project code, accesses a network/database, reads secret files, writes repository files, or deploys.
 
 A successful integrity report is not a clean-install, full-test, or runtime acceptance pass. The report must keep `release_ready=false` until all three are independently marked passed with evidence. Agents may invoke the verifier through their workbench facade or the authenticated Clone MCP `verify_clone_bundle` tool.
+
+## 12. Database and operational-log isolation contract
+
+Normal application database access is denied unless the process is running under the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true`. This is an owner-controlled environment gate that may be enabled only after database identity and positive/negative service-scope tests pass. Master, local development, worker services and unknown service IDs cannot satisfy this gate.
+
+The separate `database.read_only_connection()` is reserved for bounded protected diagnostics and requires the exact Clone service ID plus `GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED=true`. It enforces a read-only transaction and short connection/statement/lock timeouts. It is not a general application data path.
+
+All operational-log writes use per-system hash-chained JSONL files in the local temporary directory until normal database access is approved. Local logs are ephemeral, permission-restricted, bounded and explicitly marked `durable=false`. Once the database gate is approved, the same log interface may use the Clone database. Matrix write permission remains an independent gate and is never implied by the database flag.
