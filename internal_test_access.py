@@ -427,9 +427,8 @@ def create_agent_access(agent_id: str) -> AgentTestAccess:
 
 
 def create_agent_log(agent_id: str):
-    """Return an agent-scoped operational log writer/reader."""
-    import greenco_operational_log
-    return greenco_operational_log.create_system_log(_requester(agent_id))
+    """Return an agent-scoped local-first operational log writer/reader."""
+    return LocalAgentOperationalLog(_requester(agent_id))
 
 
 def bind_loaded_modules(modules, repository_root=None) -> list[str]:
