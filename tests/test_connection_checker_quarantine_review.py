@@ -64,6 +64,30 @@ class QuarantineReviewTests(unittest.TestCase):
         self.assertEqual(result["review_status"], "approved")
         self.assertTrue(any(query.startswith("UPDATE") for query, _ in fake.calls))
 
+
+    def test_clamd_adapter_approves_only_an_explicit_clean_result(self):
+        with patch("artifact_security.scan_with_clamd", return_value="clean") as scan:
+            self.assertIs(fetch.clamd_scanner(b"safe bytes"), True)
+            scan.assert_called_once_with(b"safe bytes")
+        with patch("artifact_security.scan_with_clamd", return_value="malware"):
+            self.assertIs(fetch.clamd_scanner(b"unsafe bytes"), False)
+
+    def test_clamd_adapter_fails_closed_when_scanner_is_unavailable(self):
+        from artifact_security import ScannerUnavailable
+        with patch("artifact_security.scan_with_clamd", side_effect=ScannerUnavailable("not configured")):
+            with self.assertRaises(ScannerUnavailable):
+                fetch.clamd_scanner(b"sample")
+
+    def test_approval_route_adapter_connects_clamd_to_quarantine_review(self):
+        fake = _FakeDatabase()
+        with patch.object(fetch.database, "connection", return_value=fake), patch(
+            "artifact_security.scan_with_clamd", return_value="clean"
+        ):
+            result = fetch.quarantine_review(
+                "q-123", "approved", "owner@example.org", scanner=fetch.clamd_scanner
+            )
+        self.assertEqual(result["review_status"], "approved")
+
     def test_rejection_does_not_require_scanner(self):
         fake = _FakeDatabase()
         with patch.object(fetch.database, "connection", return_value=fake):
