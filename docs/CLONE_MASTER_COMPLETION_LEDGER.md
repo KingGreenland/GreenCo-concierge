@@ -447,3 +447,12 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - The exact-head regression workflow for the latest changes is still pending/running; no pass is claimed. Earlier intermediate commits have failed or been cancelled and must not be counted as green.
 - No Clone database write was attempted because the write gate remains closed. No migration, live work-order enqueue, worker dispatch, Matrix write, source mutation, execution, merge, or deployment occurred.
 - Open blockers remain: exact-head CI success; actual durable queue acceptance with the verified Clone DB identity (only after gate prerequisites pass); durable independent test-result ledger; Clone-owned execution sandbox; protected read-only runtime integration; 100-case end-to-end qualification (still 0/100); and all-agent runtime acceptance.
+
+## 2026-12-09 — first green regression pass for the engineering-tool round
+
+- Exact commit `f5a12e96f7e10aada5775d3272cc3c01df81e639`, GitHub Actions regression run #883? (run ID `48380067301`): **1,630 tests passed, 39 skipped, zero failures**. Python module compilation passed. The log confirms the qualification catalog, evidence gates, authenticated preflight endpoint, and site-acceptance gateway tests ran.
+- This pass includes the corrected evidence fixture requiring per-run owner approval, the separate qualification route, and MCP bridge route dispatch. It predates the later site-acceptance registry-gate addition, so it is not the final exact-head verification.
+- Added site-level acceptance checks that require both `clone_qualification_campaign` and `program_proposal_store` in the internal component catalog and verify that the 100-case catalog is complete while execution remains unauthorized.
+- Added regression coverage that the site-acceptance registration includes the qualification gate. Exact latest branch head after this addition: pending CI; do not carry forward the 1,630-test pass as evidence for the newer head.
+- The general internal-testing status endpoint's older test fixture produced an `UnboundLocalError`; that redundant new test was removed rather than claiming the unrelated legacy route is repaired. The dedicated qualification endpoint is covered independently for authentication and report content.
+- No deployment, merge, live database writes, worker dispatch, sandbox execution, Matrix operation, or external network gate change occurred.
