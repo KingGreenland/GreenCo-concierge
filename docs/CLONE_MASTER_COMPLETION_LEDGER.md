@@ -257,3 +257,8 @@ These are real repository work packages discovered while reconstructing the user
 - Verifier now bounds per-file and aggregate sizes, scans for high-confidence embedded credentials, blocks unsafe paths and symlinks, and requires evidence references for clean-install, full-test and runtime acceptance before release_ready can be true.
 - Added agent standing instructions and expanded tests. Current exact-head CI is queued/no runner assigned, so test completion is pending.
 - Rollback source checkpoint: `18da442e26fecb6c3defbbb18dea913cfa09cf69`. Render auto-deploy remains off; no runtime or Master mutation occurred.
+
+## 2026-12-08 — local-first agent log safety gate
+
+- Agent facades now write/read per-agent local JSONL logs by default. Durable database logs require the exact Clone Render service ID plus `GREENCO_CLONE_DB_ISOLATED=true`; the Master service cannot satisfy the gate.
+- Added regression tests and documented the new database isolation requirement. Local logs are ephemeral and not yet considered durable completion.
