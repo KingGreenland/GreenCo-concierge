@@ -50,7 +50,7 @@ class CoordinatorTrainingTests(unittest.TestCase):
         job = {"work_order_id": str(uuid.uuid4()), "payload": {"exercise_id": coordinator_training.EXERCISE_ID}}
         result = coordinator_training.run_training_assignment(job)
         self.assertTrue(result["verified"], result["clone_review"])
-        self.assertEqual(result["master_review"]["status"], "passed")
+        self.assertEqual(result["clone_review"]["status"], "passed")
         self.assertFalse(result["master_review"]["authority_granted"])
 
 
