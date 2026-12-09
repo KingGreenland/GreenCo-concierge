@@ -255,6 +255,35 @@ class CloneControlTests(unittest.TestCase):
         active.assert_any_call("greenco-librarian-clone")
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.enqueue_work_order")
+    @patch("coordinator_work_orders.active_work_order_for_ai", return_value=None)
+    @patch("coordinator_work_orders.capability_report", return_value={
+        "configured_adapter_domains": ["program_creation"],
+        "adapter_capabilities": {"program_creation": ["program_design", "program_scaffolding", "api_design"]},
+    })
+    @patch("greenco_ai_registry.discover_ais", return_value=[
+        {"ai_id": "greenco-librarian-clone", "availability": "available",
+         "current_status": {"operational_state": "idle"}, "signal_fresh": True},
+    ])
+    def test_dispatch_refuses_lead_that_does_not_match_domain_adapter(
+        self, discover, active, capabilities, enqueue
+    ):
+        result = greenco_clone_control.submit_coordinated_work_order({
+            "domain": "program_creation",
+            "objective": "Prepare a program plan",
+            "required_capabilities": ["knowledge_curation"],
+            "payload": {"operation": "create_program_plan", "request": {
+                "title": "Example", "description": "Create a simple example program."
+            }},
+        })
+        self.assertEqual(result["status"], "unassigned")
+        self.assertEqual(
+            result["reason"],
+            "selected_domain_adapter_does_not_match_accountable_specialist",
+        )
+        enqueue.assert_not_called()
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order", return_value={
         "work_order_id": "00000000-0000-4000-8000-000000000098", "status": "queued"
     })
