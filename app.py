@@ -1132,6 +1132,47 @@ def clean_text(value, maximum):
     return value.strip()[:maximum]
 
 
+def _record_program_sandbox_evidence(run_id, artifact_id, source_text, status, *, result=None, execution_performed=None):
+    """Record a bounded execution receipt without treating process exit as semantic acceptance."""
+    result = result if isinstance(result, dict) else {}
+    exit_code = result.get("exit_code")
+    sandbox_id = result.get("sandbox_id")
+    if status == "passed" and exit_code == 0:
+        report_status, row_status = "passed", "passed"
+        execution_performed = True
+    elif status in {"failed", "cleanup_unconfirmed"}:
+        report_status, row_status = "failed", "failed"
+        if exit_code is not None:
+            execution_performed = True
+    elif status in {"cancelled", "blocked"}:
+        report_status, row_status = status, "blocked"
+    else:
+        report_status, row_status = "inconclusive", "inconclusive"
+    try:
+        return internal_test_result_ledger.record_test_run(
+            "program_sandbox_execution",
+            {
+                "status": report_status,
+                "summary": {"checks_run": 1},
+                "results": [{"test_id": "sandbox_process_exit", "status": row_status}],
+                "safety": {
+                    "project_code_executed": execution_performed,
+                    "deployment_performed": False,
+                },
+            },
+            context={
+                "service_id": os.environ.get("RENDER_SERVICE_ID", "").strip() or None,
+                "profile": "owner_approved_program_sandbox",
+                "artifact_sha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
+                "approval_ref": run_id,
+                "sandbox_id": sandbox_id,
+                "exit_code": exit_code,
+            },
+        )
+    except Exception:
+        return {"recorded": False, "durable": False, "persistence": "failed"}
+
+
 def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
     """Execute one persisted Program Studio test and preserve cancellation state."""
     try:
@@ -1160,9 +1201,16 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             sandbox_id=result.get("sandbox_id"), exit_code=result.get("exit_code"),
             output_text=result.get("output", ""),
         )
+        _record_program_sandbox_evidence(
+            run_id, artifact_id, source_text, final_status, result=result,
+            execution_performed=True if result.get("exit_code") is not None else False,
+        )
     except sandbox_runner.SandboxUnavailable as exc:
         database.update_program_sandbox_run(
             run_id, owner_email, status="failed", error_message=str(exc)
+        )
+        _record_program_sandbox_evidence(
+            run_id, artifact_id, source_text, "blocked", execution_performed=False
         )
     except sandbox_runner.SandboxExecutionError as exc:
         current = database.get_program_sandbox_run(run_id, owner_email)
@@ -1173,6 +1221,10 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
         database.update_program_sandbox_run(
             run_id, owner_email, status=final_status, error_message=str(exc)
         )
+        _record_program_sandbox_evidence(
+            run_id, artifact_id, source_text, final_status,
+            execution_performed=None,
+        )
     except Exception:
         try:
             current = database.get_program_sandbox_run(run_id, owner_email)
@@ -1180,6 +1232,10 @@ def run_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
             database.update_program_sandbox_run(
                 run_id, owner_email, status=final_status,
                 error_message="Sandbox worker failed; inspect service logs without exposing customer source."
+            )
+            _record_program_sandbox_evidence(
+                run_id, artifact_id, source_text, "inconclusive",
+                execution_performed=None,
             )
         except Exception:
             pass
