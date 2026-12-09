@@ -1192,3 +1192,13 @@ This section supersedes any older status statements elsewhere in this document t
 - Captured the full requirements discussed: language-independent Concierge identity/blueprint; verified component/program registry; versioned compatibility adapters; independently developed and secured GreenCo language/toolchain; one-component-at-a-time migration; old/new behavioral and security testing; independent review; explicit owner approval; known-good preservation; tested rollback; self-protection of identity/governance/recovery controls; readable migration records; and a staged migration/rollback acceptance exercise.
 - Linked the deferred work to mandatory preflight gate `CLONE-GATE-LANGUAGE-MIGRATION-001`. No big-bang rewrite is permitted.
 - Status: deferred requirements documented only. No implementation, migration, production/master change, merge, deployment, public test, external action, or spending occurred.
+
+
+### 2026-12-09 — Resume checkpoint: regression failure isolated and fixture corrected
+- Resumed the active clone integration/regression checkpoint; deferred language-migration, per-volume compression, and Librarian/Library upgrade projects remain queued and were not started.
+- Verified draft PR #167 remains open, unmerged, and targeted to `feature/concierge-evolution-coordinator`; working branch remains `feature/clone-capability-integration`.
+- At PR head `f5761accf32264d67d170509f31c5aa2884cc433`, PostgreSQL acceptance, Conversation AI tests, and CodeQL completed successfully. The full security/regression workflow failed one of 1,276 tests; 37 were skipped.
+- Failure: `tests.test_internal_test_system.InternalTestSystemTests.test_import_time_side_effect_audit_skips_function_bodies_and_main_guard`. Investigation found the temporary AST fixture used escaped literal backslash-n sequences instead of newline characters, so the fixture could not be parsed and the audit correctly returned no findings. This was a test-fixture defect, not evidence that the scanner had detected no unsafe calls in a valid fixture.
+- Corrected the fixture to write valid multi-line Python source with actual newline characters. Verified the committed file content contains the intended newline escapes in the Python string literals.
+- New regression workflow for commit `e86cc48905165b4eaa5b9a1416461477abd314fd` is pending (run `48236617096`). No pass is claimed until it reaches a terminal successful result. The other workflow checks have not yet been confirmed for this new head.
+- No production/master changes, merge, deployment, live Matrix write, public test, external action, purchase, or paid provider call was performed.
