@@ -287,8 +287,8 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
             "data_sensitivity": "public",
         }
         generated_files = {
-            "main.py": "def greeting():\\n    return 'improved'\\n",
-            "tests/test_main.py": "import unittest\\nclass TestUpgrade(unittest.TestCase):\\n    def test_smoke(self):\\n        self.assertTrue(True)\\n",
+            "main.py": "def greeting():\n    return 'improved'\n",
+            "tests/test_main.py": "import unittest\nclass TestUpgrade(unittest.TestCase):\n    def test_smoke(self):\n        self.assertTrue(True)\n",
         }
         with patch("component_evolution_review.run_component_review", return_value=review) as run, \\
              patch("program_creation_ai.lifecycle_project_generator", return_value={"files": generated_files}) as generate:
@@ -308,8 +308,8 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         adapters = self.adapters()
         generator, validator, reviewer, _, persist, calls = adapters
         upgraded_files = {
-            "main.py": "def greeting():\\n    return 'hello upgraded'\\n",
-            "tests/test_main.py": "import unittest\\nclass TestUpgrade(unittest.TestCase):\\n    def test_smoke(self):\\n        self.assertTrue(True)\\n",
+            "main.py": "def greeting():\n    return 'hello upgraded'\n",
+            "tests/test_main.py": "import unittest\nclass TestUpgrade(unittest.TestCase):\n    def test_smoke(self):\n        self.assertTrue(True)\n",
         }
         def evolver(packet):
             calls["evolved"].append(packet)
@@ -340,8 +340,8 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
             calls["validated"].append(packet)
             return next(validations)
         upgraded_files = {
-            "main.py": "def greeting():\\n    return 'changed'\\n",
-            "tests/test_main.py": "import unittest\\nclass TestUpgrade(unittest.TestCase):\\n    def test_smoke(self):\\n        self.assertTrue(True)\\n",
+            "main.py": "def greeting():\n    return 'changed'\n",
+            "tests/test_main.py": "import unittest\nclass TestUpgrade(unittest.TestCase):\n    def test_smoke(self):\n        self.assertTrue(True)\n",
         }
         def evolver(packet):
             return {"completed": True, "accepted": True, "run_id": "evolver-upgrade-002",
