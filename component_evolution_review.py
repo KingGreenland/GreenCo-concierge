@@ -402,6 +402,7 @@ def review_component(*, profile: dict, evidence: list[dict],
             row for row in sources
             if row["control"] == control
             and row["status"] not in ("draft", "withdrawn", "superseded")
+            and row["evidence_weight"] > 0
         ]
         domains = {row["domain"] for row in group}
         best_weight = max((row["evidence_weight"] for row in group), default=0.0)
