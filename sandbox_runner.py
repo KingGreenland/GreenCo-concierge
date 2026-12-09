@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+from importlib import metadata
 import os
+import re
+import sys
 import tempfile
 from pathlib import Path
 
@@ -17,6 +20,8 @@ MAX_SOURCE_BYTES = 100_000
 MAX_OUTPUT_BYTES = 64_000
 SANDBOX_RUNTIME_SECONDS = 60
 GUEST_COMMAND_TIMEOUT_SECONDS = 15
+MINIMUM_RENDER_SDK = (1, 10, 0)
+MINIMUM_PYTHON = (3, 11)
 
 
 class SandboxUnavailable(RuntimeError):
@@ -32,15 +37,34 @@ def status() -> dict:
         sdk_installed = importlib.util.find_spec("render") is not None
     except (ImportError, ValueError):
         sdk_installed = False
+    sdk_version = None
+    sdk_version_tuple = None
+    if sdk_installed:
+        try:
+            sdk_version = metadata.version("render")
+            match = re.match(r"^(\\d+)\\.(\\d+)\\.(\\d+)", sdk_version)
+            if match:
+                sdk_version_tuple = tuple(int(part) for part in match.groups())
+        except metadata.PackageNotFoundError:
+            sdk_installed = False
+    python_version = ".".join(str(part) for part in sys.version_info[:3])
+    python_compatible = tuple(sys.version_info[:2]) >= MINIMUM_PYTHON
+    sdk_compatible = bool(sdk_version_tuple and sdk_version_tuple >= MINIMUM_RENDER_SDK)
     credentials = bool(os.environ.get("RENDER_API_KEY", "").strip()
                        and os.environ.get("RENDER_WORKSPACE_ID", "").strip())
     group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
     group_configured = bool(group_id)
     enabled = os.environ.get("PROGRAM_SANDBOX_ENABLED", "").strip().lower() == "true"
-    ready = sdk_installed and credentials and group_configured
+    ready = sdk_installed and sdk_compatible and python_compatible and credentials and group_configured
     return {
         "provider": "render_sandboxes",
         "sdk_installed": sdk_installed,
+        "sdk_version": sdk_version,
+        "minimum_sdk_version": "1.10.0",
+        "sdk_compatible": sdk_compatible,
+        "python_version": python_version,
+        "minimum_python_version": "3.11",
+        "python_compatible": python_compatible,
         "credentials_configured": credentials,
         "sandbox_group_configured": group_configured,
         "group_selection": "explicit_configured_group" if group_configured else "blocked_no_group_selected",
