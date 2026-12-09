@@ -83,13 +83,13 @@ AGENT_DRAW_POINTS = {
                             "safe source generation human review isolated test workflow",
                             "commercial software licensing copyright source provenance"],
     },
-    "greenco-librarian": {
-        "name": "GreenCo AI Librarian",
+    "greenco-filing-system-clone": {
+        "name": "GreenCo Clone Filing System",
         "topics": ["records_cataloging", "research_science", "intellectual_property",
                    "law_compliance", "database_information", "writing_communication"],
-        "starter_queries": ["authoritative research source provenance citation freshness",
+        "starter_queries": ["authoritative filing provenance, document ownership, citation freshness",
                             "legal research jurisdiction primary authority official sources",
-                            "knowledge taxonomy metadata indexing retrieval quality"],
+                            "filing taxonomy, metadata, indexing, retrieval quality"],
     },
     "greenco-creator-agent": {
         "name": "GreenCo Creator Agent",
