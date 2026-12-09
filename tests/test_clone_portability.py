@@ -52,6 +52,8 @@ class ClonePortabilityTests(unittest.TestCase):
             self.assertFalse(result["configuration"]["database_isolation_declared"])
             self.assertFalse(result["configuration"]["storage_persistent_declared"])
             self.assertFalse(result["configuration"]["storage_restart_verified"])
+            self.assertTrue(result["configuration"]["public_host_ready"])
+            self.assertTrue(result["configuration"]["website_origin_ready"])
             self.assertTrue(any("isolation" in item.lower() for item in result["blockers"]))
             self.assertFalse(result["secret_values_returned"])
             serialized = json.dumps(result)
