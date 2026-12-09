@@ -1,6 +1,6 @@
 # Clone Standing Operating Instructions
 
-**Version:** `clone-standing-instructions:v4`  
+**Version:** `clone-standing-instructions:v5`  
 **Owner:** GreenCo Clone Concierge  
 **Scope:** `greenco-concierge-evolution-test` only  
 **Status:** Source-defined; live worker activation remains gated.
@@ -19,6 +19,7 @@
 
 - Require the exact Clone Render service identity and Clone queue scope.
 - Require explicit Clone worker opt-in and Program Evolution opt-in.
+- Require `GREENCO_CLONE_MATRIX_ENABLED=true` only after the Matrix connection checker has verified the Clone's Matrix access; the library-index seed is blocked otherwise.
 - Require a successful live PostgreSQL ping and read-only queue-scope inventory.
 - Fail closed on unknown queue scopes, missing evidence or any connection uncertainty.
 - Claim only `service_scope='clone'` work orders using the queue's atomic claim and lease rules.
