@@ -146,7 +146,8 @@
     "revenue_share.py",
     "greenco_evolution_handoff.py",
     "greenco_ai_knowledge_draw_points.py",
-    "ai_workforce.py"
+    "ai_workforce.py",
+    "automation_capabilities.py"
   ],
   "knowledge_roots": [
     "knowledge/"
