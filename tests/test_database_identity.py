@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 import greenco_database_identity
+import component_autoconnect
 
 
 class FakeCursor:
@@ -61,6 +62,17 @@ class CloneDatabaseIdentityTests(unittest.TestCase):
                 greenco_database_identity.verify_clone_database_connection(connection)
         self.assertFalse(connection.executed)
         self.assertFalse(connection.closed)
+
+    def test_wrong_database_identity_is_not_retried_by_managed_connector(self):
+        connection = FakeConnection("greenco_concierge_db")
+        with patch.dict(os.environ, self._clone_env()), \
+             patch.object(component_autoconnect.DATABASE_RECONNECT, "connector", return_value=connection) as connector:
+            with self.assertRaises(greenco_database_identity.CloneDatabaseIdentityError):
+                component_autoconnect.DATABASE_RECONNECT.connect(
+                    "postgresql://not-used.invalid/clone"
+                )
+        connector.assert_called_once()
+        self.assertTrue(connection.closed)
 
     def test_master_service_override_never_runs_clone_database_identity_probe(self):
         connection = FakeConnection("greenco_concierge_db")
