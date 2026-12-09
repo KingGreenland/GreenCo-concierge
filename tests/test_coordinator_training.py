@@ -51,7 +51,8 @@ class CoordinatorTrainingTests(unittest.TestCase):
         result = coordinator_training.run_training_assignment(job)
         self.assertTrue(result["verified"], result["clone_review"])
         self.assertEqual(result["clone_review"]["status"], "passed")
-        self.assertFalse(result["master_review"]["authority_granted"])
+        self.assertNotIn("master_review", result)
+        self.assertFalse(result["clone_review"]["authority_granted"])
 
 
 if __name__ == "__main__":
