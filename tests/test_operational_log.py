@@ -1,6 +1,9 @@
 import hashlib
 import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import greenco_operational_log as logs
@@ -63,7 +66,10 @@ class OperationalLogTests(unittest.TestCase):
 
     def test_event_is_written_to_durable_stream_with_redaction(self):
         fake = FakeConnection()
-        with patch.object(logs.database, "database_url", return_value="postgresql://test"), \
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": logs.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(logs.database, "database_url", return_value="postgresql://test"), \
              patch.object(logs.database, "connection", return_value=fake):
             result = logs.record_event(
                 "greenco-test-agent", "agent_test.completed",
@@ -129,12 +135,63 @@ class OperationalLogTests(unittest.TestCase):
         self.assertFalse(failed["verified"])
         self.assertEqual(failed["reason"], "event_hash_mismatch")
 
-    def test_database_unavailable_never_claims_durable_record(self):
-        with patch.object(logs.database, "database_url", return_value=""):
+    def test_database_unavailable_falls_back_to_local_without_claiming_durability(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            logs, "_LOCAL_LOG_ROOT", Path(directory)
+        ), patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": logs.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(logs.database, "database_url", return_value=""):
             result = logs.record_event("greenco-test-agent", "system.started")
-        self.assertFalse(result["recorded"])
+        self.assertTrue(result["recorded"])
         self.assertFalse(result["durable"])
-        self.assertEqual(result["error_code"], "RuntimeError")
+        self.assertEqual(result["sink"], "local_file")
+        self.assertEqual(result["fallback_reason"], "RuntimeError")
+
+    def test_default_log_is_local_hash_chained_and_does_not_open_database(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            logs, "_LOCAL_LOG_ROOT", Path(directory)
+        ), patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-not-clone",
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(logs.database, "connection") as database_connection:
+            first = logs.record_event("greenco-librarian", "agent.started", metadata={"status": "ready"})
+            second = logs.record_event("greenco-librarian", "agent.completed", metadata={"status": "passed"})
+            events = logs.read_events("greenco-librarian", limit=10)
+            chain = logs.verify_chain("greenco-librarian", limit=10)
+        self.assertTrue(first["recorded"])
+        self.assertFalse(first["durable"])
+        self.assertEqual(first["sink"], "local_file")
+        self.assertTrue(second["recorded"])
+        self.assertEqual([row["event_type"] for row in events], ["agent.completed", "agent.started"])
+        self.assertTrue(chain["verified"])
+        self.assertEqual(chain["checked"], 2)
+        database_connection.assert_not_called()
+
+    def test_ensure_schema_is_noop_until_clone_database_isolation_is_verified(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-not-clone",
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(logs.database, "connection") as database_connection:
+            self.assertFalse(logs.ensure_schema())
+        database_connection.assert_not_called()
+
+    def test_database_logging_requires_exact_clone_service_and_explicit_flag(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-not-clone",
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True):
+            self.assertFalse(logs.database_logging_enabled())
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": logs.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True):
+            self.assertTrue(logs.database_logging_enabled())
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": logs.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "false",
+        }, clear=True):
+            self.assertFalse(logs.database_logging_enabled())
 
 
 if __name__ == "__main__":
