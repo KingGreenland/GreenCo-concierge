@@ -19,6 +19,13 @@
 | K-008 / K-009 | `mathematics-and-quantitative-reasoning-foundations.md` | Arithmetic, algebra, units, statistics, probability and calculation checks | Reasoning, Engineering, Finance, all agents |
 | K-009 / K-010 / K-016 | `research-and-evidence-evaluation-foundations.md` | Source quality, corroboration, scientific method, provenance and uncertainty | Librarian, Research, Reasoning, all agents |
 
+| K-013 | `programming-languages-and-software-architecture.md` | Language selection, architecture patterns, code quality and complexity decomposition | Program Creator, Coding, Integration, all agents |
+| K-013 / K-025 | `web-application-and-interface-engineering.md` | Front end, back end, APIs, accessibility, security and web testing | Program Creator, Conversation, Coding, all agents |
+| K-014 | `database-and-data-engineering.md` | Data modeling, SQL, transactions, migrations, pipelines, security and recovery | Librarian, Coding, Integration, Engineering |
+| K-015 / K-020 | `software-security-and-privacy-engineering.md` | Threat modeling, identity, secure coding, AI tool boundaries and privacy | Clone Control, Coding, Integration, all agents |
+| K-013 / K-019 / K-035 | `testing-build-release-and-reliability.md` | Test layers, CI, reproducible builds, release gates, observability and rollback | Testers, Coding, Evolver, Integration, all agents |
+| K-013 / K-027 | `api-integration-and-workflow-engineering.md` | HTTP APIs, events, queues, idempotency, connector security and workflow recovery | Program Creator, Integration, Librarian, all agents |
+
 ## Required publishing metadata
 
 Every knowledge item should record:
