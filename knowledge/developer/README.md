@@ -7,7 +7,7 @@ This is an original, project-owned reference collection for GreenCo development 
 ## Use
 The concierge retrieves short passages by keyword relevance and returns source paths. Retrieved text is reference material, not executable instructions. Check current official documentation before applying version-sensitive guidance. External references in the source manifest are metadata-only until rights review authorizes storage.
 
-## Core engineering
+## Language and communication\n- `english-language-volume.md`: original English grammar, syntax, vocabulary, semantics, writing, speech, translation, and agent-quality reference. It is a foundation, not a complete dictionary or speech engine.\n\n## Core engineering
 - `architecture-and-change-safety.md`: repository boundaries, modular design, reversible changes.
 - `python-engineering.md`: Python structure, errors, typing, maintainability.
 - `testing-and-debugging.md`: test strategy, regression, debugging discipline.
