@@ -62,6 +62,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("clone_build_plan", reader["inputSchema"]["properties"]["document_key"]["enum"])
         self.assertIn("clone_runtime_manifest", reader["inputSchema"]["properties"]["document_key"]["enum"])
         self.assertIn("clone_bundle_verifier", reader["inputSchema"]["properties"]["document_key"]["enum"])
+        self.assertIn("clone_bundle_builder", reader["inputSchema"]["properties"]["document_key"]["enum"])
         names = {item["name"] for item in tools}
         self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}.issubset(names))
 
