@@ -427,6 +427,8 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
                 "work_order_id": order.get("work_order_id"),
                 "lead_ai_id": lead_id,
                 "helper_count": len(helper_ids),
+                "helper_work_order_ids": helper_order_ids,
+                "helper_dispatch_status": result["helper_dispatch_status"],
                 "approval_required": True,
             },
         )
