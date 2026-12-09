@@ -31,7 +31,7 @@ COMPONENTS = (
     {"id":"knowledge_matrix_service","module":"greenco_knowledge_matrix.py","domain":"knowledge","dependencies":["database.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"language_package_service","module":"greenco_language_intelligence.py","domain":"language","dependencies":["greenco_knowledge_matrix.py","greenco_knowledge_client.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"internal_test_service","module":"internal_test_system.py","domain":"testing","dependencies":["internal_test_access.py","internal_test_ledger.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
-}
+)
 
 TEST_MODES = {
     "static":{"network":False,"database":False,"writes":False,"execution":False},
