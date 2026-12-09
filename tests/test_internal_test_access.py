@@ -127,7 +127,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         source = agent.read_program_source("greenco_program_workbench.py", Path(__file__).resolve().parents[1])
         self.assertIn("Clone-only source inspection", source["content"])
         review = agent.review_program_project([
-            {"path": "src/sample.py", "source": "def value():\\n    return 7\\n"}
+            {"path": "src/sample.py", "source": "def value():\n    return 7\n"}
         ])
         self.assertEqual(review["requested_by_agent"], agent.agent_id)
         self.assertFalse(review["execution_performed"])
