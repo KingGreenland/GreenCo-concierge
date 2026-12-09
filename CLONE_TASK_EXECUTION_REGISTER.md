@@ -1023,3 +1023,23 @@ This is a priority subset, not the complete 157-branch SHA inventory. It confirm
 
 - **2026-12-03 — self-contained privacy-first website and owner security:** user requested a self-contained secure site, a secure sensitive-information file, avoidance of Google/Firebase, GreenCo-controlled owner-only administration and minimal data collection. The prior audit summary identifies passkeys/FIDO2, TOTP, recovery codes, encrypted records/key management, separated permissions, encrypted backups/restore, audit trails and protected sessions as required but not verified. Map to CLONE-TASK-028 and 038; no authentication or data-vault acceptance is inferred from source alone.
 - **2026-12-05 — GreenCo-controlled, free-first hosting:** user requested long-term GreenCo ownership/control of hosting software and a completely free hosting foundation, with no spending authorization. Prior assistant suggestions such as Oracle Always Free/Cloudflare are options only, not user-approved infrastructure or implemented hosting. Map to CLONE-TASK-028, 043 and the Phase 13 Fluid hosting architecture; preserve the $300 ceiling and no-spend rule.
+
+
+## CLONE-TASK-047 — Human autonomy and neural-device safety
+
+**Primary phase:** Phase 0 — founder authority, scope and project control.  
+**Cross-cutting dependencies:** Phases 2–8 and 10–13 wherever identity, personal data, agent authority, integrations, or devices are involved.  
+**Requirement:** Make the Human Autonomy and Device Recovery Charter a mandatory system-wide invariant for the Clone and all Clone-owned agents. The charter is `HUMAN_AUTONOMY_AND_DEVICE_RECOVERY_CHARTER.md`. It must be enforced through common policy, consent, permission, audit, revocation, and fail-closed controls—not merely displayed as a statement. “Bury it in the system” means deeply integrate it into the architecture and tests, not conceal it or create a hidden override/backdoor.
+
+**Acceptance criteria:**
+1. Inventory all sensitive data flows, profile/memory features, integrations, permissions, device commands, and retention paths.
+2. Enforce purpose-specific informed consent, data minimization, least privilege, user revocation, auditable access, and independent verification across applicable modules.
+3. Block covert neural/biometric collection, unauthorized stimulation or actuation, agent self-authorization, coercive enrollment, and privilege escalation.
+4. Provide user-controlled pause/revocation for GreenCo-owned sessions and credentials; do not take control of, inject signals into, exploit, jam, or remotely disable external medical/neural devices.
+5. Preserve ordinary GreenCo access for people who decline neural or biometric integration.
+6. Pass the charter’s 12 acceptance tests on the exact canonical Clone SHA, including adversarial and cross-tenant tests, with independent review and rollback evidence.
+7. No neural-device connector or defensive device-control capability may be represented as operational until device-specific manufacturer documentation, qualified clinical/safety review, explicit user consent, and independent validation exist.
+
+**Status:** OPEN — charter authored and committed to the canonical Clone branch; common enforcement, data-flow inventory, integration, tests, and independent verification are not yet implemented or demonstrated. No neural-device access, detection, takeover, or disable capability is claimed.
+
+**Safety boundary:** GreenCo may revoke its own sessions/tokens and assist users with official manufacturer/clinical support. It must not attempt an improvised takeover or shutdown of a medical/assistive device. A device-specific safe isolation procedure requires manufacturer documentation and qualified clinical/device-specialist review.
