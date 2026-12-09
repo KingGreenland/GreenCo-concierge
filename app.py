@@ -2879,8 +2879,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if is_clone_deployment():
                     import greenco_clone_control
-                    result = greenco_clone_control.submit_work_order(payload)
-                    self.json_response(201, result)
+                    if "required_capabilities" in payload:
+                        result = greenco_clone_control.submit_coordinated_work_order(payload)
+                        status_code = 202 if result.get("status") == "queued_for_owner_review" else 409
+                        self.json_response(status_code, result)
+                    else:
+                        result = greenco_clone_control.submit_work_order(payload)
+                        self.json_response(201, result)
                 else:
                     work_order = coordinator_intake.submit_master_work_order(payload)
                     self.json_response(201, {"work_order": work_order, "durably_queued": True})
