@@ -1,3 +1,4 @@
+import ast
 import json
 import tempfile
 import unittest
@@ -93,6 +94,29 @@ class ClonePortabilityTests(unittest.TestCase):
         self.assertEqual(result["source_inventory"]["missing_website_branch_assets"], [])
         self.assertEqual(result["source_inventory"]["missing_deployment_adapters"], [])
         self.assertFalse(result["migration_ready"])
+
+    def test_manifest_contains_transitive_local_python_imports(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / "config/clone-portability-manifest.json").read_text(encoding="utf-8"))
+        included = set(manifest["core_files"]) | set(manifest["legacy_master_compatibility_modules"])
+        source_files = [root / item for item in included if item.endswith(".py") and (root / item).is_file()]
+        missing = set()
+        for source in source_files:
+            tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+            for node in ast.walk(tree):
+                module_names = []
+                if isinstance(node, ast.Import):
+                    module_names.extend(alias.name for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    module_names.append(node.module)
+                for module_name in module_names:
+                    relative = module_name.replace(".", "/") + ".py"
+                    package_init = module_name.replace(".", "/") + "/__init__.py"
+                    if (root / relative).is_file() and relative not in included:
+                        missing.add(relative)
+                    elif (root / package_init).is_file() and package_init not in included:
+                        missing.add(package_init)
+        self.assertEqual(sorted(missing), [])
 
     def test_render_adapter_uses_dedicated_clone_database_and_closed_isolation_gate(self):
         root = Path(__file__).resolve().parents[1]
