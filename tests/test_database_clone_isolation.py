@@ -28,6 +28,15 @@ class CentralCloneDatabaseIsolationTests(unittest.TestCase):
         write_connection.assert_not_called()
         read_connection.assert_not_called()
 
+    def test_direct_managed_connector_is_also_blocked_before_clone_isolation(self):
+        with patch.dict(os.environ, self._clone_environment(False)), \
+             patch.object(database.component_autoconnect.DATABASE_RECONNECT, "connector") as connector:
+            with self.assertRaisesRegex(RuntimeError, "managed database connections are blocked"):
+                database.component_autoconnect.DATABASE_RECONNECT.connect(
+                    "postgresql://not-used.invalid/clone"
+                )
+        connector.assert_not_called()
+
     def test_master_service_identity_is_not_misclassified_as_clone(self):
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
