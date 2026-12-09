@@ -32,6 +32,7 @@ class FixCodingAITests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["code"], "PYTHON_SYNTAX_ERROR")
         self.assertEqual(result["program_generation_handoff"]["recipient"], "program_creation_ai")
         self.assertTrue(result["program_generation_handoff"]["requires_human_review"])
+        self.assertTrue(result["program_generation_handoff"]["repair_required"])
         self.assertTrue(result["program_generation_handoff"]["machine_validation_required"])
         self.assertEqual(result["concierge_handoff"]["payload"]["items"][0]["class"], "verification_gap")
 
@@ -67,6 +68,23 @@ class FixCodingAITests(unittest.TestCase):
         })
         self.assertEqual(result["status"], "static_review_passed")
         self.assertIn("no code was executed", " ".join(result["limitations"]).lower())
+
+    def test_matrix_knowledge_outage_does_not_break_static_source_review(self):
+        from unittest.mock import patch
+        with patch(
+            "greenco_agent_knowledge.draw_for_agent",
+            side_effect=RuntimeError("Matrix temporarily unavailable"),
+        ):
+            result = fix_coding_ai.review_source({
+                "language": "python",
+                "source": "def add(a, b):\n    return a + b\n",
+                "file_manifest": ["main.py"],
+            })
+        self.assertEqual(result["status"], "static_review_passed")
+        context = result["program_generation_handoff"]["shared_knowledge_context"]
+        self.assertEqual(context["knowledge_state"], "unavailable")
+        self.assertEqual(context["error_code"], "RuntimeError")
+        self.assertFalse(result["program_generation_handoff"]["execution_authorized"])
 
     def test_rejects_path_traversal_in_manifest(self):
         with self.assertRaises(fix_coding_ai.FixCodingRequestError):
