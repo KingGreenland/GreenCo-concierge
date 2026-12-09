@@ -358,3 +358,12 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The packager includes a build report with source branch, manifest hash, file count, acceptance state and explicit exclusions. It does not include user data, database contents, credentials, Git history or paid resources.
 - Added packaging tests for contents, hashes, path restrictions, overwrite control and integrity-failure behavior; registered the packager as a static/synthetic internal test component.
 - Added the packager to the portable manifest and Clone document allowlist. Packaging source is implemented; package build test and clean-install acceptance are still awaiting CI/runtime execution.
+
+## 2026-12-08 — portable packaging hardening and final workbench scope
+
+- Added source-only bundle packaging with deterministic ZIP entries, manifest-only file inclusion, explicit overwrite protection, output-outside-repository enforcement, and hash comparisons against the verifier's file inventory to detect source changes during packaging.
+- The bundle verifier now applies a 5 MB per-file and 50 MB aggregate limit, rejects symlinks/traversal/private/secret paths, scans required text files for high-confidence embedded credentials, checks SDK/Python pins and Clone-only authority flags, and requires evidence files before any acceptance state can produce release_ready=true.
+- Added tests for bundle contents, output path/overwrite controls, integrity failure, malformed manifest sections, file size limits, embedded credential rejection and evidence-required release readiness.
+- Added standing instructions for every Clone service-level AI and the Clone knowledge-research worker to use their own facade; the 12 service-level tester profiles remain separate from the additional worker facade. Master-only roles remain excluded.
+- Source rollback checkpoint before this workbench series: `18da442e26fecb6c3defbbb18dea913cfa09cf69`. Current changes remain on the isolated feature branch; Render auto-deploy is off.
+- Exact-head GitHub Actions are still queued with no runner assigned at last inspection. No automated test pass is claimed. No deployment, database/Matrix write, sandbox creation, credential change, paid infrastructure, or Master operation was performed.
