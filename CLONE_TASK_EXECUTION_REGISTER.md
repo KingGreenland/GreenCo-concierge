@@ -338,3 +338,9 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Registered `greenco_program_workbench.py` as the `program_workbench` component in `internal_test_system.COMPONENTS`, with `static` and `synthetic` tests only and no protected execution profile.
 - Bumped internal test catalog version to 0.2.0 and added a focused registry test.
 - This ensures the site-level source inventory and acceptance system does not overlook the new engineering workbench.
+
+## 2026-12-08 — runtime readiness reporting for engineering agents
+
+- Clone interface status now includes the program workbench capability contract and Render Sandbox runtime readiness (SDK version/minimum, Python version/minimum, credentials/group configured, owner enable switch and deny-all policy).
+- Hardened `sandbox_runner.status()` to refuse readiness unless the installed Render SDK is at least 1.10.0 and the Python runtime is at least 3.11, in addition to explicit workspace credentials and sandbox-group selection. It reports the detected versions without exposing secrets.
+- Added tests for old SDK and old Python rejection. Render Sandbox remains disabled unless all prerequisites and owner controls pass.
