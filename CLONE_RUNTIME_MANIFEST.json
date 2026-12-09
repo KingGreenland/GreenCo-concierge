@@ -85,7 +85,14 @@
     "integration_deployment_ai.py",
     "coordinator_work_orders.py",
     "greenco_ai_knowledge_draw_points.py",
-    "greenco_ai_self_reporting.py"
+    "greenco_ai_self_reporting.py",
+    "concierge_navigation.py",
+    "greenco_logic_system.py",
+    "greenco_agent_knowledge.py",
+    "greenco_knowledge_client.py",
+    "greenco_agent_cross_training.py",
+    "concierge_evolution_coordinator.py",
+    "scripts/seed_us_business_knowledge.py"
   ],
   "excluded_paths": [
     ".git/",
