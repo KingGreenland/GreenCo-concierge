@@ -9,7 +9,7 @@ VERSION = "connection-checker-store/1.0.0"
 DDL = (
 """CREATE TABLE IF NOT EXISTS connection_checker_sessions (
  session_id UUID PRIMARY KEY, opened_by VARCHAR(180) NOT NULL, purpose VARCHAR(500) NOT NULL,
- status VARCHAR(16) NOT NULL CHECK(status IN ('active','closed')),
+ status VARCHAR(16) NOT NULL DEFAULT 'active' CHECK(status IN ('active','closed')),
  sealed BOOLEAN NOT NULL DEFAULT FALSE, close_reason VARCHAR(64),
  opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), closed_at TIMESTAMPTZ)""",
 """CREATE TABLE IF NOT EXISTS connection_checker_transfers (
@@ -99,7 +99,7 @@ def activate(actor,purpose):
  if not actor or len(actor)>180 or not isinstance(purpose,str) or not purpose.strip() or len(purpose)>500: raise CheckerError("Actor and bounded purpose are required")
  sid=uuid.uuid4()
  with database.connection() as c:
-  c.execute("INSERT INTO connection_checker_sessions(session_id,opened_by,purpose) VALUES(%s,%s,%s)",(sid,actor,purpose.strip()))
+  c.execute("INSERT INTO connection_checker_sessions(session_id,opened_by,purpose,status) VALUES(%s,%s,%s,'active')",(sid,actor,purpose.strip()))
   _event(c,sid,"activated",actor)
   return _snapshot(c,sid)
 
