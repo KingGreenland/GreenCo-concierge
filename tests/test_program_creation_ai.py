@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from program_creation_ai import (
     generate_program_source,
+    lifecycle_project_generator,
     ProgramRequestError,
     ProgramSafetyBlock,
     build_program_request,
