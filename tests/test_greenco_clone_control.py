@@ -122,6 +122,7 @@ class CloneControlTests(unittest.TestCase):
     def test_clone_coordination_route_policy_allows_local_routes_and_blocks_master_routes(self):
         allowed = [
             ("GET", "/api/admin/coordination/network"),
+            ("GET", "/api/admin/coordination/work-order-status"),
             ("GET", "/api/admin/coordination/worker-notes"),
             ("GET", "/api/admin/coordination/assignments"),
             ("POST", "/api/admin/coordination/work-orders"),
