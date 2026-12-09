@@ -259,12 +259,29 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
         raise ProgramRequestError("language must be text.")
     import model_gateway
     import fix_coding_ai
+    import greenco_agent_knowledge
+
+    shared_knowledge = greenco_agent_knowledge.draw_for_agent(
+        "greenco-program-creation-ai",
+        "Generate a safe program: " + request.title + ". " + request.description,
+        limit=5,
+    )
+    reference_context = [
+        {
+            "title": str(item.get("title", "Reference"))[:180],
+            "source_id": str(item.get("source_id", ""))[:180],
+            "excerpt": str(item.get("excerpt", ""))[:1200],
+        }
+        for item in shared_knowledge.get("results", [])[:5]
+        if isinstance(item, dict) and item.get("excerpt")
+    ]
 
     generated = model_gateway.generate_source({
         "title": request.title,
         "description": request.description,
         "language": language,
         "constraints": list(request.constraints),
+        "reference_context": reference_context,
         "data_sensitivity": request.data_sensitivity,
         "provider_processing_approved": payload.get("provider_processing_approved") is True,
         "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
@@ -303,7 +320,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
             "model": generated["model"],
         },
         "coding_review": review,
-        "shared_knowledge_context": review.get("shared_knowledge_context"),
+        "shared_knowledge_context": shared_knowledge,
         "required_next_steps": [
             "Review the complete generated source and every static finding.",
             "Run supported parser/compiler and project-specific tests in an isolated workspace.",
