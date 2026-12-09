@@ -73,6 +73,7 @@ import greenco_conversation_ai
 import greenco_conversation_blend
 import greenco_language_intelligence
 import internal_test_access
+import component_evolution_review
 
 # Bind the shared, fail-closed offline test interface to the loaded specialist
 # modules. Agent identity is attribution only; this does not grant privileged tests.
@@ -90,6 +91,7 @@ for _greenco_agent_module in (
 ):
     _greenco_agent_module.internal_test_access = internal_test_access
     _greenco_agent_module.language_intelligence = greenco_language_intelligence
+    _greenco_agent_module.component_evolution_review = component_evolution_review
 
 from dataclasses import asdict
 from program_creation_ai import (
