@@ -116,6 +116,7 @@ def _local_log_path(system_id: str) -> Path:
     if _LOCAL_LOG_ROOT.is_symlink():
         raise OperationalLogError("local log root cannot be a symlink")
     _LOCAL_LOG_ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(_LOCAL_LOG_ROOT, 0o700)
     prefix = re.sub(r"[^A-Za-z0-9._-]", "_", safe_id)[:80]
     digest = hashlib.sha256(safe_id.encode("utf-8")).hexdigest()[:12]
     path = _LOCAL_LOG_ROOT / f"{prefix}-{digest}.jsonl"
@@ -183,6 +184,7 @@ def _append_local_event(system_id: str, event_id: str, occurred_at: str,
         }
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n")
+        os.chmod(path, 0o600)
     return {
         "recorded": True, "durable": False, "system_id": system_id,
         "event_id": event_id, "event_hash": event_hash,
