@@ -684,6 +684,32 @@ class ConciergeHTTPTests(unittest.TestCase):
 
 
 
+
+    def test_clone_agent_initialization_registers_profile_contract_for_all_thirteen(self):
+        testers = {}
+        accesses = {}
+        with (
+            patch.object(app, "is_clone_deployment", return_value=True),
+            patch.object(app, "_CLONE_AGENT_TESTERS_INITIALIZED", False),
+            patch.object(app, "CLONE_AGENT_TESTERS", testers),
+            patch.object(app, "CLONE_AGENT_TEST_ACCESS", accesses),
+            patch.object(app, "CLONE_AGENT_MODULES", {}),
+            patch.object(app, "CLONE_CONCIERGE_TESTER", None),
+            patch.object(app, "CLONE_CONCIERGE_TEST_ACCESS", None),
+            patch.object(app, "internal_test_access", None, create=True),
+            patch.object(app, "agent_tester", None, create=True),
+            patch.object(app.greenco_system_maintenance, "register_testers", return_value=[]),
+            patch.object(app.operational_log, "record_event"),
+        ):
+            result = app._initialize_clone_agent_testers()
+        self.assertEqual(result["status"], "initialized")
+        self.assertEqual(result["tester_count"], 13)
+        self.assertEqual(len(testers), 13)
+        self.assertEqual(len(accesses), 13)
+        for tester in testers.values():
+            self.assertIn("assigned_component_test_plan", tester._checks)
+            self.assertIn("agent_profile_contract", tester._checks)
+
     def test_site_acceptance_requires_agent_retrieval_and_text_proposal_methods(self):
         class FakeSiteTester:
             def __init__(self):
