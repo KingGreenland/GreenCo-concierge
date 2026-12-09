@@ -28,6 +28,7 @@ LibrarianRequestError = FilingSystemRequestError
 
 
 def self_report() -> dict:
+    require_clone_owner()
     from greenco_ai_self_reporting import submit
     return submit(
         SYSTEM_ID,
