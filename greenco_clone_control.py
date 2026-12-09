@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import json
 import hashlib
+import re
 from typing import Any
 
 VERSION = "greenco-clone-control/0.2.0"
@@ -84,6 +85,39 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
     worker_configured = (
         os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
     )
+    assignment = {"status": "not_requested", "queued": False, "execution_performed": False}
+    understanding = response.get("understanding", {}) if isinstance(response, dict) else {}
+    explicit_build = (
+        isinstance(understanding, dict)
+        and understanding.get("intent") == "program"
+        and bool(re.search(r"\\b(build|create|write|develop|implement|make)\\b", message, re.I))
+        and bool(re.search(r"\\b(program|app|application|website|tool|script|software|game)\\b", message, re.I))
+        and not bool(re.search(r"\\b(how do i|how can i|teach me|explain|what is|what does)\\b", message, re.I))
+    )
+    if explicit_build:
+        try:
+            request_title = re.sub(r"\\s+", " ", message).strip()[:100]
+            assignment = submit_coordinated_work_order({
+                "domain": "program_creation",
+                "objective": message.strip()[:1800],
+                "required_capabilities": ["program_design", "program_scaffolding", "api_design"],
+                "priority": 65,
+                "idempotency_key": "clone-chat-program-request:v1:" + hashlib.sha256(
+                    message.strip().lower().encode("utf-8")
+                ).hexdigest(),
+                "payload": {
+                    "operation": "create_program_plan",
+                    "request": {"title": request_title, "description": message.strip()[:1800]},
+                },
+            })
+        except Exception as exc:
+            assignment = {
+                "status": "unavailable",
+                "reason": "coordinator_assignment_failed",
+                "error_code": type(exc).__name__,
+                "queued": False,
+                "execution_performed": False,
+            }
     return {
         "status": "advisory_plan_only" if reasoning_status == "reasoned" else "degraded",
         "version": VERSION,
@@ -92,8 +126,9 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
         "reasoning_status": reasoning_status,
         "reasoning_plan": reasoning,
         "worker_activation_configured": worker_configured,
-        "assignment_dispatch_enabled": False,
-        "dispatch_status": "pending_runtime_verification",
+        "assignment_dispatch_enabled": assignment.get("status") == "queued_for_owner_review",
+        "dispatch_status": assignment.get("status", "not_requested"),
+        "coordinator_assignment": assignment,
         "master_control_invoked": False,
         "master_concierge_connected": False,
         "authority_granted": False,
