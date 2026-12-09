@@ -19,6 +19,10 @@
   document.getElementById("open-brain").href = base;
 
   frame.addEventListener("load", () => {
+    frame.contentWindow.postMessage(
+      { type: "greenco-website-context", path: window.location.pathname },
+      base
+    );
     connection.textContent = "Website connected to the configured Clone interface. Runtime readiness is shown inside the Concierge.";
   });
 
