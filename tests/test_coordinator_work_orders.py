@@ -538,6 +538,48 @@ class CoordinatorWorkerTests(unittest.TestCase):
             "helper:evidence",
         )
 
+    def test_claim_next_requires_fresh_heartbeat_and_returns_dependencies(self):
+        from contextlib import contextmanager
+        statements = []
+        row = {
+            "work_order_id": "00000000-0000-4000-8000-000000000002",
+            "domain": "support", "objective": "Support review", "priority": 50,
+            "payload": {"ai_id": "greenco-librarian-clone"},
+            "required_capabilities": ["shared_knowledge_review", "reasoning_support", "role_capability_review"],
+            "dependencies": [], "attempts": 1, "max_attempts": 3, "lease_owner": "worker",
+        }
+
+        class Cursor:
+            def fetchall(self):
+                return []
+
+            def fetchone(self):
+                return row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append(sql)
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch("coordinator_work_orders.database.connection", side_effect=connection):
+            claimed = PostgresWorkOrderStore().claim_next(
+                "worker", ["support"], service_scope="clone",
+                capabilities_by_domain={"support": [
+                    "shared_knowledge_review", "reasoning_support", "role_capability_review"
+                ]},
+                minimum_capabilities_by_domain={"support": [
+                    "shared_knowledge_review", "reasoning_support"
+                ]},
+            )
+        claim_sql = next(sql for sql in statements if "RETURNING q.work_order_id" in sql)
+        self.assertIn("ai.last_seen_at >= NOW() - INTERVAL '300 seconds'", claim_sql)
+        self.assertIn("q.dependencies", claim_sql)
+        self.assertEqual(claimed["dependencies"], [])
+
     def test_generic_work_order_without_declared_capabilities_is_not_claimed(self):
         row = job(80, 1, domain="general")
         store = MemoryStore([row])
