@@ -235,3 +235,8 @@ These are real repository work packages discovered while reconstructing the user
 
 - Added the program workbench as a first-class internal test component with static and synthetic test modes only; no sandbox or protected execution is granted.
 - Updated the master build plan and added a registry acceptance test. Exact-head CI remains queued/pending.
+
+## 2026-12-08 — engineering runtime status and sandbox compatibility gate
+
+- Clone status now surfaces the workbench contract and sandbox readiness metadata to connected agents.
+- Sandbox readiness now verifies actual installed SDK and Python versions, not only package presence. Requires Render SDK >=1.10.0, Python >=3.11, explicit workspace credentials, explicit sandbox group, and owner-controlled enablement. No sandbox was provisioned.
