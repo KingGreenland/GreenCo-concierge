@@ -80,6 +80,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
         result = cycle.seed_approved_operating_cycle(
             enqueue=Mock(side_effect=RuntimeError("private connection detail")),
             service_scope="clone",
+            matrix_check=lambda: {"ready": True, "read_only": True},
         )
         self.assertFalse(result["seeded"])
         self.assertEqual(result["reason"], "queue_unavailable")
