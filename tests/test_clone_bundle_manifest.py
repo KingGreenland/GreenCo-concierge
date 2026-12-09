@@ -237,10 +237,10 @@ class CloneBundleManifestTests(unittest.TestCase):
     def test_manifest_exclusions_are_enforced_not_just_documented(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / ".python-version").write_text("3.12.10\\n", encoding="utf-8")
-            (root / "requirements.txt").write_text("render==1.13.0\\n", encoding="utf-8")
-            (root / "app.py").write_text("# synthetic\\n", encoding="utf-8")
-            (root / "render.yaml").write_text("services: []\\n", encoding="utf-8")
+            (root / ".python-version").write_text("3.12.10\n", encoding="utf-8")
+            (root / "requirements.txt").write_text("render==1.13.0\n", encoding="utf-8")
+            (root / "app.py").write_text("# synthetic\n", encoding="utf-8")
+            (root / "render.yaml").write_text("services: []\n", encoding="utf-8")
             manifest = {
                 "schema_version": verifier.SCHEMA_VERSION,
                 "service_scope": "clone",
