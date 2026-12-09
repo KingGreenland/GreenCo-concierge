@@ -17,7 +17,7 @@
     "install": "python -m pip install -r requirements.txt",
     "start": "python app.py",
     "test": "python -m unittest discover -v",
-    "integrity_check": "python scripts/verify_clone_bundle.py",
+    "integrity_check": "python -m scripts.verify_clone_bundle",
     "build_bundle": "python -m scripts.build_clone_bundle --output /tmp/greenco-clone-source-bundle.zip"
   },
   "required_files": [
