@@ -1429,3 +1429,10 @@ CLONE-TASK-025 remains in progress. No source merge, branch deletion, deployment
 Recovered further dated excerpts for Dec 6–9: Clone-only authority and suspended main; 12-stage common worker logic with specialization layered per agent; historical unintegrated PRs #121 (adaptive workspaces), #125 (Librarian/Matrix and safety logic), #126 (Find Me/database/emergency contract), and #127 (specialist logic/work tables/heartbeats/emergency gating); unresolved live registration/heartbeat DB exception; PR #125/#126 CI/CodeQL success but live DB/Matrix/heartbeat/emergency behavior unverified; PR #127 stale Conversation AI version assertion; and the Dec 9 CLONE-TASK-020 save point for independent program creation/GreenCo language, explicitly not implementation/deployment evidence.
 
 CLONE-TASK-024 remains open because these are conversation summaries/excerpts, not full transcripts. CLONE-TASK-025 remains in progress pending exact current PR source/status review, complete PR/issue crosswalk and evidence mapping. No Master/main or production changes.
+
+
+## 2026-12-09 — PR #121/#125/#126/#127 historical dependency chain
+
+Reconciled recovered Dec 6 conversation references with current GitHub PR metadata and changed-file lists. #121 (adaptive workspaces) is based on the historical founder-runtime-enforcement branch; #125 (Librarian/Matrix) and #126 (Find Me/emergency contract) both build on #121's head and overlap extensively; #127 (universal specialist logic/work tables/Find Me) builds on the historical `feature/concierge-evolution-coordinator` baseline. All four remain open drafts/unmerged and are not based on the current active Clone head. The source review now records the exact refs/SHAs, changed-file scope and dependencies in CLONE_TASK_EXECUTION_REGISTER.md. Do not merge wholesale; review/port only individually verified, non-duplicative components after current-source comparison.
+
+Live Matrix/database isolation, heartbeat, Find Me and emergency behavior remain unverified. Historical CI/CodeQL success is not runtime acceptance.
