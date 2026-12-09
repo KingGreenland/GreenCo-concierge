@@ -31,7 +31,7 @@ jobs:
         run: python -m compileall -q .
       - name: Validate Clone and website Render Blueprint structure
         run: |
-          ruby -e 'require "yaml"; data = YAML.load_file("render.yaml"); abort "expected two services" unless data.fetch("services").length == 2; abort "static website service missing" unless data.fetch("services").any? { |s| s["name"] == "greenco-global-website-client" && s["runtime"] == "static" && s["staticPublishPath"] == "website" }; abort "Clone database must be separately named" unless data.fetch("databases").length == 1 && data.fetch("databases").first["name"] == "greenco-concierge-clone-db"'
+          ruby -e 'require "yaml"; data = YAML.load_file("render.yaml"); abort "expected two services" unless data.fetch("services").length == 2; abort "static website service missing" unless data.fetch("services").any? { |s| s["name"] == "greenco-global-website-client" && s["runtime"] == "static" && s["staticPublishPath"] == "website" }; abort "Clone database must be separately named" unless data.fetch("databases").length == 1 && data.fetch("databases").first["name"] == "greenco-concierge-clone-db" && data.fetch("databases").first["databaseName"] == "greenco_concierge_clone_db"'
       - name: Build provider-neutral Clone container image
         run: docker build --pull -t greenco-clone-candidate:test .
       - name: Run regression tests
