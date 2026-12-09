@@ -318,3 +318,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Updated the Clone interface, master build plan and syntax contract.
 - Status: IMPLEMENTED in source. Exact-head automated tests have not yet completed; no pass is claimed. Render Sandbox runner remains separately disabled unless configured and approved. No Render resources, database, Matrix, Master, or deployment state were changed.
 - Next: verify exact-head CI; wire durable proposal storage and owner-reviewed protected-branch/PR workflow; verify tester roster/runtime access; verify sandbox SDK compatibility and workspace availability before any sandbox resource creation; then controlled Clone-only runtime acceptance.
+
+## Render Sandbox SDK compatibility research — 2026-12-08
+
+- Official current Render Python SDK docs identify SDK v1.13.0, require v1.10.0 or later for Sandboxes, and require Python 3.11 or later. The Clone source declares Python 3.12.10 and pins `render==1.13.0`; declared versions are compatible.
+- The existing `sandbox_runner.py` already uses the documented async client, explicit sandbox group, deny-all network policy, bounded runtime, bounded guest command, bounded output and termination cleanup. No sandbox resource was created during this review.
+- Render Sandboxes remain public beta; API defaults and limits may change. A live workspace/group and installed-runtime verification is still required before enabling any execution.
+- Official sources: Render Python SDK documentation and Render's November 11, 2026 public-beta announcement.
