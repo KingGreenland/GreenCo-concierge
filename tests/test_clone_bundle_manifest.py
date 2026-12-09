@@ -51,7 +51,7 @@ class CloneBundleManifestTests(unittest.TestCase):
                 continue
             source = source_path.read_text(encoding="utf-8")
             imported = re.findall(
-                r"^\\s*(?:import|from)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                r"^\s*(?:import|from)\s+([A-Za-z_][A-Za-z0-9_]*)",
                 source, flags=re.MULTILINE,
             )
             for name in imported:
