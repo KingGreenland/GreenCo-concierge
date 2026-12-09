@@ -1,0 +1,141 @@
+import unittest
+
+from component_evolution_review import (
+    EvolutionReviewError,
+    build_research_queries,
+    review_component,
+)
+
+
+class ComponentEvolutionReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.profile = {
+            "component_id": "demo.workflow",
+            "name": "Workflow Engine",
+            "purpose": "Create and track maintenance work orders",
+            "current_version": "1.0.0",
+            "current_metrics": {"security": 60, "reliability": 55},
+        }
+        self.evidence = [
+            {
+                "source_id": "nist-ssdf",
+                "title": "NIST Secure Software Development Framework",
+                "url": "https://csrc.nist.gov/pubs/sp/800/218/final",
+                "publisher": "National Institute of Standards and Technology",
+                "control": "security",
+                "authority": "government_standard",
+                "claim": "Use a risk-based secure software development lifecycle.",
+                "published_at": "2022-02-03",
+                "retrieved_at": "2026-12-08",
+                "status": "final",
+            },
+            {
+                "source_id": "owasp-samm",
+                "title": "OWASP Software Assurance Maturity Model",
+                "url": "https://owaspsamm.org/model/",
+                "publisher": "OWASP Foundation",
+                "control": "security",
+                "authority": "recognized_standard",
+                "claim": "Assess and improve software assurance across the lifecycle.",
+                "published_at": "2026-07-06",
+                "retrieved_at": "2026-12-08",
+                "status": "final",
+            },
+        ]
+        self.candidate = {
+            "candidate_id": "security-controls-v2",
+            "description": "Add threat modeling, dependency provenance, and security regression gates.",
+            "control": "security",
+            "expected_uplift": 35,
+            "estimated_risk": 10,
+            "compatible": True,
+            "requires_new_program": False,
+            "test_plan": ["unit tests", "security regression", "compatibility suite"],
+            "rollback_plan": "Restore the prior versioned manifest and configuration.",
+            "source_ids": ["nist-ssdf", "owasp-samm"],
+        }
+
+    def test_research_queries_cover_requested_component_controls(self):
+        queries = build_research_queries("Workflow Engine", "maintenance workflow")
+        self.assertGreaterEqual(len(queries), 8)
+        self.assertTrue(any("security" in query for query in queries))
+        self.assertTrue(all("official standard guidance" in query for query in queries))
+
+    def test_research_and_evolution_can_propose_existing_program_upgrade(self):
+        result = review_component(
+            profile=self.profile,
+            evidence=self.evidence,
+            evolution_candidates=[self.candidate],
+            as_of="2026-12-08",
+        )
+        self.assertEqual(result["decision"], "upgrade_existing")
+        self.assertEqual(result["proposed_change"]["candidate_id"], "security-controls-v2")
+        self.assertTrue(result["evolution_pass"]["second_pass_completed"])
+        self.assertFalse(result["apply_performed"])
+        self.assertFalse(result["source_code_written"])
+        self.assertTrue(result["owner_review_required"])
+
+    def test_unregistered_domain_cannot_claim_authority(self):
+        bad = dict(self.evidence[0], url="https://trusted-looking-example.invalid/standard")
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=[bad],
+                evolution_candidates=[], as_of="2026-12-08",
+            )
+
+    def test_publisher_must_match_registered_domain_owner(self):
+        bad = dict(self.evidence[0], publisher="Fake Standards Office")
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=[bad],
+                evolution_candidates=[], as_of="2026-12-08",
+            )
+
+    def test_publisher_cannot_claim_an_unapproved_authority_class(self):
+        bad = dict(self.evidence[1], authority="government_standard")
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=[bad],
+                evolution_candidates=[], as_of="2026-12-08",
+            )
+
+    def test_draft_and_superseded_sources_do_not_establish_current_standard(self):
+        draft = [dict(item, status="draft") for item in self.evidence]
+        result = review_component(
+            profile=self.profile, evidence=draft,
+            evolution_candidates=[self.candidate], as_of="2026-12-08",
+        )
+        self.assertEqual(result["decision"], "research_required")
+        retired = [dict(item, status="superseded") for item in self.evidence]
+        result = review_component(
+            profile=self.profile, evidence=retired,
+            evolution_candidates=[self.candidate], as_of="2026-12-08",
+        )
+        self.assertEqual(result["decision"], "research_required")
+
+    def test_candidate_must_cite_existing_evidence_and_have_rollback(self):
+        bad = dict(self.candidate, source_ids=["unknown-source"])
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=self.evidence,
+                evolution_candidates=[bad], as_of="2026-12-08",
+            )
+        bad = dict(self.candidate, rollback_plan=" ")
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=self.evidence,
+                evolution_candidates=[bad], as_of="2026-12-08",
+            )
+
+    def test_incompatible_improvement_requires_new_program_proposal(self):
+        candidate = dict(self.candidate, compatible=False, requires_new_program=True)
+        result = review_component(
+            profile=self.profile, evidence=self.evidence,
+            evolution_candidates=[candidate], as_of="2026-12-08",
+        )
+        self.assertEqual(result["decision"], "create_new_program")
+        self.assertFalse(result["apply_performed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
