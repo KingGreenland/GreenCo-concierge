@@ -157,7 +157,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
     def test_agent_operating_logs_stay_local_until_clone_database_isolation_is_verified(self):
         import greenco_operational_log
         with tempfile.TemporaryDirectory() as directory, patch.object(
-            access, "_LOCAL_LOG_ROOT", Path(directory)
+            greenco_operational_log, "_LOCAL_LOG_ROOT", Path(directory)
         ), patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "srv-not-clone",
             "GREENCO_CLONE_DB_ISOLATED": "true",
