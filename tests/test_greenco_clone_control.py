@@ -424,8 +424,6 @@ class CloneControlTests(unittest.TestCase):
         self.assertFalse(result["queued"])
         enqueue.assert_not_called()
 
-    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"})
-    @patch("coordinator_work_orders.enqueue_work_order")
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order")
     def test_internal_support_adapter_cannot_be_submitted_directly(self, enqueue):
@@ -436,6 +434,8 @@ class CloneControlTests(unittest.TestCase):
             })
         enqueue.assert_not_called()
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg"})
+    @patch("coordinator_work_orders.enqueue_work_order")
     def test_coordinated_submission_refuses_master_service(self, enqueue):
         result = greenco_clone_control.submit_coordinated_work_order({
             "domain": "software", "objective": "Test", "required_capabilities": ["code_diagnostics"]
