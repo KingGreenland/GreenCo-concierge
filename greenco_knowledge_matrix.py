@@ -32,12 +32,19 @@ MASTER_SERVICE_ID = "srv-dc83l9tg1s2s738k9cfg"
 class KnowledgeMatrixError(ValueError): pass
 
 
-def _deny_master_runtime() -> None:
-    """The Clone Filing System must never be controlled by the Master service."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == MASTER_SERVICE_ID:
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+
+def require_clone_owner() -> None:
+    """Enforce the single Clone owner at the authoritative knowledge backend."""
+    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
+    if service_id and service_id != CLONE_SERVICE_ID:
         raise KnowledgeMatrixError(
-            "Master runtime access to the Clone Filing System is disabled."
+            "Clone Knowledge Matrix access is restricted to the Clone service."
         )
+
+# Compatibility alias for internal callers while the ownership transition settles.
+_deny_master_runtime = require_clone_owner
+
 
 def _text(value, field, maximum, required=True):
     if value is None and not required: return None
@@ -79,7 +86,7 @@ def _chunk_text(content, chunk_chars=CHUNK_CHARS, overlap=CHUNK_OVERLAP):
     return chunks
 
 def ensure_schema():
-    _deny_master_runtime()
+    require_clone_owner()
     global _SCHEMA_READY
     url=database.database_url()
     if not url: raise RuntimeError("DATABASE_URL is not configured")
@@ -513,6 +520,7 @@ RESEARCH_TASK_STATUSES = {"queued", "researching", "awaiting_review", "completed
 
 def list_research_tasks(*, status=None, limit=50):
     """Return a bounded founder/admin view of the research queue."""
+    require_clone_owner()
     if status is not None:
         status = _text(status, "status", 24)
         if status not in RESEARCH_TASK_STATUSES:
@@ -541,8 +549,8 @@ def list_research_tasks(*, status=None, limit=50):
 
 
 def matrix_connection_check():
-    """Read-only check that Clone Filing System tables exist; Master access is denied."""
-    _deny_master_runtime()
+    """Read-only check that Clone-owned knowledge tables exist."""
+    require_clone_owner()
     required_tables = (
         "knowledge_sources", "knowledge_documents", "knowledge_chunks",
         "knowledge_research_tasks", "knowledge_test_cases",
@@ -566,6 +574,7 @@ def matrix_connection_check():
 
 
 def matrix_status():
+    require_clone_owner()
     ensure_schema()
     with database.connection() as c:
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
@@ -575,6 +584,7 @@ def matrix_status():
 
 def build_worker_adapter():
     def handle(job):
+        require_clone_owner()
         p=job.get("payload") or {}
         if not isinstance(p,dict): raise KnowledgeMatrixError("Work-order payload must be an object.")
         op=p.get("operation")
