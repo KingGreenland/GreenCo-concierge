@@ -281,6 +281,36 @@ class CloneControlTests(unittest.TestCase):
         {"ai_id": "greenco-librarian-clone", "availability": "available",
          "current_status": {"operational_state": "idle"}, "signal_fresh": True},
     ])
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.enqueue_work_order", side_effect=RuntimeError("queue unavailable"))
+    @patch("coordinator_work_orders.capability_report", return_value={
+        "configured_adapter_domains": ["software"],
+        "adapter_capabilities": {
+            "software": ["code_diagnostics", "code_repair_proposal"],
+            "support": ["shared_knowledge_review", "reasoning_support", "role_capability_review"],
+        },
+    })
+    @patch("coordinator_work_orders.active_work_order_for_ai", return_value=None)
+    @patch("greenco_ai_registry.discover_ais", return_value=[
+        {"ai_id": "greenco-fix-coding-ai-clone", "availability": "available",
+         "current_status": {"operational_state": "idle"}, "signal_fresh": True},
+        {"ai_id": "greenco-librarian-clone", "availability": "available",
+         "current_status": {"operational_state": "idle"}, "signal_fresh": True},
+    ])
+    def test_lead_order_is_not_created_when_required_helper_queue_fails(
+        self, discover, active, capabilities, enqueue
+    ):
+        result = greenco_clone_control.submit_coordinated_work_order({
+            "domain": "software",
+            "objective": "Review a small isolated code change",
+            "required_capabilities": ["code_diagnostics", "knowledge_curation"],
+            "payload": {"operation": "diagnose_and_propose_repair"},
+        })
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "helper_support_queue_incomplete")
+        self.assertFalse(result["lead_work_order_created"])
+        enqueue.assert_called_once()
+
     def test_dispatch_refuses_lead_that_does_not_match_domain_adapter(
         self, discover, active, capabilities, enqueue
     ):
