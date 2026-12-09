@@ -157,3 +157,33 @@ Overall readiness is fail-closed:
 - No test can deploy, spend, alter access, or mutate production data.
 - Required evidence passes on the exact candidate revision.
 - Human owner approves promotion or deployment.
+
+## Clone program-creation/evolution qualification campaign
+
+The 100-case qualification catalog is tracked in
+`docs/CLONE_PROGRAM_CREATION_EVOLUTION_100_CASE_QUALIFICATION.md`.
+`clone_qualification_campaign.py` parses and validates all 100 ordered case
+IDs, exposes a read-only preflight, and rejects mocked/host-subprocess evidence
+as end-to-end qualification. The Clone internal-testing status response now
+includes this preflight report.
+
+This addition is a catalog and evidence gate, not an execution runtime:
+- The current `sandbox_runner.py` reports `render_sandboxes`, not a
+  Clone-owned runner. Therefore the campaign remains blocked at Gate 0.
+- The preflight does not execute generated code, open network access, access
+  the database, mutate source, or deploy.
+- A future qualifying run must attest deny-all egress, enforced resource
+  limits, cancellation, cleanup, immutable artifacts, and auditable records.
+- Every case requires the exact artifact hash, independent oracle hash,
+  evidence reference, independent review, and owner approval. A validated
+  evidence envelope remains `awaiting_independent_review`; it cannot mark a
+  case passed or persist a result by itself.
+- No 100-case end-to-end execution has occurred. Current verified campaign
+  result remains 0/100 executed and 0/100 passed.
+
+The authenticated Clone test gateway also exposes
+`POST /api/clone-interface/internal-testing/run-site-acceptance`. It is
+Clone-only, HTTPS-only, bearer-token protected, rate-limited, accepts only an
+empty JSON object, and returns HTTP 503 when the independent site-acceptance
+report is not accepted. It does not enable deployment, network probes,
+database probes, or generated-code execution.
