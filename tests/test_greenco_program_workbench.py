@@ -113,7 +113,7 @@ class ProgramWorkbenchTests(unittest.TestCase):
         with self.assertRaises(workbench.WorkbenchError):
             workbench.propose_changes("greenco-fix-coding-ai", [{
                 "path": "tests/new_safe_fixture.py",
-                "content": "OPENAI_API_KEY = 'sk-' + '" + ("x" * 40) + "'\\n",
+                "content": "OPENAI_API_KEY = '" + "sk-" + ("x" * 40) + "'\\n",
             }], ROOT)
 
     def test_source_reader_blocks_files_with_embedded_credentials(self):
