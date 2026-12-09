@@ -130,6 +130,9 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
         errors.append("entrypoint_mismatch")
 
     authority = manifest.get("authority") or {}
+    if not isinstance(authority, dict):
+        errors.append("authority_section_invalid")
+        authority = {}
     if authority.get("no_master_fallback") is not True:
         errors.append("master_fallback_must_be_disabled")
     if authority.get("master_resources_included") is not False:
@@ -168,6 +171,9 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
         errors.append("required_files_missing_or_unsafe")
 
     runtime = manifest.get("python_runtime") or {}
+    if not isinstance(runtime, dict):
+        errors.append("python_runtime_section_invalid")
+        runtime = {}
     minimum = _version_tuple(runtime.get("minimum", "3.11"))
     recommended = runtime.get("recommended")
     runtime_compatible = minimum is not None and tuple(sys.version_info[:2]) >= minimum[:2]
@@ -183,12 +189,16 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
             errors.append("python_version_pin_mismatch")
 
     dependency_manifest = manifest.get("dependency_manifest", "requirements.txt")
+    dependency_pins = manifest.get("required_dependency_pins") or {}
+    if not isinstance(dependency_pins, dict):
+        errors.append("dependency_pins_section_invalid")
+        dependency_pins = {}
     dependency_path = _contained_file(root, dependency_manifest)
     if dependency_path is None:
         errors.append("dependency_manifest_missing_or_unsafe")
     else:
         dependency_text = dependency_path.read_text(encoding="utf-8")
-        for package, version in (manifest.get("required_dependency_pins") or {}).items():
+        for package, version in dependency_pins.items():
             if not isinstance(package, str) or not isinstance(version, str):
                 errors.append("dependency_pin_invalid")
                 continue
@@ -199,6 +209,9 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
                 errors.append("dependency_pin_mismatch:" + package)
 
     portability = manifest.get("portability") or {}
+    if not isinstance(portability, dict):
+        errors.append("portability_section_invalid")
+        portability = {}
     acceptance = {
         "clean_install_test": portability.get("clean_install_test", "pending"),
         "full_test_suite": portability.get("full_test_suite", "pending"),
