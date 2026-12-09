@@ -139,3 +139,16 @@ The candidate now contains a separate `website/` static client package:
 - Restore the Matrix, language package records, and agent operating logs on the new Clone database.
 - Port remaining website routes to authenticated, versioned client APIs; do not move server-side secrets into static JavaScript.
 - Verify the website-to-Clone connection from a clean browser and the eventual target host.
+
+
+## 11. Source export utility
+
+`greenco_clone_export.py` creates a secret-safe ZIP of the Clone's manifest-listed runtime source, knowledge volumes, website client assets, deployment configuration, tests, docs, and the local progress ledger when that ledger is within the package root.
+
+Run it from an explicitly identified Clone runtime:
+
+```bash
+python greenco_clone_export.py --output /safe/external/path/greenco-clone-source.zip
+```
+
+The archive includes an `EXPORT-MANIFEST.json` with SHA-256 checksums. It excludes secret files and values, does not connect to a database, and explicitly marks database/Matrix data as not included. It is a source-package handoff, not a complete migration. A separate Clone-only database/Matrix export and restore must be completed after database ownership is independently proven.
