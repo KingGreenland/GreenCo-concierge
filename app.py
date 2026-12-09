@@ -357,6 +357,27 @@ def _register_clone_site_acceptance_checks():
                     missing.append(ai_id)
             return {"passed": not missing, "detail": "All Clone AI and worker facades expose bounded read/review/propose access." if not missing else "Workbench access missing or invalid: " + ",".join(sorted(missing)[:20])}
 
+        def check_agent_knowledge_access(context):
+            missing = []
+            for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
+                try:
+                    caps = facade.knowledge_capabilities()
+                    if (
+                        caps.get("registered_clone_agent") is not True
+                        or caps.get("mode") != "pending_review_proposal_only"
+                        or caps.get("publishing_allowed") is not False
+                        or caps.get("direct_ingestion_allowed") is not False
+                    ):
+                        missing.append(ai_id)
+                except Exception:
+                    missing.append(ai_id)
+            expected = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            passed = not missing and set(CLONE_AGENT_TEST_ACCESS) >= expected
+            return {
+                "passed": passed,
+                "detail": "All 13 Clone AI facades expose reference-only retrieval and Librarian-reviewed text proposals." if passed else "Knowledge access missing or unsafe: " + ",".join(sorted(missing)[:20]),
+            }
+
         def check_developer_knowledge(context):
             facade = CLONE_AGENT_TEST_ACCESS["greenco-concierge-evolution-test"]
             python_doc = facade.read_program_source("knowledge/developer/python-engineering.md")
@@ -410,6 +431,7 @@ def _register_clone_site_acceptance_checks():
             ("agent_roster", check_agent_roster),
             ("agent_readiness", check_agent_readiness),
             ("workbench_access", check_workbench_access),
+            ("agent_knowledge_access", check_agent_knowledge_access),
             ("developer_knowledge", check_developer_knowledge),
             ("portable_bundle_integrity", check_portable_bundle),
             ("offline_static_synthetic_suite", check_offline_suite),
