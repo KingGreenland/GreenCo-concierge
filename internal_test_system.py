@@ -234,14 +234,20 @@ def audit_import_time_side_effects(root):
                 })
             self.generic_visit(node)
 
-    for row in discover_source_inventory(base):
-        candidate = (base / row["path"]).resolve()
-        if base not in candidate.parents or candidate.is_symlink():
+    excluded = {"tests", "test", "__pycache__", ".git", ".venv", "venv", "site-packages"}
+    for candidate in sorted(base.rglob("*.py")):
+        relative = candidate.relative_to(base)
+        if (any(part in excluded for part in relative.parts)
+                or candidate.name.startswith("test_") or candidate.is_symlink()):
             continue
+        resolved = candidate.resolve()
+        if base not in resolved.parents:
+            continue
+        path = relative.as_posix()
         try:
-            source = candidate.read_text(encoding="utf-8")
-            tree = ast.parse(source, filename=row["path"], mode="exec")
-            ImportTimeVisitor(row["path"]).visit(tree)
+            source = resolved.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=path, mode="exec")
+            ImportTimeVisitor(path).visit(tree)
         except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
             continue
     return sorted(findings, key=lambda item: (item["path"], item["line"] or 0, item["call"]))
