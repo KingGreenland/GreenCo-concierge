@@ -47,6 +47,7 @@ def submit_request(*, objective: str, subjects: list[str], requested_by: str = "
                    source: str = "clone_concierge", idempotency_key: str | None = None,
                    requires_approval: bool = False) -> dict:
     """Queue a Librarian plan. Auto-execution is limited to approved local knowledge operations."""
+    matrix.require_clone_owner()
     objective = _clean(objective, "objective", MAX_OBJECTIVE_CHARS)
     subjects = normalize_subjects(subjects)
     requested_by = _clean(requested_by, "requested_by", 160)
@@ -77,6 +78,7 @@ def submit_request(*, objective: str, subjects: list[str], requested_by: str = "
 
 def plan_request(payload: dict, *, work_order_id: str) -> dict:
     """Create idempotent subject research records and a follow-on approved-library index job."""
+    matrix.require_clone_owner()
     if not isinstance(payload, dict) or payload.get("operation") != "orchestrate_request":
         raise LibrarianRequestError("Unsupported Librarian operation.")
     objective = _clean(payload.get("objective"), "objective", MAX_OBJECTIVE_CHARS)
@@ -226,6 +228,7 @@ def submit_research_candidate(*, url: str, requested_by: str = "greenco-program-
 def draw_for_task(ai_id: str, task: str, *, jurisdiction_code: str | None = None,
                   limit: int = 5, queue_gaps: bool = True) -> dict:
     """Draw relevant knowledge; if coverage is absent, create a Librarian request."""
+    matrix.require_clone_owner()
     draw = get_agent_knowledge(ai_id, task, limit=limit, jurisdiction_code=jurisdiction_code)
     gap_request = None
     retrieval_mode = draw.get("retrieval_mode", "unknown")
@@ -268,6 +271,7 @@ def build_worker_adapter():
     base = matrix.build_worker_adapter()
 
     def handle(job: dict) -> dict:
+        matrix.require_clone_owner()
         payload = job.get("payload") or {}
         operation = payload.get("operation") if isinstance(payload, dict) else None
         if operation == "orchestrate_request":
@@ -314,32 +318,5 @@ def build_worker_adapter():
     return handle
 
 
-def self_report():
-    """Register this specialist with truthful capability and execution boundaries."""
-    from greenco_ai_self_reporting import submit
-    return submit(
-        "greenco-librarian",
-        operational_state="idle",
-        evolution_state="evolving",
-        implementation_state="partially_functional",
-        current_location="librarian_orchestrator.py / loaded Concierge runtime",
-        current_activity="Loaded; awaiting an approved knowledge assignment.",
-        evolution_notes="Plans bounded subject research, checks knowledge coverage, and coordinates indexing of approved GreenCo reference material; arbitrary external source acquisition remains separately gated.",
-        evidence="Module self-report during application startup",
-        registration={
-            "ai_id": "greenco-librarian",
-            "name": "GreenCo AI Librarian",
-            "role": "Knowledge research intake, coverage planning and approved-library indexing",
-            "working_as": "Plans bounded subject research, checks knowledge coverage, and coordinates indexing of approved GreenCo reference material; arbitrary external source acquisition remains separately gated.",
-            "domain": "knowledge",
-            "version": "greenco-librarian/0.2.0",
-            "module_ref": "librarian_orchestrator.py",
-            "capabilities": ["research_task_intake","knowledge_matrix_index","knowledge_retrieval","knowledge_coverage_checks"],
-        },
-    )
-
-
-try:
-    self_report()
-except Exception as _registration_error:
-    print("GreenCo AI initial registration failed for greenco-librarian: %s" % type(_registration_error).__name__)
+# Request planning is an internal subordinate module. The authoritative filing-system
+# identity and lifecycle registration live in greenco_knowledge_matrix.py.
