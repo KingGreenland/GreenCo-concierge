@@ -21,7 +21,7 @@ class CloneSourceExportTests(unittest.TestCase):
             "core_files": ["app.py"],
             "website_branch_assets": ["website/index.html"],
             "deployment_adapters": ["render.yaml"],
-            "legacy_master_compatibility_modules": [],
+            "legacy_master_compatibility_modules": ["concierge_coordination_ai.py"],
             "knowledge_roots": ["knowledge/"],
         }
         (root / "config" / "clone-portability-manifest.json").write_text(
@@ -29,6 +29,7 @@ class CloneSourceExportTests(unittest.TestCase):
         )
         for path, value in {
             "app.py": "clone source",
+            "concierge_coordination_ai.py": "disabled compatibility stub",
             "website/index.html": "website client",
             "render.yaml": "services: []",
             "knowledge/languages/en.md": "English source",
@@ -54,6 +55,7 @@ class CloneSourceExportTests(unittest.TestCase):
             self.assertFalse(result["database_export_included"])
             self.assertFalse(result["secrets_included"])
             self.assertFalse(result["master_included"])
+            self.assertTrue(result["legacy_master_compatibility_code_included"])
             with zipfile.ZipFile(output) as archive:
                 names = set(archive.namelist())
                 self.assertIn("app.py", names)
@@ -64,6 +66,7 @@ class CloneSourceExportTests(unittest.TestCase):
                 self.assertNotIn(".env", names)
                 export_manifest = json.loads(archive.read("EXPORT-MANIFEST.json"))
                 self.assertFalse(export_manifest["database_export_included"])
+                self.assertTrue(export_manifest["legacy_master_compatibility_code_included"])
                 self.assertNotIn("do-not-export", json.dumps(export_manifest))
                 self.assertIn("app.py", export_manifest["sha256"])
 
