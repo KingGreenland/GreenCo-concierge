@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest.mock import patch
 
@@ -25,10 +26,14 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
         }]
         retrieval = {
             "results": hits, "result_count": 1,
-            "retrieval_mode": "postgres_full_text",
+            "retrieval_mode": "clone_postgres_full_text",
             "knowledge_state": "drawn", "gap_request": None,
         }
-        with patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_CLONE_MATRIX_ENABLED": "true",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        }), patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
             result = blend.enrich(
                 message="Find the network administration reference",
                 conversation=[],
@@ -42,7 +47,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
         )
         self.assertEqual(result["knowledge_sources"], hits)
         report = result["intelligence_blend"]
-        self.assertEqual(report["knowledge_backend"], "postgres_full_text")
+        self.assertEqual(report["knowledge_backend"], "clone_postgres_full_text")
         self.assertTrue(report["knowledge_database_configured"])
         self.assertIn("postgres_knowledge_retrieval", report["active_layers"])
         self.assertEqual(report["knowledge_references"][0]["authority_level"], "primary")
@@ -52,37 +57,36 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             self.assertEqual(blend._active_concierge_ai_id(), "greenco-concierge-evolution-test")
 
-    def test_uses_shared_librarian_local_markdown_fallback(self):
-        fallback = [{
-            "title": "Developer guide",
-            "source": "knowledge/developer/README.md",
-            "score": 2.0,
-            "excerpt": "Local reference",
-        }]
-        retrieval = {
-            "results": fallback, "result_count": 1,
-            "retrieval_mode": "local_markdown_fallback",
-            "knowledge_state": "drawn", "gap_request": None,
-        }
-        with patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval):
+    def test_matrix_gate_blocks_local_fallback_when_clone_database_is_not_verified(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_CLONE_MATRIX_ENABLED": "false",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "false",
+        }), patch("greenco_knowledge_client.retrieve_for_agent") as retrieve:
             result = blend.enrich(
                 message="Find the developer guide for this project",
                 conversation=[],
                 response=dict(self.response),
             )
         report = result["intelligence_blend"]
-        self.assertEqual(report["knowledge_backend"], "local_markdown_fallback")
+        self.assertEqual(report["knowledge_backend"], "none")
         self.assertFalse(report["knowledge_database_configured"])
-        self.assertIn("local_knowledge_retrieval", report["active_layers"])
+        self.assertEqual(report["knowledge_state"], "matrix_access_not_verified")
+        self.assertNotIn("local_knowledge_retrieval", report["active_layers"])
+        retrieve.assert_not_called()
 
     def test_substantive_missing_knowledge_queues_nonblocking_librarian_gap(self):
         gap = {"work_order_id": "librarian-gap-1", "status": "queued"}
         retrieval = {
             "results": [], "result_count": 0,
-            "retrieval_mode": "no_results_or_unavailable",
+            "retrieval_mode": "clone_postgres_no_matches",
             "knowledge_state": "research_gap_queued", "gap_request": gap,
         }
-        with patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_CLONE_MATRIX_ENABLED": "true",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        }), patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
             result = blend.enrich(
                 message="Please research and explain the legal requirements for this complex business workflow",
                 conversation=[],
@@ -95,7 +99,11 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
         self.assertEqual(result["message"], "Baseline response")
 
     def test_librarian_client_failure_does_not_block_baseline_response(self):
-        with patch("greenco_knowledge_client.retrieve_for_agent", side_effect=RuntimeError("unavailable")):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_CLONE_MATRIX_ENABLED": "true",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+        }), patch("greenco_knowledge_client.retrieve_for_agent", side_effect=RuntimeError("unavailable")):
             result = blend.enrich(
                 message="Find the developer guide for this project",
                 conversation=[],
