@@ -273,3 +273,9 @@ These are real repository work packages discovered while reconstructing the user
 ## 2026-12-08 — legacy deployment blueprint excluded
 
 - The root `render.yaml` references a historical branch and named database, so it is excluded from the portable Clone bundle. No Render blueprint or service was created or changed. A Clone-only deployment specification remains a later owner-approved task.
+
+## 2026-12-08 — knowledge research worker tester added
+
+- Added `greenco-knowledge-research-worker` to the independent tester profile registry and Clone component test catalog.
+- The Clone roster now has 13 independent tester profiles: the 12 service-level Concierge/AI roles plus the knowledge-research worker. Each receives its own tester instance, source workbench facade and agent log.
+- Added roster and component-plan regression tests. Master Control and Coordination AI remain excluded.
