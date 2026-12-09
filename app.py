@@ -5646,7 +5646,8 @@ def start_internal_test_audit_background():
             "database_accessed": offline_suite.get("safety", {}).get("database_accessed"),
             "matrix_changed": offline_suite.get("safety", {}).get("matrix_changed"),
             "project_code_executed": offline_suite.get("safety", {}).get("project_code_executed"),
-            "gated_control_agents": [],\n            "clone_control_agent": "greenco-clone-control",
+            "gated_control_agents": [],
+            "clone_control_agent": "greenco-clone-control",
         }
         report["passed"] = (
             initialized.get("status") in {"initialized", "already_initialized"}
