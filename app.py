@@ -1404,6 +1404,29 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Clone operating log retrieval is temporarily unavailable",
                                          "error_code": type(exc).__name__})
             return
+        if path == "/api/clone-interface/internal-testing/qualification":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone qualification status is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                report = clone_qualification_campaign.preflight(ROOT)
+                self.json_response(200, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "master_included": False,
+                    "qualification_campaign": report,
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone qualification preflight is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
+            return
         if path == "/api/clone-interface/internal-testing":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone internal testing is unavailable on this service"})
@@ -1432,7 +1455,6 @@ class Handler(BaseHTTPRequestHandler):
                     "source_module_count": assessment.get("source_module_count"),
                     "unclassified_source_modules": assessment.get("unclassified_source_modules", []),
                     "recovery_snapshot": recovery,
-                    "qualification_campaign": clone_qualification_campaign.preflight(ROOT),
                     "network_probe_enabled": False,
                     "database_probe_enabled": False,
                     "project_code_execution_enabled": False,
