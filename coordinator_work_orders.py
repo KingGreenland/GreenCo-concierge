@@ -718,7 +718,7 @@ class CoordinatorWorker:
             "program_creation": {"program_design", "program_scaffolding", "api_design"},
             "creator": {"product_design", "engineering_design", "workflow_design"},
             "video": {"video_quality_analysis", "render_validation", "video_production", "media_quality", "storyboarding"},
-            "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
+            "knowledge": {"filing_catalog_index", "filing_search_retrieval", "filing_request_intake"},
             "operations": {"clone_coordination", "owner_authority_boundaries"},
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
@@ -729,7 +729,7 @@ class CoordinatorWorker:
             "program_creation": {"program_design", "program_scaffolding", "api_design"},
             "creator": {"product_design", "engineering_design", "workflow_design"},
             "video": set(),
-            "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
+            "knowledge": {"filing_catalog_index", "filing_search_retrieval", "filing_request_intake"},
             "operations": {"clone_coordination", "owner_authority_boundaries"},
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
@@ -791,7 +791,7 @@ class CoordinatorWorker:
         heartbeat_thread.start()
         try:
             try:
-                # Give every specialist direct, bounded access to the shared Librarian
+                # Give every specialist direct, bounded access to the Clone Filing System
                 # before work begins. Knowledge retrieval is reference-only and cannot
                 # authorize actions. A missing knowledge service must not silently grant
                 # authority or corrupt the work order; it is recorded as unavailable.
@@ -860,10 +860,10 @@ class CoordinatorWorker:
                         ai_id = payload.get("ai_id", "greenco-concierge-evolution-test")
                         librarian_job = enqueue_work_order(
                             source="specialist_module", domain="knowledge",
-                            objective="Librarian completion evidence follow-up: " + job.get("objective", "completed work order")[:430],
+                            objective="Filing System completion evidence follow-up: " + job.get("objective", "completed work order")[:430],
                             priority=50,
                             idempotency_key="task-knowledge-followup:" + job["work_order_id"],
-                            required_capabilities=["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+                            required_capabilities=["filing_catalog_index", "filing_search_retrieval", "filing_request_intake"],
                             requires_approval=False,
                             payload={
                                 "operation": "completion_draw",
@@ -1127,8 +1127,8 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     # Knowledge operations are limited to reviewed-library indexing, lexical retrieval,
     # research-task intake and status. This adapter does not fetch arbitrary URLs.
-    import librarian_orchestrator
-    adapters["knowledge"] = librarian_orchestrator.build_worker_adapter()
+    import greenco_filing_system
+    adapters["knowledge"] = greenco_filing_system.build_worker_adapter()
 
     # Software-domain diagnosis is a bounded Fix Coding AI adapter. It may
     # prepare evidence and a repair handoff, but it never edits or deploys source.
@@ -1334,7 +1334,7 @@ def capability_report() -> dict:
     configured = {
         "research": ["evidence_staging", "conflict_detection", "discrepancy_assessment",
                      "reasoning", "risk_analysis", "dependency_analysis"],
-        "knowledge": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
+        "knowledge": ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake"],
         "operations": ["clone_coordination", "owner_authority_boundaries"],
         "engineering": ["component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"],
         "software": ["code_diagnostics", "code_repair_proposal"],
