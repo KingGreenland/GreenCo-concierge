@@ -68,13 +68,7 @@ def _scope_ai_id(value):
     if value in {"greenco-master-control", "greenco-coordination-ai", "greenco-master-concierge"}:
         raise AIRegistryError("Master-bound identities are excluded from the Clone registry.")
     import greenco_agent_communication
-    clone_registry_ids = set(greenco_agent_communication.CLONE_AGENT_IDS) | {
-        "greenco-program-evolution-ai",
-        "greenco-clone-control",
-        "greenco-system-maintenance",
-        "greenco-knowledge-research-worker",
-        "greenco-coordinator-worker",
-    }
+    clone_registry_ids = set(greenco_agent_communication.CLONE_WRITING_CAPABLE_IDS)
     base_id = value[:-6] if value.endswith("-clone") else value
     if base_id not in clone_registry_ids:
         raise AIRegistryError("AI identity is outside the Clone registry allowlist.")
