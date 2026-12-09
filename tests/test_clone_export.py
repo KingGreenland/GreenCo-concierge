@@ -32,6 +32,7 @@ class CloneSourceExportTests(unittest.TestCase):
             "concierge_coordination_ai.py": "disabled compatibility stub",
             "website/index.html": "website client",
             "render.yaml": "services: []",
+            "openapi-clone-interface.yaml": "openapi: 3.1.0",
             "knowledge/languages/en.md": "English source",
             "tests/test_sample.py": "test source",
             "data/operations/internal_progress.jsonl": '{"event":"local"}\n',
