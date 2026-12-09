@@ -234,6 +234,43 @@ class CloneBundleManifestTests(unittest.TestCase):
         self.assertIn("knowledge/developer/modern-software-and-ai-coding.md", knowledge)
         self.assertIn("knowledge/developer/testing-debugging-and-reliability-foundations.md", knowledge)
 
+    def test_manifest_exclusions_are_enforced_not_just_documented(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".python-version").write_text("3.12.10\\n", encoding="utf-8")
+            (root / "requirements.txt").write_text("render==1.13.0\\n", encoding="utf-8")
+            (root / "app.py").write_text("# synthetic\\n", encoding="utf-8")
+            (root / "render.yaml").write_text("services: []\\n", encoding="utf-8")
+            manifest = {
+                "schema_version": verifier.SCHEMA_VERSION,
+                "service_scope": "clone",
+                "entrypoint": "app.py",
+                "required_files": ["app.py", "render.yaml"],
+                "excluded_paths": ["render.yaml"],
+                "python_runtime": {
+                    "recommended": "3.12.10",
+                    "minimum": "3.11",
+                    "version_file": ".python-version",
+                },
+                "dependency_manifest": "requirements.txt",
+                "required_dependency_pins": {"render": "1.13.0"},
+                "authority": {
+                    "no_master_fallback": True,
+                    "master_resources_included": False,
+                    "secrets_included": False,
+                    "repository_mutation_by_workbench": False,
+                    "code_execution_by_workbench": False,
+                    "production_deployment_authorized": False,
+                    "paid_infrastructure_authorized": False,
+                    "public_release_authorized": False,
+                },
+                "portability": {},
+            }
+            (root / "CLONE_RUNTIME_MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
+            report = verifier.verify_bundle(root)
+            self.assertFalse(report["integrity_passed"])
+            self.assertIn("required_file_matches_exclusion:render.yaml", report["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()
