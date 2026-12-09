@@ -370,6 +370,12 @@ def run_if_enabled() -> dict | None:
     import greenco_knowledge_catalog as catalog
 
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=database_ready", flush=True)
+    # Validate the complete authored-volume index before any schema or catalog writes.
+    volume_manifest = matrix.validate_local_library_manifest()
+    if not isinstance(volume_manifest, dict) or volume_manifest.get("valid") is not True:
+        raise RuntimeError("Knowledge volume manifest validation failed.")
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=volume_manifest_validated volumes=%s"
+          % volume_manifest.get("expected_volumes", 0), flush=True)
     matrix.ensure_schema()
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=matrix_schema_ready", flush=True)
     catalog.ensure_schema()
@@ -392,6 +398,7 @@ def run_if_enabled() -> dict | None:
     report = {
         "service": "greenco-concierge-evolution-test",
         "schema_initialized": True,
+        "volume_manifest": volume_manifest,
         "indexing": indexed,
         "matrix": status,
         "catalog": maintenance,
@@ -420,6 +427,7 @@ def run_if_enabled() -> dict | None:
     compact = {
         "service": report["service"],
         "schema_initialized": report["schema_initialized"],
+        "volume_manifest": {"expected_volumes": volume_manifest["expected_volumes"]},
         "indexing": {
             "documents_added": indexed.get("documents_added", 0),
             "chunks_added": indexed.get("chunks_added", 0),
