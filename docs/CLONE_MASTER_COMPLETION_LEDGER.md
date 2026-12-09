@@ -279,3 +279,24 @@ These are real repository work packages discovered while reconstructing the user
 - Added `greenco-knowledge-research-worker` to the independent tester profile registry and Clone component test catalog.
 - The Clone roster now has 13 independent tester profiles: the 12 service-level Concierge/AI roles plus the knowledge-research worker. Each receives its own tester instance, source workbench facade and agent log.
 - Added roster and component-plan regression tests. Master Control and Coordination AI remain excluded.
+
+
+## 2026-12-09 continuation audit — source changes, acceptance still blocked
+
+- Working branch remains `fix/librarian-retrieval-observability-and-gap-gating`; current source head at audit time is `79eed112e7ce924f0905633c49cbcfb03f407fab`.
+- The Librarian knowledge index now contains 22 authored volumes. All indexed paths were checked to exist on the feature branch, and all 22 are listed in the 143-file portable runtime manifest. Two new English-specific references provide an original vocabulary glossary and a context-labeled slang/idiom starter guide.
+- Matrix volume resolution now reads the indexed paths from `knowledge/developer/`, rejects unsafe/duplicate/missing paths, and validates the full manifest before any DB/schema access. The Matrix connection check now uses an enforced read-only database session.
+- Database access now requires exact Clone service ID, `GREENCO_CLONE_DB_ISOLATED=true`, and an owner-configured `GREENCO_CLONE_DATABASE_NAME` that matches PostgreSQL `current_database()`. Protected read-only diagnostics additionally require owner approval. These environment values have not been inspected or changed in Render.
+- Per-agent source access tests are authored for all 22 indexed volumes across the 13 source-defined Clone tester identities. Tests remain unexecuted.
+- Repaired the Clone queue readiness function's missing `matrix_check` parameter and added a default-checker regression test. Corrected a missing `patch` import in its test module.
+- Exact-head GitHub Actions are still pending/queued with no completed job evidence; latest observed runs are `48222638551` (component auto-connect, queued) and `48222638415` (regression, pending/no jobs). No test pass is claimed.
+- Local repository execution remains blocked by unavailable GitHub network resolution. Render inspection remains paused because the current session has no selected workspace and the owner has not confirmed the listed `My Workspace`.
+- Master remains untouched; Render auto-deploy remains off; no database/Matrix writes, worker activation, deployment, secret changes, or paid resource actions were performed.
+
+### Open acceptance gates
+1. Obtain a functioning runner and pass the exact-head full regression, component, and security tests; fix every failure.
+2. Confirm the Render workspace and inspect only the Clone service and its Matrix database; verify the actual database name and configured flags without exposing credentials.
+3. Run read-only database identity/schema/scope checks and prove Master/legacy rows cannot be claimed.
+4. After those checks and exact-head CI pass, owner-authorize the isolated Matrix write gate; ingest the 22-volume library and verify counts/errors.
+5. Run read-after-write retrieval and competency checks for all 13 Clone agents; verify governed proposal permissions and denials.
+6. Verify queue seed idempotency, worker heartbeat, lease recovery, retry/dead-letter behavior, restart recovery, and bounded load; keep production and Master untouched.
