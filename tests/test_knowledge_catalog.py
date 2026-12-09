@@ -137,6 +137,42 @@ class KnowledgeCatalogTests(unittest.TestCase):
         event.assert_called_once()
         self.assertEqual(event.call_args.args[1], "category_proposed")
 
+    def test_owner_approval_activates_an_existing_category_proposal(self):
+        class Cursor:
+            def __init__(self, row=None):
+                self.row = row
+            def fetchone(self):
+                return self.row
+        class Connection:
+            def execute(self, sql, args=None):
+                if "FROM concierge_work_order_approval_audit" in sql:
+                    return Cursor({"approval_id": "approval-1"})
+                if "WHERE slug=%s AND status='active'" in sql:
+                    return Cursor()
+                if "WHERE parent_id IS NOT DISTINCT FROM" in sql:
+                    return Cursor({
+                        "node_id": "node-2", "slug": "language-tools",
+                        "title": "Language Tools", "node_type": "category",
+                        "status": "proposed",
+                    })
+                if "UPDATE knowledge_catalog_nodes SET title=" in sql:
+                    return Cursor()
+                raise AssertionError("unexpected SQL in category activation test")
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "ensure_schema"), patch.object(
+            catalog.database, "connection", side_effect=connection
+        ), patch.object(catalog, "_event") as event:
+            result = catalog.create_category(
+                "Language Tools", approve=True, approved_by="owner",
+                approval_ref="00000000-0000-4000-8000-000000000001",
+            )
+        self.assertEqual(result["status"], "active")
+        self.assertEqual(result["slug"], "language-tools")
+        self.assertEqual(event.call_args.args[1], "category_activated")
+
     def test_retire_category_requires_owner_approval_reference(self):
         with self.assertRaisesRegex(ValueError, "approving owner"):
             catalog.retire_category("ai-agent-engineering", approved_by="", approval_ref="approval-1")
