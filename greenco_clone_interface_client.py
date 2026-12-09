@@ -24,6 +24,7 @@ def _configured_public_host() -> str:
         return configured
     public_url = (os.environ.get("GREENCO_CLONE_PUBLIC_URL")
                   or os.environ.get("GREENCO_CLONE_CONCIERGE_URL")
+                  or os.environ.get("GREENCO_CLONE_BASE_URL")
                   or DEFAULT_BASE_URL).strip()
     return (urlparse(public_url).hostname or "").lower()
 
