@@ -136,6 +136,14 @@ class ProgramWorkbenchTests(unittest.TestCase):
         self.assertEqual(component["safe_tests"], ["static", "synthetic"])
         self.assertEqual(component["protected_tests"], [])
 
+    def test_review_project_enforces_aggregate_source_budget(self):
+        files = [
+            {"path": f"src/module_{index}.py", "source": "x" * 256000}
+            for index in range(9)
+        ]
+        with self.assertRaises(workbench.WorkbenchError):
+            workbench.review_project("greenco-program-creation-ai", files)
+
 
 if __name__ == "__main__":
     unittest.main()
