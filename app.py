@@ -375,6 +375,8 @@ def _register_clone_site_acceptance_checks():
                         or category_caps.get("activation_requires_owner_approved_work_order") is not True
                         or category_caps.get("retirement_requires_owner_approved_work_order") is not True
                         or category_caps.get("physical_delete_allowed") is not False
+                        or not callable(getattr(facade, "draw_knowledge", None))
+                        or not callable(getattr(facade, "propose_knowledge", None))
                     ):
                         missing.append(ai_id)
                 except Exception:
