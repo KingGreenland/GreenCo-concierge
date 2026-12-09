@@ -22,6 +22,15 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         valid_topics = {key for key, _title in matrix.TOPICS}
         self.assertTrue(all(set(item["topics"]).issubset(valid_topics) for item in sources))
 
+    def test_webster_historical_dictionary_is_link_only_and_rights_gated(self):
+        sources = bootstrap.load_external_source_manifest()
+        webster = [item for item in sources if item["version_label"].startswith("1913-Webster-Gutenberg-")]
+        self.assertEqual(len(webster), 10)
+        self.assertTrue(all(item["license_status"] == "link_only" for item in webster))
+        self.assertTrue(all(item["review_status"] == "pending" for item in webster))
+        self.assertTrue(all(item["metadata"]["content_stored"] is False for item in webster))
+        self.assertTrue(all("content" not in item for item in webster))
+
     def test_bootstrap_is_disabled_outside_exact_test_service(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": "production", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
             self.assertIsNone(bootstrap.run_if_enabled())
