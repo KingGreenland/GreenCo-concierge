@@ -367,3 +367,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Added standing instructions for every Clone service-level AI and the Clone knowledge-research worker to use their own facade; the 12 service-level tester profiles remain separate from the additional worker facade. Master-only roles remain excluded.
 - Source rollback checkpoint before this workbench series: `18da442e26fecb6c3defbbb18dea913cfa09cf69`. Current changes remain on the isolated feature branch; Render auto-deploy is off.
 - Exact-head GitHub Actions are still queued with no runner assigned at last inspection. No automated test pass is claimed. No deployment, database/Matrix write, sandbox creation, credential change, paid infrastructure, or Master operation was performed.
+
+## 2026-12-08 — local-first agent operating logs
+
+- Hardened the agent facade so all per-agent operational logs use separate local JSONL files by default; no database write or read is attempted while Clone database isolation is unverified.
+- Durable database logging is allowed only when both the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are present. This flag is distinct from the Matrix write gate.
+- Added tests proving a non-Clone service cannot write to the database even if the flag is set, and proving the exact Clone service plus explicit isolation flag is required.
+- Updated the build plan, standing instructions, interface documentation and runtime manifest. Local logs are ephemeral pending durable Clone database acceptance.
