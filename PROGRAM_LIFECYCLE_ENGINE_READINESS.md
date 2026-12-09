@@ -12,7 +12,9 @@ This work extends the existing GreenCo components; it does not replace them:
 - `model_gateway.py`: consent- and cost-gated provider source generation.
 - `fix_coding_ai.py`: static single-file and multi-file review, defect findings, repair instructions and runtime diagnosis.
 - `program_creation_workbench.py`: content-addressed project manifests, semantic versioning and upgrade comparisons.
-- `sandbox_runner.py`: owner-approved, deny-all-egress disposable Python sandbox.
+- `sandbox_runner.py`: owner-approved, deny-all-egress disposable Python sandbox and multi-file project compile/regression runner.
+- `program_independent_reviewer.py`: separate manifest-verifying static QA reviewer.
+- `program_project_storage.py`: owner-scoped immutable multi-file version storage with checksums and retention.
 - `program_evolution_ai.py`: runtime observations, diagnostic work orders, research staging and evolution cycles.
 - `component_evolution_review.py`: evidence-backed comparison to researched standards and Evolver improvement proposals.
 - `evolution_governance.py`: independent approval, test and canary gates.
@@ -20,7 +22,7 @@ This work extends the existing GreenCo components; it does not replace them:
 
 ## New lifecycle orchestration layer
 
-`program_lifecycle_engine.py` composes the existing capabilities using explicit adapters and a fail-closed state sequence:
+`program_lifecycle_engine.py` composes the existing capabilities using explicit adapters and a fail-closed state sequence. It now includes concrete adapters for the isolated project sandbox, independent reviewer, Librarian-backed component evolution review, and durable owner-scoped project storage. The project generator adapter in `program_creation_ai.py` now calls the multi-file `model_gateway.generate_project` function.
 
 1. Validate the brief and create the Program Creation plan.
 2. Request a complete project file set from the configured generator adapter.
@@ -33,7 +35,15 @@ This work extends the existing GreenCo components; it does not replace them:
 9. Require durable candidate persistence and an artifact ID.
 10. Return a candidate for owner release review. Production changes and deployment remain disabled.
 
-The orchestration module does not execute generated code itself. It does not grant sandbox authority to an adapter. It does not claim acceptance when static review, test evidence, independent review, Evolver completion, or durable persistence is missing.
+The orchestration module does not execute generated code itself. Its sandbox adapter requires per-run owner approval plus the server-side sandbox enablement gate. It does not grant sandbox authority to an adapter. It does not claim acceptance when static review, test evidence, independent review, Evolver completion, or durable persistence is missing.
+
+## Multi-file generation and validation
+
+- `model_gateway.generate_project` uses explicit provider-processing and cost approvals, public-data-only processing, owner-controlled provider enablement, strict JSON output, bounded file count/size, safe relative paths, and a mandatory regression-test file.
+- `program_creation_ai.lifecycle_project_generator` sends complete create or repair requests to that provider adapter and returns a full replacement file set.
+- `sandbox_runner.execute_project` uploads a validated project archive to a disposable deny-all-egress Render microVM, runs Python compile checks and unittest discovery, requires a test suite, and always attempts sandbox termination. It does not install dependencies or deploy.
+- `program_project_storage.py` stores immutable version records under the authenticated owner, validates per-file and aggregate checksums, rejects unsafe paths, and prevents duplicate owner/project/version tuples.
+- `program_independent_reviewer.py` independently checks manifest integrity, Python syntax, dangerous code patterns, credential-like assignments, test-suite presence and successful validation evidence.
 
 ## New automated coverage
 
@@ -47,10 +57,10 @@ The existing `/api/programs/fix-generate` response incorrectly marked generated 
 
 ## Remaining blockers before this engine can be called operationally complete
 
-- Connect the lifecycle adapter to the real project generator, including multi-file generation and repair responses.
-- Implement durable owner-scoped multi-file project storage, version lineage, candidate diffs and rollback references. Existing `program_artifacts` stores a single source file.
-- Connect the validator to a reproducible project-level sandbox/test runner. The existing Render runner currently executes one Python source file only, requires explicit owner approval and owner-managed configuration, and has no verified live run in this checkpoint.
-- Connect the independent reviewer to a distinct Concierge QA/security authority that returns a verifiable reviewer identity and evidence. Static self-review by Fix Coding AI alone does not qualify.
+- Connect the lifecycle adapters to an authenticated clone API/UI entry point and the actual owner identity/session. The underlying generation, repair, sandbox, independent-review, and storage adapters now exist.
+- Add owner-visible project version history, before/after project diffs, rollback retrieval and cleanup verification to the UI/API. The new multi-file storage is implemented but has not yet been exercised against the live clone database.
+- Verify the new multi-file sandbox runner against the configured Render sandbox group with explicit per-run approval. No live sandbox run has been performed in this checkpoint.
+- Connect the independent reviewer identity to the Concierge QA authority registry and durable review ledger. The new static reviewer is a distinct module, but its live agent identity and audit record have not yet been verified.
 - Connect the Evolver adapter to the existing Librarian research and component-evolution review path using verified, dated sources. A queued research request is not completed research.
 - Persist each lifecycle stage, adapter identity, source digest, test output, reviewer decision, Evolver run ID, rollback point and failure state in a durable append-only work ledger.
 - Add authenticated, rate-limited clone API/UI entry points and end-to-end tests for the complete lifecycle.
