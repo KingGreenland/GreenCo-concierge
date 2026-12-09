@@ -174,10 +174,13 @@ This addition is a catalog and evidence gate, not an execution runtime:
   the database, mutate source, or deploy.
 - A future qualifying run must attest deny-all egress, enforced resource
   limits, cancellation, cleanup, immutable artifacts, and auditable records.
+- A verified isolation attestation only makes the gate ready for a specific
+  owner approval; it never authorizes execution by itself. Every run requires
+  its own owner-approval reference.
 - Every case requires the exact artifact hash, independent oracle hash,
-  evidence reference, independent review, and owner approval. A validated
-  evidence envelope remains `awaiting_independent_review`; it cannot mark a
-  case passed or persist a result by itself.
+  evidence reference, independent review, and separate final owner acceptance.
+  A validated evidence envelope remains `awaiting_independent_review`; it
+  cannot mark a case passed or persist a result by itself.
 - No 100-case end-to-end execution has occurred. Current verified campaign
   result remains 0/100 executed and 0/100 passed.
 
