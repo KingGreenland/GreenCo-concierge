@@ -9,6 +9,9 @@ class InternalTestSystemTests(unittest.TestCase):
     def test_registry_is_unique_and_uses_known_modes(self):
         self.assertEqual(testing.validate_registry(), [])
         self.assertGreaterEqual(len(testing.COMPONENTS), 15)
+        evolution = next(row for row in testing.COMPONENTS if row["id"] == "organ_evolution_review")
+        self.assertEqual(evolution["module"], "component_evolution_review.py")
+        self.assertIn("integration_simulation", evolution["safe_tests"])
 
     def test_declared_source_files_exist(self):
         report = testing.assess_local_inventory(Path(__file__).resolve().parents[1])
