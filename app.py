@@ -1155,7 +1155,7 @@ class Handler(BaseHTTPRequestHandler):
                             "protected_diagnostics_enabled": database.protected_diagnostics_enabled(),
                             "normal_access_block_reason": None if database.database_writes_enabled()
                                 else "clone_database_identity_and_scope_isolation_not_verified",
-                            "matrix_write_authorized": os.environ.get(
+                            "matrix_write_flag_enabled": os.environ.get(
                                 "GREENCO_CLONE_MATRIX_ISOLATED", ""
                             ).strip().lower() == "true",
                         },
