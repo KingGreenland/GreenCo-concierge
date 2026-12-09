@@ -459,3 +459,15 @@ This is intentionally a hard stop: the resource name alone does not prove the da
 - Required next implementation: establish a Clone-owned execution boundary with independently verified isolation, resource limits, no network/secrets, cancellation, cleanup, immutable artifacts, and evidence records. Do not replace the current runner with an ordinary subprocess or an unverified container.
 - External reference retrieval remains separate from generated-code execution. With Clone egress gates closed, research sources must be acquired through a separately authorized process, provenance/license/version checked, and staged as reference-only material. Generated programs remain offline.
 - No deployment, Render setting change, Master/main change, paid provider call, public test, database write, or gate opening was performed.
+
+
+## 2026-12-09 — execution-runtime branch reconciliation
+
+- Compared the active Clone branch against prior isolated-execution, sandbox/jobs, runtime-readiness, program-generation-hardening, and governed-self-evolution branches before making implementation changes.
+- The older sandbox/jobs v2 branch contains useful bounded fixed-command validation and queue-worker design, but it still depends on Render Sandboxes, an imported image/group, explicit compute plan, worker activation, provider approval, and spend approval. Its SDK tests are mocked; they do not prove real sandbox execution.
+- The prior Dockerfile does not independently establish a hardened Clone-owned host boundary. The Render microVM is the actual isolation boundary in that design. Do not treat a Docker image, ordinary subprocess, or Python isolated mode as sufficient proof.
+- The governed self-evolution branch contains proposal validation and human-approval rules, but its own documentation confirms that persistence, immutable audit events, execution, CI orchestration, canary monitoring, and rollback automation are not implemented.
+- Branch histories are heavily diverged; no wholesale merge or cherry-pick was made. Full findings and next-step gates are recorded in `docs/CLONE_EXECUTION_RUNTIME_RECONCILIATION_2026-12-09.md`.
+- No host capability probe could be run because no approved Clone-owned host execution interface is available here. Whether the current host supports namespaces/seccomp/cgroups/AppArmor/virtualization remains unknown; do not assume it does.
+- Generated-program execution remains blocked; the 100-case campaign remains 0/100 executed. No sandbox, Render resource, database/Matrix write, network access, spend, deployment, gate change, or Master/main change occurred.
+- Next: obtain a read-only, owner-authorized capability report for a Clone-owned runtime host; if it cannot prove hardened isolation without privileged or gate changes, stop and request an explicitly approved dedicated isolated runtime. Build deterministic campaign/evidence harness in parallel, without counting harness tests as program-execution passes.
