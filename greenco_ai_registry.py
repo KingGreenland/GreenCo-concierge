@@ -546,12 +546,12 @@ CORE_AI_COMPONENTS = (
     },
     {
         "ai_id": "greenco-filing-system-clone",
-        "name": "GreenCo Clone Filing System",
-        "role": "Clone-owned filing, cataloging, research intake, and approved document indexing",
-        "working_as": "Plans bounded subject research, checks knowledge coverage, and coordinates indexing of approved GreenCo reference material; arbitrary external source acquisition remains separately gated.",
+        "name": "GreenCo Clone Filing and Knowledge System",
+        "role": "Clone-owned filing, catalog, knowledge storage, retrieval, and records authority",
+        "working_as": "Owns the authoritative Clone knowledge records; catalog and research orchestration are subordinate modules.",
         "domain": "knowledge",
-        "version": "greenco-filing-system-clone/0.2.0",
-        "module_ref": "greenco_filing_system.py",
+        "version": "greenco-knowledge-matrix/0.2.0",
+        "module_ref": "greenco_knowledge_matrix.py",
         "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks"],
     },
     {
