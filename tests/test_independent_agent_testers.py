@@ -12,10 +12,10 @@ class IndependentAgentTesterTests(unittest.TestCase):
     def test_all_registered_service_ai_profiles_have_independent_resources(self):
         testers = [create_agent_tester(ai_id) for ai_id in SERVICE_TESTER_PROFILES]
         self.assertEqual(len(testers), 12)
-        self.assertEqual(len({id(tester) for tester in testers}), 13)
-        self.assertEqual(len({id(tester._run_lock) for tester in testers}), 13)
-        self.assertEqual(len({id(tester._history) for tester in testers}), 13)
-        self.assertEqual(len({id(tester._checks) for tester in testers}), 13)
+        self.assertEqual(len({id(tester) for tester in testers}), len(testers))
+        self.assertEqual(len({id(tester._run_lock) for tester in testers}), len(testers))
+        self.assertEqual(len({id(tester._history) for tester in testers}), len(testers))
+        self.assertEqual(len({id(tester._checks) for tester in testers}), len(testers))
         for tester in testers:
             self.assertEqual(tester.ai_id, tester.status()["ai_id"])
             self.assertEqual(tester.state, READY)
@@ -119,6 +119,29 @@ class IndependentAgentTesterTests(unittest.TestCase):
         thread.join(2)
         self.assertFalse(thread.is_alive())
         self.assertEqual(tester.state, READY)
+
+
+    def test_clone_service_tester_roster_has_twelve_clone_roles_and_excludes_master_routes(self):
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+        self.assertEqual(len(SERVICE_TESTER_PROFILES), 12)
+        self.assertNotIn("greenco-master-control", SERVICE_TESTER_PROFILES)
+        self.assertNotIn("greenco-master-concierge", SERVICE_TESTER_PROFILES)
+        self.assertNotIn("greenco-coordination-ai", SERVICE_TESTER_PROFILES)
+        expected = {
+            "greenco-program-evolution-ai",
+            "greenco-fix-coding-ai",
+            "greenco-program-creation-ai",
+            "greenco-librarian",
+            "greenco-concierge-evolution-test",
+            "greenco-conversation-ai",
+            "greenco-reasoning-core",
+            "greenco-conversation-blend",
+            "greenco-clone-control",
+            "greenco-creator-agent",
+            "greenco-video-evolution-ai",
+            "greenco-integration-deployment-ai",
+        }
+        self.assertEqual(set(SERVICE_TESTER_PROFILES), expected)
 
 
 if __name__ == "__main__":

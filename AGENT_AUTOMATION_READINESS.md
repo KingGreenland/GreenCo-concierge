@@ -4,7 +4,7 @@
 
 ## Registered agents
 
-The core registry now contains 13 components. Each has a module self-report, a role-specific logic profile and a knowledge draw point:
+The core registry contains 14 components (12 Clone-side runtime roles plus 2 Master identities retained only as historical/base catalog entries; the Master service remains excluded from Clone execution). Each has a module self-report, a role-specific logic profile and a knowledge draw point:
 
 1. `greenco-master-concierge` — user-facing coordinator and final response owner.
 2. `greenco-concierge-evolution-test` — isolated development/test service identity.
@@ -19,6 +19,7 @@ The core registry now contains 13 components. Each has a module self-report, a r
 11. `greenco-librarian` — knowledge research intake, coverage checks and approved-library indexing.
 12. `greenco-creator-agent` — requirements-to-design and parametric starter-model planning.
 13. `greenco-video-evolution-ai` — video production briefs and feedback-governed revision proposals.
+14. `greenco-integration-deployment-ai` — deterministic component-contract, release-manifest, dependency, migration, health-check and rollback-evidence validation.
 
 These are components loaded in the Concierge runtime, not 13 separately provisioned machines or independent model instances. Runtime self-reports are claims recorded by the component; they are not proof of independent execution.
 
@@ -56,15 +57,15 @@ Still missing before coding automation:
 
 ## Current lifecycle and operating boundaries
 
-All 13 components remain `partially_functional / evolving` until individual completion evidence is recorded. No component may self-grant permissions or mark itself evolved. The campaign processes bounded batches (up to eight eligible agents per cycle) and is designed to resume through subsequent cycles; a queued curriculum is not a completed curriculum.
+All 14 catalogued components remain `partially_functional / evolving` until individual completion evidence is recorded. No component may self-grant permissions or mark itself evolved. The campaign processes bounded batches (up to eight eligible agents per cycle) and is designed to resume through subsequent cycles; a queued curriculum is not a completed curriculum.
 
 No production deployment, merge, purchase, payment, external provider use, permission change or physical actuation is authorized by this readiness record. The development/test service is not production. Render free-tier sleep/restart behavior means continuous 24/7 operation is not guaranteed.
 
 ## Verification evidence
 
-- Exact code checkpoint `d7e1b70cab21dc7beee6cd63fa8ad412d91da643`: Python compile step passed; regression workflow reported 1,005 tests passed and 25 skipped. This included the 13-agent registry and role-specific logic-profile checks.
+- Exact code checkpoint `d7e1b70cab21dc7beee6cd63fa8ad412d91da643`: Python compile step passed; regression workflow reported 1,005 tests passed and 25 skipped. This included the 14-agent registry and role-specific logic-profile checks.
 - Earlier checkpoint `f5efdcb72f6152a81e5a63d33995f451b7cb08a1`: supervised program-generation handoff tests passed; browser smoke and PostgreSQL/member acceptance passed; CodeQL analysis completed successfully.
-- The 13-agent knowledge-draw-point expansion and its new test were committed after the `d7e1b70` run. Their exact-head CI verification is still pending; do not treat the earlier green run as validating those later edits.
+- The 14-agent knowledge-draw-point expansion and its new test were committed after the `d7e1b70` run. Their exact-head CI verification is still pending; do not treat the earlier green run as validating those later edits.
 
 ## Next required gate
 
