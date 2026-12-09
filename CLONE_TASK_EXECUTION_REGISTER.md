@@ -250,3 +250,14 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Queue claims now require a fresh (within 300 seconds) registry heartbeat for any assigned AI, in addition to Clone scope, declared adapter capability, per-AI active-work protection and completed same-scope dependencies.
 - Dependency results are fetched and passed into the lead adapter and preserved in the lead completion evidence. Concierge status readback includes dependency IDs and worker notes.
 - Added tests for support adapter behavior, helper/lead order creation, dependency-gated claim SQL and dependency evidence delivery to the lead. Exact-head CI and live runtime verification remain pending.
+
+
+## Chat-directed dispatch and knowledge-version integrity checkpoint — 2026-12-09
+
+- Connected explicit program-build chat requests to the existing live-roster coordination planner. Only messages classified by the conversation engine as `program` and containing a direct build/create/write/develop/implement/make verb plus a program/app/website/tool/script/software/game target are eligible. How-to/explain questions do not enqueue work.
+- Eligible requests become a structured `program_creation` work order with a deterministic message-derived idempotency key. The Program Creation adapter creates a reviewable plan only; the parent work order remains owner-approval-gated. It does not write source, execute code, access external services, spend, or deploy.
+- Confirmed the existing helper design: support subtasks use the bounded reference-only knowledge/reasoning adapter, can complete before parent approval, and the lead work order depends on their completion. Parent remains approval-gated. Regression tests assert helper/lead order dependencies and approval boundaries.
+- Improved Matrix source upsert so an idempotent source registration refreshes provenance, license, authority and review metadata. This allows a previously superseded content hash to be explicitly re-approved if that exact content is restored; each local file remains content-addressed and older versions are superseded.
+- Added tests for explicit chat-build dispatch, exclusion of how-to questions, source metadata refresh, and prior read-only/versioning safeguards.
+- **Latest exact-head verification is still pending.** Recent security/regression runs have been cancelled by subsequent commits; component auto-connect, conversation, CodeQL and disposable PostgreSQL runs have been queued/pending. No successful exact-head test evidence is available yet.
+- No worker opt-in, live queue writes, Matrix ingestion, deployment, Master changes, or paid actions were performed. CLONE-TASK-020, 022 and 023 remain OPEN until their full runtime acceptance criteria pass.
