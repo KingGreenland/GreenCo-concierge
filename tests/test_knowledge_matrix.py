@@ -1,5 +1,7 @@
 import unittest
 import uuid
+import tempfile
+from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
 import greenco_knowledge_matrix as matrix
@@ -160,6 +162,43 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             matrix.list_research_tasks(limit=101)
         with self.assertRaises(matrix.KnowledgeMatrixError):
             matrix.list_research_tasks(limit=True)
+
+    def test_volume_manifest_accepts_only_existing_unique_library_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "english.md").write_text("# English", encoding="utf-8")
+            (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
+                "| Volume | File |\n|---|---|\n| K-001 | `english.md` |\n",
+                encoding="utf-8",
+            )
+            paths = matrix._expected_library_volume_paths(root)
+            self.assertEqual([p.name for p in paths], ["english.md"])
+
+    def test_volume_manifest_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = Path(tmp).parent / "outside-volume.md"
+            outside.write_text("# outside", encoding="utf-8")
+            try:
+                (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
+                    "| Volume | File |\n|---|---|\n| K-001 | `../outside-volume.md` |\n",
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "escapes"):
+                    matrix._expected_library_volume_paths(root)
+            finally:
+                outside.unlink(missing_ok=True)
+
+    def test_volume_manifest_rejects_duplicate_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "english.md").write_text("# English", encoding="utf-8")
+            (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
+                "| Volume | File |\n|---|---|\n| K-001 | `english.md` |\n| K-002 | `english.md` |\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "duplicate"):
+                matrix._expected_library_volume_paths(root)
 
     def test_worker_rejects_unknown_operation(self):
         with self.assertRaises(matrix.KnowledgeMatrixError):
