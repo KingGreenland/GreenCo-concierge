@@ -421,6 +421,7 @@ def submit_work_order(payload: dict) -> dict:
 
 CLONE_COORDINATION_GET_PATHS = frozenset({
     "/api/admin/coordination/work-orders",
+    "/api/admin/coordination/work-order-status",
     "/api/admin/coordination/worker-notes",
     "/api/admin/coordination/workforce-roles",
     "/api/admin/coordination/packages",
