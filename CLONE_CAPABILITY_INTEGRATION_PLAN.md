@@ -134,3 +134,67 @@ GreenCo's core business is creating and owning useful programs. Program Creation
 **Acceptance criteria:** new volumes are compressed automatically at creation; retrieval transparently returns readable requested sections; integrity and version checks pass; existing-volume migration is verified per volume with rollback; all agents continue using the ordinary Librarian interface; measured benchmarks and dependency/license records are documented. No claim of completion until the Matrix runtime and actual stored volumes are tested.
 
 **Constraints:** clone-only; no master/production edits, public tests, deployment, merge, Matrix bulk mutation, purchases, or paid services without explicit owner approval. Preserve source volumes until each migration is verified.
+
+
+## New owner requirement — complete Librarian and Library upgrade program
+
+**Task:** `CLONE-TASK-022 — Librarian, Matrix Library, and GreenCo Language Upgrade`
+**Status:** Added to the to-do register; not started. Treat this as a standalone, multi-phase project with its own architecture, implementation plan, tests, acceptance gates, and progress register. It is not merely a small feature or a file-population task.
+
+**Owner's objective:** Build the Librarian into the reliable manager, curator, language-service provider, and retrieval interface for the entire GreenCo knowledge library. Give authorized agents the ability to read, understand, write, organize, retrieve, validate, and maintain knowledge in ordinary human language, while preserving provenance, rights, security, and storage integrity. Develop a GreenCo-owned programming/domain language as a separate but coordinated capability so agents can eventually specify, create, inspect, explain, debug, and evolve programs through documented language tools.
+
+### A. Librarian and Matrix architecture
+1. Inventory the current Matrix schema, configured knowledge roots, volumes, indexes, source records, retrieval/chunking paths, agent draw points, database permissions, worker processes, and actual runtime connections. Distinguish source code from a live operational service.
+2. Design the Librarian as a standalone program with documented interfaces and clear responsibilities: intake, research requests, source evaluation, rights/provenance checks, parsing, normalization, classification, volume creation, indexing, retrieval, updates, versioning, archive/restore, maintenance, and audit.
+3. Define a consistent volume and section schema with stable IDs, subjects/categories/subcategories, summaries, source links, author/publisher, publication/retrieval dates, rights/license status, confidence/status, language, format, version, checksums, and cross-references.
+4. Support controlled create/read/update/archive/restore operations. Prevent silent destructive edits. Preserve distinct sources and conflicting evidence; mark conflicts and uncertainty rather than flattening them.
+5. Build reliable search and retrieval: exact and semantic retrieval where available, source-linked answers, section-level access, relevance and freshness signals, and explicit reporting when material is missing or unverified.
+6. Provide agent-specific permissions and knowledge scopes. Verify each authorized agent can retrieve and contribute to its permitted sections through the real shared Librarian interface; do not treat module binding alone as proof of access.
+7. Add duplicate detection that compares content and provenance before suggesting deduplication. Never merge or discard merely similar but meaningfully distinct information.
+8. Add source-quality and rights gates. Respect copyright, licenses, privacy, confidentiality, and retention requirements; do not ingest restricted corpora or copy proprietary dictionary/reference content without verified rights.
+9. Add durable audit trails for intake, source decisions, volume changes, retrieval, agent access, compression/migration, errors, and rollback. Redact secrets and personal data where appropriate.
+10. Add backups, integrity verification, recovery drills, version rollback, storage monitoring, quotas, and safe failure behavior.
+
+### B. Per-volume storage and compression (coordinate with CLONE-TASK-021)
+1. Make lossless per-volume compression the default from the creation/population of every new volume; do not wait for the volume to fill.
+2. Research and benchmark established compression formats/libraries for actual Matrix data, considering compression ratio, CPU/RAM, decompression latency, selective access, portability, security, support, and license/cost.
+3. Keep indexes and metadata searchable without unpacking the full volume. Use independently compressed sections/chunks when needed so a request loads only the smallest practical unit.
+4. Verify checksums, format versions, package completeness, and safe decompression. Preserve originals until each migrated volume has passed integrity and retrieval tests.
+5. Inventory and migrate existing volumes one at a time with checkpoints, logs, and rollback. Do not run a destructive bulk conversion.
+6. Benchmark storage savings and retrieval costs on representative approved fixtures. Do not claim savings or performance without measured evidence.
+7. After the isolated testing/creation lab and its sandbox/security controls are accepted, separately prototype a GreenCo-owned compression/retrieval method and compare it with the established baseline. Keep the proven baseline available for rollback.
+
+### C. Human-language knowledge volumes and communication
+1. Expand the original English reference volume into a structured, maintainable language collection: grammar, syntax, morphology, vocabulary, definitions, idioms, collocations, register, context, spelling, punctuation, writing, reading comprehension, technical terminology, and clear explanation.
+2. Add practical vocabulary and informal/slang/regional usage with context, register, dates/regions where known, and cautions against treating informal language as universally appropriate.
+3. Add pronunciation and phonetic/phonological references where rights-cleared sources are available.
+4. Design multilingual language identification and translation as explicit services. Preserve names, numbers, units, dates, identifiers, code, negation, uncertainty, and qualifications; expose confidence and request clarification when ambiguous.
+5. Treat speech-to-text and text-to-speech as separately permissioned, load-tested capabilities with consent, privacy, rate limits, and graceful fallback. Do not activate speech providers or incur usage charges without owner approval.
+6. Ensure agent reports, memory notes, research summaries, specifications, test reports, and handoffs can be expressed in readable natural language, with structured data/code available as supporting artifacts rather than opaque user-facing output.
+7. Keep the proposed King James Bible and other moral/philosophical reference material as a separately governed future knowledge category. Verify text licensing/public-domain status for the selected edition and keep descriptive source context; do not silently treat any one reference as an executable policy or authority override.
+
+### D. GreenCo-owned programming language and program literacy
+1. Research language design and runtime options, then define the purpose and scope of a GreenCo-owned language before implementation. It must serve both human-readable program specifications and precise machine-executable semantics where intended.
+2. Specify grammar, tokens, syntax, types, values, expressions, control flow, functions/modules, errors, concurrency model if needed, package/module system, standard library, interfaces/FFI, versioning, and compatibility rules.
+3. Define compiler/interpreter/translator architecture, intermediate representation, diagnostics, formatter, parser, static checks, debugger hooks, documentation, examples, and conformance tests.
+4. Design security boundaries: capability-based permissions, least privilege, safe defaults, resource limits, deterministic/reproducible builds where practical, sandbox requirements, dependency/provenance tracking, and explicit gates for filesystem/network/device/process access.
+5. Make interoperability with established languages and platform APIs a deliberate design requirement. Do not claim that a single language directly replaces platform drivers, compilers, operating-system services, or hardware vendor support.
+6. Prototype and test the language independently before making it a dependency for all agents or rewriting existing Concierge modules. Preserve existing working implementations and provide reversible migration plans.
+7. Provide language literacy/reference materials so Concierge, Program Creator, Coder, Librarian, Evolver, and testers can read and explain the language and produce structured, reviewable artifacts.
+
+### E. Testing, rollout, and ownership
+1. Create a standalone test strategy and component registry for the Librarian, Matrix storage, language volumes, language services, and GreenCo language toolchain.
+2. Test parsing, indexing, retrieval, source citations, rights gates, agent permissions, concurrent updates, compression integrity, corruption recovery, migration rollback, version compatibility, load, memory use, and service failure cases.
+3. Test each authorized AI separately and then test cross-agent workflows: request knowledge, retrieve sources, write a contribution, review it, version it, and retrieve the approved update.
+4. Use synthetic/local fixtures first. Live Matrix acceptance requires an authorized isolated clone database and explicit owner approval for writes. Never substitute mocked tests for live acceptance evidence.
+5. Require static analysis, security review, dependency/license inventory, SBOM where applicable, backup/restore tests, performance measurements, and documented rollback.
+6. Release in stages: local prototype, isolated clone test, limited internal agent pilot, then owner-approved wider activation. No production/master activation, public tests, paid provider usage, external messages, purchases, or deployment without explicit approval.
+7. Maintain a separate Librarian/Library Upgrade register with task IDs, dependencies, owners/agents, evidence, status, blockers, and next actions. Close tasks only after implementation, tests, runtime verification, and rollback evidence meet their acceptance criteria.
+
+**Intended agent roles:** Concierge owns direction and owner-facing explanation; Librarian owns knowledge lifecycle and retrieval; Program Creator designs the Librarian and language architecture; Coder implements; internal testers validate; Evolver researches and independently proposes improvements; all authorized agents consume and contribute through scoped documented interfaces.
+
+**Dependencies:** Coordinate with CLONE-TASK-021 for per-volume compression; current clone integration/regression tasks must be resolved first. The existing English volumes, language-intelligence module, Matrix indexer, knowledge draw points, and program-creation workbench are starting assets only—not proof of a complete Librarian, durable Matrix workflow, speech service, multilingual runtime, or GreenCo compiler/interpreter.
+
+**Acceptance criteria:** standalone documented Librarian program; verified durable Matrix operations; per-volume compression from creation and safe one-at-a-time migration; source-linked searchable knowledge; verified per-agent access controls; human-readable language volumes and handoffs; tested multilingual/speech interfaces if activated; a separately specified and tested GreenCo language prototype; independent Evolver review; measured performance, security, recovery, and rollback evidence.
+
+**Resume order:** finish active clone integration/regression work first. Then create a detailed Librarian/Library subtask register and architecture; inspect current runtime/schema; implement and verify the Librarian foundation before bulk knowledge population or broad agent rollout. Build the GreenCo language prototype as a separately gated workstream within this project. Keep all work on the isolated clone branch.
