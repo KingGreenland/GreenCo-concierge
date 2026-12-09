@@ -304,7 +304,8 @@
         "clone_scope_isolation",
         "owner_approved_matrix_activation",
         "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()",
-        "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED=true for read-only Matrix checks"
+        "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED=true for read-only Matrix checks",
+        "GREENCO_CLONE_DATABASE_HOST exactly matches DATABASE_URL hostname before any connection"
       ]
     },
     {
@@ -326,7 +327,8 @@
         "clone_database_scope_isolation",
         "exact_clone_render_service_id",
         "GREENCO_CLONE_DB_ISOLATED=true",
-        "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()"
+        "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()",
+        "GREENCO_CLONE_DATABASE_HOST exactly matches DATABASE_URL hostname before any connection"
       ]
     },
     {
@@ -339,7 +341,8 @@
         "negative_master_scope_test",
         "exact_clone_render_service_id",
         "GREENCO_CLONE_DB_ISOLATED=true",
-        "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()"
+        "GREENCO_CLONE_DATABASE_NAME matches SELECT current_database()",
+        "GREENCO_CLONE_DATABASE_HOST exactly matches DATABASE_URL hostname before any connection"
       ]
     },
     {
