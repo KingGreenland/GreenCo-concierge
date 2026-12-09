@@ -7,6 +7,11 @@ RENDER_CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 RENDER_MASTER_SERVICE_ID = "srv-dc83l9tg1s2s738k9cfg"
 
 
+def is_master_runtime() -> bool:
+    """True only for the known suspended Master service identity."""
+    return os.environ.get("RENDER_SERVICE_ID", "").strip() == MASTER_RENDER_SERVICE_ID
+
+
 def is_clone_runtime() -> bool:
     """Recognize the known Clone or an explicitly identified migrated Clone.
 
