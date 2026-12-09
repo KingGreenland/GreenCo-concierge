@@ -16,7 +16,7 @@ SAFE_SEED = {
     "objective": "Index the approved local Clone knowledge library into Matrix; report indexing errors and preserve source provenance.",
     "priority": 85,
     "idempotency_key": SEED_IDEMPOTENCY_KEY,
-    "required_capabilities": ["knowledge_matrix_index"],
+    "required_capabilities": ["knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"],
     "payload": {
         "operation": "index_local_library",
         "requested_by": "greenco-concierge-evolution-test",
