@@ -1,13 +1,13 @@
 # Connection Checker temporary implementation
 
 ## Components
-- `connection_checker_store.py`: PostgreSQL sessions, transfer states and append-only event log.
+- `connection_checker_store.py`: PostgreSQL sessions, transfer states and append-only event log. Runtime routes perform read-only schema checks only; schema creation is a separately reviewed migration.
 - `connection_checker_fetch.py`: outbound HTTPS-only fetch with DNS resolution checks, IP pinning, TLS hostname verification, redirect revalidation, 3-redirect limit, 15-second connection timeout, 5 MiB response cap, and MIME allowlist.
 - `connection_checker_quarantine`: durable PostgreSQL byte storage with SHA-256 and pending review state.
 - Owner-only endpoints are under `/api/admin/connection-checker`.
 
 ## Lifecycle
-Activate a session; enqueue multiple URLs; fetch each; every completed file is recorded to quarantine and linked to its transfer. Seal only after no more requests are expected. Auto-close occurs after sealing and all transfers are registered/quarantined or failed. Manual close requires the owner session.
+Activate a session; enqueue multiple URLs; fetch each; every completed file is recorded to quarantine and linked to its transfer. Seal only after no more requests are expected. Auto-close occurs after sealing and all transfers are registered/quarantined or failed. Manual close requires the owner session and refuses to close while any transfer is requested or transferring; seal the batch and wait for terminal states instead.
 
 ## Quarantine and knowledge admission
 Fetched content is stored as untrusted bytes and is not executed, parsed into instructions, indexed, or made searchable. An owner can reject a quarantine item. Approval is fail-closed until an approved malware-scanner callback is integrated; the current owner API does not supply one, so it cannot approve quarantined bytes. Even after a clean scan, approval here is only quarantine review and does not bypass the knowledge matrix's independent source-rights/license approval. Librarian ingestion remains a separate step and must still enforce the matrix's approved-storage/public-domain/internal policy.
