@@ -115,7 +115,7 @@ Legacy Master-only modules remain in the shared source checkout for compatibilit
 - Model-assisted writing requires per-request provider-processing and model-cost approval. Browser-native speech remains optional and must retain typed input as a fallback.
 
 
-The runtime now loads the repository-owned 36-profile catalog (29 human-language and 7 technical profiles) into a shared in-memory language registry and registers the 11 Clone communication agents. Every allow-listed agent can read its language profile and bounded sections of English Language Volume 1 through the shared communication contract. These are reference reads only: packages remain drafts, no rollout/installation is claimed, and Matrix persistence remains unverified.
+The runtime now loads the repository-owned 36-profile catalog (29 human-language and 7 technical profiles) into a shared in-memory language registry and registers 15 Clone writing-capable identities: 11 specialist agents plus 4 system components. Every allow-listed specialist agent and system component can read its language profile and bounded sections of English Language Volume 1 through the shared communication contract. These are reference reads only: packages remain drafts, no rollout/installation is claimed, and Matrix persistence remains unverified.
 
 
 ## 9. Standalone website client branch — implementation checkpoint
@@ -152,3 +152,8 @@ python greenco_clone_export.py --output /safe/external/path/greenco-clone-source
 ```
 
 The archive includes an `EXPORT-MANIFEST.json` with SHA-256 checksums. It excludes secret files and values, does not connect to a database, and explicitly marks database/Matrix data as not included. It is a source-package handoff, not a complete migration. A separate Clone-only database/Matrix export and restore must be completed after database ownership is independently proven.
+
+
+## 12. Complete writing-capable identity roster
+
+The communication contract retains the 11 specialist-agent IDs in `CLONE_AGENT_IDS` and adds four Clone-owned system components in `CLONE_SYSTEM_COMPONENT_IDS`: Clone Control, System Maintenance, Knowledge Research Worker, and Coordinator Worker. The combined `CLONE_WRITING_CAPABLE_IDS` roster is 15 identities. All 15 are registered in the in-memory language service, receive the same plain-language writing contract, and have an independent tester profile/component assignment. This does not mean the agents are running or trained; each tester must pass and each component must acknowledge its runtime identity after the database and deployment gates are cleared.
