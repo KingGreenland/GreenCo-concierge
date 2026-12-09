@@ -14,6 +14,88 @@ from typing import Any
 
 from ai_workforce import ADJACENT_BUILD_RULE
 
+PROGRAM_LOGIC_CONTRACT_VERSION = "greenco-program-logic-v1"
+UNIVERSAL_PROGRAM_LOGIC = (
+    "use_typed_requirements_and_explicit_acceptance_criteria",
+    "validate_inputs_and_fail_closed_on_ambiguous_or_invalid_state",
+    "apply_least_privilege_and_customer_tenant_isolation",
+    "treat_external_content_and_uploaded_files_as_untrusted_data",
+    "protect_secrets_and_personal_data_from_logs_and_outputs",
+    "require_approval_before_external_account_data_or_api_access",
+    "write_append_only_audit_records_without_secrets",
+    "make_retries_idempotent_and_preserve_original_artifacts",
+    "enforce_bounded_resources_concurrency_and_backpressure",
+    "include_unit_integration_security_and_independent_review_tests",
+    "version_source_documentation_evidence_and_rollback_instructions",
+    "never_spend_publish_message_or_deploy_without_required_human_approval",
+)
+PROGRAM_SPECIALIZATION_LOGIC = {
+    "accounting": (
+        "use_decimal_minor_units_and_explicit_currency",
+        "maintain_auditable_balanced_transaction_records",
+        "support_idempotent_reconciliation_and_dispute_traceability",
+        "make_tax_and_jurisdiction_rules_configurable_and_reviewable",
+        "require_role_based_approval_for_adjustments_and_payouts",
+    ),
+    "workflow": (
+        "use_typed_state_transitions_and_dependency_graphs",
+        "schedule_by_priority_deadline_and_dependency_readiness",
+        "use_idempotent_retries_and_dead_letter_review",
+        "enforce_worker_concurrency_ceilings_and_queue_backpressure",
+        "preserve_lease_ownership_and_recover_expired_work_safely",
+    ),
+    "inventory": (
+        "use_stable_sku_identity_and_explicit_units_of_measure",
+        "record_stock_movements_in_an_append_only_ledger",
+        "support_lot_serial_and_location_traceability_where_required",
+        "calculate_reorder_suggestions_from_configured_thresholds",
+        "require_approval_before_purchase_or_stock_adjustment",
+    ),
+    "integration": (
+        "define_versioned_api_and_event_contracts",
+        "use_least_privilege_scoped_credentials_from_managed_storage",
+        "verify_provider_signatures_and_replay_protection",
+        "enforce_rate_limits_timeouts_and_bounded_retry_backoff",
+        "reconcile_remote_and_local_state_with_auditable_differences",
+    ),
+    "repair": (
+        "capture_a_known_good_baseline_before_changes",
+        "produce_reproducible_minimal_patches_and_complete_diffs",
+        "run_targeted_and_regression_tests_after_each_change",
+        "preserve_original_artifacts_and_a_verified_rollback_path",
+        "require_independent_review_before_execution_or_release",
+    ),
+    "research": (
+        "retain_source_provenance_citations_and_publication_dates",
+        "separate_observed_evidence_inference_and_uncertainty",
+        "make_analysis_reproducible_with_versioned_inputs_and_methods",
+        "validate_data_quality_and_flag_missing_or_conflicting_sources",
+        "avoid_claims_beyond_the_supporting_evidence",
+    ),
+    "custom": (
+        "derive_domain_specific_logic_from_approved_requirements",
+        "document_domain_assumptions_constraints_and_failure_modes",
+        "define_specialist_acceptance_tests_before_implementation",
+        "obtain_independent_review_for_unclassified_risks",
+    ),
+}
+
+
+def program_logic_contract(category: str) -> dict[str, Any]:
+    """Return universal program safeguards plus the selected domain logic."""
+    if category not in PROGRAM_SPECIALIZATION_LOGIC:
+        category = "custom"
+    return {
+        "version": PROGRAM_LOGIC_CONTRACT_VERSION,
+        "universal_logic": list(UNIVERSAL_PROGRAM_LOGIC),
+        "specialization_category": category,
+        "specialization_logic": list(PROGRAM_SPECIALIZATION_LOGIC[category]),
+        "adjacent_build_rule": adjacent_build_rule_as_dict(),
+        "execution_enabled": False,
+        "deployment_enabled": False,
+    }
+
+
 MAX_BRIEF_LENGTH = 12_000
 MAX_TITLE_LENGTH = 160
 
@@ -61,6 +143,7 @@ class ProgramPlan:
     execution_enabled: bool
     deployment_enabled: bool
     adjacent_build_rule: dict[str, Any]
+    logic_contract: dict[str, Any]
     commercial_terms: dict[str, Any]
     created_at: str
 
@@ -231,6 +314,7 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         execution_enabled=False,
         deployment_enabled=False,
         adjacent_build_rule=adjacent_build_rule_as_dict(),
+        logic_contract=program_logic_contract(request.category),
         commercial_terms=program_commercial_terms(),
         created_at=datetime.now(timezone.utc).isoformat(),
     )
@@ -258,6 +342,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
         "language": language,
         "constraints": list(request.constraints),
         "data_sensitivity": request.data_sensitivity,
+        "logic_contract": program_logic_contract(request.category),
         "provider_processing_approved": payload.get("provider_processing_approved") is True,
         "model_usage_cost_approved": payload.get("model_usage_cost_approved") is True,
     }, opener=opener)
@@ -286,6 +371,7 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
         "status": status,
         "request": asdict(request),
         "adjacent_build_rule": adjacent_build_rule_as_dict(),
+        "logic_contract": program_logic_contract(request.category),
         "commercial_terms": program_commercial_terms(),
         "artifact": {
             "filename": "main." + extension,
