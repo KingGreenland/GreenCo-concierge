@@ -96,15 +96,15 @@ def _append_local_agent_event(agent_id: str, event_type: str, metadata=None,
     }
 
 
-def _record_agent_event(agent_id: str, event_type: str, metadata=None):
+def _record_agent_event(agent_id: str, event_type: str, metadata=None, *, severity="info", correlation_id=None):
     if _database_log_isolation_verified():
         try:
             import greenco_operational_log
-            return greenco_operational_log.record_event(agent_id, event_type, metadata=metadata or {})
+            return greenco_operational_log.record_event(agent_id, event_type, severity=severity, correlation_id=correlation_id, metadata=metadata or {})
         except Exception:
             pass
     try:
-        return _append_local_agent_event(agent_id, event_type, metadata)
+        return _append_local_agent_event(agent_id, event_type, metadata, severity=severity, correlation_id=correlation_id)
     except Exception:
         return {"recorded": False, "durable": False, "sink": "unavailable"}
 
@@ -144,7 +144,7 @@ class LocalAgentOperationalLog:
 
     def record(self, event_type: str, *, severity="info", actor_id=None,
                correlation_id=None, metadata=None):
-        return _record_agent_event(self.system_id, event_type, metadata=metadata)
+        return _record_agent_event(self.system_id, event_type, metadata=metadata, severity=severity, correlation_id=correlation_id)
 
     def read(self, *, limit=100):
         return _read_agent_events(self.system_id, limit=limit)
