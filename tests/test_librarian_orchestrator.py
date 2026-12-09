@@ -168,5 +168,47 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["completion_kind"], "librarian_research_candidate")
         self.assertFalse(result["result"]["auto_ingested"])
 
+
+    @patch.object(librarian.matrix, "index_local_library")
+    @patch.object(librarian.coordinator_work_orders, "current_service_scope", return_value="clone")
+    def test_worker_runs_local_library_index_in_clone_scope(self, scope, index):
+        index.return_value = {
+            "run_id": "run-123", "documents_seen": 9, "documents_added": 9,
+            "chunks_added": 24, "errors": [],
+        }
+        result = librarian.build_worker_adapter()({
+            "work_order_id": "index-123",
+            "payload": {"operation": "index_local_library"},
+        })
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "librarian_library_index")
+        self.assertEqual(result["evidence_ref"], "librarian-index:run-123")
+        index.assert_called_once_with()
+        scope.assert_called_once_with()
+
+    @patch.object(librarian.matrix, "index_local_library")
+    @patch.object(librarian.coordinator_work_orders, "current_service_scope", return_value="master")
+    def test_worker_refuses_library_index_outside_clone_scope(self, scope, index):
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.build_worker_adapter()({
+                "work_order_id": "index-denied",
+                "payload": {"operation": "index_local_library"},
+            })
+        index.assert_not_called()
+
+    @patch.object(librarian.matrix, "index_local_library")
+    @patch.object(librarian.coordinator_work_orders, "current_service_scope", return_value="clone")
+    def test_worker_reports_partial_index_without_false_success(self, scope, index):
+        index.return_value = {
+            "run_id": "run-partial", "documents_seen": 9, "documents_added": 8,
+            "chunks_added": 21, "errors": [{"path": "bad.md", "error_code": "UnicodeError"}],
+        }
+        result = librarian.build_worker_adapter()({
+            "work_order_id": "index-partial",
+            "payload": {"operation": "index_local_library"},
+        })
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["completion_kind"], "librarian_library_index_partial")
+
 if __name__ == "__main__":
     unittest.main()
