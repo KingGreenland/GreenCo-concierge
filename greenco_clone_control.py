@@ -184,10 +184,19 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
         if base_id not in greenco_agent_cross_training.AGENT_SKILLS:
             continue
         identity_map[base_id] = raw_id
-        state = item.get("availability")
-        if item.get("signal_fresh") is not True:
+        availability = item.get("availability")
+        operational = (item.get("current_status") or {}).get("operational_state")
+        if item.get("signal_fresh") is not True or availability == "offline":
             state = "offline"
-        elif state not in {"idle", "ready", "busy", "offline", "degraded"}:
+        elif availability == "busy" or operational == "busy":
+            state = "busy"
+        elif availability == "degraded" or operational == "degraded":
+            state = "degraded"
+        elif availability == "available" and operational == "idle":
+            state = "idle"
+        elif availability == "available" and operational in {"active", "unknown", None}:
+            state = "ready"
+        else:
             state = "degraded"
         agent_states.append({
             "ai_id": base_id,
