@@ -30,6 +30,7 @@ COMPONENTS = (
     {"id":"integration_deployment_ai","module":"integration_deployment_ai.py","domain":"integration","dependencies":["model_gateway.py","artifact_security.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"knowledge_matrix_service","module":"greenco_knowledge_matrix.py","domain":"knowledge","dependencies":["database.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"language_package_service","module":"greenco_language_intelligence.py","domain":"language","dependencies":["greenco_knowledge_matrix.py","greenco_knowledge_client.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"organ_evolution_review","module":"component_evolution_review.py","domain":"evolution","dependencies":["librarian_orchestrator.py","program_evolution_ai.py","evolution_governance.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"internal_test_service","module":"internal_test_system.py","domain":"testing","dependencies":["internal_test_access.py","internal_test_ledger.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
 )
 
