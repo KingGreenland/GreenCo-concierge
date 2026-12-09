@@ -302,3 +302,5 @@ These are real repository work packages discovered while reconstructing the user
 6. Verify queue seed idempotency, worker heartbeat, lease recovery, retry/dead-letter behavior, restart recovery, and bounded load; keep production and Master untouched.
 
 - Portable bundle source-closure audit: `CLONE_RUNTIME_MANIFEST.json` now lists 204 required files. The recursive feature-branch tree contained 590 tracked paths with no truncation; all 204 manifest paths exist, and all local modules imported by `app.py` are included. An automated regression test now enforces that import-closure invariant. Test execution remains pending.
+
+- Librarian runtime acceptance coverage has been expanded from 9 to all 22 indexed volumes. Added the missing knowledge-research-worker draw point so all 13 independent Clone tester profiles are covered. These probes are now required by the bootstrap test; no execution pass is claimed until exact-head CI and Clone runtime retrieval evidence are available.
