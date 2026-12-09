@@ -66,6 +66,8 @@ import concierge_ai_bridge
 import program_evolution_ai
 import program_creation_ai
 import program_lifecycle_engine
+import program_independent_reviewer
+import program_project_storage
 import greenco_knowledge_client
 import librarian_orchestrator
 import greenco_reasoning_core
@@ -79,7 +81,7 @@ import component_evolution_review
 # Bind the shared, fail-closed offline test interface to the loaded specialist
 # modules. Agent identity is attribution only; this does not grant privileged tests.
 for _greenco_agent_module in (
-    program_evolution_ai, program_creation_ai, program_lifecycle_engine, fix_coding_ai,
+    program_evolution_ai, program_creation_ai, program_lifecycle_engine, program_independent_reviewer, program_project_storage, fix_coding_ai,
     coordinator_work_orders, concierge_coordination_ai,
     concierge_evolution_coordinator, concierge_ai_bridge,
     greenco_knowledge_client, librarian_orchestrator,
