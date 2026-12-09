@@ -107,3 +107,24 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 
 
 | CLONE-TASK-021 | 100 | Implement cross-trained specialist profiles and non-preemptive collaborative assignment planning for all 12 active Clone agents. | concierge / reasoning / operations / testing | Capability profiles, one accountable lead, useful idle helpers, active-work protection, duplicate rejection, Master/legacy exclusion, unit tests, exact-head CI and later Clone runtime evidence. | SOURCE IMPLEMENTED — planner, Clone Control entrypoint, operating-log event, contract, and regression tests committed; live queue/heartbeat integration and CI verification remain open |
+
+
+| CLONE-TASK-022 | 100 | Implement the Clone's automatic operating cycle: connect the approved standing instructions and ordered development register to idempotent Clone-scoped PostgreSQL work orders, start the Coordinator worker only under verified Clone-only readiness, dispatch only registered safe adapters, and return evidence/status/blockers to the Concierge. | clone-concierge / operations / software / testing | Register-to-queue seeding is idempotent across restarts; only Clone-owned eligible orders are claimable; one active worker has a live heartbeat; safe adapter executes a harmless test order end-to-end; worker notes, completion evidence, retries and blocked items are visible to the Concierge; no Master/legacy work or protected action is executed. | OPEN — missing integration identified; existing queue and guarded worker loop exist, but the ordered register is not seeded by startup and the Clone worker remains disabled pending exact-head CI and queue-scope verification. Related tasks: CLONE-TASK-000, 014, 015, 016, 018. |
+
+## Automatic operating-cycle investigation checkpoint — 2026-12-09
+
+- The durable PostgreSQL work-order queue, Clone service-scope filtering, idempotency, leases, heartbeat records, retry/dead-letter handling, and registered adapters already exist in source.
+- `app.py` defines a guarded in-process Coordinator worker loop. In Clone mode it starts the thread only when `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED=true`; current Clone configuration/register evidence says this flag is absent, so the worker is not running.
+- Startup performs a read-only queue-scope audit, but does not seed the ordered Clone task register into PostgreSQL. The only existing conditional seed found in the worker loop is the optional Fix Coding AI baseline exercise behind `GREENCO_COORDINATOR_TRAINING_ENABLED`; it is not the full Concierge operating cycle.
+- The `coordinator_auto_start.evaluate_auto_start` gate checks configuration flags and whether a database URL is configured. It does not itself prove the database is reachable. The live startup gate must additionally ping the database and verify Clone queue scope before any worker starts.
+- Existing backlog tasks CLONE-TASK-000 and CLONE-TASK-016 cover queue seeding in part; CLONE-TASK-015 covers worker activation. CLONE-TASK-022 is the missing parent-level end-to-end operating-cycle integration task, not a replacement for those subtasks.
+- Current feature-branch head `f9e813418912827df702b2ac843848bf715f86e3` has component auto-connect workflow queued and security/regression workflow pending; no passing CI evidence is available. No worker activation or deployment was performed.
+
+### Required implementation sequence
+
+1. Add an explicit, versioned, idempotent seeder for only approved Clone operating-cycle work orders; do not blindly enqueue every prose task or protected action from this register.
+2. Verify the live database with a bounded ping and inspect queue ownership before seeding or worker startup.
+3. Connect the Concierge intake/status view to queue work-order IDs, worker notes, evidence references, and exact blockers.
+4. Start the in-process worker only after exact-head CI passes, Clone identity and queue scope are verified, and the owner-controlled Clone opt-in is present.
+5. Run one harmless registered-adapter work order end-to-end; verify heartbeat, lease, completion, evidence, restart safety, and no Master/legacy claims.
+6. Keep protected source writes, external research acquisition, permission changes, spending, deployment, and production release gated for explicit owner approval.
