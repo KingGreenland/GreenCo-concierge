@@ -9,17 +9,20 @@ import greenco_ai_evolution_campaign as campaign
 class EvolutionCampaignTests(unittest.TestCase):
     def setUp(self):
         self.rows = [
-            {"ai_id": "ai-alpha", "name": "Alpha", "role": "Research agent",
-             "domain": "research", "capabilities": ["evidence_staging"],
-             "availability": "available",
+            {"ai_id": "greenco-fix-coding-ai", "name": "GreenCo Fix Coding AI",
+             "role": "Bounded software diagnosis and repair review",
+             "domain": "software", "capabilities": ["code_diagnostics", "static_review"],
+             "module_ref": "fix_coding_ai.py", "availability": "available",
              "current_status": {"evolution_state": "new", "implementation_state": "functional"}},
-            {"ai_id": "ai-beta", "name": "Beta", "role": "Code agent",
-             "domain": "software", "capabilities": ["code_diagnostics"],
-             "availability": "offline",
+            {"ai_id": "greenco-program-creation-ai", "name": "GreenCo Program Creation AI",
+             "role": "Requirements planning and supervised program source generation",
+             "domain": "software", "capabilities": ["requirements_analysis", "program_planning"],
+             "module_ref": "program_creation_ai.py", "availability": "offline",
              "current_status": {"evolution_state": "evolving"}},
-            {"ai_id": "ai-paused", "name": "Paused", "role": "Paused agent",
-             "domain": "general", "capabilities": [],
-             "availability": "offline",
+            {"ai_id": "greenco-clone-control", "name": "GreenCo Clone Control",
+             "role": "Clone-scoped coordination and owner boundaries",
+             "domain": "operations", "capabilities": ["clone_coordination"],
+             "module_ref": "greenco_clone_control.py", "availability": "offline",
              "current_status": {"evolution_state": "paused"}},
         ]
         self.queued = []
@@ -67,8 +70,8 @@ class EvolutionCampaignTests(unittest.TestCase):
         }), patch.object(campaign, "_next_batch_offset", side_effect=[0, 1]):
             first = campaign.run_campaign_cycle(limit=1)
             second = campaign.run_campaign_cycle(limit=1)
-        self.assertEqual(first["results"][0]["ai"]["ai_id"], "ai-alpha")
-        self.assertEqual(second["results"][0]["ai"]["ai_id"], "ai-beta")
+        self.assertEqual(first["results"][0]["ai"]["ai_id"], "greenco-fix-coding-ai")
+        self.assertEqual(second["results"][0]["ai"]["ai_id"], "greenco-program-creation-ai")
         self.assertEqual(len(assigned), 2)
 
 
@@ -84,7 +87,7 @@ class EvolutionCampaignTests(unittest.TestCase):
         }), patch.object(campaign, "_next_batch_offset", return_value=0):
             result = campaign.run_campaign_cycle(limit=1)
         speech = [x for x in self.queued if x["idempotency_key"].startswith("ai-speech-communication:v1:")]
-        self.assertEqual({x["ai_id"] for x in result["speech_communication_track"]}, {"ai-alpha", "ai-beta"})
+        self.assertEqual({x["ai_id"] for x in result["speech_communication_track"]}, {"greenco-fix-coding-ai", "greenco-program-creation-ai"})
         self.assertEqual(len(speech), 2)
         self.assertTrue(all(len(x["subjects"]) <= 40 for x in speech))
         self.assertTrue(all("microphone permission" in x["subjects"][0] for x in speech))
