@@ -74,3 +74,5 @@ Each agent facade has a separate local JSONL operating log under the runtime tem
 ### Database access gate
 
 All normal application database access and schema initialization are blocked until the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are both verified. A separate owner-approved read-only diagnostics path remains available only for bounded protected checks. Matrix writes still require their own Matrix isolation/approval gate. This prevents accidental reads or writes against an unverified shared database.
+
+The Clone status response also exposes non-secret runtime gate state: sandbox SDK/Python readiness, normal database-access gate, owner-approved protected-diagnostics gate, Matrix flag state (configuration only, not an authorization claim), and operational-log sink. Agents must consult these fields before attempting an operation and must not retry blocked database or Matrix operations by switching to Master.
