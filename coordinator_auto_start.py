@@ -32,7 +32,8 @@ def evaluate_auto_start(env=None, *, database_available: bool = False) -> dict:
         reasons.append("work-order database is unavailable")
     return {
         "enabled": not reasons,
-        "service_id": str(env.get("RENDER_SERVICE_ID", "")).strip() or None,\n        "worker_flag": worker_flag,
+        "service_id": str(env.get("RENDER_SERVICE_ID", "")).strip() or None,
+        "worker_flag": worker_flag,
         "reasons": reasons,
         "scope": "eligible queued work orders only",
         "approval_gates_preserved": True,
