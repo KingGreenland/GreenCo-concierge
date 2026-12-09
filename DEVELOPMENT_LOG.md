@@ -1121,3 +1121,12 @@ The owner has asked that the three separately started projects be tracked as **I
 
 - Opened draft PR #141 to the active clone development line (`fix/librarian-retrieval-observability-and-gap-gating`). It is intentionally unmerged pending CI evidence and inventory review.
 - Draft PR: https://github.com/KingGreenland/GreenCo-concierge/pull/141
+
+## 2026-12-08 — Clone AI engineering workbench and portable bundle
+
+- Added `greenco_program_workbench.py` for bounded source inventory/read, multi-file static review and hash-pinned diff proposals. The 12 Clone service-level AI roles and the knowledge-research worker receive individual workbench facades; Master identities remain excluded.
+- Added Clone MCP tools for source inventory/read, static review, change proposals and offline portable bundle verification.
+- Added `CLONE_RUNTIME_MANIFEST.json`, `scripts/verify_clone_bundle.py`, and `scripts/build_clone_bundle.py` for source-only manifest validation and packaging. Verifier and packager are registered in the internal test catalog.
+- Added credential/path/size protections, hash comparisons during packaging, and evidence-required release readiness. Render sandbox SDK/Python compatibility is checked at runtime; sandbox remains disabled pending explicit group and owner approval.
+- Source rollback checkpoint before this series: `18da442e26fecb6c3defbbb18dea913cfa09cf69`. Active branch: `fix/librarian-retrieval-observability-and-gap-gating`. Current deployment remains on the previous deployed commit because auto-deploy is off.
+- Exact-head GitHub checks are queued; no automated test pass is claimed. Clean install, full test suite, sandbox availability, durable proposal storage, protected-branch/PR writes, Matrix isolation, and runtime acceptance remain open.
