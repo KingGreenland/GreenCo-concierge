@@ -39,7 +39,8 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
             for ai_id in SERVICE_TESTER_PROFILES:
                 self.assertEqual(draw.call_args_list[list(SERVICE_TESTER_PROFILES).index(ai_id)].args[0], ai_id)
 
-    def test_all_clone_agents_can_propose_categories_without_activating_them(self):
+    @patch("database.database_writes_enabled", return_value=True)
+    def test_all_clone_agents_can_propose_categories_without_activating_them(self, db_gate):
         with patch("greenco_knowledge_catalog.create_category", return_value={
             "slug": "language-tools", "status": "proposed",
         }) as create:
@@ -53,7 +54,8 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
             self.assertEqual(create.call_count, len(SERVICE_TESTER_PROFILES))
             self.assertTrue(all(call.kwargs["approve"] is False for call in create.call_args_list))
 
-    def test_only_librarian_facade_exposes_owner_approved_category_lifecycle(self):
+    @patch("database.database_writes_enabled", return_value=True)
+    def test_only_librarian_facade_exposes_owner_approved_category_lifecycle(self, db_gate):
         coder = internal_test_access.create_agent_access("greenco-fix-coding-ai")
         self.assertEqual(coder.activate_knowledge_category(
             "Language Tools", approved_by="owner",
