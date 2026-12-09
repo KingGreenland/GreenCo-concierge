@@ -1301,3 +1301,16 @@ The owner has asked that the three separately started projects be tracked as **I
 - These additions remain OPEN/PARTIAL; no implementation, branch mirror, site integration, game build, live AI reasoning or program activation is claimed.
 - Updated canonical task register commit: `cc553862f84e7f589f571725d2feb1c624f9497d`; resulting blob: `84b1e22bf18e0b021fb83161c9a37053a2cb5b66`.
 - CLONE-TASK-025 remains active: additional historical requirements can still be discovered, and exhaustive conversation/PR/issue-to-evidence reconciliation is not complete.
+
+
+## 2026-12-09 — CLONE-TASK-025 evidence reconciliation pass
+
+- Added a primary phase/dependency assignment for all 47 canonical task IDs (CLONE-TASK-000–046) to the existing master register.
+- Added a targeted PR/issue crosswalk covering the current Clone coordinator, internal-testing, language, Matrix/Librarian, portable-brain, website, device, finance and Video Evolution proposals. The crosswalk explicitly distinguishes draft/closed state from merge, canonical-branch integration, CI and live runtime acceptance.
+- Verified canonical Clone branch head `65c04ac38a58860f27889636bd5d6da90956a405`: push regression and component auto-connect workflows completed successfully.
+- Verified PR #168 code head `e5b2807a110793d185c6def614e387601664409d` regression workflow succeeded; later documentation-only head `bf724d0e8946825e8420fc3c7dd30f88da3bad3c` has successful regression and CodeQL workflows. Its 1,677-test / 39-skipped report and 13 deterministic agent profiles are source/CI evidence only; no live DB/Matrix/worker/sandbox/deployment acceptance is claimed.
+- Verified PR #166 head `4248907aa4e971a97635d0f91b692245dec069f7` has cancelled regression/CodeQL and failed disposable-PostgreSQL/conversation-AI workflows; component auto-connect succeeded. It remains a separate draft and is not a safe merge candidate.
+- Recorded PR #167's deterministic local SQLite program-version/migration demonstration as a limited source capability, not arbitrary-code execution or durable Matrix proof.
+- Recorded PR #164's isolation flag false and no-deployment/no-migration state, plus overlap with PRs #162/#163; no merge or deployment was attempted.
+- Corrected the Internet-gate interpretation in the register: the owner instruction is open for approved Clone testing, then close after testing. No activation occurred because database isolation, canonical integration of PR #140 and malware-scanner acceptance remain unmet. Resuming the Render service is not equivalent to opening the application-level gate.
+- **CLONE-TASK-025 remains IN PROGRESS.** The personal-context retrieval provides summarized conversation evidence, not a complete conversation export; full seven-day enumeration, all-97-branch inventory, and per-task canonical SHA/CI/runtime/rollback reconciliation remain open. No task or phase was falsely closed.
