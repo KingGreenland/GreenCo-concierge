@@ -197,8 +197,11 @@ a blocked status and do not touch the database.
 
 The authenticated Clone test gateway also exposes
 `GET /api/clone-interface/internal-testing/qualification` and
-`POST /api/clone-interface/internal-testing/run-site-acceptance`. The MCP
-bridge exposes `qualification_campaign_preflight` and
+`POST /api/clone-interface/internal-testing/run-site-acceptance`. Site
+acceptance now checks that both the qualification catalog and proposal-store
+components are present in the reviewed component registry, and that the
+qualification preflight reports 100 cases without authorizing execution. The
+MCP bridge exposes `qualification_campaign_preflight` and
 `submit_program_change_proposal` as Clone-identity-checked tools. It is
 Clone-only, HTTPS-only, bearer-token protected, rate-limited, accepts only an
 empty JSON object, and returns HTTP 503 when the independent site-acceptance
