@@ -6026,9 +6026,7 @@ def start_operational_log_audit_background():
         import greenco_ai_self_reporting
         expected = {
             item if item == "greenco-concierge-evolution-test" else item + "-clone"
-            for item in (set(CLONE_OPERATING_LOG_IDS) - {
-                "greenco-system-maintenance", "greenco-knowledge-research-worker"
-            })
+            for item in CLONE_OPERATING_LOG_IDS
         }
         queue_deadline = time.monotonic() + 10
         while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
