@@ -165,6 +165,42 @@ VALUES(%s::uuid,%s::uuid,%s,%s,%s,%s) ON CONFLICT(document_id,chunk_index) DO UP
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','document_ingest','document',%s,%s::jsonb)",(did,json.dumps({"source_id":source_id,"chunks":len(chunks),"sha256":digest})))
     return {"document_id":did,"content_sha256":digest,"chunks_added":len(chunks)}
 
+def _index_local_library_document(path: Path, content: str) -> dict:
+    """Ingest one internal file as a content-addressed, provenance-preserving version."""
+    rel=path.relative_to(ROOT).as_posix()
+    url="greenco://clone/library/"+rel
+    content_digest=hashlib.sha256(content.encode()).hexdigest()
+    source_version="sha256-"+content_digest[:16]
+    # Keep prior versions for provenance, but remove them from active retrieval
+    # before registering the exact new content version.
+    with database.connection() as c:
+        c.execute(
+            "UPDATE knowledge_sources SET review_status='superseded',updated_at=NOW() "
+            "WHERE canonical_url=%s AND version_label<>%s AND review_status='approved'",
+            (url, source_version),
+        )
+    src=register_source(
+        canonical_url=url,
+        title=path.stem.replace("-"," ").replace("_"," "),
+        publisher="GreenCo Global",
+        source_type="clone_internal_library",
+        license_status="internal",
+        review_status="approved",
+        version_label=source_version,
+        metadata={
+            "repository_path":rel,
+            "sha256":content_digest,
+            "repository_ref":os.environ.get("GREENCO_KNOWLEDGE_SOURCE_REF","unrecorded"),
+        },
+    )
+    result=ingest_document(
+        src["source_id"], content, title=path.stem,
+        metadata={"repository_path":rel,"sha256":content_digest},
+    )
+    return {**result, "repository_path": rel, "source_version": source_version,
+            "content_sha256": content_digest}
+
+
 def index_local_library():
     ensure_schema(); run_id=str(uuid.uuid4())
     out={"run_id":run_id,"documents_seen":0,"documents_added":0,"chunks_added":0,"errors":[]}
@@ -181,35 +217,7 @@ def index_local_library():
             try:
                 content=path.read_text(encoding="utf-8")
                 rel=path.relative_to(ROOT).as_posix()
-                url="greenco://clone/library/"+rel
-                content_digest=hashlib.sha256(content.encode()).hexdigest()
-                source_version="sha256-"+content_digest[:16]
-                # Keep prior versions for provenance, but remove them from active
-                # retrieval before registering the exact new content version.
-                with database.connection() as c:
-                    c.execute(
-                        "UPDATE knowledge_sources SET review_status='superseded',updated_at=NOW() "
-                        "WHERE canonical_url=%s AND version_label<>%s AND review_status='approved'",
-                        (url, source_version),
-                    )
-                src=register_source(
-                    canonical_url=url,
-                    title=path.stem.replace("-"," ").replace("_"," "),
-                    publisher="GreenCo Global",
-                    source_type="clone_internal_library",
-                    license_status="internal",
-                    review_status="approved",
-                    version_label=source_version,
-                    metadata={
-                        "repository_path":rel,
-                        "sha256":content_digest,
-                        "repository_ref":os.environ.get("GREENCO_KNOWLEDGE_SOURCE_REF","unrecorded"),
-                    },
-                )
-                result=ingest_document(
-                    src["source_id"], content, title=path.stem,
-                    metadata={"repository_path":rel,"sha256":content_digest},
-                )
+                result=_index_local_library_document(path, content)
                 try:
                     import greenco_knowledge_catalog
                     greenco_knowledge_catalog.classify_document(result["document_id"], path.stem + "\n" + content)
