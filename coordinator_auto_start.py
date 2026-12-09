@@ -38,8 +38,10 @@ def evaluate_auto_start(env=None, *, database_available: bool = False) -> dict:
     )
     if not is_clone:
         reasons.append("service is not the portable Clone runtime")
-    if not _enabled(env, "GREENCO_CLONE_MATRIX_ISOLATED"):
+    if is_clone and not _enabled(env, "GREENCO_CLONE_MATRIX_ISOLATED"):
         reasons.append("Clone database isolation is not verified")
+    if is_clone and not str(env.get("GREENCO_CLONE_DATABASE_NAME", "")).strip():
+        reasons.append("dedicated Clone database name is not configured")
     if not _enabled(env, worker_flag):
         reasons.append("service-scoped worker opt-in flag is off")
     if not _enabled(env, "GREENCO_PROGRAM_EVOLUTION_ENABLED"):
