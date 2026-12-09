@@ -64,7 +64,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertIn("clone_bundle_verifier", reader["inputSchema"]["properties"]["document_key"]["enum"])
         self.assertIn("clone_bundle_builder", reader["inputSchema"]["properties"]["document_key"]["enum"])
         names = {item["name"] for item in tools}
-        self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes", "submit_program_change_proposal", "qualification_campaign_preflight"}.issubset(names))
+        self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes", "submit_program_change_proposal", "qualification_campaign_preflight", "runtime_surface_inventory"}.issubset(names))
 
     def test_qualification_preflight_checks_clone_identity_before_read(self):
         report = {"case_count": 100, "gate": "blocked", "execution_authorized": False}
@@ -73,6 +73,14 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertEqual(result["structuredContent"], report)
         self.assertEqual(request.call_args_list[0].args[0], "/api/clone-interface/status")
         self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing/qualification")
+
+    def test_runtime_surface_inventory_checks_clone_identity_and_reads_clone_endpoint(self):
+        report = {"counts": {"routes": 10, "database_tables": 8, "worker_surfaces": 4}}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, report]) as request:
+            result = bridge._call_tool("runtime_surface_inventory", {})
+        self.assertEqual(result["structuredContent"], report)
+        self.assertEqual(request.call_args_list[0].args[0], "/api/clone-interface/status")
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/internal-testing/surface-inventory")
 
     def test_durable_program_proposal_tool_uses_agent_access_after_clone_check(self):
         changes = [{"path": "src/example.py", "content": "value = 2"}]
