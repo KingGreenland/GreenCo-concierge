@@ -83,6 +83,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "synthetic.invalid",
         }, clear=True), patch.object(database, "database_url", return_value="postgresql://synthetic.invalid/db"), patch.object(
             database.component_autoconnect, "database_connection",
             return_value=nullcontext(FakeConnection()),
