@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/concierge-evolution-coordinator
+      - feature/clone-capability-integration
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
