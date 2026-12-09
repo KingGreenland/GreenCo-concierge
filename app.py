@@ -237,6 +237,7 @@ import concierge_ai_bridge
 import program_evolution_ai
 import internal_test_system
 import internal_test_result_ledger
+import internal_runtime_surface_inventory
 import clone_qualification_campaign
 import internal_test_access as internal_test_access_service
 import greenco_agent_tester
@@ -408,11 +409,35 @@ def _register_clone_site_acceptance_checks():
                 "knowledge_research_worker", "clone_site_acceptance_tester",
                 "clone_qualification_campaign", "program_proposal_store",
                 "internal_test_result_ledger",
+                "runtime_surface_inventory",
             }
             present = {row.get("id") for row in internal_test_system.COMPONENTS}
             missing = sorted(required - present)
             passed = not errors and not missing
             return {"passed": passed, "detail": "Internal component catalog is valid." if passed else "Catalog errors or missing components: " + ";".join(errors + missing)}
+
+        def check_runtime_surface_inventory(context):
+            report = internal_runtime_surface_inventory.discover_runtime_surface_inventory(
+                context["repository_root"]
+            )
+            counts = report.get("counts", {})
+            passed = (
+                report.get("inventory_status") == "complete"
+                and report.get("coverage_status") == "static_references_complete"
+            )
+            return {
+                "passed": passed,
+                "detail": "Route, database-table, and worker inventories have static test references." if passed else "Runtime surface inventory found missing definitions or static test-reference gaps.",
+                "evidence": {
+                    "routes": counts.get("routes", 0),
+                    "database_tables": counts.get("database_tables", 0),
+                    "worker_surfaces": counts.get("worker_surfaces", 0),
+                    "routes_without_static_test_reference": counts.get("routes_without_static_test_reference", 0),
+                    "tables_without_static_test_reference": counts.get("tables_without_static_test_reference", 0),
+                    "workers_without_static_test_reference": counts.get("workers_without_static_test_reference", 0),
+                    "evidence_semantics": report.get("evidence_semantics"),
+                },
+            }
 
         def check_qualification_campaign(context):
             report = clone_qualification_campaign.preflight(context["repository_root"])
@@ -471,6 +496,7 @@ def _register_clone_site_acceptance_checks():
             ("offline_static_synthetic_suite", check_offline_suite),
             ("component_catalog", check_component_catalog),
             ("qualification_campaign_gate", check_qualification_campaign),
+            ("runtime_surface_static_test_mapping", check_runtime_surface_inventory),
             ("database_access_gate", check_database_gate),
             ("operational_log_gate", check_operational_log_gate),
             ("matrix_write_gate", check_matrix_gate),
@@ -1436,6 +1462,29 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self.json_response(503, {"error": "Clone operating log retrieval is temporarily unavailable",
                                          "error_code": type(exc).__name__})
+            return
+        if path == "/api/clone-interface/internal-testing/surface-inventory":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone runtime surface inventory is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                report = internal_runtime_surface_inventory.discover_runtime_surface_inventory(ROOT)
+                self.json_response(200, {
+                    "clone_id": "greenco-concierge-evolution-test",
+                    "master_included": False,
+                    "runtime_surface_inventory": report,
+                })
+            except Exception as exc:
+                self.json_response(503, {
+                    "error": "Clone runtime surface inventory is temporarily unavailable",
+                    "error_code": type(exc).__name__,
+                })
             return
         if path == "/api/clone-interface/internal-testing/qualification":
             if not is_clone_deployment():
