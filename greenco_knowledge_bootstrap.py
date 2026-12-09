@@ -28,6 +28,8 @@ def start_maintenance_loop() -> bool:
         return False
     if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
         return False
+    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
+        return False
     import threading
     import time
 
@@ -341,6 +343,8 @@ def start_research_worker_if_ready(bootstrap_result) -> dict:
         return {"started": False, "reason": "feature_flag_disabled"}
     if os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
         return {"started": False, "reason": "clone_matrix_isolation_not_verified"}
+    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
+        return {"started": False, "reason": "clone_matrix_access_gate_disabled"}
     if not isinstance(bootstrap_result, dict) or not bootstrap_result.get("schema_initialized"):
         return {"started": False, "reason": "knowledge_bootstrap_not_verified"}
     indexing = bootstrap_result.get("indexing")
