@@ -135,7 +135,7 @@ Every assignment follows: identify → investigate → plan → implement → te
 - Clone database target identity relative to Master remains unproven. The external database allowlist is empty; keep it closed.
 - Clone matrix bootstrap/write gates remain disabled pending verified data-plane isolation.
 - Clone coordinator worker remains disabled.
-- Current Clone branch has individual tester source, language-intelligence source, English foundation, Matrix implementation and acceptance tests. These are source artifacts; current deployment and exact-head CI do not yet prove all of them operational.
+- Current Clone branch has individual tester source, language-intelligence source, English foundation, Matrix implementation and acceptance tests. These are source artifacts; current deployment and exact-head CI do not yet prove all of them operational.\n- Runtime source declares Python 3.12.10 and pins `render==1.13.0`; current official Render Python SDK documentation specifies SDK 1.10.0 or later and Python 3.11 or later for Sandboxes, so the declared version constraints are compatible. Actual installed runtime package and sandbox-group availability still require a non-mutating runtime check before execution.
 - At the inspected exact head, multiple GitHub checks were queued and the CodeQL check was cancelled. No exact-head green acceptance result was available.
 - No deployment or infrastructure mutation was performed during this review.
 
