@@ -166,13 +166,21 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
     def test_volume_manifest_accepts_only_existing_unique_library_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "english.md").write_text("# English", encoding="utf-8")
+            (root / "developer").mkdir()
+            (root / "developer" / "english.md").write_text("# English", encoding="utf-8")
             (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
                 "| Volume | File |\n|---|---|\n| K-001 | `english.md` |\n",
                 encoding="utf-8",
             )
             paths = matrix._expected_library_volume_paths(root)
             self.assertEqual([p.name for p in paths], ["english.md"])
+
+    def test_repository_volume_manifest_resolves_all_authored_volumes(self):
+        paths = matrix._expected_library_volume_paths(matrix.ROOT / "knowledge")
+        names = {path.name for path in paths}
+        self.assertIn("english-language-foundation.md", names)
+        self.assertIn("vocabulary-writing-and-communication-foundations.md", names)
+        self.assertGreaterEqual(len(paths), 10)
 
     def test_volume_manifest_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
