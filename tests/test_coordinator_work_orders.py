@@ -400,7 +400,7 @@ class CoordinatorWorkerTests(unittest.TestCase):
         )
         self.assertEqual(
             report["adapter_capabilities"]["software"],
-            ["supervised_training", "code_diagnostics", "code_repair_proposal"],
+            ["code_diagnostics", "code_repair_proposal"],
         )
         self.assertEqual(
             report["adapter_capabilities"]["research"],
