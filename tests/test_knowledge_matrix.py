@@ -209,7 +209,8 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
     def test_volume_manifest_rejects_duplicate_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "english.md").write_text("# English", encoding="utf-8")
+            (root / "developer").mkdir()
+            (root / "developer" / "english.md").write_text("# English", encoding="utf-8")
             (root / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").write_text(
                 "| Volume | File |\n|---|---|\n| K-001 | `english.md` |\n| K-002 | `english.md` |\n",
                 encoding="utf-8",
