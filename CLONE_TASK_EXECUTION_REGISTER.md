@@ -1231,3 +1231,21 @@ Read the current canonical source before attempting implementation:
 - PR #168 exact head `bf724d0e8946825e8420fc3c7dd30f88da3bad3c`: regression workflow `48390056380` passed; CodeQL workflow `48390056324` passed. PR has 31 files; no reviews or issue comments were returned. Its base is old Clone SHA `65c04ac38a58860f27889636bd5d6da90956a405`; current ancestry comparison is 141 ahead / 44 behind. Its 100-case result is Evolver rubric-only and does not execute generated programs. New runtime-surface inventory is static source parsing, not behavioral coverage; 13 agent-profile checks are synthetic domain contracts, not 13 live agent processes. Keep PR #168 open and review for selective non-duplicative changes only; no merge performed.
 - PR #166 latest observed head follows the active Clone branch but still targets `main` at `5091d48eb729e50fc512df0fd8b2a97109815d3b`, with 543 changed files. This remains a hard scope conflict; do not merge or retarget.
 - **CLONE-TASK-025 remains IN PROGRESS.** The ancestry inventory is complete for the recorded snapshot; branch content diffs, duplicate-ref purpose, complete PR/issue crosswalk, transcript export, mirror/restore and per-task evidence remain open.
+
+
+## 2026-12-09 — additional dated conversation-history recovery for CLONE-TASK-024/025
+
+A further personal-context retrieval recovered additional dated user constraints and prior implementation claims relevant to the seven-day audit:
+
+- **2026-12-06 21:06 UTC:** user instructed that all agents continue to be updated; emergency marker is only to appear when activated.
+- **2026-12-06 21:28–21:31 UTC:** user stated the development clone/feature branch is the sole authoritative target and main must remain shut down/untouched until rollout-ready; the active branch was then reported as `feature/concierge-evolution-coordinator` at commit `21bb961`. These are historical savepoint facts; the current active branch remains `fix/librarian-retrieval-observability-and-gap-gating`.
+- **2026-12-06 21:38 UTC:** prior assistant record identified unintegrated PRs #121 (adaptive AI workspaces), #125 (Librarian/Matrix reconciliation and all-AI safety logic), and #126 (Find Me/database discovery/emergency contract). Live registration/heartbeat database exception was unresolved despite disposable-DB tests passing.
+- **2026-12-06 21:42 UTC:** user accepted universal 12-stage logic for all workers/new programs, with individualized specialization layered on top.
+- **2026-12-06 22:18 UTC:** prior assistant record said PRs #125/#126 were draft/unmerged; CI/CodeQL passed, but live DB, heartbeat, Find Me, Matrix and emergency runtime remained unverified.
+- **2026-12-06 22:21 UTC:** PR #127 was reported draft/unmerged with universal logic/specialist integration, individual work tables, Find Me heartbeats and emergency gating; one stale Conversation AI version assertion remained, and live verification was incomplete.
+- **2026-12-09 04:58 UTC:** user requested a save point for independent program creation/GreenCo language. Prior assistant recorded CLONE-TASK-020 in `CLONE_CAPABILITY_INTEGRATION_PLAN.md` and `DEVELOPMENT_LOG.md`; it was explicitly a plan/save point, not proof of implementation or deployment. Resume order was after Clone integration/regression; no Master, production, deployment or spending authorization.
+- **2026-12-09 06:54 UTC:** prior assistant record still described program-creation execution as unverified, coordinator disabled, and operational logging with a DB error.
+
+These recovered excerpts are not full conversation transcripts. They now provide additional source leads for the existing CLONE-TASK-024/025 crosswalk. Do not mark PRs #121/#125/#126/#127 integrated or runtime-accepted without exact current source and evidence review.
+
+**Updated stage:** CLONE-TASK-024 remains OPEN (more dated summaries recovered, but complete transcript enumeration/export is still missing). CLONE-TASK-025 remains IN PROGRESS (additional historical PR/task claims identified; their full content and exact current status still need source verification). No new task IDs created.
