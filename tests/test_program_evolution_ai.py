@@ -1,4 +1,5 @@
 import os
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -70,6 +71,61 @@ class ProgramEvolutionAITests(unittest.TestCase):
         self.assertIn("production", protected)
         self.assertIn("financial activity", protected)
         self.assertIn("plant-control writes", protected)
+
+
+    def test_start_is_idempotent_when_maintenance_loop_is_alive(self):
+        class RunningThread:
+            def is_alive(self):
+                return True
+        with patch.object(evolution, "_enabled", return_value=True), \
+             patch.object(evolution, "_maintenance_thread", RunningThread()), \
+             patch.object(evolution, "_start_enabled") as start_enabled:
+            result = evolution.start()
+        self.assertTrue(result["started"])
+        self.assertTrue(result["already_running"])
+        start_enabled.assert_not_called()
+
+    def test_stop_signals_both_maintenance_and_presence_loops(self):
+        class RunningThread:
+            def __init__(self):
+                self.alive = True
+                self.join_timeout = None
+            def is_alive(self):
+                return self.alive
+            def join(self, timeout=None):
+                self.join_timeout = timeout
+                self.alive = False
+        maintenance_event = threading.Event()
+        presence_event = threading.Event()
+        worker = RunningThread()
+        with patch.object(evolution, "_maintenance_thread", worker), \
+             patch.object(evolution, "_maintenance_stop_event", maintenance_event), \
+             patch.object(evolution, "_presence_stop_event", presence_event):
+            result = evolution.stop(timeout_seconds=4)
+        self.assertTrue(maintenance_event.is_set())
+        self.assertTrue(presence_event.is_set())
+        self.assertEqual(worker.join_timeout, 4)
+        self.assertTrue(result["stopped"])
+        self.assertFalse(result["maintenance_thread_still_running"])
+
+    def test_stop_rejects_boolean_timeout(self):
+        with self.assertRaises(ValueError):
+            evolution.stop(timeout_seconds=True)
+
+    def test_interval_setting_is_bounded_and_invalid_values_fall_back(self):
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS": "invalid"}, clear=True):
+            self.assertEqual(evolution._interval_seconds(), evolution.DEFAULT_INTERVAL)
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS": "1"}, clear=True):
+            self.assertEqual(evolution._interval_seconds(), 60)
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_INTERVAL_SECONDS": "99999"}, clear=True):
+            self.assertEqual(evolution._interval_seconds(), 3600)
+
+    def test_maintenance_loop_exits_when_stop_event_is_set(self):
+        stop_event = threading.Event()
+        stop_event.set()
+        with patch.object(evolution, "_enabled") as enabled:
+            evolution.maintenance_loop(stop_event)
+        enabled.assert_not_called()
 
 
 if __name__ == "__main__":
