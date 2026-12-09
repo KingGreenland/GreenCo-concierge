@@ -1019,3 +1019,7 @@ All SHAs below were obtained by comparing each branch to itself; divergence coun
 | feature/isolated-code-sandbox-and-jobs-v2 | 48bd196df74c8dc82ecb4e88977b336b991f83cb | 202 / 2,757 | 113fbe3b7a18069efb799b2f83de04ddefd52bda | Diverged; Render-dependent sandbox design is not an approved non-Render boundary. |
 
 This is a priority subset, not the complete 157-branch SHA inventory. It confirms that branch name similarity or a draft PR is not a safe integration basis.
+
+
+- **2026-12-03 — self-contained privacy-first website and owner security:** user requested a self-contained secure site, a secure sensitive-information file, avoidance of Google/Firebase, GreenCo-controlled owner-only administration and minimal data collection. The prior audit summary identifies passkeys/FIDO2, TOTP, recovery codes, encrypted records/key management, separated permissions, encrypted backups/restore, audit trails and protected sessions as required but not verified. Map to CLONE-TASK-028 and 038; no authentication or data-vault acceptance is inferred from source alone.
+- **2026-12-05 — GreenCo-controlled, free-first hosting:** user requested long-term GreenCo ownership/control of hosting software and a completely free hosting foundation, with no spending authorization. Prior assistant suggestions such as Oracle Always Free/Cloudflare are options only, not user-approved infrastructure or implemented hosting. Map to CLONE-TASK-028, 043 and the Phase 13 Fluid hosting architecture; preserve the $300 ceiling and no-spend rule.
