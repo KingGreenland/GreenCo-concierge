@@ -148,6 +148,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             database_url=lambda: "configured", ping=lambda: True, connection=fake_connection
         )
         def fake_search(query, limit=5, jurisdiction_code=None):
+            if query == "English grammar sentence structure reading comprehension writing vocabulary":
+                return [{"title": "english-language-foundation"}]
             expected = {query: title for title, query in bootstrap.VOLUME_RETRIEVAL_QUERIES}.get(query)
             if expected:
                 return [{"title": expected}]
@@ -208,6 +210,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         for ai_id, point in AGENT_DRAW_POINTS.items():
             with self.subTest(ai_id=ai_id):
                 self.assertTrue(point["topics"])
+                self.assertIn("writing_communication", point["topics"])
                 self.assertTrue(set(point["topics"]).issubset(valid_topics))
                 self.assertTrue(point["starter_queries"])
         self.assertNotIn("greenco-master-control", AGENT_DRAW_POINTS)
