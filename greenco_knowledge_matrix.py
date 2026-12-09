@@ -116,6 +116,27 @@ RETURNING source_id::text AS source_id,review_status,license_status""",(sid,url,
         c.execute("INSERT INTO knowledge_access_audit(actor,action,object_type,object_ref,details) VALUES('system','source_register','source',%s,%s::jsonb)",(row["source_id"],json.dumps({"url":url,"review_status":row["review_status"]})))
     return dict(row)
 
+def get_source_by_canonical_url(canonical_url):
+    """Look up a source and its stored Clone document before any external fetch."""
+    canonical_url = _url(canonical_url)
+    ensure_schema()
+    with database.connection() as c:
+        row = c.execute(
+            """SELECT s.source_id::text AS source_id,s.canonical_url,s.title,
+                      s.publisher,s.authority_level,s.license_status,s.review_status,
+                      d.document_id::text AS document_id,d.title AS document_title,
+                      d.content_text,d.content_sha256,d.document_status
+               FROM knowledge_sources s
+               LEFT JOIN knowledge_documents d ON d.source_id=s.source_id
+                    AND d.document_status='active'
+               WHERE s.canonical_url=%s
+               ORDER BY d.created_at DESC NULLS LAST
+               LIMIT 1""",
+            (canonical_url,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def ingest_document(source_id,content,*,title=None,language_code="en",metadata=None):
     try: source_id=str(uuid.UUID(str(source_id)))
     except (TypeError,ValueError,AttributeError): raise KnowledgeMatrixError("source_id must be a UUID.") from None
