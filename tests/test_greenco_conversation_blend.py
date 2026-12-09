@@ -28,6 +28,11 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             "results": hits, "result_count": 1,
             "retrieval_mode": "clone_postgres_full_text",
             "knowledge_state": "drawn", "gap_request": None,
+            "language_foundation": [{
+                "title": "English language foundation", "source": "knowledge/developer/english-language-foundation.md",
+                "source_id": "language-1", "chunk_id": "language-chunk", "score": 8.0,
+            }],
+            "language_foundation_available": True,
         }
         with patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
@@ -45,13 +50,16 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             limit=3,
             queue_gaps=True,
         )
-        self.assertEqual(result["knowledge_sources"], hits)
+        self.assertEqual(len(result["knowledge_sources"]), 2)
+        self.assertEqual(result["knowledge_sources"][0]["title"], "English language foundation")
         report = result["intelligence_blend"]
         self.assertEqual(report["knowledge_backend"], "clone_postgres_full_text")
         self.assertTrue(report["knowledge_database_configured"])
         self.assertIn("postgres_knowledge_retrieval", report["active_layers"])
         self.assertEqual(report["knowledge_references"][0]["authority_level"], "primary")
         self.assertEqual(report["knowledge_state"], "drawn")
+        self.assertTrue(report["language_foundation_available"])
+        self.assertEqual(report["language_foundation_references"][0]["title"], "English language foundation")
 
     def test_default_identity_is_clone_not_master(self):
         with patch.dict("os.environ", {}, clear=True):
