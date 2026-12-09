@@ -94,6 +94,17 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertFalse(denied["ready"])
         self.assertEqual(denied["reason"], "not_clone_service")
 
+    @patch("greenco_knowledge_matrix.matrix_connection_check", return_value={"ready": True, "read_only": True})
+    def test_readiness_uses_default_matrix_checker_when_not_injected(self, matrix_check):
+        result = cycle.verify_clone_queue_readiness(
+            service_id=cycle.CLONE_SERVICE_ID,
+            database_ping=lambda: True,
+            scope_inventory=lambda: {"read_only": True, "entries": []},
+            matrix_enabled=True,
+        )
+        self.assertTrue(result["ready"])
+        matrix_check.assert_called_once_with()
+
     def test_readiness_fails_closed_when_matrix_schema_is_not_ready(self):
         result = cycle.verify_clone_queue_readiness(
             service_id=cycle.CLONE_SERVICE_ID,
