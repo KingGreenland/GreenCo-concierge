@@ -64,6 +64,7 @@ class AISelfRegistrationTests(unittest.TestCase):
     def test_first_self_report_registers_before_reporting(
         self, ensure_schema, get_ai, register_ai, report
     ):
+        reporting._REGISTRY_SCHEMA_READY = False
         result = reporting.submit(
             "new-worker",
             operational_state="idle",
