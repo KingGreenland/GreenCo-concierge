@@ -141,6 +141,33 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(review["requested_by_agent"], agent.agent_id)
         self.assertFalse(review["execution_performed"])
 
+    def test_agents_can_submit_program_proposals_through_owner_approval_gate(self):
+        agent = access.create_agent_access("greenco-program-creation-ai")
+        proposal = {
+            "proposal_id": "00000000-0000-4000-8000-000000000002",
+            "status": "proposal_only",
+            "files": [{"path": "src/sample.py", "proposed_sha256": "b" * 64}],
+            "unified_diff": "--- a/src/sample.py\n+++ b/src/sample.py\n",
+        }
+        blocked = {
+            "status": "blocked",
+            "reason": "clone_database_write_gate_closed",
+            "persisted": False,
+            "source_mutated": False,
+        }
+        with (
+            patch("greenco_program_workbench.propose_changes", return_value=proposal),
+            patch("greenco_program_proposal_store.persist_proposal", return_value=blocked) as persist,
+            patch.object(access, "_record_agent_event") as record,
+        ):
+            result = agent.submit_program_change_proposal([
+                {"path": "src/sample.py", "content": "def value():\n    return 7\n"}
+            ])
+        self.assertEqual(result["persistence"], blocked)
+        persist.assert_called_once_with(proposal, agent.agent_id)
+        self.assertFalse(result["persistence"]["persisted"])
+        record.assert_called_once()
+
     def test_clone_agents_can_verify_portable_bundle_integrity(self):
         agent = access.create_agent_access("greenco-program-evolution-ai")
         report = agent.verify_portable_bundle(Path(__file__).resolve().parents[1])
