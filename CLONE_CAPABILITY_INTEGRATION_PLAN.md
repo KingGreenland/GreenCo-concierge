@@ -17,7 +17,7 @@ Production/master: unchanged; no deployment performed
 - Regression tests for the language service, English volumes, fake-adapter simulator, internal test engine, and program logic.
 - `program_creation_workbench.py`: deterministic local request analysis using the existing Program Creation AI planner, content-addressed project manifests, semantic-version validation, and upgrade compatibility analysis. It does not call a provider, write arbitrary source files, execute code, apply upgrades, or deploy.
 - `examples/generated_programs/greenco_work_order_manager/`: a self-contained demonstration project created from a workflow brief. Version 1.0.0 provides work-order creation, assignment, constrained status transitions, idempotent intake, filtering, and event history. Version 1.1.0 adds a transactional, repeatable SQLite schema upgrade, due dates, tags, overdue queries, and a schema-upgrade audit event while preserving v1 records and APIs.
-- Added separate v1 behavior, v1-to-v2 migration, and program-analysis/version-manifest regression suites. All tests use synthetic data and local SQLite only.
+- Added separate v1 behavior, v1-to-v2 migration, and program-analysis/version-manifest regression suites. Manifest validation checks file paths, SHA-256 digests, file counts, byte totals, and exact parent-version lineage. All tests use synthetic data and local SQLite only.
 
 ## Additional agent-access increment
 
