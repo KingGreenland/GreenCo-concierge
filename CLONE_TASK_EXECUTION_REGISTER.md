@@ -389,3 +389,16 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Added `greenco-knowledge-research-worker` to the independent tester profile registry and Clone component test catalog.
 - The Clone roster now has 13 independent tester profiles: the 12 service-level Concierge/AI roles plus the knowledge-research worker. Each receives its own tester instance, source workbench facade and agent log.
 - Added roster and component-plan regression tests. Master Control and Coordination AI remain excluded.
+
+
+## 2026-12-09 continuation checkpoint — source progress, runtime still open
+
+| Task | Updated state | Evidence and remaining gate |
+|---|---|---|
+| CLONE-TASK-004 — English language volume | IMPLEMENTED IN SOURCE — NOT RUNTIME VERIFIED | 22 indexed, authored learning volumes now exist in the Clone developer library, including the English foundation and practical vocabulary glossary. Manifest resolution is corrected and fail-closed. Still requires successful Matrix ingestion, read-after-write retrieval, and exact-runtime acceptance. |
+| CLONE-TASK-005 — dictionary and usage coverage | PARTIAL — STARTER CONTENT ONLY | Added original GreenCo-authored vocabulary and slang/idiom starter guides. A complete Webster/public-domain dictionary and broad slang reference set still require source acquisition, provenance, and rights review. |
+| CLONE-TASK-008 — all agents read and propose knowledge updates | READ PATH TESTS AUTHORED — NOT EXECUTED | Per-agent workbench test now attempts to read all 22 indexed volumes through each of the 13 registered Clone tester identities. This proves intended source-level access only when the test passes; it does not prove Matrix access or governed write proposals. Write-proposal permissions and read-after-write remain open. |
+| CLONE-TASK-010 — exact-head regression/security acceptance | BLOCKED — RUNNER NOT PRODUCING RESULTS | Exact-commit Actions remain queued or cancelled, with no completed successful job evidence. Local clone/test execution cannot reach GitHub from the current execution environment. |
+| CLONE-TASK-002 / 015 / 016 — queue worker and durable task execution | OPEN / BLOCKED ON RUNTIME GATES | No worker was activated. Need confirmed Render workspace, verified Clone database identity, exact-head CI pass, Clone-only queue-scope checks, then heartbeat/lease/retry/restart evidence. |
+
+The 13 tester identities are the current source-defined Clone roster, including the knowledge research worker. Master identities remain excluded. No runtime acceptance or completion status is inferred from these source changes.
