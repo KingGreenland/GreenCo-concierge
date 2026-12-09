@@ -79,9 +79,6 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
     manifest_candidate = Path(manifest_path) if manifest_path else Path("CLONE_RUNTIME_MANIFEST.json")
     if not manifest_candidate.is_absolute():
         manifest_candidate = root / manifest_candidate
-    manifest_candidate = Path(manifest_path) if manifest_path else Path("CLONE_RUNTIME_MANIFEST.json")
-    if not manifest_candidate.is_absolute():
-        manifest_candidate = root / manifest_candidate
     errors: list[str] = []
     warnings: list[str] = []
     if root_input.is_symlink() or not root.is_dir():
