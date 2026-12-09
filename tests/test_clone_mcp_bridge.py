@@ -128,6 +128,53 @@ class CloneMCPBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "1 to 1,200"):
             bridge._call_tool("concierge_message", {"message": "x" * 1201})
 
+    def test_program_workbench_tools_are_advertised(self):
+        tools = bridge._tools()
+        names = {item["name"] for item in tools}
+        self.assertTrue({"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}.issubset(names))
+        reader = next(item for item in tools if item["name"] == "read_site_document")
+        self.assertIn("clone_build_plan", reader["inputSchema"]["properties"]["document_key"]["enum"])
+
+    def test_program_source_inventory_checks_clone_identity(self):
+        expected = {"file_count": 2, "files": [], "repository_mutated": False}
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS), patch(
+            "greenco_program_workbench.inventory", return_value=expected
+        ) as inventory:
+            result = bridge._call_tool("program_source_inventory", {})
+        self.assertEqual(result["structuredContent"], expected)
+        inventory.assert_called_once_with("greenco-clone-mcp-bridge")
+
+    def test_program_source_reader_checks_clone_identity(self):
+        expected = {"path": "app.py", "content": "print('ok')", "access": "read_only"}
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS), patch(
+            "greenco_program_workbench.read_source", return_value=expected
+        ) as reader:
+            result = bridge._call_tool("read_program_source", {"path": "app.py"})
+        self.assertEqual(result["structuredContent"], expected)
+        reader.assert_called_once_with("greenco-clone-mcp-bridge", "app.py")
+
+    def test_program_source_tools_reject_master_identity(self):
+        wrong = {
+            "concierge": {"id": "master", "service_id": bridge.CLONE_SERVICE_ID},
+            "master_concierge_connected": False,
+        }
+        with patch.object(bridge, "_request", return_value=wrong), patch(
+            "greenco_program_workbench.inventory"
+        ) as inventory:
+            with self.assertRaises(RuntimeError):
+                bridge._call_tool("program_source_inventory", {})
+        inventory.assert_not_called()
+
+    def test_change_proposal_is_non_mutating(self):
+        expected = {"status": "proposal_only", "repository_mutated": False, "committed": False}
+        changes = [{"path": "app.py", "content": "x"}]
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS), patch(
+            "greenco_program_workbench.propose_changes", return_value=expected
+        ) as proposer:
+            result = bridge._call_tool("propose_program_changes", {"changes": changes})
+        self.assertEqual(result["structuredContent"], expected)
+        proposer.assert_called_once_with("greenco-clone-mcp-bridge", changes)
+
 
 if __name__ == "__main__":
     unittest.main()
