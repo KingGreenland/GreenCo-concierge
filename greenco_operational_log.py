@@ -11,13 +11,15 @@ import json
 import os
 import re
 import threading
+import tempfile
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import database
 
-VERSION = "greenco-operational-log/1.0.0"
+VERSION = "greenco-operational-log/1.1.0"
 _SYSTEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$")
 _EVENT_TYPE = re.compile(r"^[a-z][a-z0-9_.:-]{0,79}$")
 _SECRET_KEY_PARTS = (
@@ -33,6 +35,11 @@ _SECRET_PATTERNS = (
 )
 _SCHEMA_READY = set()
 _SCHEMA_LOCK = threading.Lock()
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+_LOCAL_LOG_ROOT = Path(tempfile.gettempdir()) / "greenco-clone-operational-logs"
+_LOCAL_LOG_LOCK = threading.Lock()
+_LOCAL_LOG_MAX_BYTES = 5_000_000
+_LOCAL_LOG_KEEP_LINES = 500
 
 
 class OperationalLogError(ValueError):
@@ -88,8 +95,108 @@ def _validate_system_id(system_id: str) -> str:
     return system_id
 
 
-def ensure_schema() -> None:
-    """Create the durable event store and central stream index once per DB URL."""
+
+def database_logging_enabled() -> bool:
+    """Database logging is available only after explicit Clone DB isolation approval."""
+    return (
+        os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
+        and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
+    )
+
+
+def operational_log_status() -> dict:
+    enabled = database_logging_enabled()
+    return {
+        "sink": "postgresql" if enabled else "local_ephemeral_file",
+        "database_log_writes_enabled": enabled,
+        "clone_database_isolation_required": True,
+        "master_fallback": False,
+    }
+
+
+def _local_log_path(system_id: str) -> Path:
+    safe_id = _validate_system_id(system_id)
+    if _LOCAL_LOG_ROOT.is_symlink():
+        raise OperationalLogError("local log root cannot be a symlink")
+    _LOCAL_LOG_ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    prefix = re.sub(r"[^A-Za-z0-9._-]", "_", safe_id)[:80]
+    digest = hashlib.sha256(safe_id.encode("utf-8")).hexdigest()[:12]
+    path = _LOCAL_LOG_ROOT / f"{prefix}-{digest}.jsonl"
+    if path.is_symlink():
+        raise OperationalLogError("local log file cannot be a symlink")
+    return path
+
+
+def _read_local_events_unlocked(system_id: str, *, limit: int = 500) -> list[dict]:
+    path = _local_log_path(system_id)
+    if not path.is_file():
+        return []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()[-limit:]
+    except OSError:
+        return []
+    events = []
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if row.get("system_id") == system_id:
+            events.append(row)
+    return events
+
+
+def _append_local_event(system_id: str, event_id: str, occurred_at: str,
+                        event_type: str, severity: str, actor_id: str | None,
+                        correlation_id: str | None, metadata: dict,
+                        *, fallback_reason: str | None = None) -> dict:
+    path = _local_log_path(system_id)
+    with _LOCAL_LOG_LOCK:
+        if path.exists() and path.stat().st_size > _LOCAL_LOG_MAX_BYTES:
+            lines = path.read_text(encoding="utf-8").splitlines()[-_LOCAL_LOG_KEEP_LINES:]
+            temp_path = path.with_suffix(".jsonl.tmp")
+            if temp_path.is_symlink():
+                raise OperationalLogError("local log rotation path cannot be a symlink")
+            temp_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+            os.chmod(temp_path, 0o600)
+            os.replace(temp_path, path)
+        previous_rows = _read_local_events_unlocked(system_id, limit=1)
+        previous = previous_rows[-1] if previous_rows else None
+        previous_hash = previous.get("event_hash") if previous else None
+        event_seq = int(previous.get("event_seq", 0)) + 1 if previous else 1
+        canonical = _canonical_event(
+            event_id, system_id, occurred_at, event_type, severity,
+            actor_id, correlation_id, metadata, previous_hash,
+        )
+        event_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        row = {
+            "event_seq": event_seq,
+            "event_id": event_id,
+            "system_id": system_id,
+            "occurred_at": occurred_at,
+            "event_type": event_type,
+            "severity": severity,
+            "actor_id": actor_id,
+            "correlation_id": correlation_id,
+            "metadata": metadata,
+            "previous_hash": previous_hash,
+            "event_hash": event_hash,
+            "sink": "local_file",
+            "durable": False,
+        }
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n")
+    return {
+        "recorded": True, "durable": False, "system_id": system_id,
+        "event_id": event_id, "event_hash": event_hash,
+        "sink": "local_file", "fallback_reason": fallback_reason,
+    }
+
+
+def ensure_schema() -> bool:
+    """Create the durable event store only after explicit Clone DB isolation approval."""
+    if not database_logging_enabled():
+        return False
     url = database.database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -160,6 +267,7 @@ def ensure_schema() -> None:
                 FOR EACH STATEMENT EXECUTE FUNCTION greenco_reject_operational_event_mutation()
             """)
         _SCHEMA_READY.add(url)
+    return True
 
 
 def _canonical_event(event_id, system_id, occurred_at, event_type, severity,
@@ -191,6 +299,12 @@ def record_event(system_id: str, event_type: str, *, severity: str = "info",
     occurred_at = datetime.now(timezone.utc).isoformat()
     actor_id = str(actor_id)[:120] if actor_id else None
     correlation_id = str(correlation_id)[:120] if correlation_id else None
+    if not database_logging_enabled():
+        return _append_local_event(
+            system_id, event_id, occurred_at, event_type, severity,
+            actor_id, correlation_id, safe_metadata,
+            fallback_reason="clone_database_isolation_not_verified",
+        )
     try:
         ensure_schema()
         with database.connection() as conn:
@@ -221,10 +335,17 @@ def record_event(system_id: str, event_type: str, *, severity: str = "info",
             "event_id": event_id, "event_hash": event_hash,
         }
     except Exception as exc:
-        return {
-            "recorded": False, "durable": False, "system_id": system_id,
-            "error_code": type(exc).__name__,
-        }
+        try:
+            return _append_local_event(
+                system_id, event_id, occurred_at, event_type, severity,
+                actor_id, correlation_id, safe_metadata,
+                fallback_reason=type(exc).__name__,
+            )
+        except Exception:
+            return {
+                "recorded": False, "durable": False, "system_id": system_id,
+                "error_code": type(exc).__name__,
+            }
 
 
 def record_startup(system_id: str, *, version: str | None = None,
@@ -251,6 +372,15 @@ def read_events(system_id: str, *, limit: int = 100,
     system_id = _validate_system_id(system_id)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise OperationalLogError("limit must be between 1 and 500")
+    if not database_logging_enabled():
+        with _LOCAL_LOG_LOCK:
+            events = _read_local_events_unlocked(system_id, limit=500)
+        if before_event_id:
+            index = next((i for i, row in enumerate(events) if row.get("event_id") == before_event_id), None)
+            if index is None:
+                return []
+            return events[max(0, index - limit):index]
+        return events[-limit:]
     ensure_schema()
     with database.connection() as conn:
         if before_event_id:
@@ -278,6 +408,30 @@ def list_systems(*, limit: int = 500) -> list[dict]:
     """Central index of every system with an operating-log stream."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         raise OperationalLogError("limit must be between 1 and 1000")
+    if not database_logging_enabled():
+        summaries = []
+        if _LOCAL_LOG_ROOT.is_dir():
+            with _LOCAL_LOG_LOCK:
+                files = list(_LOCAL_LOG_ROOT.glob("*.jsonl"))[:limit]
+                for path in files:
+                    try:
+                        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+                    except (OSError, json.JSONDecodeError):
+                        continue
+                    if not rows:
+                        continue
+                    system_id = rows[-1].get("system_id")
+                    if not isinstance(system_id, str):
+                        continue
+                    if not (system_id.endswith("-clone") or system_id == "greenco-concierge-evolution-test"):
+                        continue
+                    summaries.append({
+                        "system_id": system_id,
+                        "event_count": len(rows),
+                        "last_event_at": rows[-1].get("occurred_at"),
+                        "last_event_type": rows[-1].get("event_type"),
+                    })
+        return sorted(summaries, key=lambda item: item["system_id"])[:limit]
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute("""
