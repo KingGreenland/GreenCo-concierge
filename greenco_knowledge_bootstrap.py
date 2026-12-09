@@ -255,7 +255,7 @@ VOLUME_RETRIEVAL_QUERIES = [
     ("database-and-data-engineering", "transactions migrations provenance data quality"),
     ("software-security-and-privacy-engineering", "threat modeling authorization privacy"),
     ("testing-build-release-and-reliability", "acceptance criteria exact commit test evidence"),
-    ("api-integration-and-workflow-engineering", "idempotency leases retries dead-letter queue"),
+    ("api-integration-and-workflow-engineering", "idempotency lease retries dead-letter queue"),
     ("algorithms-data-structures-and-computational-thinking", "hash maps graph traversal complexity"),
     ("distributed-systems-and-cloud-architecture", "partial failure circuit breaker graceful shutdown"),
     ("compilers-runtimes-and-language-toolchains", "lexical analysis semantic analysis reproducible build"),
