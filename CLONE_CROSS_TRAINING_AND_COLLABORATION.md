@@ -61,7 +61,7 @@ The Clone Control now has an approval-gated submission path that:
 5. Selects one accountable lead and up to the requested number of support candidates only when all requested specialist capabilities are covered.
 6. Requires a registered, allow-listed operation for the selected worker adapter; unsupported operations are rejected before queue insertion.
 7. Stores the actual Clone lead identity in the work-order payload so existing per-AI concurrency checks and specialist worker-note attribution apply.
-8. Stores helper candidates and the roster snapshot as planning metadata. Helpers are not represented as executing or reserved; a later multi-agent subtask protocol must create and verify distinct helper work before that can be claimed.
+8. Stores helper candidates and the roster snapshot as planning metadata. This section described the initial planning-only phase. The later 'Separate helper subtasks and dependency evidence' section supersedes it: distinct helper support work orders are now created and the lead waits for their completion.
 9. Queues the order with explicit owner approval required. Queueing is not execution, approval is not deployment permission, and the worker must still pass Clone-only readiness and adapter capability checks.
 
 The authenticated Clone work-order intake endpoint routes requests containing `required_capabilities` through this path. A separate authenticated Clone-only status endpoint returns the durable work-order state, bounded result/evidence and worker notes.
