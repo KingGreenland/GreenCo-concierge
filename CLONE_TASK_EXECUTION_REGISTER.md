@@ -104,3 +104,6 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 5. Verify authorized Librarian write proposal/index operations, denied delete/rights approval/admin operations, and per-agent operating-log evidence.
 6. Verify queue scope, worker heartbeat, lease recovery, restart behavior, and resource limits before considering the Clone-only worker opt-in.
 7. Keep external ingestion, public release, Master changes, paid services, and production deployment gated.
+
+
+| CLONE-TASK-021 | 100 | Implement cross-trained specialist profiles and non-preemptive collaborative assignment planning for all 12 active Clone agents. | concierge / reasoning / operations / testing | Capability profiles, one accountable lead, useful idle helpers, active-work protection, duplicate rejection, Master/legacy exclusion, unit tests, exact-head CI and later Clone runtime evidence. | SOURCE IMPLEMENTED — planner, contract, and unit tests committed; live queue/heartbeat integration and CI verification remain open |
