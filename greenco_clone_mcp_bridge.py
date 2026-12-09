@@ -112,9 +112,12 @@ def _tools():
              "document_key": {"type": "string", "enum": [
                  "readme", "product_index", "program_reconciliation", "agent_platform_plan",
                  "clone_interface", "virtual_acceptance", "homepage", "master_build_blueprint", "tonight_workload", "completion_ledger",
-                 "clone_build_plan", "clone_syntax_contract"
+                 "clone_build_plan", "clone_syntax_contract", "clone_runtime_manifest", "clone_bundle_verifier"
              ]}
          }, "required": ["document_key"], "additionalProperties": False}},
+        {"name": "verify_clone_bundle", "description": "Run the offline Clone source-bundle integrity verifier. It checks the portable runtime manifest, required source files, path safety, pinned dependencies and runtime floor. It does not install dependencies, execute project code, access the network/database, or deploy.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "program_source_inventory", "description": "List allowlisted Clone source and documentation files with SHA-256 hashes and sizes. Secret files, private directories, generated folders, and Master resources are excluded.", 
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -221,6 +224,14 @@ def _call_tool(name, args):
         result = _request("/api/clone-interface/command", "POST",
                           {"message": message, "conversation": clean})
         return _json_result(result)
+    if name == "verify_clone_bundle":
+        status = _request("/api/clone-interface/status")
+        if (status.get("concierge", {}).get("id") != CLONE_ID
+                or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID
+                or status.get("master_concierge_connected") is not False):
+            raise RuntimeError("Clone identity or isolation check failed")
+        from scripts.verify_clone_bundle import verify_bundle
+        return _json_result(verify_bundle())
     if name in {"program_source_inventory", "read_program_source", "review_program_project", "propose_program_changes"}:
         status = _request("/api/clone-interface/status")
         if (status.get("concierge", {}).get("id") != CLONE_ID
@@ -266,6 +277,8 @@ def _call_tool(name, args):
                 "docs/VIRTUAL_ACCEPTANCE_TEST_1.md",
                 "CLONE_MASTER_BUILD_PLAN.md",
                 "CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md",
+                "CLONE_RUNTIME_MANIFEST.json",
+                "scripts/verify_clone_bundle.py",
             ],
             "note": "Use read_site_document to inspect approved architecture and website documents.",
         })
@@ -285,6 +298,8 @@ def _call_tool(name, args):
             "completion_ledger": "docs/CLONE_MASTER_COMPLETION_LEDGER.md",
             "clone_build_plan": "CLONE_MASTER_BUILD_PLAN.md",
             "clone_syntax_contract": "CLONE_CONCIERGE_SYNTAX_AND_INTERFACE_CONTRACT.md",
+            "clone_runtime_manifest": "CLONE_RUNTIME_MANIFEST.json",
+            "clone_bundle_verifier": "scripts/verify_clone_bundle.py",
         }
         if key not in approved:
             raise ValueError("Document key is not allowlisted")
@@ -322,7 +337,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use program_source_inventory and read_program_source to inspect allowlisted Clone code, review_program_project for static analysis, and propose_program_changes for hash-pinned diffs requiring owner review. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use verify_clone_bundle to check the portable source bundle; use program_source_inventory and read_program_source to inspect allowlisted Clone code, review_program_project for static analysis, and propose_program_changes for hash-pinned diffs requiring owner review. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
