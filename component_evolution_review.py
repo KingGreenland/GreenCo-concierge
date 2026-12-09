@@ -280,14 +280,81 @@ def _evolution_candidates(candidates: list[dict], source_ids: set[str]) -> list[
     return sorted(accepted, key=lambda row: (-row["evolution_score"], row["candidate_id"]))
 
 
+def run_component_review(*, profile: dict, research_adapter: Callable[..., list[dict]],
+                         evolver_adapter: Callable[..., dict], as_of: str) -> dict:
+    """Run the ordered research -> baseline -> Evolver -> decision workflow.
+
+    Adapters are injected by the host. The function fails closed if either
+    adapter is absent or returns an incomplete receipt. It never applies code.
+    """
+    if not callable(research_adapter) or not callable(evolver_adapter):
+        raise EvolutionReviewError("Trusted research and Evolver adapters are required.")
+    request = build_librarian_research_request(profile)
+    evidence = research_adapter(request)
+    if not isinstance(evidence, list):
+        raise EvolutionReviewError("The research adapter must return a verified evidence list.")
+    baseline = review_component(
+        profile=profile, evidence=evidence, evolution_candidates=[], as_of=as_of,
+    )
+    if baseline["decision"] == "research_required":
+        baseline["workflow"] = {
+            "research_request_submitted": True,
+            "research_adapter_completed": True,
+            "evolver_invoked": False,
+            "reason": "Insufficient independent current evidence for a reliable baseline.",
+        }
+        return baseline
+    evolver_result = evolver_adapter({
+        "profile": baseline["component"],
+        "research_baseline": baseline["research"],
+        "research_request": request,
+        "instruction": (
+            "Propose measurable improvements beyond the researched operating standard. "
+            "Consider whether to upgrade the existing organ or propose a separate program. "
+            "Do not write, execute, install, or deploy code."
+        ),
+    })
+    if not isinstance(evolver_result, dict):
+        raise EvolutionReviewError("The Evolver adapter returned an invalid result.")
+    run_id = evolver_result.get("run_id")
+    completed = evolver_result.get("completed")
+    candidates = evolver_result.get("candidates")
+    if not isinstance(run_id, str) or not run_id.strip() or completed is not True:
+        raise EvolutionReviewError("The Evolver adapter must return a completed run ID.")
+    if not isinstance(candidates, list):
+        raise EvolutionReviewError("The Evolver adapter must return a candidate list.")
+    result = review_component(
+        profile=profile, evidence=evidence, evolution_candidates=candidates,
+        as_of=as_of, evolver_run_id=run_id, evolver_completed=True,
+    )
+    result["workflow"] = {
+        "research_request_submitted": True,
+        "research_adapter_completed": True,
+        "evolver_invoked": True,
+        "evolver_run_id": run_id,
+        "evolver_completed": True,
+    }
+    return result
+
+
 def review_component(*, profile: dict, evidence: list[dict],
-                     evolution_candidates: list[dict], as_of: str) -> dict:
+                     evolution_candidates: list[dict], as_of: str,
+                     evolver_run_id: str | None = None,
+                     evolver_completed: bool = False) -> dict:
     """Compare an organ to researched standards and run an evolution proposal pass."""
     review_date = _date(as_of, "as_of")
     component = _validate_profile(profile)
     sources = _validate_evidence(evidence, review_date)
     source_ids = {row["source_id"] for row in sources}
     candidates = _evolution_candidates(evolution_candidates, source_ids)
+    if not isinstance(evolver_completed, bool):
+        raise EvolutionReviewError("evolver_completed must be a boolean.")
+    if evolver_completed and (
+        not isinstance(evolver_run_id, str) or not evolver_run_id.strip()
+    ):
+        raise EvolutionReviewError("A completed Evolver pass requires a run ID.")
+    if not evolver_completed and evolver_run_id is not None:
+        raise EvolutionReviewError("An incomplete Evolver pass cannot claim a run ID.")
 
     by_control = {}
     for control in CONTROL_DOMAINS:
@@ -319,9 +386,12 @@ def review_component(*, profile: dict, evidence: list[dict],
     if not sources or not any(row["independent_publisher_domains"] >= 2 for row in by_control.values()):
         decision = "research_required"
         rationale = "Insufficient independent, current evidence to establish a reliable operating standard."
+    elif not evolver_completed:
+        decision = "evolver_required"
+        rationale = "The research baseline is ready, but the Evolver second pass has not been verified."
     elif best is None:
         decision = "retain_and_monitor"
-        rationale = "No evidence-supported evolution candidate has a positive benefit-risk score."
+        rationale = "The completed Evolver pass produced no evidence-supported candidate with a positive benefit-risk score."
     elif best["requires_new_program"] or not best["compatible"]:
         decision = "create_new_program"
         rationale = "The strongest evidence-supported improvement is not safely compatible with the existing organ."
@@ -350,7 +420,8 @@ def review_component(*, profile: dict, evidence: list[dict],
             "eligible_candidate_count": len(supported_candidates),
             "ranked_candidates": candidates,
             "best_candidate_id": best["candidate_id"] if best else None,
-            "second_pass_completed": True,
+            "second_pass_completed": evolver_completed,
+            "evolver_run_id": evolver_run_id,
         },
         "decision": decision,
         "rationale": rationale,
