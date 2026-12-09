@@ -125,6 +125,17 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(inside_a.internal_test_access.agent_id, "greenco-module-agent_a")
         self.assertFalse(hasattr(outside, "internal_test_access"))
 
+    def test_each_agent_can_record_its_own_test_run_evidence(self):
+        agent = access.create_agent_access("greenco-program-creation-ai")
+        expected = {"recorded": True, "durable": False, "persistence": "local_ephemeral_hash_chained"}
+        with patch("internal_test_result_ledger.record_test_run", return_value=expected) as record:
+            result = agent.record_test_run("agent_suite", {"status": "passed"})
+        self.assertEqual(result, expected)
+        record.assert_called_once_with(
+            "agent_suite", {"status": "passed"}, context=None,
+            system_id="greenco-program-creation-ai",
+        )
+
     def test_agents_receive_program_workbench_access(self):
         agent = access.create_agent_access("greenco-program-creation-ai")
         caps = agent.program_workbench_capabilities()
@@ -178,6 +189,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
     def test_service_capabilities_advertise_engineering_and_bundle_tools(self):
         capabilities = access.service_capabilities()
         self.assertIn("program_source_inventory", capabilities["capabilities"])
+        self.assertIn("append_only_test_run_evidence_index", capabilities["capabilities"])
         self.assertIn("portable_bundle_integrity_verification", capabilities["capabilities"])
         self.assertIn("owner_approval_gated_durable_program_proposal_submission", capabilities["capabilities"])
         self.assertIn("qualification_campaign_preflight", capabilities["capabilities"])
