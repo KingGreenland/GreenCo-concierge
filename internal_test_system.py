@@ -239,6 +239,7 @@ def run_offline_suite(root):
 
     base = Path(root).resolve()
     source_rows = discover_source_inventory(base)
+    local_inventory = assess_local_inventory(base)
     results = []
 
     def record(test_id, passed, detail):
@@ -252,6 +253,13 @@ def run_offline_suite(root):
     record("registry.unique_ids_and_known_modes", not registry_errors,
            "Registry has unique component identifiers and recognized test modes."
            if not registry_errors else ";".join(registry_errors))
+    record(
+        "inventory.registered_components_and_dependencies_exist",
+        local_inventory["status"] == "inventory_valid",
+        "Every registered component and declared dependency exists."
+        if local_inventory["status"] == "inventory_valid"
+        else "Missing components/dependencies or registry errors prevent complete inventory.",
+    )
 
     unclassified = [row["path"] for row in source_rows if not row["mapped_to_test_domain"]]
     record(
@@ -348,6 +356,8 @@ def run_offline_suite(root):
             "source_modules_discovered":len(source_rows),
             "source_modules_parsed":parsed,
             "unclassified_source_modules":len(unclassified),
+            "missing_component_files":len(local_inventory["missing_components"]),
+            "missing_component_dependencies":len(local_inventory["missing_dependencies"]),
             "simulation_tests_run":int(simulation_summary.get("tests_run", 0)),
             "simulation_tests_failed":int(simulation_summary.get("failed", 0)),
         },
