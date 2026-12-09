@@ -268,3 +268,11 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The Clone-only work-order status readback now resolves up to eight dependency IDs and returns each helper's status, evidence reference and last error code. The Concierge can distinguish a queued lead waiting for helper completion from a helper retry/dead-letter blocker.
 - If any required helper support order cannot be queued, Clone Control fails closed and does not create the lead order. If all helper orders are queued, the lead order is created with their IDs as same-scope dependencies.
 - Helper queue failures and helper work-order IDs are recorded in the Clone operational log. Worker notes preserve the actual helper and lead AI identities.
+
+
+## Matrix connection gate enforcement — 2026-12-09
+
+- Added `GREENCO_CLONE_MATRIX_ENABLED=true` as a mandatory third condition for Clone worker readiness, in addition to exact Clone service identity, explicit Clone worker opt-in, Program Evolution opt-in, live PostgreSQL ping and the strictly read-only queue-scope audit.
+- Both module-start and runtime-initialization readiness checks now pass the Matrix gate explicitly. If it is disabled, the readiness check returns `clone_matrix_gate_disabled` without pinging the database or inspecting the queue.
+- Added tests for the closed-gate behavior and for all-agent knowledge access remaining unavailable until the explicit Matrix gate is enabled; once enabled, retrieval uses the shared identity-aware Librarian client.
+- This deliberately preserves the user's existing connection-checker gate. No environment variable was enabled and no Matrix read/write was attempted.
