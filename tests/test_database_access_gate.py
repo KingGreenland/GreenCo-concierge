@@ -60,7 +60,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
         ) as connector:
             with database.connection() as conn:
                 self.assertIs(conn, fake_connection)
-        connector.assert_called_once_with("postgresql://synthetic.invalid/db")
+        connector.assert_called_once_with("postgresql://user:pass@synthetic.invalid/greenco_clone_matrix")
 
     def test_clone_database_access_requires_expected_database_name(self):
         with patch.dict(os.environ, {
