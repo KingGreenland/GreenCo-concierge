@@ -69,3 +69,8 @@ The authenticated `clone_status` response also reports the current program-workb
 ### Agent operating-log isolation
 
 Each agent facade has a separate local JSONL operating log under the runtime temporary directory. It remains local and non-durable until database identity and Clone service-scope isolation are proven. Database-backed reads/writes are enabled only when both the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are present. This is separate from the Matrix write gate. No Master service may satisfy the Clone service-ID check.
+
+
+### Database access gate
+
+All normal application database access and schema initialization are blocked until the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are both verified. A separate owner-approved read-only diagnostics path remains available only for bounded protected checks. Matrix writes still require their own Matrix isolation/approval gate. This prevents accidental reads or writes against an unverified shared database.
