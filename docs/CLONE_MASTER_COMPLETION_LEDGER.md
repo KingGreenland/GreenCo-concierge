@@ -304,3 +304,35 @@ These are real repository work packages discovered while reconstructing the user
 - Portable bundle source-closure audit: `CLONE_RUNTIME_MANIFEST.json` now lists 204 required files. The recursive feature-branch tree contained 590 tracked paths with no truncation; all 204 manifest paths exist, and all local modules imported by `app.py` are included. An automated regression test now enforces that import-closure invariant. Test execution remains pending.
 
 - Librarian runtime acceptance coverage has been expanded from 9 to all 22 indexed volumes. Added the missing knowledge-research-worker draw point so all 13 independent Clone tester profiles are covered. These probes are now required by the bootstrap test; no execution pass is claimed until exact-head CI and Clone runtime retrieval evidence are available.
+
+
+## 2026-12-09 — owner-directed continuation checkpoint (Render prohibited)
+
+### Binding instruction
+The owner directed that all previously approved Clone development tasks be completed one by one and explicitly prohibited using Render. No Render APIs, dashboards, services, databases, deployments, environment settings, or credentials were accessed for this checkpoint. Master/main remains untouched.
+
+### Verified progress
+- Canonical Clone source branch at the start of this checkpoint: `fix/librarian-retrieval-observability-and-gap-gating`.
+- Updated `CLONE_TASK_EXECUTION_REGISTER.md` in commit `05868fef140c85c1a1ecae70733bc03348c49546` to record the no-Render rule, exact CI evidence, and the still-open runtime gates.
+- The updated register commit passed GitHub component auto-connect and security/regression workflows. Exact regression log: **1,591 tests run, OK, 39 skipped**.
+- Separate PR #167 head `030c5a494c954cc3d22728133fcdaefb70bb7d99` passed Conversation AI, disposable PostgreSQL acceptance, CodeQL, and regression workflows; its regression log reports **1,525 tests run, OK, 37 skipped**. PR #167 remains draft/unmerged and is not accepted as a completed operational system.
+
+### Program Creation & Evolution — still first priority, not complete
+- Program planning and consent-gated source-generation foundations exist.
+- PR #167 includes a deterministic Work Order Manager example with v1/v2 behavior and SQLite migration tests.
+- The integrated lifecycle adapter still calls the Render-specific `sandbox_runner.py`; this cannot be used under the owner's instruction.
+- No approved non-Render Clone-owned execution runtime is available in the current connected tool surface. A normal subprocess, unverified container, ChatGPT's own Python runtime, or GitHub CI alone must not be misrepresented as the Clone's production execution boundary.
+- The 100-case diagnose → repair → retest → independent-verify campaign remains **0/100 end-to-end program-execution cases**. The passing CI suites are source/regression tests and are not substitutes.
+- Program Creation/Evolution therefore remains **OPEN / BLOCKED AT EXECUTION RUNTIME**, not complete.
+
+### System Monitor — explicitly incomplete
+- The source module currently collects local process, PostgreSQL work-queue, and optional explicit TCP-target metrics, and has only three narrow network-configuration unit tests.
+- It is gated by Render-specific service identity and does not yet establish a provider-independent Clone monitoring service, complete per-agent/service coverage, alert delivery, recovery control, singleton/restart guarantees, or end-to-end operations evidence.
+- System Monitor remains **OPEN / INCOMPLETE**. No Render startup or runtime test was performed.
+
+### Roster correction
+- The source register defines 13 independent tester profiles: 12 service-level profiles plus the knowledge-research-worker profile.
+- This is a source roster fact only; all 13 runtime tester executions against one exact running Clone revision remain unverified.
+
+### Completion rule
+No item in this ledger may be marked complete solely because source exists, a PR is open/closed, a design is documented, or GitHub CI passes. Each task remains open until its own required implementation, tests, runtime evidence, independent verification, and rollback evidence are present. Where the required non-Render runtime or authorized data boundary is unavailable, record the exact blocker and continue only with independent work that does not violate the owner’s controls.
