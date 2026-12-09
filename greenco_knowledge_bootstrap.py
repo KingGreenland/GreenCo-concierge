@@ -235,6 +235,45 @@ def run_subject_retrieval_smoke(matrix) -> dict:
     return {"total": len(cases), "passed": passed, "failed": len(cases) - passed, "cases": cases}
 
 
+VOLUME_RETRIEVAL_QUERIES = [
+    ("english-language-foundation", "morphology inflected forms"),
+    ("software-web-program-building-foundations", "frontend backend"),
+    ("problem-solving-and-system-design-foundations", "functional requirement quality requirement"),
+    ("testing-debugging-and-reliability-foundations", "circuit breakers bulkheads"),
+    ("data-apis-and-integration-foundations", "parameterized queries foreign keys"),
+    ("agent-coordination-and-autonomous-work-safety", "work-order contract idempotency"),
+    ("vocabulary-writing-and-communication-foundations", "collocations archaic slang"),
+    ("mathematics-and-quantitative-reasoning-foundations", "dimensional analysis significant figures"),
+    ("research-and-evidence-evaluation-foundations", "primary evidence secondary analysis"),
+]
+
+
+def run_volume_retrieval_smoke(matrix) -> dict:
+    """Verify read-after-write retrieval for each newly authored foundation volume."""
+    cases = []
+    for expected_title, query in VOLUME_RETRIEVAL_QUERIES:
+        try:
+            hits = matrix.search(query, limit=20)
+            found = any(item.get("title") == expected_title for item in hits)
+            cases.append({
+                "expected_title": expected_title,
+                "query": query,
+                "passed": found,
+                "result_count": len(hits),
+                "matched_title": expected_title if found else None,
+            })
+        except Exception as exc:
+            cases.append({
+                "expected_title": expected_title,
+                "query": query,
+                "passed": False,
+                "result_count": 0,
+                "error_code": type(exc).__name__,
+            })
+    passed = sum(1 for item in cases if item["passed"])
+    return {"total": len(cases), "passed": passed, "failed": len(cases) - passed, "cases": cases}
+
+
 def run_agent_drawpoint_smoke() -> dict:
     """Verify each registered core AI can retrieve a bounded starting excerpt."""
     try:
@@ -322,6 +361,7 @@ def run_if_enabled() -> dict | None:
     matrix_hits = matrix.search("knowledge catalog", limit=5)
     catalog_hits = catalog.search_catalog("knowledge catalog", limit=5)
     subject_smoke = run_subject_retrieval_smoke(matrix)
+    volume_smoke = run_volume_retrieval_smoke(matrix)
     agent_smoke = run_agent_drawpoint_smoke()
     diagnostics = catalog_diagnostics()
     tree = catalog.catalog_tree()
@@ -344,6 +384,7 @@ def run_if_enabled() -> dict | None:
             "catalog_results": len(catalog_hits),
         },
         "subject_retrieval_smoke": subject_smoke,
+        "volume_retrieval_smoke": volume_smoke,
         "agent_drawpoint_smoke": agent_smoke,
         "catalog_diagnostics": diagnostics,
         "external_source_metadata": source_metadata,
@@ -368,6 +409,7 @@ def run_if_enabled() -> dict | None:
             "total": subject_smoke["total"], "passed": subject_smoke["passed"],
             "failed": subject_smoke["failed"], "cases": subject_smoke["cases"],
         },
+        "volume_retrieval_smoke": volume_smoke,
         "agent_drawpoint_smoke": agent_smoke,
         "catalog_diagnostics": diagnostics,
         "external_source_metadata": report["external_source_metadata"],
@@ -377,4 +419,6 @@ def run_if_enabled() -> dict | None:
     print("GREENCO_KNOWLEDGE_BOOTSTRAP " + json.dumps(compact, default=str, sort_keys=True), flush=True)
     if indexed.get("errors"):
         raise RuntimeError("Knowledge bootstrap completed with indexing errors; inspect the structured report.")
+    if volume_smoke["failed"]:
+        raise RuntimeError("Knowledge volume read-after-write verification failed; inspect the structured report.")
     return report
