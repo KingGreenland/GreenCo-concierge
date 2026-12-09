@@ -257,6 +257,15 @@ class CloneMCPBridgeTests(unittest.TestCase):
                     "technical_writing_style_guide", "language_acceptance_tests"):
             self.assertIn(key, allowed)
 
+    def test_portable_architecture_and_internal_registers_are_readable(self):
+        with patch.object(bridge, "_request", return_value=GOOD_STATUS):
+            architecture = bridge._call_tool("read_site_document", {"document_key": "portable_brain_architecture"})
+            progress = bridge._call_tool("read_site_document", {"document_key": "clone_internal_progress_ledger"})
+            audit = bridge._call_tool("read_site_document", {"document_key": "clone_audit_migration_register"})
+        self.assertIn("Concierge", architecture["structuredContent"]["content"])
+        self.assertIn("progress", progress["structuredContent"]["content"].lower())
+        self.assertIn("Clone", audit["structuredContent"]["content"])
+
     def test_master_specific_documents_are_not_allowlisted(self):
         tool = next(item for item in bridge._tools() if item["name"] == "read_site_document")
         allowed = set(tool["inputSchema"]["properties"]["document_key"]["enum"])
