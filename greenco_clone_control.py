@@ -171,6 +171,9 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
         raise ValueError("required_capabilities cannot contain duplicates.")
     if isinstance(max_helpers, bool) or not isinstance(max_helpers, int) or not 0 <= max_helpers <= 8:
         raise ValueError("max_helpers must be an integer from 0 to 8.")
+    priority = payload.get("priority", 60)
+    if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+        raise ValueError("priority must be an integer from 0 to 100.")
 
     import greenco_ai_registry
     import greenco_agent_cross_training
@@ -292,7 +295,7 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             {"ai_id": identity_map.get(row["ai_id"]), "state": row["state"]}
             for row in agent_states
         ],
-        "assignment_policy": "non_preemptive; revalidate heartbeat and availability before dispatch",
+        "assignment_policy": "non_preemptive; helper evidence must complete before lead adapter claims",
         "execution_performed": False,
         "authority_granted": False,
     }
@@ -304,13 +307,57 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         )
         idempotency_key = "clone-coordinated-work:v1:" + hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+    helper_work_orders, helper_order_ids, helper_dispatch_errors = [], [], []
+    support_capabilities = capabilities.get("adapter_capabilities", {}).get("support", [])
+    for helper in plan.get("helpers", []):
+        helper_id = identity_map.get(helper.get("ai_id"))
+        if not helper_id or not support_capabilities:
+            helper_dispatch_errors.append({"ai_id": helper_id, "reason": "support_adapter_unavailable"})
+            continue
+        try:
+            helper_order = coordinator_work_orders.enqueue_work_order(
+                source="clone_concierge_helper",
+                domain="support",
+                objective="Cross-trained support review: " + objective.strip()[:1600],
+                priority=max(0, priority - 1),
+                payload={
+                    "operation": "cross_trained_support_review",
+                    "ai_id": helper_id,
+                    "lead_objective": objective.strip(),
+                    "contributes": helper.get("contributes", []),
+                    "parent_idempotency_key": idempotency_key,
+                },
+                idempotency_key=idempotency_key + ":helper:" + helper_id,
+                required_capabilities=support_capabilities,
+                requires_approval=True,
+            )
+            helper_work_id = helper_order.get("work_order_id") if isinstance(helper_order, dict) else None
+            if not isinstance(helper_work_id, str) or not helper_work_id:
+                raise ValueError("helper_work_order_id_missing")
+            helper_order_ids.append(helper_work_id)
+            helper_work_orders.append(helper_order)
+        except Exception as exc:
+            helper_dispatch_errors.append({
+                "ai_id": helper_id,
+                "reason": "helper_queue_failed",
+                "error_code": type(exc).__name__,
+            })
+
+    queued_payload["assignment"]["helper_work_order_ids"] = helper_order_ids
+    queued_payload["assignment"]["queued_helper_ai_ids"] = [
+        item.get("payload", {}).get("ai_id")
+        for item in helper_work_orders if isinstance(item, dict)
+    ]
+    queued_payload["assignment"]["helper_dispatch_errors"] = helper_dispatch_errors
     order = coordinator_work_orders.enqueue_work_order(
         source="clone_concierge",
         domain=domain,
         objective=objective.strip(),
-        priority=payload.get("priority", 60),
+        priority=priority,
         payload=queued_payload,
         idempotency_key=idempotency_key,
+        dependencies=helper_order_ids,
         required_capabilities=adapter_capabilities,
         requires_approval=True,
     )
@@ -320,6 +367,14 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
         "assignment_plan": plan,
         "assigned_lead_ai_id": lead_id,
         "assigned_helper_ai_ids": helper_ids,
+        "helper_work_orders": helper_work_orders,
+        "helper_work_order_ids": helper_order_ids,
+        "helper_dispatch_status": (
+            "not_required" if not helper_ids else
+            "queued" if not helper_dispatch_errors and len(helper_order_ids) == len(helper_ids) else
+            "partial"
+        ),
+        "helper_dispatch_errors": helper_dispatch_errors,
         "durably_queued": True,
         "requires_approval": True,
         "execution_performed": False,
