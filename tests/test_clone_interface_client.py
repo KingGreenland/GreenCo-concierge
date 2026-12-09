@@ -12,7 +12,7 @@ class CloneInterfaceClientTests(unittest.TestCase):
             "RENDER_SERVICE_ID": client_module.DEFAULT_RENDER_SERVICE_ID,
             "GREENCO_CLONE_PUBLIC_HOST": "",
             "GREENCO_CLONE_PUBLIC_URL": "",
-            "GREENCO_CLONE_SERVICE_ID": "",
+            "GREENCO_CLONE_SERVICE_ID": "incorrect-logical-id",
             "GREENCO_CLONE_ID": "",
         }, clear=True):
             client = client_module.CloneConciergeClient()
