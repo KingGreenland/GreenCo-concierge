@@ -28,7 +28,7 @@ def interpret_piggyback_command(message: str) -> dict | None:
             "status": "command_received",
             "mode": "piggyback",
             "operation": "stop",
-            "message": "Piggyback stop requested. The device client will end the session and restore normal connectivity settings.",
+            "message": "Piggyback stop request prepared. This server cannot end a device session; an authorized native client must confirm and perform the stop.",
             "actions": [{"type": "stop_piggyback"}],
             "requires_native_client": True,
         }
