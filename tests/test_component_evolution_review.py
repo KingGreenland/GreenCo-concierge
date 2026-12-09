@@ -14,7 +14,7 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
             "name": "Workflow Engine",
             "purpose": "Create and track maintenance work orders",
             "current_version": "1.0.0",
-            "current_metrics": {"security": 60, "reliability": 55},
+            "current_metrics": {"security": 60},
         }
         self.evidence = [
             {
@@ -276,6 +276,21 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
             result["proposed_change"]["source_ids"],
             ["nist-ssdf", "owasp-samm"],
         )
+
+
+    def test_baseline_requires_independent_evidence_for_each_profiled_control(self):
+        profile = dict(
+            self.profile,
+            current_metrics={"security": 60, "reliability": 55},
+        )
+        result = review_component(
+            profile=profile, evidence=self.evidence,
+            evolution_candidates=[], as_of="2026-12-08",
+        )
+        self.assertEqual(result["decision"], "research_required")
+        self.assertEqual(result["research"]["required_controls"], ["reliability", "security"])
+        self.assertEqual(result["research"]["missing_controls"], ["reliability"])
+        self.assertFalse(result["research"]["coverage_complete"])
 
 
 if __name__ == "__main__":
