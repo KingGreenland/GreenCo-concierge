@@ -132,6 +132,13 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(review["requested_by_agent"], agent.agent_id)
         self.assertFalse(review["execution_performed"])
 
+    def test_clone_agents_can_verify_portable_bundle_integrity(self):
+        agent = access.create_agent_access("greenco-program-evolution-ai")
+        report = agent.verify_portable_bundle(Path(__file__).resolve().parents[1])
+        self.assertTrue(report["integrity_passed"], report["errors"])
+        self.assertFalse(report["release_ready"])
+        self.assertFalse(report["project_code_executed"])
+
 
 if __name__ == "__main__":
     unittest.main()
