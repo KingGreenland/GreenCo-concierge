@@ -118,6 +118,12 @@ def _tools():
         {"name": "verify_clone_bundle", "description": "Run the offline Clone source-bundle integrity verifier. It checks the portable runtime manifest, required source files, path safety, pinned dependencies and runtime floor. It does not install dependencies, execute project code, access the network/database, or deploy.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "clone_site_acceptance_status", "description": "Read the independent site-level acceptance tester state and its latest report. This tester is separate from the per-agent testers.",
+         "annotations": {"readOnlyHint": True, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "run_clone_site_acceptance", "description": "Run the independent Clone site-level acceptance suite: 13 agent tester roster, workbench and developer knowledge access, portable bundle integrity, offline static/synthetic suite, database/Matrix gates, sandbox gate and Master exclusion. It does not execute user programs, access external networks, write to the database, mutate the repository, or deploy.",
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "program_source_inventory", "description": "List allowlisted Clone source and documentation files with SHA-256 hashes and sizes. Secret files, private directories, generated folders, and Master resources are excluded.", 
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -259,6 +265,16 @@ def _call_tool(name, args):
         if not isinstance(changes, list):
             raise ValueError("changes must be a list")
         return _json_result(workbench.propose_changes("greenco-clone-mcp-bridge", changes))
+    if name in {"clone_site_acceptance_status", "run_clone_site_acceptance"}:
+        status = _request("/api/clone-interface/status")
+        if (status.get("concierge", {}).get("id") != CLONE_ID
+                or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID
+                or status.get("master_concierge_connected") is not False):
+            raise RuntimeError("Clone identity or isolation check failed")
+        if name == "clone_site_acceptance_status":
+            return _json_result(status.get("capabilities", {}).get("site_acceptance", {}))
+        import app
+        return _json_result(app.run_clone_site_acceptance())
     if name == "site_inventory":
         # This service-side inventory intentionally exposes names, not secrets.
         from pathlib import Path
@@ -339,7 +355,7 @@ def handle(handler):
         if method == "initialize":
             result = {"protocolVersion": PROTOCOL_VERSION,
                       "capabilities": {"tools": {"listChanged": False}},
-                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use verify_clone_bundle to check the portable source bundle; use program_source_inventory and read_program_source to inspect allowlisted Clone code, review_program_project for static analysis, and propose_program_changes for hash-pinned diffs requiring owner review. Use clone_internal_test_status, run_clone_agent_tests, and run_clone_offline_tests for offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
+                      "instructions": "Use this server only for the isolated GreenCo development clone. First call clone_status and verify master_concierge_connected=false. Use site_inventory to map the cloned website and its architecture documents. Use operating_log_inventory and read_operating_log to inspect only allowlisted clone streams. Use verify_clone_bundle to check the portable source bundle; use program_source_inventory and read_program_source to inspect allowlisted Clone code, review_program_project for static analysis, and propose_program_changes for hash-pinned diffs requiring owner review. Use clone_internal_test_status, run_clone_agent_tests, run_clone_offline_tests, and run_clone_site_acceptance for per-agent and site-level offline checks. Use run_clone_protected_diagnostics only for the owner's bounded read-only database/private-network/loopback checks. Use concierge_message for bounded development collaboration. Never route to the Master Concierge; spending and production deployment remain disabled.",
                       "serverInfo": {"name": "greenco-clone-concierge", "version": "1.0.0"}}
         elif method == "notifications/initialized":
             handler.json_response(202, {})
