@@ -135,6 +135,17 @@
         "protected_feature_branch_adapter",
         "owner_approval_per_change"
       ]
+    },
+    {
+      "id": "clone_operational_logs",
+      "module": "internal_test_access.py",
+      "default_state": "local_ephemeral_per_agent_jsonl",
+      "activation_requirements": [
+        "verified_clone_database_identity",
+        "clone_database_scope_isolation",
+        "exact_clone_render_service_id",
+        "GREENCO_CLONE_DB_ISOLATED=true"
+      ]
     }
   ],
   "authority": {
