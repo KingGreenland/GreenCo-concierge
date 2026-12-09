@@ -1169,3 +1169,13 @@ Read-only inspection of PR detail and changed-file metadata for #160, #162–#16
 - **#160** — open, non-draft, head `fix/clone-only-tester-isolation-2026-12-08` @ `bd127ab1d4f30509b3a20226c4922e1ffa325f14`, base active Clone at `4009065f004503c7d48378057c1e27c969363c2d`, 6 files. Explicitly narrows tester/log access to Clone identities; candidate needs exact-head tests and comparison against current source.
 - This is a priority PR scope/changed-file review, not a complete audit of all 153 PRs. No PR was merged, retargeted or closed. No deployment, service, database, worker or Matrix gate was changed.
 - **CLONE-TASK-025 remains IN PROGRESS.** Next review: fetch changed-file/body/review/workflow evidence for remaining PRs and actual issue records; compare candidate changes against canonical Clone files and task acceptance before considering selective, tested changes.
+
+
+## 2026-12-09 — safety case and failure-containment architecture added
+
+- Added `SAFETY_CASE_AND_FAILURE_CONTAINMENT_ARCHITECTURE.md` (commit `538912ab3114cfc9c48bb915d761de2f04527c6a`). This establishes use classes A–E, an independent deterministic policy gate, typed action pipeline, HOLD/ISOLATED/DEGRADED_READ_ONLY/RECOVERY modes, separation of proposer/executor/verifier, bounded reliability controls, AI-specific threat cases, evidence requirements and strict limits for life-critical use.
+- Extended `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md` (commit `d3b60829d04e77bbb8b3254ae134772e2395e23e`) with required policy-gate, action-pipeline, failure-state, recovery, human-oversight and life-critical-denial test profiles.
+- **Stage:** architecture/specification authored and committed; no runtime enforcement, policy-gate integration, additional test implementation, independent review, certification or life-critical capability is claimed.
+- Existing tasks only: CLONE-TASK-037 (owner hold/stop), 047 (human autonomy), 001/026 (isolation and fail-closed gates), 002/014–023 (orchestration and evidence), 010/013/040 (testing and health), 039/044/045 (program execution/evolution).
+- Required next work: inspect each affected task and source stage, implement the deterministic policy gate in the existing Clone control path (not as an autonomous AI), bind approvals to exact action digests and targets, test all execution routes, implement safe hold/recovery, then independently verify on an exact Clone revision.
+- Safety boundary: no life-critical or regulated control, medical/assistive device actuation, autonomous emergency decisions, physical equipment control, deployment, worker activation, Matrix/live gate opening, spending, or Master/main changes are authorized by this architecture document.
