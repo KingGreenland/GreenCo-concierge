@@ -466,7 +466,6 @@ def coordinator_worker_loop():
                 if (coordinator_work_orders.current_service_scope() != "clone"
                         or service_id != "srv-dc9j8jou01pc73a9sa10"
                         or not database.ping()):
-                    _COORDINATOR_WORKER_ENABLED.clear()
                     raise RuntimeError("clone_worker_readiness_lost")
                 coordinator_work_orders.initialize()
                 _CLONE_OPERATING_CYCLE_SEED = clone_operating_cycle.seed_approved_operating_cycle()
@@ -6133,6 +6132,27 @@ if __name__ == "__main__":
             threading.Thread(target=start_knowledge_background_tasks,
                              name="greenco-knowledge-bootstrap", daemon=True).start()
         if is_clone_deployment():
+            # Recheck during runtime initialization so a temporary DB outage at
+            # module import does not permanently disable the explicitly opted-in worker.
+            if (os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
+                    and os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"):
+                try:
+                    import clone_operating_cycle
+                    _CLONE_QUEUE_READINESS = clone_operating_cycle.verify_clone_queue_readiness(
+                        service_id=os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                        database_ping=database.ping,
+                        scope_inventory=coordinator_work_orders.work_order_scope_inventory,
+                    )
+                    _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
+                        os.environ, database_available=bool(_CLONE_QUEUE_READINESS.get("ready"))
+                    )
+                    if _AUTO_START_DECISION["enabled"] and _CLONE_QUEUE_READINESS.get("ready"):
+                        _COORDINATOR_WORKER_ENABLED.set()
+                except Exception as _runtime_readiness_error:
+                    _CLONE_QUEUE_READINESS = {
+                        "ready": False, "reason": "readiness_check_failed",
+                        "error_code": type(_runtime_readiness_error).__name__,
+                    }
             if (_COORDINATOR_WORKER_ENABLED.is_set()
                     and _CLONE_QUEUE_READINESS.get("ready") is True):
                 threading.Thread(
