@@ -103,3 +103,25 @@ A specialist can be given common language, reasoning, retrieval, logging, testin
 7. Keep protected actions approval-gated and retain all individual agent logs plus the central execution register.
 
 **Status:** Audit committed as evidence/planning. Capability parity and unattended task execution are not yet complete or verified.
+
+
+## 2026-12-09 — updated Clone language and knowledge-access status
+
+The source branch now defines 13 Clone tester identities (12 service-level roles plus the knowledge-research worker). Master Control and Coordination AI are excluded from this roster. Every registered identity has a dedicated draw point and a per-agent access facade.
+
+New source-level capabilities:
+- Shared Matrix retrieval now carries the language foundation through the knowledge client and Concierge conversation blend: English foundation, vocabulary, slang/idiom, writing/communication, and language-intelligence reference material.
+- The bootstrap agent smoke test checks that every Clone identity retrieves task knowledge and at least one language-foundation reference. The 22-volume read-after-index smoke and subject retrieval smoke must also pass; bootstrap now fails closed if any of these checks fail.
+- Each agent can submit text-only knowledge proposals. Proposals are pending review; no agent can publish or directly ingest knowledge.
+- All agents may propose taxonomy categories. The Librarian facade can activate or retire a category only with a matching owner-approved work-order audit. Retirement preserves records and links; physical deletion is not exposed.
+- Matrix reads/writes, worker queue access, maintenance, and bootstrap require exact Clone service identity, both Matrix flags, and owner-verified database host/name isolation. Filesystem fallback is disabled; a retrieval outage is reported as unavailable and does not create a false knowledge-gap work order.
+- Static coding review no longer crashes when knowledge retrieval is unavailable; the handoff retains a clear knowledge-unavailable state and repair-required flag.
+
+Important limitations:
+- These are source-level capabilities, not verified capabilities of the currently deployed revision.
+- The live service's environment-variable names do not include the required Clone database identity settings. Render metadata shows the linked primary database is named `greenco-concierge-db` / `greenco_concierge_db`, Free plan, no external IP allowlist, expiry 2027-01-01. Whether this database is dedicated to Clone Matrix is unconfirmed. Do not connect, open the allowlist, change credentials, or upgrade it until the owner confirms.
+- Browser speech input/output is optional and user initiated. No server-side speech model is enabled.
+- Dictionary content remains rights-aware and mostly link/reference based. The historical 1913 Webster reference is not bulk-copied. No general-purpose translation provider or validated offline translation model is configured, so arbitrary-language translation is not claimed.
+- The latest component auto-connect workflow passed; the exact-head security/regression workflow is still pending. No live deployment or external/public test was performed.
+
+The historical runtime evidence above refers to the older deployed commit and must not be used to claim the new 13-agent, no-fallback, owner-verified database contract is live.
