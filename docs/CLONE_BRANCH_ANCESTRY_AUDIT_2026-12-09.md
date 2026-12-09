@@ -19,7 +19,7 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `development` | `98a9b069375ab301f932cd75a0dac4be906034c0` | diverged | 111 | 2238 | `n/a` | 111 |
 
 ## Scope and limits
-- Ancestry comparisons recorded so far: 145 of 159 non-active branches.
+- Ancestry comparisons recorded so far: 159 of 159 non-active branches.
 - Continue in batches and re-enumerate current branch heads before final reconciliation.
 - Branch names and head SHAs are point-in-time observations. Moving branches require fresh comparison.
 - No merge, branch rewrite, deletion, backup creation, restore, deployment, or runtime action was performed.
@@ -169,3 +169,18 @@ Method: GitHub compare API, exact base/head commit SHAs. `ahead_by` and `behind_
 | `review/clone-writing-language-communications-2026-12-08` | `b58e61a3cea5a6c2a0bcaa7ae11184ebca285dfe` | diverged | 144 | 908 | `n/a` | 144 |
 | `safety/deployed-evolver-runtime-2026-12-06-7e0d546` | `7e0d546629e4ebd4c16222517314859f4281edb3` | behind | 0 | 1339 | `n/a` | 0 |
 | `safety/founder-ci-base` | `c76a87e6933bb7c5c646f2f3ea1b56c2f9812f92` | diverged | 37 | 1339 | `n/a` | 37 |
+
+| `safety/founder-runtime-enforcement-2026-12-06` | `200ec6a0f110c9a8ca108f970a40db62a9d49984` | diverged | 74 | 1339 | `n/a` | 74 |
+| `safety/pre-founder-policy-baseline-e9b24ac` | `e9b24ac8b69b26a48a7855711b47f6b94c057328` | diverged | 36 | 1339 | `n/a` | 36 |
+| `safety/savepoint-2026-12-06-e9b24ac` | `6318cd51612cd5b1eeb73e0567d1764e3c17151d` | diverged | 39 | 1339 | `n/a` | 39 |
+| `security-repair-concierge-interface` | `3174d3c1d8c97c6dd12365b3c3ffcddc105f55f2` | diverged | 117 | 2238 | `n/a` | 117 |
+| `security/auth-design-correction` | `cb868e4d6f45bab34ce21a81fc340f299ebc6eea` | diverged | 52 | 3209 | `n/a` | 52 |
+| `system/evolution-matrix-readiness` | `8e7bbfeb5520994971d919be33ccab38777162d2` | diverged | 121 | 2238 | `n/a` | 121 |
+| `testing/master-concierge-fault-injection` | `0f50fb6ed5650074dea2f3415a8e38a5f2f05bab` | diverged | 167 | 2238 | `n/a` | 167 |
+| `verify/adjacent-build-ci-2-2026-12-07` | `6e1e00dc41b1203db76833f98ccf6065baf9dc4d` | diverged | 1 | 1245 | `n/a` | 1 |
+| `verify/adjacent-build-ci-2026-12-07` | `b99d745f7c6555e6de89c4985c529359ff4564a6` | diverged | 2 | 1248 | `n/a` | 2 |
+| `verify/program-creation-ci-2026-12-07` | `44e6f9f6b7ffe76accffa5718165a4fd4d00c490` | diverged | 1 | 1242 | `n/a` | 1 |
+| `verify/program-endpoint-ci-2026-12-07` | `d3e7edc3dd9ecac53b1c22931a1753cbe6b7bb4d` | diverged | 1 | 1238 | `n/a` | 1 |
+| `verify/program-income-evidence-ci-2026-12-07` | `f8f75fa9fe9702a161ae629906d965e477f61836` | diverged | 1 | 1224 | `n/a` | 1 |
+| `verify/program-income-ledger-ci-2026-12-07` | `316e8620f54b9567f4fb50e9d8c73cb88cb1ca67` | diverged | 1 | 1233 | `n/a` | 1 |
+| `verify/program-income-postgres-ci-2026-12-07` | `3397b95353aa4179522bb1a03d24ed1f28f68e30` | diverged | 1 | 1230 | `n/a` | 1 |
