@@ -15,6 +15,8 @@ from typing import Any
 
 SCHEMA_VERSION = "greenco.clone-runtime-manifest.v1"
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
+MAX_MANIFEST_BYTES = 1_000_000
+MAX_REQUIRED_FILES = 500
 MAX_REQUIRED_FILE_BYTES = 5_000_000
 MAX_TOTAL_BUNDLE_BYTES = 50_000_000
 
@@ -121,8 +123,10 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
             "project_code_executed": False,
         }
     try:
+        if manifest_candidate.stat().st_size > MAX_MANIFEST_BYTES:
+            raise ValueError("manifest exceeds size limit")
         manifest = json.loads(manifest_candidate.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
         return {
             "schema_version": "greenco.clone-bundle-verification.v1",
             "integrity_passed": False,
@@ -168,6 +172,9 @@ def verify_bundle(repository_root: str | Path = DEFAULT_ROOT,
     if not isinstance(required_files, list) or not required_files:
         errors.append("required_files_missing")
         required_files = []
+    if len(required_files) > MAX_REQUIRED_FILES:
+        errors.append("required_files_exceeds_limit")
+        required_files = required_files[:MAX_REQUIRED_FILES]
     if any(not isinstance(item, str) for item in required_files):
         errors.append("required_files_must_be_strings")
         required_files = [item for item in required_files if isinstance(item, str)]
