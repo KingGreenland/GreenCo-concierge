@@ -1298,9 +1298,8 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
 
 def work_order_scope_inventory() -> dict:
-    """Read-only inventory of queued work by owner scope; legacy work stays unassigned."""
-    initialize()
-    with database.connection() as conn:
+    """Strictly read-only inventory; absent/unready schema fails closed without DDL."""
+    with database.read_only_connection() as conn:
         rows = conn.execute("""
             SELECT service_scope, status, COUNT(*)::int AS count
             FROM concierge_work_orders
