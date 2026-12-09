@@ -344,3 +344,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Clone interface status now includes the program workbench capability contract and Render Sandbox runtime readiness (SDK version/minimum, Python version/minimum, credentials/group configured, owner enable switch and deny-all policy).
 - Hardened `sandbox_runner.status()` to refuse readiness unless the installed Render SDK is at least 1.10.0 and the Python runtime is at least 3.11, in addition to explicit workspace credentials and sandbox-group selection. It reports the detected versions without exposing secrets.
 - Added tests for old SDK and old Python rejection. Render Sandbox remains disabled unless all prerequisites and owner controls pass.
+
+## 2026-12-08 — portable Clone source bundle
+
+- Added `CLONE_RUNTIME_MANIFEST.json` with the Clone entrypoint, runtime/dependency pins, required source/test/docs inventory, excluded private/secret paths, optional adapter activation requirements, and no-Master/no-secrets/no-production authority flags.
+- Added `scripts/verify_clone_bundle.py`, an offline integrity verifier that checks manifest schema, required files, symlink/path safety, Python runtime floor and dependency pins. It does not install packages, execute project code, access network/database, read secrets or deploy.
+- Added verifier tests, registered it as a first-class static/synthetic internal test component, exposed `verify_portable_bundle` to every agent facade and `verify_clone_bundle` through the authenticated Clone MCP bridge.
+- Integrity verification is distinct from clean-install, full-suite and runtime acceptance; the manifest deliberately keeps all three pending and release_ready=false.
