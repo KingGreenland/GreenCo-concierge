@@ -61,6 +61,17 @@ class CloneBundleBuilderTests(unittest.TestCase):
         self.assertEqual(component["safe_tests"], ["static", "synthetic"])
         self.assertEqual(component["protected_tests"], [])
 
+    def test_builder_rejects_source_changes_after_verification(self):
+        report = builder.verify_bundle(ROOT)
+        readme = next(item for item in report["verified_files"] if item["path"] == "README.md")
+        readme["sha256"] = "0" * 64
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "changed-source.zip"
+            with patch.object(builder, "verify_bundle", return_value=report):
+                with self.assertRaisesRegex(builder.BundleBuildError, "changed after integrity verification"):
+                    builder.build_bundle(ROOT, output)
+            self.assertFalse(output.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
