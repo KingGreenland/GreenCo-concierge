@@ -290,3 +290,11 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 
 - Reordered local knowledge version replacement: the new content-addressed source and document are now registered and fully ingested before older approved versions are marked superseded. If ingestion fails, the prior approved version remains available to readers.
 - Added a regression test for this failure path. This avoids a retrieval outage during interrupted library updates.
+
+
+## Knowledge-volume manifest and truthful ingestion completion — 2026-12-09
+
+- Matrix indexing now reads `KNOWLEDGE_LIBRARY_VOLUME_INDEX.md` before ingestion and fails the run if the index is missing, empty, or lists a volume file that does not exist. This makes the expected curriculum inventory explicit rather than silently indexing a partial folder.
+- Catalog classification and catalog scan now run before the ingestion-run status is finalized. A catalog failure therefore marks the run partial instead of leaving a misleading completed status.
+- An empty knowledge folder is recorded as an ingestion error, not a successful zero-document run.
+- Added tests for manifest parsing and missing-volume detection. The current index contains 20 authored program-engineering volumes.
