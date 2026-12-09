@@ -84,7 +84,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         module = SimpleNamespace(__file__=str(root / "sample_module.py"))
         with tempfile.TemporaryDirectory() as directory, patch.object(
-            access, "_LOCAL_LOG_ROOT", Path(directory)
+            greenco_operational_log, "_LOCAL_LOG_ROOT", Path(directory)
         ), patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-not-clone"}, clear=True):
             bound = access.bind_loaded_modules({"sample_module": module}, root)
             events = module.operational_log.read()
@@ -161,7 +161,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         ), patch.dict(os.environ, {
             "RENDER_SERVICE_ID": "srv-not-clone",
             "GREENCO_CLONE_DB_ISOLATED": "true",
-        }, clear=True), patch.object(greenco_operational_log, "record_event") as database_write:
+        }, clear=True), patch.object(greenco_operational_log.database, "connection") as database_write:
             agent = access.create_agent_access("greenco-program-creation-ai")
             recorded = agent.record_operational_event(
                 "program_workbench.test_event",
@@ -180,7 +180,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
     def test_operational_log_database_write_requires_exact_clone_and_isolation_flag(self):
         import greenco_operational_log
         with patch.dict(os.environ, {
-            "RENDER_SERVICE_ID": access.CLONE_SERVICE_ID,
+            "RENDER_SERVICE_ID": greenco_operational_log.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
         }, clear=True), patch.object(
             greenco_operational_log, "record_event",
