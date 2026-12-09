@@ -86,6 +86,32 @@ class InternalTestResultLedgerTests(unittest.TestCase):
         with self.assertRaises(ledger.TestResultLedgerError):
             ledger.record_test_run("offline_suite", {}, context={"commit_sha": "bad"})
 
+    def test_unhashable_result_status_is_normalized_without_crashing(self):
+        report = {"results": [
+            {"test_id": "dict-status", "status": {"value": "passed"}},
+            {"test_id": "list-status", "status": ["passed"]},
+        ]}
+        with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
+            result = ledger.record_test_run("offline_suite", report)
+        self.assertTrue(result["recorded"])
+        metadata = record.call_args.kwargs["metadata"]
+        self.assertEqual(metadata["result_status_counts"], {"unknown": 2})
+        self.assertEqual(record.call_args.kwargs["severity"], "error")
+
+    def test_untrusted_summary_cannot_override_normalized_result_totals(self):
+        report = {
+            "status": "passed",
+            "summary": {"tests_run": 1, "passed": 100, "failed": 0},
+            "results": [{"test_id": "real-failure", "status": "failed"}],
+        }
+        with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
+            ledger.record_test_run("offline_suite", report)
+        metadata = record.call_args.kwargs["metadata"]
+        self.assertEqual(metadata["summary"]["passed"], 0)
+        self.assertEqual(metadata["summary"]["failed"], 1)
+        self.assertEqual(metadata["summary"]["tests_run"], 1)
+        self.assertEqual(record.call_args.kwargs["severity"], "error")
+
     def test_result_row_count_is_bounded(self):
         report = {"results": [{"test_id": f"test-{i}", "status": "passed"} for i in range(700)]}
         with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
