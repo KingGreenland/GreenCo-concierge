@@ -261,3 +261,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Added tests for explicit chat-build dispatch, exclusion of how-to questions, source metadata refresh, and prior read-only/versioning safeguards.
 - **Latest exact-head verification is still pending.** Recent security/regression runs have been cancelled by subsequent commits; component auto-connect, conversation, CodeQL and disposable PostgreSQL runs have been queued/pending. No successful exact-head test evidence is available yet.
 - No worker opt-in, live queue writes, Matrix ingestion, deployment, Master changes, or paid actions were performed. CLONE-TASK-020, 022 and 023 remain OPEN until their full runtime acceptance criteria pass.
+
+
+## Concierge dependency blocker visibility — 2026-12-09
+
+- The Clone-only work-order status readback now resolves up to eight dependency IDs and returns each helper's status, evidence reference and last error code. The Concierge can distinguish a queued lead waiting for helper completion from a helper retry/dead-letter blocker.
+- If any required helper support order cannot be queued, Clone Control fails closed and does not create the lead order. If all helper orders are queued, the lead order is created with their IDs as same-scope dependencies.
+- Helper queue failures and helper work-order IDs are recorded in the Clone operational log. Worker notes preserve the actual helper and lead AI identities.
