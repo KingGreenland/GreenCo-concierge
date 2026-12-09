@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import internal_test_access as access
@@ -45,7 +46,8 @@ class SharedAgentTestAccessTests(unittest.TestCase):
 
     def test_agent_suite_never_claims_durable_pass_without_ledger(self):
         root = Path(__file__).resolve().parents[1]
-        result = access.run_shared_offline_suite("greenco-program-creation-ai", root)
+        with patch.dict("os.environ", {"DATABASE_URL": ""}):
+            result = access.run_shared_offline_suite("greenco-program-creation-ai", root)
         self.assertEqual(result["requested_by_agent"], "greenco-program-creation-ai")
         self.assertEqual(result["ledger_status"], "unavailable")
         self.assertEqual(result["status"], "inconclusive")
