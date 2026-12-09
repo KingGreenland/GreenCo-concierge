@@ -91,10 +91,10 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 ### Gate F — interface and program creation
 - Provide authenticated Clone-only interface and documented request/response contracts.
 - Expose status, site inventory, approved document reading, operating logs, per-agent tests, offline acceptance and bounded Concierge collaboration.
-- Give every in-repository agent its own workbench facade for allowlisted source inventory/read, static multi-file review and hash-pinned diff proposals.
+- Give all 12 Clone service-level AI roles and the Clone knowledge-research worker their own workbench facade for allowlisted source inventory/read, static multi-file review and hash-pinned diff proposals. The two additional system-maintenance and test-audit utilities remain infrastructure, not service-level AI identities.
 - Give connected AI clients equivalent Clone-identity-checked MCP tools for source inventory, source reading, project review and change proposals.
 - Program creation must generate source, manifests, dependency declarations, tests, documentation and rollback instructions.
-- Source changes must remain proposals until owner review; the future repository adapter must use protected feature branches and pull requests, never direct commits to protected/master branches.
+- Source changes must remain in-memory proposals until durable Clone-scoped proposal storage is verified; the future repository adapter must use protected feature branches and pull requests, never direct commits to protected/master branches.
 - Programs execute only in an explicitly authorized disposable sandbox with resource limits, deny-all egress by default, no inherited secrets, and per-run approval.
 - External browser/API actions require registered adapters and the relevant approval gate.
 
