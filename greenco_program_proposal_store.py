@@ -48,8 +48,8 @@ def persist_proposal(proposal: dict, agent_id: str, *, store=None) -> dict:
         if not isinstance(row, dict) or not isinstance(row.get("path"), str):
             raise ProposalPersistenceError("Proposal file metadata is invalid.")
         path = row["path"]
-        if (not path or len(path) > 240 or path.startswith(("/", "\\\\"))
-                or any(part in {"", ".", ".."} for part in path.replace("\\\\", "/").split("/"))):
+        if (not path or len(path) > 240 or path.startswith(("/", chr(92)))
+                or any(part in {"", ".", ".."} for part in path.replace(chr(92), "/").split("/"))):
             raise ProposalPersistenceError("Proposal file path is unsafe.")
         for field in ("proposed_sha256",):
             if not isinstance(row.get(field), str) or not re.fullmatch(r"[0-9a-f]{64}", row[field]):
