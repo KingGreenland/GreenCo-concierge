@@ -35,6 +35,7 @@
     "CLONE_STANDING_OPERATING_INSTRUCTIONS.md",
     "CLONE_TASK_EXECUTION_REGISTER.md",
     "CLONE_UNIFIED_ARCHITECTURE_BUILD_ORDER.md",
+    "DEVELOPMENT_LOG.md",
     "README.md",
     "access_boundary.py",
     "adaptive_learning.py",
