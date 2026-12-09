@@ -475,4 +475,8 @@ def run_if_enabled() -> dict | None:
         raise RuntimeError("Knowledge bootstrap completed with indexing errors; inspect the structured report.")
     if volume_smoke["failed"]:
         raise RuntimeError("Knowledge volume read-after-write verification failed; inspect the structured report.")
+    if subject_smoke["failed"]:
+        raise RuntimeError("Knowledge subject retrieval verification failed; inspect the structured report.")
+    if agent_smoke["failed"]:
+        raise RuntimeError("Clone agent language/knowledge retrieval verification failed; inspect the structured report.")
     return report
