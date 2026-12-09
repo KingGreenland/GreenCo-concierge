@@ -1,15 +1,17 @@
 import unittest
 
 from greenco_agent_communication import (
-    CLONE_AGENT_IDS, CAPABILITIES, CommunicationError, capabilities_for,
+    CLONE_AGENT_IDS, CLONE_SYSTEM_COMPONENT_IDS, CLONE_WRITING_CAPABLE_IDS, CAPABILITIES, CommunicationError, capabilities_for,
     format_handoff, format_operating_note, format_reasoning_summary,
 )
 
 
 class CloneAgentCommunicationTests(unittest.TestCase):
-    def test_all_eleven_clone_agents_receive_same_writing_capabilities(self):
+    def test_all_specialist_agents_and_system_components_receive_same_writing_capabilities(self):
         self.assertEqual(len(CLONE_AGENT_IDS), 11)
-        for agent_id in CLONE_AGENT_IDS:
+        self.assertEqual(len(CLONE_SYSTEM_COMPONENT_IDS), 4)
+        self.assertEqual(len(CLONE_WRITING_CAPABLE_IDS), 15)
+        for agent_id in CLONE_WRITING_CAPABLE_IDS:
             result = capabilities_for(agent_id)
             self.assertEqual(set(result["capabilities"]), set(CAPABILITIES))
             self.assertEqual(result["default_output"], "plain_language")
