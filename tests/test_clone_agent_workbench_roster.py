@@ -1,0 +1,30 @@
+import unittest
+
+import app
+import internal_test_access
+
+
+class CloneWorkbenchRosterTests(unittest.TestCase):
+    def test_all_service_level_agents_and_research_worker_have_module_bindings(self):
+        self.assertEqual(len(app.CLONE_AGENT_TEST_COMPONENTS), 12)
+        self.assertTrue(set(app.CLONE_AGENT_TEST_COMPONENTS).issubset(app.CLONE_AGENT_MODULES))
+        self.assertEqual(
+            app.CLONE_AGENT_MODULES["greenco-knowledge-research-worker"],
+            "greenco_knowledge_research_worker",
+        )
+
+    def test_research_worker_can_receive_its_own_non_privileged_workbench(self):
+        facade = internal_test_access.create_agent_access("greenco-knowledge-research-worker")
+        caps = facade.program_workbench_capabilities()
+        self.assertEqual(caps["scope"], "clone_repository_only")
+        self.assertIn("allowlisted_source_read", caps["available"])
+        self.assertIn("repository_write", caps["not_available"])
+
+    def test_master_agents_are_not_in_clone_workbench_roster(self):
+        self.assertNotIn("greenco-master-concierge", app.CLONE_AGENT_MODULES)
+        self.assertNotIn("greenco-master-control", app.CLONE_AGENT_MODULES)
+        self.assertNotIn("greenco-coordination-ai", app.CLONE_AGENT_MODULES)
+
+
+if __name__ == "__main__":
+    unittest.main()
