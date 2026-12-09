@@ -1,5 +1,6 @@
 import hashlib
 import os
+import socket
 import socketserver
 import struct
 import threading
