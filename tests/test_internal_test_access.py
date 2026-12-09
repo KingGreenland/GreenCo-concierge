@@ -1,4 +1,8 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path
 
@@ -145,6 +149,43 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertIn("portable_bundle_integrity_verification", capabilities["capabilities"])
         self.assertIn("repository_write", capabilities["unavailable_capabilities"])
         self.assertTrue(capabilities["agent_identity_is_attribution_not_authorization"])
+
+    def test_agent_operating_logs_stay_local_until_clone_database_isolation_is_verified(self):
+        import greenco_operational_log
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            access, "_LOCAL_LOG_ROOT", Path(directory)
+        ), patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": "srv-not-clone",
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(greenco_operational_log, "record_event") as database_write:
+            agent = access.create_agent_access("greenco-program-creation-ai")
+            recorded = agent.record_operational_event(
+                "program_workbench.test_event",
+                severity="warning",
+                metadata={"path": "src/example.py"},
+            )
+            events = agent.read_own_operating_log()
+        self.assertTrue(recorded["recorded"])
+        self.assertFalse(recorded["durable"])
+        self.assertEqual(recorded["sink"], "local_file")
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["system_id"], agent.agent_id)
+        self.assertEqual(events[0]["severity"], "warning")
+        database_write.assert_not_called()
+
+    def test_operational_log_database_write_requires_exact_clone_and_isolation_flag(self):
+        import greenco_operational_log
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": access.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+        }, clear=True), patch.object(
+            greenco_operational_log, "record_event",
+            return_value={"recorded": True, "durable": True},
+        ) as database_write:
+            agent = access.create_agent_access("greenco-program-creation-ai")
+            result = agent.record_operational_event("program_workbench.approved_log")
+        self.assertTrue(result["durable"])
+        database_write.assert_called_once()
 
 
 if __name__ == "__main__":
