@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import re
 
+LANGUAGE_FOUNDATION_QUERY = "English grammar sentence structure reading comprehension writing vocabulary"
+LANGUAGE_FOUNDATION_TITLES = {"english-language-foundation", "english-vocabulary-starter-glossary"}
+
 AGENT_DRAW_POINTS = {
     "greenco-concierge-evolution-test": {
         "name": "GreenCo Concierge Evolution Test",
@@ -128,7 +131,7 @@ def draw_point_for(ai_id: str) -> dict:
     return {
         "ai_id": ai_id,
         "name": item["name"],
-        "topics": list(item["topics"]),
+        "topics": list(dict.fromkeys([*item["topics"], "writing_communication"])),
         "starter_queries": list(item["starter_queries"]),
         "knowledge_state": "retrieved_from_clone_database_at_runtime",
     }
@@ -144,6 +147,7 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
     point = draw_point_for(ai_id)
     queries = [task.strip()] + point["starter_queries"][:2]
     results = []
+    language_foundation = []
     seen = set()
     diagnostics = {
         "postgres_attempted": False,
@@ -158,6 +162,14 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
             raise RuntimeError("clone_knowledge_database_unavailable")
         diagnostics["postgres_attempted"] = True
         import greenco_knowledge_matrix
+        language_rows = greenco_knowledge_matrix.search(
+            LANGUAGE_FOUNDATION_QUERY, limit=3, jurisdiction_code=None
+        )
+        language_foundation = [
+            item for item in (language_rows or [])
+            if isinstance(item, dict) and item.get("title") in LANGUAGE_FOUNDATION_TITLES
+        ][:1]
+        diagnostics["language_foundation_available"] = bool(language_foundation)
         for query in queries:
             rows = greenco_knowledge_matrix.search(
                 query, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
@@ -186,6 +198,8 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
         "task": task,
         "retrieval_mode": "clone_postgres_full_text" if results else "clone_postgres_no_matches",
         "retrieval_diagnostics": diagnostics,
+        "language_foundation": language_foundation,
+        "language_foundation_available": bool(language_foundation),
         "results": results[:min(limit, 5)],
         "result_count": min(len(results), 5),
         "authority": "reference_only",
