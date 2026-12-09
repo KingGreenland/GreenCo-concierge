@@ -751,7 +751,7 @@ class ConciergeHTTPTests(unittest.TestCase):
     def test_program_sandbox_worker_records_hash_pinned_execution_evidence(self):
         run_id = "22222222-2222-4222-8222-222222222222"
         artifact_id = "11111111-1111-4111-8111-111111111111"
-        source = "print('hello')\\n"
+        source = "print('hello')\n"
         sandbox_result = {
             "status": "passed", "sandbox_id": "sbx-test",
             "exit_code": 0, "output": "hello",
