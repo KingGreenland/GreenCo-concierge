@@ -1278,3 +1278,13 @@ The owner has asked that the three separately started projects be tracked as **I
 - All ten entries are strictly `link_only`, `pending`, and `content_stored=false`. No dictionary body was downloaded or copied into the repository or Matrix. A rights-review test enforces these conditions.
 - The Project Gutenberg catalog page for section I–L identifies the 1913 edition and labels that eBook copyrighted, directing readers to its in-book notice. The original 1913 work and the electronic edition's notices must be reviewed separately before any copying or ingestion. Known A–W segments are registered; X–Z coverage has not been verified.
 - The English foundation now describes the dictionary as a historical reference only, with modern-usage verification required. This preserves the user's requested dictionary path without assuming rights or treating old definitions as current authority.
+
+## 2026-12-09 — Test evidence ledger input hardening
+
+- Hardened `internal_test_result_ledger.py` so malformed non-string/unhashable result statuses are normalized to `unknown` instead of raising a TypeError while recording a test run.
+- Caller-supplied pass/fail totals are no longer trusted as authoritative. The ledger derives normalized pass/fail counts from the bounded result rows while retaining independent counters such as total tests and source modules parsed.
+- Unknown result statuses now force error severity in the operational event so malformed evidence cannot be recorded as an ordinary successful run.
+- Added regression tests for unhashable statuses and deliberately inconsistent caller-supplied totals.
+- Source commits: `4c7e5254360df292622d9a6cfa8c1cf974c727e3` and `404d1938b7e77918d3fc9c96e798e2e71d0dc569`.
+- Verification: previous exact head `5c1ae10881de5d26cd90e1897cbf4246f8a6b0c4` passed 1,650 regression tests (39 skipped) and CodeQL. The new ledger-hardening head `404d1938b7e77918d3fc9c96e798e2e71d0dc569` has not yet produced a new Actions run through the available GitHub connection; these two new tests remain pending independent execution.
+- No deployment, Matrix write, database migration, sandbox execution, worker activation, external gate change, or Master/main change was performed.
