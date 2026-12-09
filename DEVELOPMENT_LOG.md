@@ -1232,3 +1232,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Added a per-agent module-binding test that checks every non-concierge entry in `CLONE_AGENT_MODULES` resolves to a source file, while the Concierge itself is correctly bound to `__main__`.
 - Added the missing test files and authenticated video worker module to the portable runtime manifest. The latest manifest source count remains below the verifier's 500-file cap; exact tree audit and exact-head CI still required after these final additions.
 - Current Actions evidence for the latest agent-roster test commit: regression workflow `48223507212` is pending with no job records. No test execution result is available.
+
+
+## 2026-12-09 — Prevalidate knowledge volumes before any bootstrap schema writes
+
+- Added public offline `validate_local_library_manifest()` to the Matrix module. It validates all 22 indexed authored volumes and returns the relative paths without opening a database connection.
+- Updated the Librarian bootstrap to run this validation immediately after the gated database readiness check and before Matrix or catalog schema setup, source metadata registration, research task creation, or ingestion. An invalid manifest now stops before those writes.
+- Added tests for the public offline validator and for the bootstrap refusing schema/catalog setup when the manifest is invalid. Updated the bootstrap's synthetic success fixture with the 22-volume validation result.
+- These are source and test changes only. CI has not executed them; the runtime database and Matrix remain unmodified.
