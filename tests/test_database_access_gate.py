@@ -22,6 +22,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "synthetic.invalid",
         }, clear=True):
             self.assertTrue(database.database_writes_enabled())
 
@@ -48,6 +49,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
             "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "synthetic.invalid",
         }, clear=True), patch.object(database, "database_url", return_value="postgresql://synthetic.invalid/db"), patch.object(
             database.component_autoconnect, "database_connection", return_value=nullcontext(fake_connection)
         ) as connector:
@@ -88,6 +90,28 @@ class DatabaseAccessGateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "does not match"):
                 with database.connection():
                     self.fail("mismatched database must never be yielded")
+
+    def test_normal_connection_refuses_wrong_host_before_connecting(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+        }, clear=True), patch.object(
+            database, "database_url", return_value="postgresql://master-db.synthetic.invalid/db"
+        ), patch.object(database.component_autoconnect, "database_connection") as connector:
+            with self.assertRaisesRegex(RuntimeError, "host does not match"):
+                with database.connection():
+                    self.fail("wrong database host must be rejected before connecting")
+            connector.assert_not_called()
+
+    def test_database_writes_require_owner_configured_host(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+        }, clear=True):
+            self.assertFalse(database.database_writes_enabled())
 
     def test_schema_initialization_is_deferred_until_clone_database_isolation(self):
         with patch.dict(os.environ, {
