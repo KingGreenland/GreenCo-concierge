@@ -27,7 +27,7 @@ class InternalTestSystemTests(unittest.TestCase):
 
     def test_unclassified_new_module_blocks_assessment_and_offline_suite(self):
         with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "unclassified_module.py").write_text("VALUE = 1\\n", encoding="utf-8")
+            Path(tmp, "unclassified_module.py").write_text("VALUE = 1\n", encoding="utf-8")
             assessment = testing.build_system_assessment(tmp)
             suite = testing.run_offline_suite(tmp)
         self.assertFalse(assessment["source_inventory_complete"])
@@ -45,7 +45,7 @@ class InternalTestSystemTests(unittest.TestCase):
             for component in testing.COMPONENTS:
                 target = root / component["module"]
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("# fixture\\n", encoding="utf-8")
+                target.write_text("# fixture\n", encoding="utf-8")
             report = testing.assess_local_inventory(root)
         self.assertEqual(report["missing_components"], [])
         self.assertTrue(report["missing_dependencies"])
