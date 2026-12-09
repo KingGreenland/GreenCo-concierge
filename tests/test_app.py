@@ -211,7 +211,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         ):
             status, headers, body = self.get("/api/clone-interface/internal-testing")
         result = json.loads(body)
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 200, body.decode("utf-8"))
         self.assertEqual(headers.get("Cache-Control"), "no-store")
         self.assertEqual(result["qualification_campaign"], qualification)
         self.assertFalse(result["qualification_campaign"]["execution_authorized"])
