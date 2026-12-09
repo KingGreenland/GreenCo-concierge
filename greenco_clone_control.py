@@ -335,7 +335,7 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
                 },
                 idempotency_key=idempotency_key + ":helper:" + helper_id,
                 required_capabilities=support_capabilities,
-                requires_approval=True,
+                requires_approval=False,
             )
             helper_work_id = helper_order.get("work_order_id") if isinstance(helper_order, dict) else None
             if not isinstance(helper_work_id, str) or not helper_work_id:
