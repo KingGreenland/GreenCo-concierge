@@ -390,3 +390,18 @@ No item in this ledger may be marked complete solely because source exists, a PR
 - Master remains suspended and untouched. Clone auto-deploy remains disabled. No deployment, database write, schema migration, secret change, IP allowlist change, paid action, or Internet-gate activation occurred.
 - The immediate hard blocker is the absence of an independently verified Clone-only database identity/isolation and a configured, verified disposable execution runtime. Do not activate the queue worker, seed live work orders, run generated code, or open outbound ingestion until these gates are proven.
 - Continue with source-only, non-deploying internal-tool implementation and exact-head CI while preserving this checkpoint. The first implementation target remains durable task-register/worker evidence and an integration simulator that uses only deterministic fake adapters; it must not claim live queue execution.
+
+
+## 2026-12-09 — internal integration simulator ported and CI-verified
+
+- Reconciled issue #158 against the active Clone branch without merging the stale PR #142 application snapshot.
+- Ported the missing deterministic fake-adapter simulator from PR #142 into the active Clone branch as `internal_test_simulator.py`, plus `tests/test_internal_test_simulator.py`.
+- Integrated the simulator into `internal_test_system.run_offline_suite()`. The existing owner-authenticated Internal Testing endpoint and console call this suite, so the simulated contracts are now included in that source-level flow. This is still not deployed to Render.
+- Added ten synthetic contracts: idempotent task intake; protected Matrix read gate and unconditional write denial; default-deny network behavior; sandbox review-only/no-execution behavior; Concierge→Librarian→specialist handoff with hostile retrieved text treated only as reference; bounded retry/dead-letter; expired-lease recovery while refusing premature recovery; concurrency ceiling/queue backpressure; active lease-owner enforcement; and completion evidence requirements.
+- Strengthened the fake queue so a job cannot complete without a non-empty completion kind and evidence reference, and a stale worker cannot complete/fail another worker's lease. No real worker, database, Matrix, network, sandbox, or production module is used by the simulator.
+- Updated `INTERNAL_TEST_SYSTEM_ARCHITECTURE.md`, `CLONE_RUNTIME_MANIFEST.json`, and the Internal Testing System regression test to include the simulator.
+- Exact active Clone branch head tested: `4e37db7c3ec9f0a311ad111cdd9f3ce8cc8acbae`.
+- GitHub Actions security/regression run #8778: **success**. It compiled the Python modules and ran **1,596 tests; 39 skipped; 0 failures**. The log explicitly shows all five simulator-specific unit tests passed, and the offline-suite test verifies the fake integration simulation count and zero simulation failures.
+- Component auto-connect run #1876: **success** on the same exact head.
+- This verifies source/CI behavior only. CodeQL was not run for this exact head; PR #139 remains open with a different base branch and is not approved for merge. The live Render Clone remains on deployment `3eabcf51a3fb4c38f86e16e41f1634a424376e60`; no deployment or setting change occurred.
+- Remaining internal-test foundations are still open: durable central test ledger (requires database isolation and migration review), safe scheduler (must remain disabled until singleton/restart behavior and durable persistence are verified), protected read-only runtime diagnostics, exact Clone DB identity proof, actual disposable sandbox execution, and all-agent live acceptance.
