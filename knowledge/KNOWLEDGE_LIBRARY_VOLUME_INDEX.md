@@ -26,6 +26,12 @@
 | K-013 / K-019 / K-035 | `testing-build-release-and-reliability.md` | Test layers, CI, reproducible builds, release gates, observability and rollback | Testers, Coding, Evolver, Integration, all agents |
 | K-013 / K-027 | `api-integration-and-workflow-engineering.md` | HTTP APIs, events, queues, idempotency, connector security and workflow recovery | Program Creator, Integration, Librarian, all agents |
 
+| K-013 | `algorithms-data-structures-and-computational-thinking.md` | Decomposition, algorithms, data structures, complexity, correctness and verification | Program Creation, Coding, Reasoning, all agents |
+| K-016 | `distributed-systems-and-cloud-architecture.md` | Distributed systems, cloud patterns, queues, reliability, multi-agent orchestration and recovery | Integration, Clone Control, Evolver, Engineering |
+| K-017 | `compilers-runtimes-and-language-toolchains.md` | Parsing, compilers, runtimes, build systems, dependencies and safe code generation | Program Creation, Coding, Integration |
+| K-018 | `mobile-desktop-and-embedded-software.md` | Mobile, desktop, embedded, firmware, hardware interfaces and release testing | Program Creation, Creator, Engineering |
+| K-019 / K-020 | `ai-machine-learning-and-agent-systems.md` | ML lifecycle, evaluation, retrieval, agent architecture, collaboration and safety | Reasoning, Program Creation, Librarian, Clone Control, all agents |
+
 ## Required publishing metadata
 
 Every knowledge item should record:
