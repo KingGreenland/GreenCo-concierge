@@ -66,6 +66,7 @@
     "greenco_operational_log.py",
     "greenco_program_workbench.py",
     "greenco_reasoning_core.py",
+    "greenco_site_acceptance_tester.py",
     "greenco_system_maintenance.py",
     "integration_deployment_ai.py",
     "internal_recovery_controller.py",
@@ -96,6 +97,8 @@
     "knowledge/developer/deployment-and-operations.md",
     "knowledge/developer/distributed-systems-and-cloud-architecture.md",
     "knowledge/developer/english-language-foundation.md",
+    "knowledge/developer/english-slang-and-idiom-starter-guide.md",
+    "knowledge/developer/english-vocabulary-starter-glossary.md",
     "knowledge/developer/industrial-robotics-safety-and-environmental-compliance.md",
     "knowledge/developer/industrial-safety-quality-and-environmental-compliance.md",
     "knowledge/developer/integration-deployment-and-runtime-acceptance.md",
@@ -159,9 +162,8 @@
     "tests/test_knowledge_matrix.py",
     "tests/test_operational_log.py",
     "tests/test_sandbox_runner.py",
-    "video_evolution.py",
-    "greenco_site_acceptance_tester.py",
-    "tests/test_site_acceptance_tester.py"
+    "tests/test_site_acceptance_tester.py",
+    "video_evolution.py"
   ],
   "excluded_paths": [
     ".git/",
