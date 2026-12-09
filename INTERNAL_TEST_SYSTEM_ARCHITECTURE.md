@@ -107,6 +107,22 @@ GitHub may host source and code review, but it is not the authority for protecte
 ### Recovery and audit
 Each test run must record a unique run ID, code revision, environment identity, test profile, timestamps, outcome, and evidence digest. States are passed, failed, blocked, not_run, or inconclusive. Missing evidence is never a pass. Logs redact secrets and personal data.
 
+## Route, database, and worker surface inventory
+
+`internal_runtime_surface_inventory.py` statically parses the Clone HTTP
+handler methods, SQL table declarations in Python/SQL source, and worker-like
+modules/entry points. It scans test files for candidate references and returns
+explicit route, table, and worker mapping gaps. It is available through
+`GET /api/clone-interface/internal-testing/surface-inventory` and the
+Clone MCP tool `runtime_surface_inventory`.
+
+A static string reference is only a candidate test mapping; it is not proof
+that the corresponding behavior is tested or that the test ran. The
+site-acceptance suite therefore reports the mapping check separately and does
+not equate inventory discovery with runtime acceptance. The inventory parser
+does not import application code, connect to a database, execute SQL, start
+workers, access the network, or modify the repository.
+
 ## Internal test result evidence ledger
 
 `internal_test_result_ledger.py` creates a compact, hash-bound index for each
