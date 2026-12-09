@@ -47,6 +47,11 @@ def _safe_files(files: Any) -> dict[str, str]:
         if total > MAX_LIFECYCLE_SOURCE_CHARS:
             raise ProgramLifecycleError("Generated project exceeds the aggregate source limit.")
         result[path] = source
+    if not any(path.endswith(".py") for path in result):
+        raise ProgramLifecycleError("Generated project must include Python source.")
+    if not any(path.startswith("tests/") and path.endswith(".py")
+               and path.rsplit("/", 1)[-1].startswith("test_") for path in result):
+        raise ProgramLifecycleError("Generated project must include a tests/test_*.py regression suite.")
     # The workbench performs authoritative traversal, size, and manifest validation.
     return dict(sorted(result.items()))
 
