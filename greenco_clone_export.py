@@ -133,8 +133,10 @@ def build_source_export(root: str | Path, output_path: str | Path,
     output.parent.mkdir(parents=True, exist_ok=True)
 
     included = []
+    legacy_modules = list(manifest.get("legacy_master_compatibility_modules", []))
     blockers = [
         "Database contents and Matrix records are not included; database isolation remains unverified.",
+        "Legacy Master compatibility source modules are included because the shared app still imports them; they are not active Clone identities and must be removed after the app is fully separated.",
         "Persistent storage and a full backup/restore have not been verified.",
         "Provider secret values must be transferred separately through a secure secret manager.",
         "A source export is not proof that the restored Clone starts or that every agent passes acceptance.",
@@ -181,6 +183,8 @@ def build_source_export(root: str | Path, output_path: str | Path,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "runtime_scope": "clone",
                 "master_included": False,
+                "legacy_master_compatibility_code_included": bool(legacy_modules),
+                "legacy_master_compatibility_modules": legacy_modules,
                 "database_export_included": False,
                 "matrix_export_included": False,
                 "secrets_included": False,
@@ -207,6 +211,7 @@ def build_source_export(root: str | Path, output_path: str | Path,
             "database_export_included": False,
             "secrets_included": False,
             "master_included": False,
+            "legacy_master_compatibility_code_included": bool(legacy_modules),
             "blockers": blockers,
         }
     except Exception:
