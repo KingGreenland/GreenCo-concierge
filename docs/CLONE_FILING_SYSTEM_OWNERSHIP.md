@@ -1,37 +1,43 @@
-# GreenCo Clone Filing System ownership boundary
+# GreenCo Clone Filing and Knowledge System
 
-**Status:** source changes committed to the active Clone branch; deployment and database separation remain unverified.
+## Architecture decision
 
-## Identity
+The Clone has one authoritative filing and knowledge backend: `greenco_knowledge_matrix.py`, registered as `greenco-filing-system-clone`.
 
-- Public system name: **GreenCo Clone Filing System**
-- Clone registry identity: `greenco-filing-system-clone`
-- Clone service: `greenco-concierge-evolution-test`
-- New entry point: `greenco_filing_system.py`
-- Existing Matrix and Librarian modules remain internal implementation dependencies during the compatibility transition. Their legacy filenames are not the system's public identity.
+The former `greenco_filing_system.py` facade was only a wrapper. It delegated status, task listing, indexing, and request submission to the existing Matrix and Librarian modules. It did not own storage, schema, records, or an independent catalog. It has been removed after redirecting its callers.
 
-## Ownership and access
+## Responsibilities
 
-The Clone Filing System facade rejects requests unless the runtime is the configured Clone Render service. The underlying Matrix module also rejects the known Master Render service before schema access or database operations. Clone web routes and the Clone worker adapter use the facade. Filing-specific work-order capability names and the Clone agent registry/draw-point identity are aligned with the new name.
+- **Authoritative backend — `greenco_knowledge_matrix.py`:** PostgreSQL knowledge records, documents, chunks, source provenance, research tasks, proposals, indexing, retrieval, worker adapter, health status, and Clone ownership enforcement.
+- **Request orchestration — `librarian_orchestrator.py`:** subordinate planner and bounded research-intake workflow. It does not own a second filing database.
+- **Catalog — `greenco_knowledge_catalog.py`:** taxonomy, category/subcategory nodes, file registry, classification, duplicate detection, and maintenance events. It extends the Matrix schema and is not an independent replacement database.
+- **Local retrieval — `greenco_knowledge_retrieval.py`:** bounded lexical retrieval over checked-in developer Markdown; a supplementary offline reference path, not the authoritative persistent store.
+- **Monitoring:** the existing per-agent tester and operating-log identity remains `greenco-filing-system-clone`; the system status endpoint is served from the authoritative Matrix backend. Runtime health must distinguish schema availability, database isolation, catalog health, retrieval tests, and worker state.
 
-Master references retained in Clone source are negative controls, audit checks, or legacy compatibility references; they are not authorized fallbacks. Master service remains separately suspended. Do not enable a Master worker or route it to the Clone Filing System.
+## Ownership and safety
 
-## Data safety and unresolved isolation
+The authoritative Matrix backend enforces Clone-only Render service ownership before schema/database operations. Librarian request planning and worker execution re-check the same guard. Local unit-test execution without a Render service ID remains supported.
 
-No records, source documents, database tables, credentials, or storage objects were deleted or moved. The prior audit found both services define `DATABASE_URL`, but did not establish whether the values point to the same PostgreSQL database. A source-level service identity check is not a substitute for separate database credentials/schema grants or separate databases. Therefore:
+The Master service ID is denied. This is a code-level boundary only; it does not prove PostgreSQL target separation or database-role ACL separation.
 
-- Do not declare database-level separation complete.
-- Do not enable coordinator workers until queue ownership and database scope are verified.
-- Do not deploy until latest-head CI passes and the clone runtime acceptance gate is reviewed.
-- Keep Master suspended and preserve all existing records.
+## Callers redirected
 
-## Verification required
+- Clone agent module registration points to `greenco_knowledge_matrix.py`.
+- Admin status, task-list, and local-library indexing endpoints call the Matrix directly.
+- Admin request submission calls `librarian_orchestrator.py` directly.
+- Agent knowledge draws continue through the orchestrator, which is now a subordinate module guarded by the authoritative backend.
+- The runtime manifest no longer includes the redundant facade.
 
-1. Run unit and regression tests for new identity, registry/draw-point routing, filing request intake, worker capabilities, and Master denial.
-2. Confirm latest-head GitHub Actions results.
-3. Verify deployed Clone service reports the new Filing System identity and Master connection/fallback flags remain false.
-4. Perform owner-authenticated, read-only database fingerprint comparison without exposing connection strings.
-5. Verify cross-scope read/write denial at database permissions and query layers.
-6. Only after backup/restore evidence and scope verification, plan any data separation or migration.
+## Data preservation
 
-A passing source test does not prove a deployed service or database is isolated.
+No database, table, record, source document, credential, or external storage object was deleted or migrated. Only the redundant Python wrapper was removed. The Matrix backend and its dependent catalog/orchestration modules remain.
+
+## Verification gates
+
+1. Run ownership, app route, knowledge client, Librarian, catalog, and Matrix tests.
+2. Run the full regression suite and address all remaining failures before release.
+3. Verify database target identity and schema/role isolation using approved private read-only checks; do not expose PostgreSQL publicly.
+4. Keep Master suspended and Clone worker disabled until database separation and runtime ownership are proven.
+5. Deploy only after the above checks pass, then verify live agent draws, indexing, request intake, monitoring, and rollback.
+
+Current status: source consolidation committed; CI/runtime verification pending. No deployment or database deletion is authorized by this change.
