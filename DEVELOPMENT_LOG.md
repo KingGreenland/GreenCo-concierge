@@ -1330,3 +1330,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Disposable PostgreSQL jobs 147998191146 and 147998191630 both timed out while creating greenco_network_connection_log_time_idx on greenco_network_connection_log(service_id, component, occurred_at DESC). This is a candidate-branch fixture/DDL performance failure, not a failure observed on the canonical Clone branch.
 - Conversation AI job 147998191027 ran 154 tests and failed with 8 failures and 6 errors. Visible assertions expected local Markdown fallback and gap queuing, while the candidate returned no fallback and matrix_access_not_verified; the tests conflict with the current database-only/no-filesystem-fallback retrieval contract.
 - Added FAIL-006 and FAIL-007 to the failure register with exact job IDs and remediation requirements. No source code was changed, no fallback was re-enabled, and PR #166 remains draft/unmerged.
+
+
+## 2026-12-09 — recovered owner acceptance clarifications
+
+- Added the user's 2026-12-05 Conversation AI/reasoning-core acceptance criteria: durable/versioned learning, knowledge grounding, unfamiliar/multistep dialogue, inter-module communication, explicit plans/constraints/unknowns/risks/verification, security, recovery and rollback; safeguards do not silently authorize actions.
+- Added the user's 2026-12-07 Clone-only promotion rule: verify exact Clone target/branch, regression/database/integration/security tests, live Clone behavior, commit/rollback reference and explicit authorization before promotion; Master remains suspended and untouched.
+- Preserved the 2026-12-07 sequencing save point: validate internal testing before deployment/Matrix, then agent interface, Evolver, durable logs, Librarian/PostgreSQL/recovery/Matrix, preserving Matrix data.
+- Mapped these criteria to existing task IDs; no duplicate task IDs were created. Source is summarized prior-conversation context, not complete conversation exports, so CLONE-TASK-024/025 remain open.
