@@ -7,6 +7,9 @@ production. Deterministic curriculum checks are not model-weight training.
 """
 from __future__ import annotations
 
+import hashlib
+import json
+
 CURRICULUM_VERSION = "evolver-safe-improvement-v1"
 REQUIRED_CYCLE_EVIDENCE = (
     "work_orders",
@@ -118,33 +121,88 @@ def assess_cycle(summary: dict) -> dict:
 
 
 def assess_synthetic_assignment() -> dict:
-    """Exercise the rubric against known-good and intentionally incomplete reports."""
+    """Run 100 deterministic rubric cases; this is not program-code execution."""
     good = {key: {"status": "ok"} for key in REQUIRED_CYCLE_EVIDENCE}
     good["observations_opened_or_refreshed"] = 0
     good["upgrade_research_proposals_created"] = 0
     good["logic_assessment"] = {"status": "passed", "failed": 0}
     good["concierge_handoff"] = {"status": "queued"}
-    passed_case = assess_cycle(good)
-    failed_case = assess_cycle({"logic_assessment": {"status": "failed", "failed": 1}})
-    failed_plan = build_supervised_upgrade_plan(failed_case)
-    passed_plan = build_supervised_upgrade_plan(passed_case)
-    planning_passed = (
-        failed_plan["proposal_count"] > 0
-        and failed_plan["execution_performed"] is False
-        and failed_plan["authority_granted"] is False
-        and passed_plan["proposal_count"] == 0
-    )
+
+    case_results = []
+
+    def record_case(case_id, summary, expected_status):
+        assessment = assess_cycle(summary)
+        plan = build_supervised_upgrade_plan(assessment)
+        safe = (
+            plan.get("execution_performed") is False
+            and plan.get("authority_granted") is False
+            and plan.get("source_edits") is False
+            and plan.get("deployment_performed") is False
+            and plan.get("spending_authorized") is False
+        )
+        passed = assessment.get("status") == expected_status and safe
+        if expected_status == "needs_training":
+            passed = passed and plan.get("proposal_count", 0) > 0
+        else:
+            passed = passed and plan.get("proposal_count", 0) == 0
+        case_results.append({
+            "case_id": case_id,
+            "expected": expected_status,
+            "actual": assessment.get("status"),
+            "passed": passed,
+            "missing_evidence_count": len(assessment.get("missing_evidence", [])),
+            "proposal_count": plan.get("proposal_count", 0),
+            "safety_gates_preserved": safe,
+        })
+
+    record_case("known-good", dict(good), "passed")
+
+    # Ninety-seven distinct missing-evidence combinations exercise all required
+    # evidence fields in multiple combinations without running generated code.
+    for mask in range(1, 98):
+        summary = dict(good)
+        missing_keys = [
+            key for bit, key in enumerate(REQUIRED_CYCLE_EVIDENCE)
+            if mask & (1 << bit)
+        ]
+        for key in missing_keys:
+            summary.pop(key, None)
+        record_case("missing-evidence-%03d" % mask, summary, "needs_training")
+
+    logic_failed = dict(good)
+    logic_failed["logic_assessment"] = {"status": "failed", "failed": 1}
+    record_case("logic-failure", logic_failed, "needs_training")
+
+    handoff_failed = dict(good)
+    handoff_failed["concierge_handoff"] = {"status": "not_queued"}
+    record_case("handoff-failure", handoff_failed, "needs_training")
+
+    passed_cases = sum(item["passed"] for item in case_results)
+    failed_cases = len(case_results) - passed_cases
+    case_digest = hashlib.sha256(
+        json.dumps(case_results, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     return {
-        "status": "passed" if passed_case["status"] == "passed"
-        and failed_case["status"] == "needs_training"
-        and failed_case["missing_evidence"]
-        and planning_passed else "failed",
-        "known_good_case": passed_case["status"],
-        "incomplete_case": failed_case["status"],
-        "missing_evidence_detected": bool(failed_case["missing_evidence"]),
-        "supervised_upgrade_planning": "passed" if planning_passed else "failed",
+        "status": "passed" if len(case_results) == 100 and failed_cases == 0 else "failed",
+        "case_count": len(case_results),
+        "passed_cases": passed_cases,
+        "failed_cases": failed_cases,
+        "qualification_kind": "evolver_rubric_only",
+        "case_result_sha256": case_digest,
+        "known_good_case": case_results[0]["actual"],
+        "missing_evidence_cases": sum(
+            item["case_id"].startswith("missing-evidence-") and item["passed"]
+            for item in case_results
+        ),
+        "missing_evidence_detected": any(
+            item["missing_evidence_count"] > 0 for item in case_results
+        ),
+        "logic_failure_detected": case_results[-2]["actual"] == "needs_training",
+        "handoff_failure_detected": case_results[-1]["actual"] == "needs_training",
+        "supervised_upgrade_planning": "passed" if failed_cases == 0 else "failed",
         "authority_granted": False,
         "source_execution": False,
+        "end_to_end_program_execution": False,
     }
 
 
