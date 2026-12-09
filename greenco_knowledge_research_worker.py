@@ -30,6 +30,8 @@ def process_one_task() -> dict:
         return {"processed": False, "reason": "clone_matrix_isolation_not_verified"}
     if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
         return {"processed": False, "reason": "clone_matrix_access_gate_disabled"}
+    if not database.database_writes_enabled():
+        return {"processed": False, "reason": "clone_database_isolation_not_verified"}
     matrix.ensure_schema()
     with database.connection() as conn:
         row = conn.execute(
@@ -152,6 +154,8 @@ def start() -> dict:
         return {"started": False, "reason": "clone_matrix_isolation_not_verified"}
     if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true":
         return {"started": False, "reason": "clone_matrix_access_gate_disabled"}
+    if not database.database_writes_enabled():
+        return {"started": False, "reason": "clone_database_isolation_not_verified"}
     thread = threading.Thread(
         target=worker_loop, name="greenco-knowledge-research-worker", daemon=True
     )
