@@ -183,5 +183,100 @@ class ComponentEvolutionReviewTests(unittest.TestCase):
         self.assertFalse(result["apply_performed"])
 
 
+    def test_duplicate_evidence_ids_are_rejected_after_whitespace_normalization(self):
+        duplicate = dict(self.evidence[0], source_id=" nist-ssdf ")
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=[self.evidence[0], duplicate],
+                evolution_candidates=[], as_of="2026-12-08",
+            )
+
+    def test_candidate_rejects_unhashable_or_unknown_evidence_references(self):
+        malformed = dict(self.candidate, source_ids=["nist-ssdf", []])
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=self.evidence,
+                evolution_candidates=[malformed], as_of="2026-12-08",
+            )
+
+    def test_candidate_rejects_empty_test_steps(self):
+        malformed = dict(self.candidate, test_plan=["unit tests", "  "])
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=self.evidence,
+                evolution_candidates=[malformed], as_of="2026-12-08",
+            )
+
+    def test_duplicate_candidate_ids_are_rejected(self):
+        duplicate = dict(self.candidate, description="A second proposal with the same ID.")
+        with self.assertRaises(EvolutionReviewError):
+            review_component(
+                profile=self.profile, evidence=self.evidence,
+                evolution_candidates=[self.candidate, duplicate],
+                as_of="2026-12-08", evolver_run_id="synthetic-evolver-run-4",
+                evolver_completed=True,
+            )
+
+    def test_research_insufficiency_prevents_evolver_invocation(self):
+        calls = []
+        def research_adapter(request):
+            calls.append("research")
+            return [self.evidence[0]]
+        def evolver_adapter(payload):
+            calls.append("evolver")
+            return {
+                "run_id": "should-not-run",
+                "completed": True,
+                "candidates": [self.candidate],
+            }
+        from component_evolution_review import run_component_review
+        result = run_component_review(
+            profile=self.profile, research_adapter=research_adapter,
+            evolver_adapter=evolver_adapter, as_of="2026-12-08",
+        )
+        self.assertEqual(calls, ["research"])
+        self.assertEqual(result["decision"], "research_required")
+        self.assertFalse(result["workflow"]["evolver_invoked"])
+        self.assertFalse(result["evolution_pass"]["second_pass_completed"])
+        self.assertFalse(result["apply_performed"])
+
+    def test_incomplete_evolver_receipt_fails_closed(self):
+        from component_evolution_review import run_component_review
+        def research_adapter(request):
+            return self.evidence
+        def evolver_adapter(payload):
+            return {
+                "run_id": "unfinished-run",
+                "completed": False,
+                "candidates": [self.candidate],
+            }
+        with self.assertRaises(EvolutionReviewError):
+            run_component_review(
+                profile=self.profile, research_adapter=research_adapter,
+                evolver_adapter=evolver_adapter, as_of="2026-12-08",
+            )
+
+    def test_research_adapter_must_return_a_verified_evidence_list(self):
+        from component_evolution_review import run_component_review
+        with self.assertRaises(EvolutionReviewError):
+            run_component_review(
+                profile=self.profile, research_adapter=lambda request: {"status": "queued"},
+                evolver_adapter=lambda payload: {},
+                as_of="2026-12-08",
+            )
+
+    def test_candidate_references_are_normalized_before_review(self):
+        candidate = dict(self.candidate, source_ids=[" nist-ssdf ", "owasp-samm"])
+        result = review_component(
+            profile=self.profile, evidence=self.evidence,
+            evolution_candidates=[candidate], as_of="2026-12-08",
+            evolver_run_id="synthetic-evolver-run-5", evolver_completed=True,
+        )
+        self.assertEqual(
+            result["proposed_change"]["source_ids"],
+            ["nist-ssdf", "owasp-samm"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
