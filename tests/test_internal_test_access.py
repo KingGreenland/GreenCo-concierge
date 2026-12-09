@@ -47,7 +47,7 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         result = access.run_shared_offline_suite("greenco-program-creation-ai", root)
         self.assertEqual(result["requested_by_agent"], "greenco-program-creation-ai")
-        self.assertEqual(result["ledger_status"], "not_integrated")
+        self.assertEqual(result["ledger_status"], "unavailable")
         self.assertEqual(result["status"], "inconclusive")
         self.assertFalse(result["execution_authorized"])
         self.assertFalse(result["safety"]["network_accessed"])
