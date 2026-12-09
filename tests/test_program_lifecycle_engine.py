@@ -184,5 +184,47 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         self.assertNotIn("secret details", str(caught.exception))
 
 
+
+    def test_builtin_sandbox_adapter_blocks_without_per_run_owner_approval(self):
+        from program_lifecycle_engine import isolated_project_validator
+        with patch("sandbox_runner.execute_project", side_effect=PermissionError("approval required")):
+            result = isolated_project_validator({"files": self.files, "sandbox_owner_approved": False})
+        self.assertTrue(result["blocked"])
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["findings"][0]["code"], "OWNER_SANDBOX_APPROVAL_REQUIRED")
+
+    def test_builtin_sandbox_adapter_returns_evidence_only_after_pass(self):
+        from program_lifecycle_engine import isolated_project_validator
+        with patch("sandbox_runner.execute_project", return_value={
+            "status": "passed", "output": "Ran 3 tests OK", "sandbox_id": "sbx-1",
+            "exit_code": 0, "network_policy": "deny-all",
+        }) as execute:
+            result = isolated_project_validator({"files": self.files, "sandbox_owner_approved": True})
+        execute.assert_called_once()
+        self.assertTrue(result["passed"])
+        self.assertTrue(result["evidence"])
+        self.assertEqual(result["network_policy"], "deny-all")
+
+    def test_builtin_independent_reviewer_adapter_uses_separate_reviewer(self):
+        from program_lifecycle_engine import independent_project_reviewer
+        import program_creation_workbench
+        manifest = program_creation_workbench.create_version_manifest(
+            project_id="lifecycle-fixture", title="Lifecycle fixture",
+            version="0.1.0", files=self.files,
+        )
+        result = independent_project_reviewer({
+            "project_id": "lifecycle-fixture", "manifest": manifest,
+            "files": self.files, "validation": {"passed": True, "evidence": ["sandbox pass"]},
+            "author_identity": "program_creation_engine", "reviewer_must_be_independent": True,
+        })
+        self.assertEqual(result["reviewer_id"], "greenco-independent-static-review/0.1.0")
+        self.assertTrue(result["approved"])
+
+    def test_project_persistence_adapter_requires_authenticated_owner(self):
+        from program_lifecycle_engine import persist_project_candidate
+        result = persist_project_candidate({"project_id": "lifecycle-fixture", "files": self.files})
+        self.assertFalse(result["persisted"])
+        self.assertEqual(result["reason"], "authenticated_owner_required")
+
 if __name__ == "__main__":
     unittest.main()
