@@ -250,3 +250,10 @@ These are real repository work packages discovered while reconstructing the user
 
 - Added a deterministic source-only ZIP builder that packages only verified manifest-listed files and emits a build report. Output must be outside the repository; overwrite requires explicit opt-in.
 - Added unit tests and test-catalog registration. No package was built in the live Render service, no deployment occurred, and clean-install/full runtime acceptance remain pending.
+
+## 2026-12-08 — portable package hardening and rollback checkpoint
+
+- Added source-only ZIP packager and hash-pinned verification-to-package checks; package contents are limited to the runtime manifest's required files.
+- Verifier now bounds per-file and aggregate sizes, scans for high-confidence embedded credentials, blocks unsafe paths and symlinks, and requires evidence references for clean-install, full-test and runtime acceptance before release_ready can be true.
+- Added agent standing instructions and expanded tests. Current exact-head CI is queued/no runner assigned, so test completion is pending.
+- Rollback source checkpoint: `18da442e26fecb6c3defbbb18dea913cfa09cf69`. Render auto-deploy remains off; no runtime or Master mutation occurred.
