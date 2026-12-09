@@ -255,6 +255,36 @@ class CloneControlTests(unittest.TestCase):
         active.assert_any_call("greenco-librarian-clone")
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.enqueue_work_order", return_value={
+        "work_order_id": "00000000-0000-4000-8000-000000000098", "status": "queued"
+    })
+    @patch("coordinator_work_orders.capability_report", return_value={
+        "configured_adapter_domains": ["program_creation"],
+        "adapter_capabilities": {"program_creation": ["program_design", "program_scaffolding", "api_design"]},
+    })
+    @patch("coordinator_work_orders.active_work_order_for_ai", return_value=None)
+    @patch("greenco_ai_registry.discover_ais", return_value=[
+        {"ai_id": "greenco-program-creation-ai-clone", "availability": "available",
+         "current_status": {"operational_state": "idle"}, "signal_fresh": True},
+    ])
+    def test_program_creation_request_routes_to_program_creation_specialist_adapter(
+        self, discover, active, capabilities, enqueue
+    ):
+        result = greenco_clone_control.submit_coordinated_work_order({
+            "domain": "program_creation",
+            "objective": "Prepare a reviewable plan for a small inventory program",
+            "required_capabilities": ["program_design"],
+            "payload": {
+                "operation": "create_program_plan",
+                "request": {"title": "Inventory", "description": "Create a small inventory tracking program."},
+            },
+        })
+        self.assertEqual(result["status"], "queued_for_owner_review")
+        self.assertEqual(result["assigned_lead_ai_id"], "greenco-program-creation-ai-clone")
+        self.assertEqual(enqueue.call_args.kwargs["payload"]["ai_id"], "greenco-program-creation-ai-clone")
+        self.assertTrue(enqueue.call_args.kwargs["requires_approval"])
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order")
     @patch("coordinator_work_orders.active_work_order_for_ai", return_value=None)
     @patch("coordinator_work_orders.capability_report", return_value={
