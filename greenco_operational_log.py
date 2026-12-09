@@ -35,7 +35,7 @@ _SECRET_PATTERNS = (
 )
 _SCHEMA_READY = set()
 _SCHEMA_LOCK = threading.Lock()
-CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+CLONE_SERVICE_ID = database.CLONE_SERVICE_ID
 _LOCAL_LOG_ROOT = Path(tempfile.gettempdir()) / "greenco-clone-operational-logs"
 _LOCAL_LOG_LOCK = threading.Lock()
 _LOCAL_LOG_MAX_BYTES = 5_000_000
@@ -97,11 +97,8 @@ def _validate_system_id(system_id: str) -> str:
 
 
 def database_logging_enabled() -> bool:
-    """Database logging is available only after explicit Clone DB isolation approval."""
-    return (
-        os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
-        and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
-    )
+    """Use the single database-layer gate for all durable operational logs."""
+    return database.database_writes_enabled()
 
 
 def operational_log_status() -> dict:
