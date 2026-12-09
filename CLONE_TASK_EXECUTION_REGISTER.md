@@ -184,3 +184,13 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The seeder does not translate arbitrary register prose into executable jobs. New register tasks require an explicit safe adapter operation, bounded schema, idempotency key and acceptance test before being added to the allowlist.
 - Added regression assertions that the seed payload carries the standing-instructions version and exact register task ID. Unknown queue ownership scopes now fail the readiness gate.
 - This connects the approved standing instructions and one safe ordered-register task to the durable queue at source level. Actual seeding, worker startup, heartbeat and indexing remain unverified because the Clone worker stays disabled and exact-head CI is pending.
+
+
+## Domain-to-specialist adapter alignment — 2026-12-09
+
+- Expanded the registered Coordinator adapters to include safe, local planning/analysis operations for Program Creation AI, Creator Agent, Video Evolution AI and Reasoning Core, alongside existing Fix Coding, Librarian, Integration & Deployment and Clone Control adapters.
+- Updated worker capability declarations, minimum-capability contracts and the capability report so every advertised domain has a matching registered adapter. Video production planning is local and available without a paid remote rendering provider; actual rendering/publishing remains separate.
+- Updated the Concierge dispatcher with a domain-to-accountable-specialist map. It refuses a work order if the live roster planner selects a lead that does not own the selected adapter domain. This prevents specialist identity from being misattributed.
+- Only explicit registered operations are accepted: program plan, creator plan/parametric starter, video plan, reasoning analysis, coding diagnosis, reviewed knowledge operations, engineering metadata validation and existing Clone operations. No generic operation or arbitrary code execution is accepted.
+- Updated capability-report and adapter tests; added a synthetic test that exercises the Program Creation, Creator, Video and Reasoning adapters and checks evidence-bearing, non-deployment outputs.
+- Remaining collaboration boundary: the primary lead is queued with the correct domain adapter and per-AI concurrency protection. Support helpers remain suggested candidates in the work-order metadata; separate helper subtasks and execution evidence are still required before claiming simultaneous multi-agent execution.
