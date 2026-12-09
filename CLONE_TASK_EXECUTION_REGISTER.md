@@ -448,3 +448,14 @@ This is intentionally a hard stop: the resource name alone does not prove the da
 - The deployed Clone service remains on an older commit with automatic deployment disabled. No deployment, public-facing test, Matrix write, external source ingestion, paid action, or Master operation was performed.
 
 **Next required owner decision:** confirm whether `greenco-concierge-db` is the dedicated Clone Matrix database. Until then, source work may continue, but durable Matrix access and runtime acceptance remain blocked.
+
+
+## 2026-12-09 — Program Creation & Evolution 100-case qualification campaign
+
+- Added `docs/CLONE_PROGRAM_CREATION_EVOLUTION_100_CASE_QUALIFICATION.md` (commit `7036bd67eb78e722ac932e125db51ede59da6195`).
+- The campaign defines 100 distinct cases across planning, artifact generation, independent functional oracles, defect diagnosis/repair, adversarial safety, recovery, Librarian references, agent integration, controlled evolution, and release readiness.
+- Qualification is explicitly blocked at Gate 0: the current `sandbox_runner.py` uses Render Sandboxes and is not a Clone-owned execution environment. No generated program was executed as part of this campaign; case count is 0/100, not a pass.
+- Existing test files inspected: Creator 10 test methods; Evolver 21 test methods. These are source-level inventory only and have not been counted as campaign passes.
+- Required next implementation: establish a Clone-owned execution boundary with independently verified isolation, resource limits, no network/secrets, cancellation, cleanup, immutable artifacts, and evidence records. Do not replace the current runner with an ordinary subprocess or an unverified container.
+- External reference retrieval remains separate from generated-code execution. With Clone egress gates closed, research sources must be acquired through a separately authorized process, provenance/license/version checked, and staged as reference-only material. Generated programs remain offline.
+- No deployment, Render setting change, Master/main change, paid provider call, public test, database write, or gate opening was performed.
