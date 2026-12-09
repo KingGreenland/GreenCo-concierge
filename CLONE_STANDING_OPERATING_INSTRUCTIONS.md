@@ -89,3 +89,8 @@ These capabilities never grant Master access, production authority, spending aut
 ## Local-first operating logs
 
 Each agent's operating-log facade writes to its own local JSONL file by default. Do not write operational events to the database until the Clone database has been independently verified as Clone-owned and isolated. Database-backed logging is enabled only when `RENDER_SERVICE_ID` equals the exact Clone service ID and `GREENCO_CLONE_DB_ISOLATED=true`. This flag is not the Matrix isolation flag and must not be enabled merely to make a log read/write work. Local logs are ephemeral and are not a substitute for verified durable storage.
+
+
+## Database connection gate
+
+Normal database access through `database.connection()` is disabled until both the exact Clone Render service ID and `GREENCO_CLONE_DB_ISOLATED=true` are present. Schema initialization is also deferred. The separate `database.read_only_connection()` path is reserved for owner-approved protected diagnostics on the exact Clone service. Do not set the isolation flag merely to clear an error; first prove the database identity and cross-scope read/write denial. Matrix write authorization remains a separate gate.
