@@ -217,7 +217,11 @@ def _expected_library_volume_paths(knowledge_root: Path) -> list[Path]:
     for name in names:
         if not isinstance(name, str) or not name.strip():
             raise KnowledgeMatrixError("Knowledge volume index contains an empty path.")
-        candidate = (root / name.strip()).resolve()
+        relative_name = name.strip().replace("\\", "/")
+        if relative_name.startswith("/") or re.match(r"^[A-Za-z]:", relative_name):
+            raise KnowledgeMatrixError("Registered knowledge volume path must be relative.")
+        base = root if relative_name.startswith("developer/") else root / "developer"
+        candidate = (base / relative_name).resolve()
         try:
             candidate.relative_to(root)
         except ValueError:
