@@ -7,6 +7,7 @@ import internal_test_access
 class CloneWorkbenchRosterTests(unittest.TestCase):
     def test_all_service_level_agents_and_research_worker_have_module_bindings(self):
         self.assertEqual(len(app.CLONE_AGENT_TEST_COMPONENTS), 13)
+        self.assertEqual(app.CLONE_AGENT_TEST_COMPONENTS["greenco-knowledge-research-worker"], "knowledge_research_worker")
         self.assertTrue(set(app.CLONE_AGENT_TEST_COMPONENTS).issubset(app.CLONE_AGENT_MODULES))
         self.assertEqual(
             app.CLONE_AGENT_MODULES["greenco-knowledge-research-worker"],
