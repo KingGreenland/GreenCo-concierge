@@ -16,8 +16,8 @@ from urllib.request import HTTPRedirectHandler, build_opener
 CLONE_ID = "greenco-concierge-evolution-test"
 DEFAULT_RENDER_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 CLONE_SERVICE_ID = (
-    os.environ.get("GREENCO_CLONE_SERVICE_ID", "").strip()
-    or os.environ.get("RENDER_SERVICE_ID", "").strip()
+    os.environ.get("RENDER_SERVICE_ID", "").strip()
+    or os.environ.get("GREENCO_CLONE_SERVICE_ID", "").strip()
     or os.environ.get("GREENCO_CLONE_ID", "").strip()
     or DEFAULT_RENDER_SERVICE_ID
 )
