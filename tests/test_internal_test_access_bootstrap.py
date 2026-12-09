@@ -6,8 +6,10 @@ class SharedTestAccessBootstrapTests(unittest.TestCase):
     def test_clone_binds_shared_offline_test_interface_to_loaded_specialists(self):
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
         self.assertIn("import internal_test_access", source)
+        self.assertIn("import component_evolution_review", source)
         self.assertIn("_greenco_agent_module.internal_test_access = internal_test_access", source)
         self.assertIn("_greenco_agent_module.language_intelligence = greenco_language_intelligence", source)
+        self.assertIn("_greenco_agent_module.component_evolution_review = component_evolution_review", source)
         for module in (
             "program_evolution_ai", "program_creation_ai", "fix_coding_ai",
             "coordinator_work_orders", "concierge_coordination_ai",
