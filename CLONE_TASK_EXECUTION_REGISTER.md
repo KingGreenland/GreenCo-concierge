@@ -150,7 +150,7 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - CLONE-TASK-022 remains OPEN until exact-head tests and Clone-only runtime evidence prove queue seed, claim, adapter completion, heartbeat, note/evidence readback and restart idempotency. CLONE-TASK-020 remains OPEN until all 15 authored volumes are indexed and retrieved by every intended active Clone agent.
 
 
-| CLONE-TASK-023 | 100 | Connect Concierge intent and approved plans to role-aware Clone work orders, cross-trained lead/helper selection, agent lifecycle checks, safe adapter execution, and return of task progress/evidence to the Concierge. | concierge / clone-control / agent registry / operations / testing | Concierge-owned work-order creation; capability and availability checked against live Clone roster; one accountable lead; helpers only for uncovered capabilities; active jobs never preempted; protected actions remain approval-gated; per-agent notes and end-to-end tests. | SOURCE INTEGRATED / COLLABORATION OPEN — live-roster lead selection, adapter identity matching, authenticated Concierge queue intake, specialist worker attribution and status/evidence readback are implemented; separate helper subtasks and live multi-agent execution remain unimplemented, and exact-head CI/runtime verification are open. |
+| CLONE-TASK-023 | 100 | Connect Concierge intent and approved plans to role-aware Clone work orders, cross-trained lead/helper selection, agent lifecycle checks, safe adapter execution, and return of task progress/evidence to the Concierge. | concierge / clone-control / agent registry / operations / testing | Concierge-owned work-order creation; capability and availability checked against live Clone roster; one accountable lead; helpers only for uncovered capabilities; active jobs never preempted; protected actions remain approval-gated; per-agent notes and end-to-end tests. | SOURCE INTEGRATED / RUNTIME OPEN — live-roster lead selection, adapter identity matching, authenticated Concierge queue intake, distinct helper support work orders, dependency-gated lead execution, specialist worker attribution and status/evidence readback are implemented; exact-head CI and live multi-agent runtime evidence remain open. |
 
 
 ## Concierge-directed specialist queue integration checkpoint — 2026-12-09
@@ -241,3 +241,12 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The helper `support` operation is limited to local role-specific knowledge retrieval and structured reasoning, with no source writes, external calls, spending, publication or protected actions. It is therefore queued as a non-protected internal subtask and does not require a separate approval click.
 - The accountable lead work order remains owner-approval-gated. It cannot be claimed until all helper dependencies have completed. This gives the Concierge one approval boundary for the consequential lead task while still preserving helper evidence and per-agent concurrency.
 - Standing instructions bumped to `clone-standing-instructions:v4`; operating-cycle seed bumped to `clone-operating-cycle:v5`, with the version included in the idempotency key.
+
+
+## Helper work-order implementation status update — 2026-12-09
+
+- CLONE-TASK-023 now creates distinct internal helper support orders for each selected helper and makes the accountable lead order depend on those orders. Helper work is limited to role-specific reference retrieval and structured reasoning; it does not execute arbitrary domain actions.
+- Helper orders are non-protected internal work and may run without a separate approval. The lead order remains owner-approval-gated. The lead cannot be claimed until all helper dependencies complete.
+- Queue claims now require a fresh (within 300 seconds) registry heartbeat for any assigned AI, in addition to Clone scope, declared adapter capability, per-AI active-work protection and completed same-scope dependencies.
+- Dependency results are fetched and passed into the lead adapter and preserved in the lead completion evidence. Concierge status readback includes dependency IDs and worker notes.
+- Added tests for support adapter behavior, helper/lead order creation, dependency-gated claim SQL and dependency evidence delivery to the lead. Exact-head CI and live runtime verification remain pending.
