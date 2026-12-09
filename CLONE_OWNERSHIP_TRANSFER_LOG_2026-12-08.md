@@ -237,3 +237,28 @@ The Master service is NOT ready for deletion. It is already suspended and its ru
 3. Keep the Clone coordinator worker disabled until queue scope and database ownership are verified.
 4. Keep Master suspended. Do not deploy this branch or declare complete disconnection until full regression and Clone runtime checks pass.
 5. Complete the portable-bundle and transitive-import failures before relying on the Clone bundle as a self-contained release artifact.
+
+
+## Filing backend consolidation and redundant wrapper removal — 2026-12-09
+
+### Investigation result
+- `greenco_filing_system.py` was not an independent filing system or database. It delegated status, research-task listing, and indexing to `greenco_knowledge_matrix.py`, and delegated request intake/worker adaptation to `librarian_orchestrator.py`.
+- `greenco_knowledge_catalog.py` is not a replacement database: it adds taxonomy, document links, file registry, duplicate tracking, and maintenance events to the Matrix schema.
+- `greenco_knowledge_retrieval.py` is a supplementary read-only lexical search over checked-in Markdown; it is not a persistent records backend.
+- Therefore, deleting the Matrix would remove the authoritative records, research queue, indexing, retrieval, and catalog persistence. The correct deletion was the redundant wrapper, not the backend.
+
+### Changes committed on the isolated Clone branch
+- Moved the Clone Render service ownership gate into `greenco_knowledge_matrix.py`, the authoritative backend.
+- Added Clone ownership checks to Librarian request submission, planning, draws, and worker execution.
+- Moved the public Filing System identity/self-report to the Matrix backend.
+- Redirected Clone agent module registration and admin status/task/index routes directly to the Matrix.
+- Kept request orchestration in `librarian_orchestrator.py` as a subordinate service and redirected the admin request route to it directly.
+- Removed `greenco_filing_system.py` from the Clone runtime manifest and deleted the redundant source file.
+- Updated ownership tests to verify Master denial, non-Clone denial, Clone acceptance, and worker-time ownership rechecking.
+- Updated ownership documentation to describe the single-backend architecture.
+
+### Safety and verification status
+- No PostgreSQL database, schema, table, row, source document, credentials, or storage object was deleted or changed.
+- No Render deployment was performed. Master remains suspended; Clone worker remains disabled.
+- Database target identity and PostgreSQL role/schema isolation remain unverified. The code guard is not proof of physical database separation.
+- Targeted CI and full regression must pass before release. Existing outstanding full-suite failures remain open; this consolidation is not marked release-complete.
