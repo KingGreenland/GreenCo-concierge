@@ -158,11 +158,18 @@ def _validate_evidence(evidence: list[dict], as_of: date) -> list[dict]:
         control = item.get("control")
         authority = item.get("authority")
         claim = item.get("claim")
-        if not isinstance(source_id, str) or not source_id.strip() or source_id in seen:
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise EvolutionReviewError("Evidence source IDs must be unique and non-empty.")
+        source_id = source_id.strip()
+        if source_id in seen:
             raise EvolutionReviewError("Evidence source IDs must be unique and non-empty.")
         if not all(isinstance(v, str) and v.strip() for v in
                    (title, url, publisher, control, authority, claim)):
             raise EvolutionReviewError("Evidence is missing required provenance or claim fields.")
+        if any(len(v) > 8000 for v in (title, url, publisher, claim)):
+            raise EvolutionReviewError("Evidence text fields exceed the 8,000-character safety limit.")
+        if any(ch.isspace() for ch in url):
+            raise EvolutionReviewError("Evidence URLs cannot contain whitespace.")
         parsed = urlparse(url)
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
             raise EvolutionReviewError("Evidence URLs must be secure HTTPS URLs.")
@@ -240,6 +247,7 @@ def _evolution_candidates(candidates: list[dict], source_ids: set[str]) -> list[
     if not isinstance(candidates, list) or len(candidates) > MAX_CANDIDATES:
         raise EvolutionReviewError("Evolution candidates must be a list of at most 50.")
     accepted = []
+    seen_candidate_ids = set()
     for candidate in candidates:
         if not isinstance(candidate, dict):
             raise EvolutionReviewError("Each evolution candidate must be an object.")
@@ -248,8 +256,12 @@ def _evolution_candidates(candidates: list[dict], source_ids: set[str]) -> list[
                     "test_plan", "rollback_plan", "source_ids")
         if any(key not in candidate for key in required):
             raise EvolutionReviewError("Evolution candidate is missing required fields.")
-        if not isinstance(candidate["candidate_id"], str) or not candidate["candidate_id"].strip():
+        candidate_id = candidate["candidate_id"]
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise EvolutionReviewError("Evolution candidate ID is required.")
+        candidate_id = candidate_id.strip()
+        if candidate_id in seen_candidate_ids:
+            raise EvolutionReviewError("Evolution candidate IDs must be unique.")
         if candidate["control"] not in CONTROL_DOMAINS:
             raise EvolutionReviewError("Evolution candidate has an unknown control domain.")
         for key in ("expected_uplift", "estimated_risk"):
@@ -259,12 +271,18 @@ def _evolution_candidates(candidates: list[dict], source_ids: set[str]) -> list[
         for key in ("compatible", "requires_new_program"):
             if not isinstance(candidate[key], bool):
                 raise EvolutionReviewError(f"{key} must be a boolean.")
-        if not isinstance(candidate["test_plan"], list) or not candidate["test_plan"]:
-            raise EvolutionReviewError("Every candidate needs a non-empty test plan.")
+        test_plan = candidate["test_plan"]
+        if (not isinstance(test_plan, list) or not test_plan
+                or any(not isinstance(item, str) or not item.strip() for item in test_plan)):
+            raise EvolutionReviewError("Every candidate needs a non-empty test plan of readable steps.")
         if not isinstance(candidate["rollback_plan"], str) or not candidate["rollback_plan"].strip():
-            raise EvolutionReviewError("Every candidate needs a rollback plan.")
+            raise EvolutionReviewError("Every candidate needs a non-empty rollback plan.")
         refs = candidate["source_ids"]
-        if not isinstance(refs, list) or not refs or any(ref not in source_ids for ref in refs):
+        if (not isinstance(refs, list) or not refs
+                or any(not isinstance(ref, str) or not ref.strip() for ref in refs)):
+            raise EvolutionReviewError("Every candidate must cite known research evidence.")
+        normalized_refs = [ref.strip() for ref in refs]
+        if any(ref not in source_ids for ref in normalized_refs):
             raise EvolutionReviewError("Every candidate must cite known research evidence.")
         if not isinstance(candidate["description"], str) or not candidate["description"].strip():
             raise EvolutionReviewError("Every candidate needs a description.")
@@ -273,10 +291,13 @@ def _evolution_candidates(candidates: list[dict], source_ids: set[str]) -> list[
         score = round(benefit - risk * 0.65, 2)
         accepted.append({
             **candidate,
-            "source_ids": sorted(set(refs)),
+            "candidate_id": candidate_id,
+            "test_plan": [item.strip() for item in test_plan],
+            "source_ids": sorted(set(normalized_refs)),
             "evolution_score": score,
             "eligible_for_proposal": score > 0,
         })
+        seen_candidate_ids.add(candidate_id)
     return sorted(accepted, key=lambda row: (-row["evolution_score"], row["candidate_id"]))
 
 
