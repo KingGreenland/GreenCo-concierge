@@ -1338,3 +1338,10 @@ The owner has asked that the three separately started projects be tracked as **I
 - Added the user's 2026-12-07 Clone-only promotion rule: verify exact Clone target/branch, regression/database/integration/security tests, live Clone behavior, commit/rollback reference and explicit authorization before promotion; Master remains suspended and untouched.
 - Preserved the 2026-12-07 sequencing save point: validate internal testing before deployment/Matrix, then agent interface, Evolver, durable logs, Librarian/PostgreSQL/recovery/Matrix, preserving Matrix data.
 - Mapped these criteria to existing task IDs; no duplicate task IDs were created. Source is summarized prior-conversation context, not complete conversation exports, so CLONE-TASK-024/025 remain open.
+
+
+## 2026-12-09 — priority branch SHA/divergence review
+
+- Captured exact branch-head SHAs for the active Clone, main, feature/concierge-evolution-coordinator, integration/unified-product-acceptance, integration/clone-portable-brain-language-2026-12-08, fix/clone-internal-testing-coverage-2026-12-09, feature/connection-checker-live-feed, and feature/isolated-code-sandbox-and-jobs-v2.
+- Compared the seven noncanonical branches against the active Clone. They are all diverged; examples include unified-product-acceptance (94 ahead / 2,214 behind), portable-brain integration (369 / 766), Clone internal-testing candidate (141 / 20), and sandbox v2 (202 / 2,757).
+- Recorded exact SHAs, ahead/behind counts and merge bases in the master register. No merge, cherry-pick, branch rewrite or Master/main change was made. Full exact-SHA capture for all 157 branches remains open under CLONE-TASK-042.
