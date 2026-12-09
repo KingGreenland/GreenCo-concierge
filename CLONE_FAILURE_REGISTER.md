@@ -1,0 +1,25 @@
+# Clone Concierge — Failure and Regression Register
+
+**Scope:** isolated Clone feature branch and Clone service only. Master remains excluded.
+**Rule:** Record symptom, confirmed cause, affected revision, correction, regression test, and verification state. Never erase failed attempts.
+
+| ID | Date | Area | Failure / symptom | Confirmed cause | Correction | Regression / verification | Status |
+|---|---|---|---|---|---|---|---|
+| FAIL-001 | 2026-12-09 | Clone startup / syntax | Candidate deployment failed to start; Python syntax error in startup audit report. | A literal escaped newline was committed between adjacent dictionary entries in app.py, producing invalid Python syntax. | Replaced the literal escape sequence with a real source newline; commit 3eabcf51a3fb4c38f86e16e41f1634a424376e60. | Clone-only Render deployment dep-dccam33rjlhs73ehei50 subsequently reached live state. | CORRECTED; retain as regression history |
+| FAIL-002 | 2026-12-09 | Clone agent registry | Clone Control registration could be rejected at runtime. | Self-report used unsupported state available; registry accepts active. | Changed self-report state and added tests/test_clone_control_self_report.py. | Exact-head CI must remain the final verification source. | SOURCE CORRECTED; CI verification tracked |
+| FAIL-003 | 2026-12-09 | Knowledge retrieval ownership | Agents could silently fall back to checked-in Markdown when the Clone database had no match or was unavailable. | get_agent_knowledge used filesystem retrieval as a secondary source, contrary to the Clone database being the source of truth. | Changed agent draw retrieval to require Clone PostgreSQL Matrix; no filesystem or external fallback. | tests/test_clone_database_only_knowledge_retrieval.py added. Exact-head CI and runtime verification pending. | SOURCE CORRECTED; verification pending |
+| FAIL-004 | 2026-12-09 | Internal library provenance | Internal knowledge documents were recorded with GitHub blob URLs as canonical source references. | Indexing routine treated repository URLs as internal-library identities. | New local index records use greenco://clone/library/...; Git ref is metadata only, not a runtime dependency. | Matrix URI validation tests and fresh index/read-after-write run required. | SOURCE CORRECTED; verification pending |
+
+## Required handling for every new failure
+
+1. Capture exact service, commit, deployment, timestamp, and failing operation.
+2. Read the full exception and nearby logs; do not infer cause from symptom alone.
+3. Fix source and add a regression test before declaring corrected.
+4. Run exact-head CI; inspect failing job logs, not only summary status.
+5. Deploy only to isolated Clone service when tests pass.
+6. Verify affected operation against Clone database and record evidence.
+7. Preserve original failure row and append a new row for any recurrence.
+
+## Architecture invariant
+
+The Clone concierge PostgreSQL database is the durable source of truth for approved knowledge and agent retrieval. The repository is a controlled development/versioning surface, not the runtime memory service. External sources are research candidates only; approved content must be ingested, provenance-recorded, and retrievable from the Clone database before agents depend on it. If the database is unavailable, agents must report retrieval failure rather than silently switching to GitHub, filesystem, or another external source.
