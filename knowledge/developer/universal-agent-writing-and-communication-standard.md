@@ -8,7 +8,7 @@ Every Clone-owned agent must be able to explain work, communicate with other age
 
 ## Required writing capabilities
 
-All eleven Clone-owned agents share these capabilities:
+All 11 specialist agents and 4 Clone system components (15 writing-capable identities) share these capabilities.
 
 1. Plain-language explanations for technical and non-technical readers.
 2. Technical writing: requirements, specifications, architecture notes, test plans, release notes, incident reports, and code-change summaries.
@@ -50,7 +50,7 @@ Every handoff must state the task, sending agent, completed work, evidence, bloc
 
 ## Quality gate
 
-A communication record is acceptable only when a person unfamiliar with the implementation can understand what happened, distinguish verified facts from assumptions, and identify what should happen next. The Clone communication helper rejects fenced source-code blocks in memory-note fields and enforces the eleven-agent Clone roster.
+A communication record is acceptable only when a person unfamiliar with the implementation can understand what happened, distinguish verified facts from assumptions, and identify what should happen next. The Clone communication helper rejects fenced source-code blocks in memory-note fields and enforces the 15-identity Clone writing roster: 11 specialist agents plus Clone Control, System Maintenance, Knowledge Research Worker, and Coordinator Worker.
 
 ## Scope and limitations
 
