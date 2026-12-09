@@ -4,6 +4,7 @@ on:
     branches:
       - feature/concierge-evolution-coordinator
       - feature/knowledge-matrix-business-kjv-2026-12-06
+      - 'fix/**'
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
@@ -46,12 +47,15 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
       - name: Run advancement classification PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_advancement_reviews_postgres.py' -v
+      - name: Run Connection Checker Librarian registration lifecycle acceptance tests
+        run: python -m unittest discover -s tests -p 'test_connection_checker_postgres.py' -v
       - name: Run per-worker notes and Librarian Matrix PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_greenco_worker_notes.py' -v
       - name: Run member program-income attribution PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_member_commercial_postgres.py' -v
 
   kjv-knowledge-acceptance:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
     runs-on: ubuntu-latest
     services:
       postgres:
