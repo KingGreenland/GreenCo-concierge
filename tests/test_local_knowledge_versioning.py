@@ -114,11 +114,12 @@ class LocalLibraryVersionTests(unittest.TestCase):
                 "| K-013 | `programming.md` | Programming | Creator |\n",
                 encoding="utf-8",
             )
-            (root / "english.md").write_text("English foundation", encoding="utf-8")
-            (root / "programming.md").write_text("Programming foundation", encoding="utf-8")
+            (root / "developer").mkdir()
+            (root / "developer" / "english.md").write_text("English foundation", encoding="utf-8")
+            (root / "developer" / "programming.md").write_text("Programming foundation", encoding="utf-8")
             paths = greenco_knowledge_matrix._expected_library_volume_paths(root)
             self.assertEqual([x.name for x in paths], ["english.md", "programming.md"])
-            (root / "programming.md").unlink()
+            (root / "developer" / "programming.md").unlink()
             with self.assertRaisesRegex(Exception, "Registered knowledge volumes are missing"):
                 greenco_knowledge_matrix._expected_library_volume_paths(root)
 
