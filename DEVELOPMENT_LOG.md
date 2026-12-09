@@ -1267,3 +1267,6 @@ The owner has asked that the three separately started projects be tracked as **I
 - Updated database gate and read-only diagnostic tests for exact host configuration, including a negative test proving a Master-host URL is rejected before the connector is called.
 - Updated runtime manifest and task register. The actual Clone host/name are intentionally not guessed or set; they must be read from the confirmed Render workspace and owner-approved Clone database configuration.
 - Tests remain unexecuted; no Render connection, credential read, environment change, or database access was performed.
+
+- Extended the pre-connect database hostname checks to the protected read-only path as well as normal application connections, and added a test proving the read-only diagnostic refuses a Master hostname before calling psycopg. The URL parser now accepts only PostgreSQL URL schemes. The exact Clone host and database name remain owner-supplied values and have not been configured.
+- Added accessible state labels for the optional microphone button (start/stop) in the browser speech UI.
