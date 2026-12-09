@@ -1450,3 +1450,19 @@ Reviewed connection_checker.py and connection_checker_store.py on PR #140 branch
 Founder authorization is to test the pinned gate while internal systems/agents are unready. Start with deterministic mock/local endpoints; no live external request or runtime activation until source enforcement and bypass tests pass. Gate remains closed outside explicit owner-approved sessions. No migration, deployment, Render mutation, secret access, Master/production change, or paid action occurred.
 
 CLONE-TASK-026 / PR #140 remains OPEN and BLOCKED ON SOURCE HARDENING. The authorization is recorded, but the connection gate is not yet actually pinned or runtime verified. PR #140 received the detailed source findings and acceptance requirements.
+
+
+## 2026-12-09 — Founder-authorized Render smoke-test checkpoint
+
+The founder explicitly authorized a bounded Render testing window for the Clone: line up three independent checks, run them, then close the test window. Render inspection confirmed the target is the isolated Clone service `srv-dc9j8jou01pc73a9sa10`, on branch `fix/librarian-retrieval-observability-and-gap-gating`, with auto-deploy disabled. Master service was not selected or changed.
+
+Latest deployed Clone revision observed: `3eabcf51a3fb4c38f86e16e41f1634a424376e60` (deploy `dep-dccamrom7kps73esem90`, live). The Connection Checker candidate remains on separate branch `feature/connection-checker-live-feed` and is not the deployed service revision. Therefore the actual Connection Checker gate was NOT opened; no gate activation endpoint or mandatory egress enforcement is present in the deployed target. Keeping it closed is the safe outcome until the candidate is hardened and deployed to an isolated test service under the proper acceptance procedure.
+
+Three latest recorded Render smoke groups, from Clone startup logs at `2026-12-09T01:18:12Z–01:18:13Z`:
+1. **Local service health:** passed — five loopback requests, all HTTP 200, bounded local-only check, no external network request.
+2. **Database/Clone diagnostics:** passed — PostgreSQL connection and two read-only queries succeeded; all six required audit/catalog tables present; no DDL, writes, Matrix mutation or external scan.
+3. **Knowledge retrieval:** passed — 12/12 agent drawpoint probes and 21/21 subject retrieval probes passed; zero reported retrieval failures. These are smoke probes, not proof of every agent's full task capability or of live external ingestion.
+
+Important remaining limitations in the same startup evidence: external ingestion is `not_enabled`; research worker status is `not_deployed`; 21 research tasks remain queued; 69 sources are pending; the Matrix reports zero dedicated test cases. These are not hidden as passes.
+
+**Window closure:** no outbound Internet gate was opened, so there was no live session to close. Current gate state remains closed. No deployment, service configuration change, database write/DDL, secret access, Master action, paid action, or external request was performed. This checkpoint records the three existing deployed smoke-test groups and does not close CLONE-TASK-026. The Connection Checker still requires mandatory egress interception and quarantine-transition hardening, followed by mock transport/bypass tests, before a real Render gate session can be opened.
