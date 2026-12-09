@@ -65,7 +65,7 @@ def _safe_relative_path(value: Any) -> str | None:
                      "secrets", "program-artifacts", ".git", ".venv", "venv",
                      "__pycache__", "node_modules", ".pytest_cache", ".mypy_cache",
                      ".ruff_cache", "coverage", "dist", "build", "member_data", "database_backups"}
-    if any(part.startswith(".") for part in parts[:-1]):
+    if any(part.startswith(".") and part != ".github" for part in parts[:-1]):
         return None
     if any(part.lower() in excluded_dirs for part in parts[:-1]):
         return None
