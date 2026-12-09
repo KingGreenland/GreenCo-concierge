@@ -151,7 +151,7 @@ Run it from an explicitly identified Clone runtime:
 python greenco_clone_export.py --output /safe/external/path/greenco-clone-source.zip
 ```
 
-The archive includes an `EXPORT-MANIFEST.json` with SHA-256 checksums. It excludes secret files and values, does not connect to a database, and explicitly marks database/Matrix data as not included. It is a source-package handoff, not a complete migration. A separate Clone-only database/Matrix export and restore must be completed after database ownership is independently proven.
+The archive includes an `EXPORT-MANIFEST.json` with SHA-256 checksums. It excludes secret files and values, does not connect to a database, and explicitly marks database/Matrix data as not included. It includes the legacy Master compatibility source modules still imported by the shared app, but marks them separately; no Master runtime records or service state are exported. Remove those compatibility modules only after the shared app is fully separated. It is a source-package handoff, not a complete migration. A separate Clone-only database/Matrix export and restore must be completed after database ownership is independently proven.
 
 
 ## 12. Complete writing-capable identity roster
