@@ -325,3 +325,10 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - The existing `sandbox_runner.py` already uses the documented async client, explicit sandbox group, deny-all network policy, bounded runtime, bounded guest command, bounded output and termination cleanup. No sandbox resource was created during this review.
 - Render Sandboxes remain public beta; API defaults and limits may change. A live workspace/group and installed-runtime verification is still required before enabling any execution.
 - Official sources: Render Python SDK documentation and Render's November 11, 2026 public-beta announcement.
+
+## 2026-12-08 — complete Clone workbench access roster
+
+- Confirmed the 12 service-level Clone AI roles are the 12 independent tester profiles. Added the separate Clone knowledge-research worker module to the Clone module-binding map and gave it its own non-privileged workbench/log facade without misclassifying it as a service-level tester.
+- The two system-maintenance/test-audit utilities remain infrastructure components, not independent service-level AI identities.
+- Added roster regression tests excluding Master identities.
+- Clarified that diff proposals are currently returned in memory only; durable proposal storage and the protected-branch/PR write adapter remain open and must wait for Clone database ownership/isolation proof and owner-approved credentials.
