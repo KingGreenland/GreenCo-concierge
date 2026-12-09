@@ -41,3 +41,37 @@ Slang and idioms change over time and vary by region, age group, community, and 
 
 ## Practice
 Ask an agent to interpret an expression in three different contexts, identify ambiguity, and rewrite it in plain formal English without changing the intended meaning. The agent must explain when a literal reading would be incorrect.
+
+
+## Additional contemporary US conversational examples
+
+The entries below are broad illustrative meanings, not universal definitions. Usage changes quickly; verify current context before relying on a term.
+
+| Expression | Type / register | Practical meaning | Context note |
+|---|---|---|---|
+| low-key | informal adverb/adjective | Quietly, mildly, or without drawing attention | Can soften or qualify a statement |
+| high-key | informal adverb/adjective | Strongly, openly, or noticeably | Often used as a contrast with low-key |
+| spill the tea | slang; informal | Share gossip or interesting news | Usually playful; not a request for confidential information |
+| ghost | slang; informal | Stop responding or disappear from contact | Context may be dating, work, or online communication |
+| salty | slang; informal | Annoyed, resentful, or irritated | Do not assume the speaker is genuinely angry without context |
+| flex | slang; informal | Show off an achievement or possession | Can be positive, teasing, or critical |
+| no cap | slang; informal | Seriously; not exaggerating | Very informal; avoid in formal reports |
+| cap | slang; informal | A lie or exaggeration | Meaning depends on the phrase and context |
+| sus | slang; informal | Suspicious or questionable | Not proof of wrongdoing |
+| vibe | informal noun | Overall feeling, atmosphere, or impression | Subjective; ask what observable quality is meant |
+| read the room | idiom; informal | Notice the mood and expectations of a group | Not a substitute for asking people directly |
+| throw shade | slang; informal | Make a subtle insult or critical remark | Tone can be playful or hostile |
+| shady | informal adjective | Suspicious, questionable, or unfair | Describe evidence rather than labeling a person |
+| bail | informal verb | Leave or withdraw from a plan | Can imply a sudden departure; clarify if important |
+| rain check | idiom; informal | Postpone an invitation or activity | Usually suggests possible future participation |
+| hit different | slang; informal | Have a stronger or unusual emotional effect | Highly context-dependent |
+| cringe | informal adjective/noun | Awkward or embarrassing | Can be dismissive; describe the behavior precisely |
+| on point | informal phrase | Accurate, well executed, or appropriate | Identify what specifically is correct |
+| circle back | business idiom | Return to a topic later | Record the owner and date so it does not become an empty promise |
+| take it offline | business idiom | Continue a discussion outside the current meeting or channel | Clarify where and when; do not imply private data may be shared without permission |
+| low-hanging fruit | business idiom | Easier opportunities or tasks | Can oversimplify work; identify the actual effort and value |
+| run it back | informal phrase | Repeat, review, or do something again | Clarify whether the speaker means replay, repeat, or reconsider |
+| bet | slang; informal | Agreement or confirmation | Can also mean a wager; use context |
+| main character energy | slang; informal | Acting with confidence or drawing attention | Often humorous or critical; avoid treating it as a personality diagnosis |
+
+These entries are illustrative GreenCo-authored descriptions, not copied dictionary definitions. Add new expressions only with source, region, date, register, and review metadata.
