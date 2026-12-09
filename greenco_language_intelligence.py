@@ -359,8 +359,10 @@ def get_clone_language_service(*, reset: bool = False) -> LanguageService:
         repository = InMemoryLanguageRepository()
         service = LanguageService(repository)
         catalog_status = register_builtin_language_catalog(service)
-        from greenco_agent_communication import CLONE_AGENT_IDS, CAPABILITIES
-        for agent_id in sorted(CLONE_AGENT_IDS):
+        from greenco_agent_communication import (
+            CLONE_AGENT_IDS, CLONE_SYSTEM_COMPONENT_IDS, CAPABILITIES,
+        )
+        for agent_id in sorted(CLONE_AGENT_IDS | CLONE_SYSTEM_COMPONENT_IDS):
             service.register_agent(
                 agent_id,
                 role=agent_id,
@@ -385,6 +387,8 @@ def clone_language_catalog_status() -> dict:
         "human_language_profiles": human_count,
         "technical_language_profiles": technical_count,
         "clone_agents_registered": len(service.repo.agents),
+        "specialist_agents_registered": len(__import__("greenco_agent_communication").CLONE_AGENT_IDS),
+        "system_components_registered": len(__import__("greenco_agent_communication").CLONE_SYSTEM_COMPONENT_IDS),
         "released_packages": released_count,
         "rollouts_started": rollout_count,
         "storage_mode": "in_memory",
