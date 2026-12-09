@@ -407,6 +407,7 @@ def _register_clone_site_acceptance_checks():
                 "program_workbench", "clone_portable_bundle", "clone_bundle_packager",
                 "knowledge_research_worker", "clone_site_acceptance_tester",
                 "clone_qualification_campaign", "program_proposal_store",
+                "internal_test_result_ledger",
             }
             present = {row.get("id") for row in internal_test_system.COMPONENTS}
             missing = sorted(required - present)
