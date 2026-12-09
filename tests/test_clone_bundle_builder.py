@@ -52,6 +52,16 @@ class CloneBundleBuilderTests(unittest.TestCase):
             with self.assertRaises(builder.BundleBuildError):
                 builder.build_bundle(ROOT, Path(tempfile.gettempdir()) / "blocked.zip")
 
+    def test_packager_is_registered_in_site_test_catalog(self):
+        import internal_test_system
+        component = next(
+            item for item in internal_test_system.COMPONENTS
+            if item["id"] == "clone_bundle_packager"
+        )
+        self.assertEqual(component["module"], "scripts/build_clone_bundle.py")
+        self.assertEqual(component["safe_tests"], ["static", "synthetic"])
+        self.assertEqual(component["protected_tests"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
