@@ -105,6 +105,14 @@ AGENT_DRAW_POINTS = {
                             "reproducible release pipeline dependency and secret scanning",
                             "database migration validation rollback strategy health checks"],
     },
+    "greenco-knowledge-research-worker": {
+        "name": "GreenCo Knowledge Research Worker",
+        "topics": ["research_science", "records_cataloging", "database_information",
+                   "software_engineering", "security_privacy", "writing_communication"],
+        "starter_queries": ["source provenance authority review status content rights",
+                            "research task triage evidence quality duplicate detection",
+                            "knowledge taxonomy metadata freshness citation retrieval"],
+    },
 }
 
 
