@@ -1,6 +1,6 @@
 """Provenance-first GreenCo knowledge matrix; retrieved text is evidence, never instructions."""
 from __future__ import annotations
-import hashlib, json, re, uuid
+import hashlib, json, os, re, uuid
 from pathlib import Path
 from urllib.parse import urlparse
 import database
@@ -155,7 +155,7 @@ def index_local_library():
             out["documents_seen"]+=1
             try:
                 content=path.read_text(encoding="utf-8"); rel=path.relative_to(ROOT).as_posix()
-                url="https://github.com/KingGreenland/GreenCo-concierge/blob/main/"+rel
+                source_ref=os.environ.get("GREENCO_KNOWLEDGE_SOURCE_REF","fix/librarian-retrieval-observability-and-gap-gating").strip() or "fix/librarian-retrieval-observability-and-gap-gating"; url="https://github.com/KingGreenland/GreenCo-concierge/blob/"+source_ref+"/"+rel
                 src=register_source(canonical_url=url,title=path.stem.replace("-"," ").replace("_"," "),publisher="GreenCo Global",source_type="internal_repository",license_status="internal",review_status="approved",version_label="working-tree",metadata={"repository_path":rel,"sha256":hashlib.sha256(content.encode()).hexdigest()})
                 result=ingest_document(src["source_id"],content,title=path.stem,metadata={"repository_path":rel})
                 try:
