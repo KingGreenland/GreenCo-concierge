@@ -4236,7 +4236,7 @@ class Handler(BaseHTTPRequestHandler):
                         "machine_validation_required": True,
                     },
                     "execution": "not_run", "deployment": "disabled",
-                    "original_preserved": True, "review_required": False,
+                    "original_preserved": True, "review_required": True,
                     "machine_validation_required": True,
                 })
             except fix_coding_ai.FixCodingRequestError as exc:
