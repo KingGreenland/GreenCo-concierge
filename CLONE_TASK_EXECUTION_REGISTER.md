@@ -1052,11 +1052,11 @@ This is a priority subset, not the complete 157-branch SHA inventory. It confirm
 **Execution rule for every task:** inspect current stage → identify exact missing acceptance criteria → implement only the missing work within Clone scope → run targeted tests → run relevant exact-revision regression/security checks → independently verify → record commit, test/run IDs, evidence, rollback and final status. If a required environment or permission is unavailable, leave the task open/blocked with the exact blocker and next safe action. Do not infer runtime completion from source, a draft PR, an agent statement, or historical test results.
 
 ### A. Active prerequisite — complete before advancing
-- **025 — IN PROGRESS:** finish the master-list/evidence reconciliation. Remaining: full seven-day conversation source enumeration; all 157 branch heads/ancestry and mirror integrity; complete PR/issue crosswalk; per-task exact source/CI/security/runtime/rollback/approval evidence.
+- **025 — IN PROGRESS:** finish the master-list/evidence reconciliation. Remaining: full seven-day conversation source enumeration; all 160 currently enumerated branch heads/ancestry and mirror integrity; complete PR/issue crosswalk; per-task exact source/CI/security/runtime/rollback/approval evidence.
 - **024 — OPEN:** exhaustive dated conversation audit and mapping of every user-approved instruction/correction to the existing task IDs. Current context is summarized, not a complete transcript export.
 - **009 — OPEN:** reconcile prior Clone requests, duplicates, missing items and stale claims against the authoritative register.
 - **027 — OPEN:** global inventory and completion crosswalk across all approved GreenCo workstreams; close only after each mapped item is verified or precisely blocked.
-- **042 — OPEN:** complete exact-SHA, ancestry, PR/issue mapping, mirror and integrity review for all 157 enumerated branches; preserve all history and do not wholesale merge.
+- **042 — OPEN:** complete exact-SHA, ancestry, PR/issue mapping, mirror and integrity review for all 160 currently enumerated branches; preserve all history and do not wholesale merge.
 - **011 — OPEN:** produce the owner report from verified evidence after the relevant work is reconciled.
 
 ### B. Authority, isolation and safe foundation
@@ -1179,3 +1179,12 @@ Read-only inspection of PR detail and changed-file metadata for #160, #162–#16
 - Existing tasks only: CLONE-TASK-037 (owner hold/stop), 047 (human autonomy), 001/026 (isolation and fail-closed gates), 002/014–023 (orchestration and evidence), 010/013/040 (testing and health), 039/044/045 (program execution/evolution).
 - Required next work: inspect each affected task and source stage, implement the deterministic policy gate in the existing Clone control path (not as an autonomous AI), bind approvals to exact action digests and targets, test all execution routes, implement safe hold/recovery, then independently verify on an exact Clone revision.
 - Safety boundary: no life-critical or regulated control, medical/assistive device actuation, autonomous emergency decisions, physical equipment control, deployment, worker activation, Matrix/live gate opening, spending, or Master/main changes are authorized by this architecture document.
+
+
+## 2026-12-09 — safety architecture exact-head verification checkpoint
+
+- Current canonical Clone branch head at this checkpoint: `21ccf6204f25374908bd40ccf3fbd595e8fade55`.
+- Read-after-write verification confirmed the new safety case, the internal test architecture extension, the README link and this register entry are present on the active Clone branch.
+- GitHub Actions for exact head `21ccf6204f25374908bd40ccf3fbd595e8fade55`: security/regression workflow `48420906188` was pending at last read; component auto-connect workflow `48420906462` was in progress. Earlier component auto-connect run `48420810488` passed on the architecture-document commit `d3b60829d04e77bbb8b3254ae134772e2395e23e`; earlier security/regression run `48420810558` was cancelled. These do not constitute a completed exact-head acceptance result.
+- No source/runtime enforcement was changed in this safety-architecture step. The new requirements remain specification-only until implemented and independently tested.
+- Historical inventory text corrected to 160 currently enumerated branches; the 157 count is retained only as the earlier historical snapshot.
