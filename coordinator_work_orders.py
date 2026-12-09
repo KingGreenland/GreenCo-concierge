@@ -673,6 +673,8 @@ class PostgresWorkOrderStore:
         work_id = _uuid(work_order_id)
         scope = current_service_scope()
         scope_filter = scope if scope in {"clone", "master"} else None
+        import greenco_worker_notes
+        greenco_worker_notes.ensure_schema()
         with database.connection() as conn:
             row = conn.execute("""
                 SELECT work_order_id::text AS work_order_id, source, domain, objective,
