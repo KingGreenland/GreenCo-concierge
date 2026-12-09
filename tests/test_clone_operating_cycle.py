@@ -41,6 +41,7 @@ class CloneOperatingCycleTests(unittest.TestCase):
         self.assertEqual(kwargs["domain"], "knowledge")
         self.assertEqual(kwargs["payload"]["operation"], "index_local_library")
         self.assertEqual(kwargs["idempotency_key"], cycle.SEED_IDEMPOTENCY_KEY)
+        self.assertIn(cycle.OPERATING_INSTRUCTIONS_VERSION, kwargs["idempotency_key"])
         self.assertEqual(kwargs["payload"]["register_task_id"], "CLONE-TASK-020")
         self.assertTrue(result["source_manifest"]["verified"])
         self.assertEqual(
