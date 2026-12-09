@@ -137,7 +137,7 @@ def update_transfer(sid,tid,actor,action,content=None,quarantine_ref=None,regist
    quarantine=c.execute(
     """SELECT sha256,byte_count,review_status FROM connection_checker_quarantine
        WHERE quarantine_id=%s AND transfer_id=%s AND session_id=%s FOR UPDATE""",
-    (quarantine_id,sid,tid)
+    (quarantine_id,tid,sid)
    ).fetchone()
    digest=hashlib.sha256(content).hexdigest()
    if not quarantine or quarantine["review_status"]!="approved":
