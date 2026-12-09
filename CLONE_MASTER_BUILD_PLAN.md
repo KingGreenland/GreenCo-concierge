@@ -48,13 +48,14 @@ Build shared capabilities once behind versioned interfaces. Each component must 
 
 ### Gate B — portable self-contained foundation
 - Package the Clone's core runtime, configuration schema, adapters, tests, migrations, documentation and recovery procedure as one reproducible source system.
+- Maintain a versioned `CLONE_RUNTIME_MANIFEST.json` and an offline `scripts/verify_clone_bundle.py` integrity checker; agents can call the verifier through their own workbench facade and the authenticated Clone MCP bridge.
 - Separate portable core logic from provider-specific adapters and deployment configuration.
 - Use environment-variable names and example placeholders only; never include secrets.
 - Provide local/test mode with deterministic in-memory fakes and disposable databases.
 - Provide a manifest of required files, dependencies, startup order, health checks, optional integrations and version compatibility.
 - Verify a clean install/build from the manifest without relying on hidden Master resources.
 
-**Acceptance:** a clean isolated environment can install, start, run offline tests, and report missing optional integrations without contacting Master or incurring charges.
+**Acceptance:** bundle integrity passes; then a clean isolated environment can install, start, run offline tests, and report missing optional integrations without contacting Master or incurring charges. The clean-install and full runtime acceptance steps remain separate from source-manifest verification.
 
 ### Gate C — language and knowledge capability
 - Complete the Clone English foundation: reading, interpretation, vocabulary, spelling, grammar, syntax, writing, editing, document formats and clear owner-facing explanations.
