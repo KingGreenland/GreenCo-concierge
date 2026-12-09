@@ -166,3 +166,8 @@ The Clone database boundary now has two independent checks:
 2. `GREENCO_CLONE_DATABASE_NAME` must identify the dedicated Clone database. Every ordinary and read-only connection checks PostgreSQL `current_database()` before any application query. A mismatch closes the connection immediately and is not retried.
 
 The candidate Render Blueprint points to the distinct `greenco_concierge_clone_db` resource and sets the expected name to that exact value. Its isolation flag remains `false`, so no database connection is attempted. This configuration has not been applied; the existing running service has not been switched to the new database.
+
+
+## 14. Pre-database language and tester initialization
+
+Clone startup now initializes the 15 in-memory tester facades and runs a local English/writing-contract audit before any database-backed startup. It records one readable progress event per identity plus a summary, with explicit metadata that the audit makes zero external-provider calls and zero database queries. Database-backed tester suites, provider/network tests, and registry acceptance remain deferred until the dedicated database identity and owner-approval gates pass.
