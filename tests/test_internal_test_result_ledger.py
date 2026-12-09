@@ -70,6 +70,11 @@ class InternalTestResultLedgerTests(unittest.TestCase):
         self.assertFalse(result["durable"])
         self.assertEqual(result["error_code"], "RuntimeError")
 
+    def test_protected_diagnostics_failure_sets_error_severity(self):
+        with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
+            ledger.record_test_run("protected_diagnostics", {"passed": False})
+        self.assertEqual(record.call_args.kwargs["severity"], "error")
+
     def test_missing_safety_fields_remain_unknown_not_false(self):
         with patch("greenco_operational_log.record_event", return_value={"recorded": True, "durable": False}) as record:
             ledger.record_test_run("agent_suite", {"status": "passed"})
