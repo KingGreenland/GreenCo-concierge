@@ -265,6 +265,91 @@ def run_program_lifecycle(
             repair_count, validation=validation, reviewer=reviewer, evolution=evolution,
         )
 
+    # An Evolver proposal may produce a new complete code candidate. That
+    # candidate is NOT accepted on the strength of the first review: it must
+    # pass the same static, isolated-test, and independent-review gates again.
+    if evolution.get("upgrade_applied") is True:
+        upgraded_files = _safe_files(evolution.get("files"))
+        upgraded_static_review = fix_coding_ai.review_project({
+            "title": request.title,
+            "project_context": request.description[:4000],
+            "files": [{"path": path, "source": source} for path, source in upgraded_files.items()],
+        })
+        if upgraded_static_review.get("repair_required") is True:
+            return _blocked_result(
+                request, plan, history, "evolution_upgrade_static_review_failed",
+                "Evolver-upgraded code introduced static findings; candidate remains blocked.",
+                repair_count, validation=validation, reviewer=reviewer, evolution=evolution,
+            )
+        upgraded_manifest = program_creation_workbench.create_version_manifest(
+            project_id=project_id,
+            title=request.title,
+            version=_increment_patch(candidate_manifest["version"], 1),
+            parent_version=candidate_manifest["version"],
+            files=upgraded_files,
+            plan={"request": {"category": request.category}, "evolution_run_id": evolution["run_id"]},
+        )
+        upgraded_validation = _adapter_result(validator, "Evolver upgrade isolated validation", {
+            "project_id": project_id,
+            "manifest": upgraded_manifest,
+            "files": upgraded_files,
+            "static_review": upgraded_static_review,
+            "test_scope": "isolated_synthetic_only",
+            "execution_authorized": False,
+            "validator_must_enforce_its_own_owner_approved_sandbox_gate": True,
+            "production_access_authorized": False,
+            "deployment_authorized": False,
+            "sandbox_owner_approved": payload.get("sandbox_owner_approved") is True,
+            "evolution_run_id": evolution["run_id"],
+        })
+        upgraded_evidence = upgraded_validation.get("evidence")
+        if upgraded_validation.get("blocked") is True or upgraded_validation.get("passed") is not True or not isinstance(upgraded_evidence, list) or not upgraded_evidence or any(
+            not isinstance(item, str) or not item.strip() for item in upgraded_evidence
+        ):
+            return _blocked_result(
+                request, plan, history, "evolution_upgrade_validation_failed",
+                "Evolver-upgraded code did not pass isolated regression validation with evidence.",
+                repair_count, validation=upgraded_validation, reviewer=reviewer, evolution=evolution,
+            )
+        upgraded_reviewer = _adapter_result(independent_reviewer, "Evolver upgrade independent review", {
+            "project_id": project_id,
+            "manifest": upgraded_manifest,
+            "files": upgraded_files,
+            "static_review": upgraded_static_review,
+            "validation": upgraded_validation,
+            "author_identity": "program_creation_engine",
+            "reviewer_must_be_independent": True,
+            "previous_review": reviewer,
+            "evolution_run_id": evolution["run_id"],
+            "execution_authorized": False,
+            "deployment_authorized": False,
+        })
+        upgraded_reviewer_id = upgraded_reviewer.get("reviewer_id")
+        if not isinstance(upgraded_reviewer_id, str) or not upgraded_reviewer_id.strip() or upgraded_reviewer_id == "program_creation_engine" or upgraded_reviewer.get("approved") is not True:
+            return _blocked_result(
+                request, plan, history, "evolution_upgrade_independent_review_failed",
+                "Evolver-upgraded code did not receive approval from an independent reviewer.",
+                repair_count, validation=upgraded_validation, reviewer=upgraded_reviewer, evolution=evolution,
+            )
+        history.append({
+            "attempt": "evolver_second_pass_upgrade",
+            "operation": "evolution_upgrade",
+            "manifest": upgraded_manifest,
+            "static_review_status": upgraded_static_review["status"],
+            "static_finding_count": upgraded_static_review["finding_count"],
+            "validation_evidence": upgraded_evidence,
+            "independent_reviewer_id": upgraded_reviewer_id,
+            "source_digest": _evidence_digest(upgraded_files),
+            "evolution_run_id": evolution["run_id"],
+        })
+        candidate_manifest = upgraded_manifest
+        current_files = upgraded_files
+        static_review = upgraded_static_review
+        validation = upgraded_validation
+        reviewer = upgraded_reviewer
+        evolution["upgrade_second_layer_verified"] = True
+        evolution["upgrade_manifest"] = upgraded_manifest
+
     persistence = None
     if persist_candidate is not None:
         persisted = _adapter_result(persist_candidate, "Candidate persistence", {
