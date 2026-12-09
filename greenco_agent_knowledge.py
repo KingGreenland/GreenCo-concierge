@@ -8,6 +8,66 @@ from __future__ import annotations
 import os
 
 
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
+
+
+def knowledge_write_capabilities(ai_id: str) -> dict:
+    """Describe the guarded text-proposal interface without opening the database."""
+    try:
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+        registered = isinstance(ai_id, str) and ai_id in SERVICE_TESTER_PROFILES
+    except Exception:
+        registered = False
+    return {
+        "registered_clone_agent": registered,
+        "mode": "pending_review_proposal_only",
+        "proposal_api": "propose_knowledge_for_agent",
+        "list_api": "list_knowledge_proposals_for_agent",
+        "requires_exact_clone_service": True,
+        "requires_matrix_enabled_and_isolated": True,
+        "requires_verified_database_host_and_name": True,
+        "publishing_allowed": False,
+        "direct_ingestion_allowed": False,
+    }
+
+
+def propose_knowledge_for_agent(ai_id: str, title: str, body: str, *,
+                                topic_keys: list, source_refs: list) -> dict:
+    """Submit a bounded Markdown draft to the Clone Librarian's pending-review queue."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
+        return {"status": "blocked", "reason": "isolated_clone_only", "published": False}
+    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true" or \
+       os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {"status": "blocked", "reason": "clone_matrix_gate_closed", "published": False}
+    try:
+        import greenco_knowledge_matrix as matrix
+        return matrix.submit_knowledge_proposal(
+            ai_id, title, body, topic_keys=topic_keys, source_refs=source_refs
+        )
+    except Exception as exc:
+        return {
+            "status": "unavailable", "reason": "knowledge_proposal_error",
+            "error_code": type(exc).__name__, "published": False,
+        }
+
+
+def list_knowledge_proposals_for_agent(ai_id: str, *, limit: int = 20) -> dict:
+    """List an agent's own proposals; Librarian/Clone Control may review all."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
+        return {"status": "blocked", "reason": "isolated_clone_only", "proposals": []}
+    if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true" or \
+       os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
+        return {"status": "blocked", "reason": "clone_matrix_gate_closed", "proposals": []}
+    try:
+        import greenco_knowledge_matrix as matrix
+        return {"status": "available", **matrix.list_knowledge_proposals(ai_id, limit=limit)}
+    except Exception as exc:
+        return {
+            "status": "unavailable", "reason": "knowledge_proposal_list_error",
+            "error_code": type(exc).__name__, "proposals": [],
+        }
+
+
 def draw_for_agent(ai_id: str, task: str, *, limit: int = 5) -> dict:
     if not isinstance(ai_id, str) or not ai_id.strip():
         return {"knowledge_state": "unavailable", "reason": "invalid_agent_identity",
@@ -36,6 +96,7 @@ def draw_for_agent(ai_id: str, task: str, *, limit: int = 5) -> dict:
             "results": result.get("results", [])[:5],
             "result_count": min(int(result.get("result_count", 0)), 5),
             "authority": "reference_only",
+            "knowledge_write_capabilities": knowledge_write_capabilities(ai_id),
         }
     except Exception as exc:
         return {
