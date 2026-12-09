@@ -438,6 +438,8 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
             "partial"
         ),
         "helper_dispatch_errors": helper_dispatch_errors,
+        "queued": True,
+        "work_order_id": order.get("work_order_id"),
         "durably_queued": True,
         "requires_approval": True,
         "execution_performed": False,
