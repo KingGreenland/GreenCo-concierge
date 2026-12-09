@@ -21,7 +21,7 @@ from typing import Optional
 
 import internal_test_system as test_system
 
-VERSION = "greenco-agent-test-access/0.2.0"
+VERSION = "greenco-agent-test-access/0.3.0"
 _AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _OFFLINE_PROFILES = frozenset({"static", "synthetic"})
 _TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
