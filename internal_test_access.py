@@ -15,7 +15,7 @@ from typing import Optional
 
 import internal_test_system as test_system
 
-VERSION = "greenco-agent-test-access/0.3.0"
+VERSION = "greenco-agent-test-access/0.4.0"
 _AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _OFFLINE_PROFILES = frozenset({"static", "synthetic"})
 _TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
@@ -67,6 +67,7 @@ def service_capabilities() -> dict:
             "knowledge_catalog_category_proposals",
             "knowledge_catalog_owner_approved_activation",
             "knowledge_catalog_owner_approved_retirement",
+            "run_own_agent_profile_contract",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
@@ -236,6 +237,24 @@ class AgentTestAccess:
 
     def run_offline_suite(self, repository_root) -> dict:
         return run_shared_offline_suite(self.agent_id, repository_root)
+
+    def run_agent_profile_check(self) -> dict:
+        """Run the deterministic contract check assigned to this agent identity."""
+        import greenco_agent_profile_checks
+        result = greenco_agent_profile_checks.run_profile_check(self.agent_id)
+        self.record_operational_event(
+            "agent_profile_contract.completed",
+            severity="info" if result.get("passed") is True else "error",
+            metadata={
+                "profile": result.get("profile"),
+                "passed": result.get("passed") is True,
+                "detail": result.get("detail", "")[:220],
+                "evidence": result.get("evidence", {}),
+                "source_execution": False,
+                "deployment_performed": False,
+            },
+        )
+        return result
 
     def evolver_test_snapshot(self, repository_root) -> dict:
         if self.agent_id != "greenco-program-evolution-ai":
