@@ -6,7 +6,7 @@ import greenco_ai_evolution_campaign as campaign
 
 
 class EvolutionSelfImprovementCurriculumTests(unittest.TestCase):
-    def test_evolution_ai_and_master_control_receive_specialist_logic_curricula(self):
+    def test_evolution_campaign_excludes_master_control_and_targets_clone_agents_only(self):
         rows = [
             {
                 "ai_id": "greenco-program-evolution-ai",
@@ -43,21 +43,15 @@ class EvolutionSelfImprovementCurriculumTests(unittest.TestCase):
         }), patch.object(campaign, "_next_batch_offset", return_value=0):
             result = campaign.run_campaign_cycle(limit=2)
 
-        self.assertEqual(result["processed_this_cycle"], 2)
+        self.assertEqual(result["processed_this_cycle"], 1)
         evolution_request = next(
             item for item in requests
             if item["objective"].startswith("Evolution campaign for registered AI greenco-program-evolution-ai.")
         )
-        master_request = next(
-            item for item in requests
-            if item["objective"].startswith("Evolution campaign for registered AI greenco-master-control.")
-        )
+        self.assertFalse(any("greenco-master-control" in item["objective"] for item in requests))
         evolution_subjects = evolution_request["subjects"]
-        master_subjects = master_request["subjects"]
         self.assertTrue(any("self-assessment" in item for item in evolution_subjects))
         self.assertTrue(any("verification orchestration" in item for item in evolution_subjects))
-        self.assertTrue(any("capability matching" in item for item in master_subjects))
-        self.assertTrue(any("failure escalation" in item for item in master_subjects))
         for result_item in result["results"]:
             self.assertFalse(result_item["completion_gate"]["evolved"])
             self.assertIn("curriculum_completed", result_item["completion_gate"]["missing_evidence"])
