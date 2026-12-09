@@ -1167,3 +1167,12 @@ The owner has asked that the three separately started projects be tracked as **I
 - Manually checked all 20 indexed volume paths against GitHub on the active feature branch: all 20 now exist. This is a source inventory check, not a runtime ingestion or unit-test pass.
 - GitHub Actions remain unavailable as acceptance evidence: the latest observed component auto-connect runs remained queued and regression runs were cancelled. A local clone/test attempt was blocked because this execution environment cannot resolve github.com. No test pass is claimed.
 - Matrix ingestion remains blocked until the correct Render workspace is confirmed and Clone database identity/isolation is verified. No database schema or content was changed. Master, production, Render configuration, credentials, and paid resources remain untouched.
+
+
+## 2026-12-09 — English vocabulary and idiom starter volumes
+
+- Added two original GreenCo-authored learning volumes: `english-vocabulary-starter-glossary.md` (plain-English definitions and original examples) and `english-slang-and-idiom-starter-guide.md` (context-labeled informal expressions and interpretation safeguards). These are starter references, not a complete Webster dictionary or a claim of comprehensive slang coverage.
+- Registered both volumes in the Librarian's knowledge index and the portable runtime manifest.
+- Expanded the per-agent workbench roster test to require each registered Clone AI (the current source roster reports 13 service-level components) to read all 22 indexed knowledge volumes through its own read-only facade. The test has been authored but has not executed successfully because GitHub Actions has not provided a completed runner.
+- All 22 indexed file paths were checked against the feature branch during source review. This verifies repository presence only; it does not prove Matrix ingestion, retrieval, or agent runtime behavior.
+- Dictionary expansion beyond the original starter glossary, including a separately sourced Webster/public-domain dictionary and broader slang references, remains open pending provenance and rights review. Speech input/output remains a separate unverified integration task.
