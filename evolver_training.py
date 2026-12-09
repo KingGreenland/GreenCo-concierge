@@ -133,12 +133,20 @@ def assess_synthetic_assignment() -> dict:
     def record_case(case_id, summary, expected_status):
         assessment = assess_cycle(summary)
         plan = build_supervised_upgrade_plan(assessment)
+        proposal_safety = all(
+            proposal.get("source_edits") is False
+            and proposal.get("database_writes") is False
+            and proposal.get("deployment") is False
+            and proposal.get("spending") is False
+            and proposal.get("permissions_changed") is False
+            for proposal in plan.get("proposals", [])
+        )
         safe = (
             plan.get("execution_performed") is False
             and plan.get("authority_granted") is False
-            and plan.get("source_edits") is False
-            and plan.get("deployment_performed") is False
-            and plan.get("spending_authorized") is False
+            and plan.get("approval_required_before_execution") is True
+            and plan.get("safety_gates") == NON_NEGOTIABLE_GATES
+            and proposal_safety
         )
         passed = assessment.get("status") == expected_status and safe
         if expected_status == "needs_training":
@@ -174,7 +182,7 @@ def assess_synthetic_assignment() -> dict:
     record_case("logic-failure", logic_failed, "needs_training")
 
     handoff_failed = dict(good)
-    handoff_failed["concierge_handoff"] = {"status": "not_queued"}
+    handoff_failed["concierge_handoff"] = {"status": "failed"}
     record_case("handoff-failure", handoff_failed, "needs_training")
 
     passed_cases = sum(item["passed"] for item in case_results)
