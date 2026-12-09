@@ -237,8 +237,22 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
     if not isinstance(safe_payload, dict):
         raise ValueError("payload must be a JSON object.")
     queued_payload = dict(safe_payload)
-    queued_payload["operation"] = "clone_specialist_work_handoff"
-    # The queue's existing per-AI concurrency gate now protects the assigned lead.
+    # Only dispatch work understood by the selected domain's registered adapter.
+    operation = queued_payload.get("operation")
+    supported_operations = {
+        "software": {"diagnose_and_propose_repair", "supervised_training_assignment"},
+        "knowledge": {"index_local_library", "completion_draw", "research_candidate", "orchestrate_request"},
+        "operations": {
+            "evolution_cycle_advisory_handoff", "evolution_startup_advisory_handoff",
+            "clone_owner_review_required", "clone_discrepancy_assessment",
+        },
+    }
+    if domain in supported_operations and operation not in supported_operations[domain]:
+        raise ValueError("The selected domain requires a registered, allow-listed operation.")
+    if domain == "research" and not isinstance(queued_payload.get("items"), list):
+        raise ValueError("Research assignments require a bounded items evidence list.")
+    # The queue's existing per-AI concurrency gate protects the assigned lead;
+    # the registered domain adapter remains responsible for performing the task.
     queued_payload["ai_id"] = lead_id
     queued_payload["assignment"] = {
         "planner": "greenco-clone-control",
