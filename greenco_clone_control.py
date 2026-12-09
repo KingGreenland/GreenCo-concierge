@@ -231,6 +231,26 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
     if not adapter_capabilities:
         raise ValueError("The selected Clone worker adapter has no declared capabilities.")
 
+    domain_lead_ids = {
+        "software": "greenco-fix-coding-ai",
+        "program_creation": "greenco-program-creation-ai",
+        "creator": "greenco-creator-agent",
+        "video": "greenco-video-evolution-ai",
+        "knowledge": "greenco-librarian",
+        "research": "greenco-reasoning-core",
+        "engineering": "greenco-integration-deployment-ai",
+        "operations": "greenco-clone-control",
+    }
+    expected_lead = domain_lead_ids.get(domain)
+    if expected_lead is None or plan.get("lead_ai_id") != expected_lead:
+        return {
+            "status": "unassigned",
+            "reason": "selected_domain_adapter_does_not_match_accountable_specialist",
+            "expected_lead_ai_id": expected_lead,
+            "plan": plan,
+            "queued": False,
+            "execution_performed": False,
+        }
     lead_id = identity_map[plan["lead_ai_id"]]
     helper_ids = [identity_map[x] for x in plan.get("helper_ai_ids", [])]
     safe_payload = payload.get("payload", {})
@@ -241,16 +261,25 @@ def submit_coordinated_work_order(payload: dict, *, max_helpers: int = 2) -> dic
     operation = queued_payload.get("operation")
     supported_operations = {
         "software": {"diagnose_and_propose_repair", "supervised_training_assignment"},
+        "program_creation": {"create_program_plan"},
+        "creator": {"create_creator_plan", "generate_openscad"},
+        "video": {"create_video_plan"},
         "knowledge": {"index_local_library", "completion_draw", "research_candidate", "orchestrate_request"},
+        "research": {"analyze_request", "assess_discrepancies"},
+        "engineering": {"validate_component_contracts", "prepare_reproducible_release"},
         "operations": {
             "evolution_cycle_advisory_handoff", "evolution_startup_advisory_handoff",
             "clone_owner_review_required", "clone_discrepancy_assessment",
         },
     }
-    if domain in supported_operations and operation not in supported_operations[domain]:
+    if domain not in supported_operations or operation not in supported_operations[domain]:
         raise ValueError("The selected domain requires a registered, allow-listed operation.")
-    if domain == "research" and not isinstance(queued_payload.get("items"), list):
-        raise ValueError("Research assignments require a bounded items evidence list.")
+    if domain == "research" and operation == "assess_discrepancies" and not isinstance(queued_payload.get("items"), list):
+        raise ValueError("Research discrepancy assignments require a bounded items evidence list.")
+    if domain == "software" and operation == "supervised_training_assignment" and (
+        os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() != "true"
+    ):
+        raise ValueError("Supervised training is not enabled for the Clone worker.")
     # The queue's existing per-AI concurrency gate protects the assigned lead;
     # the registered domain adapter remains responsible for performing the task.
     queued_payload["ai_id"] = lead_id
