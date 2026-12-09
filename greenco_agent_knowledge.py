@@ -39,6 +39,9 @@ def propose_knowledge_for_agent(ai_id: str, title: str, body: str, *,
     if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true" or \
        os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
         return {"status": "blocked", "reason": "clone_matrix_gate_closed", "published": False}
+    import database
+    if not database.database_writes_enabled():
+        return {"status": "blocked", "reason": "clone_database_isolation_not_verified", "published": False}
     try:
         import greenco_knowledge_matrix as matrix
         return matrix.submit_knowledge_proposal(
@@ -58,6 +61,9 @@ def list_knowledge_proposals_for_agent(ai_id: str, *, limit: int = 20) -> dict:
     if os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() != "true" or \
        os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true":
         return {"status": "blocked", "reason": "clone_matrix_gate_closed", "proposals": []}
+    import database
+    if not database.database_writes_enabled():
+        return {"status": "blocked", "reason": "clone_database_isolation_not_verified", "proposals": []}
     try:
         import greenco_knowledge_matrix as matrix
         return {"status": "available", **matrix.list_knowledge_proposals(ai_id, limit=limit)}
