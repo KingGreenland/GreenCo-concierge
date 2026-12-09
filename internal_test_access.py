@@ -52,6 +52,10 @@ def service_capabilities() -> dict:
             "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
+            "program_source_inventory",
+            "allowlisted_program_source_read",
+            "static_project_review",
+            "hash_pinned_change_proposals",
         ],
         "unavailable_capabilities": [
             "protected_database_queries",
@@ -61,11 +65,16 @@ def service_capabilities() -> dict:
             "secret_access",
             "permission_changes",
             "deployment",
+            "repository_write",
+            "git_commit_or_pull_request",
+            "source_execution",
+            "sandbox_execution",
             "paid_infrastructure_changes",
         ],
         "agent_identity_is_attribution_not_authorization": True,
         "network_accessed": False,
         "database_accessed": False,
+        "program_workbench": "read_and_propose_only",
     }
 
 
@@ -221,6 +230,52 @@ class AgentTestAccess:
         if self.agent_id != "greenco-program-evolution-ai":
             raise AgentTestAccessError("The Evolver snapshot adapter is reserved for the Evolver test identity.")
         return evolver_test_snapshot(repository_root)
+
+
+    def program_workbench_capabilities(self) -> dict:
+        import greenco_program_workbench as workbench
+        return workbench.capabilities()
+
+    def program_source_inventory(self, repository_root=None) -> dict:
+        import greenco_program_workbench as workbench
+        result = workbench.inventory(self.agent_id, repository_root)
+        _record_agent_event(self.agent_id, "program_workbench.inventory_read", {
+            "file_count": result["file_count"],
+            "truncated": result["truncated"],
+        })
+        return result
+
+    def read_program_source(self, relative_path: str, repository_root=None) -> dict:
+        import greenco_program_workbench as workbench
+        result = workbench.read_source(self.agent_id, relative_path, repository_root)
+        _record_agent_event(self.agent_id, "program_workbench.source_read", {
+            "path": result["path"],
+            "sha256": result["sha256"],
+            "size_bytes": result["size_bytes"],
+        })
+        return result
+
+    def review_program_project(self, files, *, title="Clone source review", project_context="") -> dict:
+        import greenco_program_workbench as workbench
+        result = workbench.review_project(
+            self.agent_id, files, title=title, project_context=project_context,
+        )
+        _record_agent_event(self.agent_id, "program_workbench.project_reviewed", {
+            "file_count": result.get("file_count"),
+            "finding_count": result.get("finding_count"),
+            "status": result.get("status"),
+        })
+        return result
+
+    def propose_program_changes(self, changes, repository_root=None) -> dict:
+        import greenco_program_workbench as workbench
+        result = workbench.propose_changes(self.agent_id, changes, repository_root)
+        _record_agent_event(self.agent_id, "program_workbench.change_proposed", {
+            "proposal_id": result["proposal_id"],
+            "file_count": result["file_count"],
+            "requires_owner_review": True,
+        })
+        return result
 
     def recovery_snapshot(self, repository_root=None) -> dict:
         import internal_recovery_controller as recovery
