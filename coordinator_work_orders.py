@@ -711,17 +711,21 @@ class CoordinatorWorker:
         self.adapters = dict(adapters or {})
         self.service_scope = _clean_text(service_scope or current_service_scope(), "service_scope", 40)
         default_capabilities = {
-            "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment"},
+            "research": {"evidence_staging", "conflict_detection", "discrepancy_assessment", "reasoning", "risk_analysis", "dependency_analysis"},
             "software": {"supervised_training", "code_diagnostics", "code_repair_proposal"},
-            "video": {"video_quality_analysis", "render_validation"},
+            "program_creation": {"program_design", "program_scaffolding", "api_design"},
+            "creator": {"product_design", "engineering_design", "workflow_design"},
+            "video": {"video_quality_analysis", "render_validation", "video_production", "media_quality", "storyboarding"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
             "operations": {"clone_coordination", "owner_authority_boundaries"},
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
         }
         self.minimum_adapter_capabilities = {
-            "research": {"discrepancy_assessment"},
+            "research": {"discrepancy_assessment", "reasoning", "risk_analysis", "dependency_analysis"},
             "software": set(),
-            "video": {"video_quality_analysis", "render_validation"},
+            "program_creation": {"program_design", "program_scaffolding", "api_design"},
+            "creator": {"product_design", "engineering_design", "workflow_design"},
+            "video": {"video_production", "media_quality", "storyboarding"},
             "knowledge": {"knowledge_matrix_index", "knowledge_retrieval", "research_task_intake"},
             "operations": {"clone_coordination", "owner_authority_boundaries"},
             "engineering": {"component_contract_validation", "release_manifest_validation", "dependency_audit_evidence_review", "migration_validation_evidence_review", "health_check_evidence_review", "rollback_plan_evidence_review"},
@@ -983,7 +987,21 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     import concierge_evolution_coordinator
 
     def assess_research_job(job: dict) -> dict:
-        assessment = concierge_evolution_coordinator.assess_discrepancies(job["payload"])
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        operation = payload.get("operation")
+        if operation == "analyze_request":
+            import greenco_reasoning_core
+            analysis = greenco_reasoning_core.analyze(
+                _clean_text(payload.get("message", job.get("objective", "")), "message", 1200),
+                conversation=payload.get("conversation"),
+            )
+            return {
+                "verified": analysis.get("status") == "reasoned",
+                "evidence_ref": "reasoning-analysis:" + job["work_order_id"],
+                "analysis": analysis,
+                "completion_kind": "reasoning_analysis",
+            }
+        assessment = concierge_evolution_coordinator.assess_discrepancies(payload)
         return {
             "verified": True,
             "evidence_ref": "coordinator-assessment:" + job["work_order_id"],
@@ -1114,16 +1132,85 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
 
     adapters["software"] = software_worker
 
+    # Program Creation produces a reviewable plan only; source generation remains
+    # separately consent- and cost-gated through the model gateway.
+    import program_creation_ai
+
+    def program_creation_worker(job: dict) -> dict:
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        if payload.get("operation") != "create_program_plan":
+            raise WorkOrderError("Unsupported Program Creation operation.")
+        request = payload.get("request") if isinstance(payload.get("request"), dict) else payload
+        plan = program_creation_ai.create_program_plan(request)
+        from dataclasses import asdict
+        return {
+            "verified": True,
+            "completion_kind": "program_plan_created",
+            "program_plan": asdict(plan),
+            "evidence_ref": "program-plan:" + job["work_order_id"],
+            "execution_performed": False,
+            "source_written": False,
+            "deployment_enabled": False,
+        }
+
+    adapters["program_creation"] = program_creation_worker
+
+    # Creator Agent plans product/engineering work and exports bounded starter CAD
+    # source only from explicit dimensions; no fabrication or plant writes occur.
+    import creator_agent
+
+    def creator_worker(job: dict) -> dict:
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        operation = payload.get("operation")
+        request = payload.get("request") if isinstance(payload.get("request"), dict) else payload
+        if operation == "create_creator_plan":
+            from dataclasses import asdict
+            plan = creator_agent.create_creator_plan(request)
+            return {
+                "verified": True, "completion_kind": "creator_plan_created",
+                "creator_plan": asdict(plan),
+                "evidence_ref": "creator-plan:" + job["work_order_id"],
+                "execution_performed": False,
+            }
+        if operation == "generate_openscad":
+            artifact = creator_agent.generate_openscad(request)
+            return {
+                "verified": True, "completion_kind": "parametric_cad_starter_created",
+                "artifact": artifact,
+                "evidence_ref": "creator-cad:" + job["work_order_id"],
+                "execution_performed": False,
+            }
+        raise WorkOrderError("Unsupported Creator Agent operation.")
+
+    adapters["creator"] = creator_worker
+
+    # Video Evolution builds a local production plan; rendering/publishing is a
+    # separate provider workflow and never runs from this plan operation.
+    import video_evolution
+
+    def video_worker(job: dict) -> dict:
+        payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
+        if payload.get("operation") == "create_video_plan":
+            project = video_evolution.create_video_project(
+                _clean_text(payload.get("message", job.get("objective", "")), "message", 4000),
+                preferences=payload.get("preferences"),
+            )
+            return {
+                "verified": True, "completion_kind": "video_production_plan",
+                "project": project,
+                "evidence_ref": "video-plan:" + job["work_order_id"],
+                "rendering_enabled": False, "publishing_enabled": False,
+            }
+        if video_url.startswith("https://") and len(video_secret) >= 32:
+            import video_worker_client
+            return video_worker_client.dispatch_video_job(job)
+        raise WorkOrderError("Video rendering adapter is not configured; local planning remains available.")
+
+    adapters["video"] = video_worker
+
     # Integration & Deployment validates metadata and evidence only; it never deploys.
     import integration_deployment_ai
     adapters["engineering"] = integration_deployment_ai.handle_job
-
-    # Do not claim video jobs unless the authenticated remote endpoint is configured.
-    video_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip()
-    video_secret = os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")
-    if video_url.startswith("https://") and len(video_secret) >= 32:
-        import video_worker_client
-        adapters["video"] = video_worker_client.dispatch_video_job
 
     return adapters
 
