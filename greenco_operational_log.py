@@ -112,13 +112,7 @@ def _validate_system_id(system_id: str) -> str:
         if system_id in {"greenco-master-control", "greenco-coordination-ai", "greenco-master-concierge"}:
             raise OperationalLogError("Master-bound identities are not part of the Clone operating-log roster")
         import greenco_agent_communication
-        clone_log_ids = set(greenco_agent_communication.CLONE_AGENT_IDS) | {
-            "greenco-program-evolution-ai",
-            "greenco-clone-control",
-            "greenco-system-maintenance",
-            "greenco-knowledge-research-worker",
-            "greenco-coordinator-worker",
-        }
+        clone_log_ids = set(greenco_agent_communication.CLONE_WRITING_CAPABLE_IDS)
         base_id = system_id[:-6] if system_id.endswith("-clone") else system_id
         if base_id not in clone_log_ids:
             raise OperationalLogError("System identity is outside the Clone operating-log roster")
