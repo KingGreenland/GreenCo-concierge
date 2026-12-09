@@ -141,7 +141,7 @@ def _tools():
         {"name": "generate_agent_writing", "description": "Create a draft, edit, rewrite, summary, explanation, translation, localization, technical document, or business document for one Clone agent. This sends PUBLIC text to the configured external model provider and may incur usage costs. Both explicit processing consent and cost approval are mandatory; no content is stored, executed, or deployed.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
          "inputSchema": {"type": "object", "properties": {
-             "agent_id": {"type": "string", "enum": sorted(__import__("greenco_agent_communication").CLONE_AGENT_IDS)},
+             "agent_id": {"type": "string", "enum": sorted(__import__("greenco_agent_communication").CLONE_WRITING_CAPABLE_IDS)},
              "operation": {"type": "string", "enum": ["draft", "edit", "rewrite", "summarize", "explain", "translate", "localize", "technical_document", "business_document"]},
              "content": {"type": "string", "minLength": 1, "maxLength": 4000},
              "target_locale": {"type": "string", "maxLength": 40},
@@ -163,7 +163,7 @@ def _tools():
         {"name": "clone_internal_test_status", "description": "Read the cloned Concierge's independent agent tester roster, source assessment, and synthetic recovery snapshot. No Master system data is returned.",
          "annotations": {"readOnlyHint": True, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-        {"name": "run_clone_agent_tests", "description": "Run the clone's 11 independent, bounded agent identity/component-plan checks. This does not perform network scans, database writes, project code execution, or production changes.",
+        {"name": "run_clone_agent_tests", "description": "Run the clone's 15 independent, bounded agent and system-component identity/component-plan checks. This does not perform network scans, database writes, project code execution, or production changes.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "run_clone_offline_tests", "description": "Run the clone's offline static/synthetic source test suite and synthetic recovery drill. It does not access the network or database, execute project code, or mutate production.",
