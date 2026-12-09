@@ -18,7 +18,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
             with database.read_only_connection() as conn:
                 self.assertIs(conn, connection_context.__enter__.return_value)
         connect.assert_called_once_with(
-            "postgresql://configured", row_factory=database.dict_row,
+            "postgresql://user:pass@configured/greenco_clone_matrix", row_factory=database.dict_row,
             connect_timeout=5, options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000",
         )
 
