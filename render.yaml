@@ -5,20 +5,28 @@ services:
     plan: free
     region: ohio
     repo: https://github.com/KingGreenland/GreenCo-concierge
-    branch: feature/concierge-evolution-coordinator
+    branch: integration/clone-portable-brain-language-2026-12-08
     buildCommand: pip install -r requirements.txt
     startCommand: python app.py
     autoDeployTrigger: off
     healthCheckPath: /health
     envVars:
+      - key: GREENCO_CLONE_INTERNAL_MODE
+        value: "true"
+      - key: GREENCO_CLONE_ID
+        value: greenco-concierge-evolution-test
+      - key: GREENCO_CLONE_MATRIX_ISOLATED
+        value: "false"
+      - key: GREENCO_MATRIX_OWNER
+        value: clone
       - key: DATABASE_URL
         fromDatabase:
-          name: greenco-concierge-db
+          name: greenco-concierge-clone-db
           property: connectionString
 
 databases:
-  - name: greenco-concierge-db
+  - name: greenco-concierge-clone-db
     plan: free
     region: ohio
-    databaseName: greenco_concierge_db
-    user: greenco_concierge_db_user
+    databaseName: greenco_concierge_clone_db
+    user: greenco_concierge_clone_db_user
