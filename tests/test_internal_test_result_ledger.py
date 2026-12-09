@@ -46,6 +46,8 @@ class InternalTestResultLedgerTests(unittest.TestCase):
         self.assertEqual(len(result["result_sha256"]), 64)
         metadata = record.call_args.kwargs["metadata"]
         self.assertEqual(metadata["summary"]["failed"], 1)
+        self.assertFalse(metadata["independently_verified"])
+        self.assertEqual(metadata["evidence_state"], "reported_not_independently_verified")
         self.assertEqual(metadata["result_status_counts"], {"passed": 1, "failed": 1})
         self.assertNotIn("private detail", str(metadata))
         self.assertEqual(record.call_args.args[1], "internal_test.run_recorded")
