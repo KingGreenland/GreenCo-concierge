@@ -65,6 +65,27 @@ def _chunk_text(content, chunk_chars=CHUNK_CHARS, overlap=CHUNK_OVERLAP):
         start=max(start+1,end-overlap)
     return chunks
 
+def verify_schema():
+    """Read-only Matrix schema check; never creates tables or runs migrations."""
+    global _SCHEMA_READY
+    url=database.database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    required=("knowledge_sources","knowledge_documents","knowledge_chunks","knowledge_access_audit")
+    with database.connection() as c:
+        missing=[]
+        for table in required:
+            row=c.execute("SELECT to_regclass(%s) AS relation",(table,)).fetchone()
+            if not row or row["relation"] is None:
+                missing.append(table)
+    if missing:
+        raise KnowledgeMatrixError("Knowledge Matrix schema is incomplete: "+",".join(missing))
+    # Subsequent existing Matrix functions may now use ensure_schema without
+    # invoking initialize_once or DDL on this already-verified database.
+    _SCHEMA_READY=url
+    return {"ready":True,"checked_tables":list(required),"schema_creation":"not_performed"}
+
+
 def ensure_schema():
     global _SCHEMA_READY
     url=database.database_url()
