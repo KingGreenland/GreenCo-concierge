@@ -128,3 +128,8 @@ A file existing in the repository is not proof that an agent can read it. Accept
 - Each authorized Clone role passes a read test.
 - Governed write proposals, permission denials, audit events, and read-after-write are tested separately.
 - Failures and unavailable runtime paths remain visibly open.
+
+
+## 9. Optional speech interfaces
+
+Speech is an alternate input/output method, not a replacement for text. A browser speech-recognition feature may convert a user-initiated microphone session into a transcript. The user must review and explicitly send that transcript; recognition must not silently submit commands. Browser support varies, so the interface must detect capability and leave typed text available when unsupported or denied. The browser or its speech provider may process audio; disclose this before microphone use and do not claim audio stays local unless the platform guarantees it. Read-aloud must be user initiated, cancellable, and disabled gracefully when speech synthesis is unavailable. Never record or retain raw audio by default.
