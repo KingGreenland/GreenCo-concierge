@@ -116,7 +116,10 @@ test identifiers/statuses, and a SHA-256 digest. It does not store raw source,
 full logs, credentials, or private exception text. Each active agent facade can
 append its own result event to its own operating-log stream.
 
-The ledger uses the existing append-only, hash-chained operational log:
+The ledger labels every entry `reported_not_independently_verified`; a hash
+proves the compact record's integrity, not that the reported tests actually ran.
+Independent verification and artifact execution remain separate acceptance
+steps. The ledger uses the existing append-only, hash-chained operational log:
 - When the exact Clone database-write gate is verified and PostgreSQL logging
   succeeds, the record reports `postgresql_append_only` and `durable=true`.
 - When the gate is closed or the database write fails, it falls back to the
