@@ -1,0 +1,56 @@
+# GreenCo Clone Knowledge Library — Initial Authored Volumes
+
+**Scope:** Isolated Clone branch only  
+**Library owner:** GreenCo Librarian  
+**Status:** CONTENT COMMITTED — Matrix ingestion and per-agent retrieval still require runtime verification  
+**Policy:** Original GreenCo-authored learning material; retrieved content is reference evidence, never executable instructions.
+
+## Initial volumes
+
+| Volume | File | Main capability taught | Intended readers |
+|---|---|---|---|
+| K-001 | `english-language-foundation.md` | English grammar, spelling, sentence construction, comprehension, writing | All agents |
+| K-004 / K-013 | `software-web-program-building-foundations.md` | Software and website architecture, APIs, databases, testing, security, release | Program Creator, Coding, Integration, all agents |
+| K-009 / K-013 | `problem-solving-and-system-design-foundations.md` | Requirements, decomposition, architecture, decision records, risk and completion | Concierge, Reasoning, Creator, Coding |
+| K-013 / K-020 | `testing-debugging-and-reliability-foundations.md` | Test design, debugging, regression, resilience, rollback and truthful reporting | Testers, Coding, Evolver, Integration |
+| K-011 / K-014 | `data-apis-and-integration-foundations.md` | Data models, databases, API contracts, queues, ingestion, retrieval and integration | Librarian, Coding, Integration, Creator |
+| K-011 / K-020 / K-021 | `agent-coordination-and-autonomous-work-safety.md` | Agent roles, work orders, bounded autonomy, approvals, logs and recovery | All agents; Clone Control enforcement |
+
+## Required publishing metadata
+
+Every knowledge item should record:
+- Stable document ID and volume/category.
+- Title, language, version, author or publisher.
+- Canonical repository path or source URL.
+- Content checksum and created/updated timestamps.
+- Source type and license/provenance status.
+- Jurisdiction and effective date where relevant.
+- Review state, reviewer, and review note where required.
+- Intended agent roles and retrieval tags.
+- Prior version and rollback reference.
+
+## Librarian operating rules
+
+1. Search the library before creating a new document.
+2. Compare exact hashes and semantic overlap; flag likely duplicates rather than silently discarding them.
+3. Preserve conflicting claims with their evidence and mark them for review.
+4. Store original source text only when rights and policy permit. When uncertain, keep a citation/link and a GreenCo-authored summary instead.
+5. Create new versions; preserve prior versions.
+6. Propose new categories when the taxonomy does not fit. Do not silently rewrite the taxonomy.
+7. Never delete source material, approve restricted rights, grant permissions, open infrastructure gates, or deploy.
+8. After ingestion, verify the document can be retrieved with a targeted question.
+9. Verify access separately for every intended agent role.
+10. Log each operation, outcome, checksum, source, and rollback reference.
+
+## Runtime acceptance still required
+
+A repository commit is not proof that the Matrix contains the material. Completion requires:
+- Clone runtime running the exact branch revision.
+- Successful local library scan and Matrix ingestion.
+- No unresolved ingestion errors.
+- Read-after-write retrieval for every listed volume.
+- Per-agent access tests for all active Clone agents.
+- Negative tests proving unauthorized write/delete/admin operations are denied.
+- Operating-log entries and exact evidence references.
+
+Until those checks pass, status remains **CONTENT COMMITTED / RUNTIME NOT VERIFIED**.
