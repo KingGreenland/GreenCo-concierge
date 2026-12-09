@@ -139,3 +139,12 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - Source changes are committed on the isolated feature branch only. No worker opt-in was enabled, no Render environment was changed, no deployment was triggered, and no live work order was seeded.
 - **Verification status:** unit tests and exact-head CI have not yet returned results for the latest commits. Matrix ingestion of the six new volumes and per-agent read-after-write retrieval remain unverified. CLONE-TASK-022 and CLONE-TASK-020 remain OPEN.
 - **Next actions:** inspect exact-head CI and resolve failures; add Concierge-facing queue status/evidence readback; run isolated unit/integration tests; then, only if all code and isolation gates pass, obtain live Clone-only runtime evidence for queue seeding, worker heartbeat, safe indexing completion and all-agent knowledge retrieval. Keep deployment and worker opt-in disabled until those gates are met.
+
+
+## Coordinator readback and capability-contract correction — 2026-12-09
+
+- Added a Clone-scoped work-order lookup that returns status, bounded result/evidence fields and append-only worker notes; added the Clone Control readback entrypoint and regression tests for Clone access and Master-scope denial.
+- Cross-checked the queue claim SQL against the knowledge adapter's declared minimum capabilities. The initial seed requested only `knowledge_matrix_index`, but the worker requires the complete knowledge capability contract. Corrected the seed and its test to request `knowledge_matrix_index`, `knowledge_retrieval`, and `research_task_intake`; without this correction the order would remain unclaimable.
+- Added a second readiness check during runtime initialization so a transient database outage at module import can recover when the runtime initializes. If readiness is lost during worker startup, the loop retries without claiming work.
+- These are source-level changes only. No CI result for the latest head has been obtained; connector-created commits have not produced a new workflow run in the available run lookup. No deployment, environment-variable change, worker activation, queue write or Matrix ingestion has occurred.
+- CLONE-TASK-022 remains OPEN until exact-head tests and Clone-only runtime evidence prove queue seed, claim, adapter completion, heartbeat, note/evidence readback and restart idempotency. CLONE-TASK-020 remains OPEN until all 15 authored volumes are indexed and retrieved by every intended active Clone agent.
