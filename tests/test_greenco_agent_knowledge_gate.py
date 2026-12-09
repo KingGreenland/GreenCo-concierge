@@ -38,6 +38,51 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
             for ai_id in SERVICE_TESTER_PROFILES:
                 self.assertEqual(draw.call_args_list[list(SERVICE_TESTER_PROFILES).index(ai_id)].args[0], ai_id)
 
+    def test_all_clone_agents_can_propose_categories_without_activating_them(self):
+        with patch("greenco_knowledge_catalog.create_category", return_value={
+            "slug": "language-tools", "status": "proposed",
+        }) as create:
+            for ai_id in SERVICE_TESTER_PROFILES:
+                with self.subTest(ai_id=ai_id):
+                    facade = internal_test_access.create_agent_access(ai_id)
+                    result = facade.propose_knowledge_category(
+                        "Language Tools", description="Proposed language reference section."
+                    )
+                    self.assertEqual(result["status"], "proposed")
+            self.assertEqual(create.call_count, len(SERVICE_TESTER_PROFILES))
+            self.assertTrue(all(call.kwargs["approve"] is False for call in create.call_args_list))
+
+    def test_only_librarian_facade_exposes_owner_approved_category_lifecycle(self):
+        coder = internal_test_access.create_agent_access("greenco-fix-coding-ai")
+        self.assertEqual(coder.activate_knowledge_category(
+            "Language Tools", approved_by="owner",
+            approval_ref="00000000-0000-4000-8000-000000000001",
+        )["reason"], "librarian_role_required")
+        self.assertEqual(coder.retire_knowledge_category(
+            "language-tools", approved_by="owner",
+            approval_ref="00000000-0000-4000-8000-000000000001",
+        )["reason"], "librarian_role_required")
+        librarian = internal_test_access.create_agent_access("greenco-librarian")
+        with patch("greenco_knowledge_catalog.create_category", return_value={
+            "slug": "language-tools", "status": "active",
+        }) as create, patch("greenco_knowledge_catalog.retire_category", return_value={
+            "slug": "language-tools", "status": "retired", "physical_delete": False,
+        }) as retire:
+            activated = librarian.activate_knowledge_category(
+                "Language Tools", approved_by="owner",
+                approval_ref="00000000-0000-4000-8000-000000000001",
+            )
+            retired = librarian.retire_knowledge_category(
+                "language-tools", approved_by="owner",
+                approval_ref="00000000-0000-4000-8000-000000000001",
+            )
+        self.assertEqual(activated["status"], "active")
+        self.assertEqual(create.call_args.kwargs["approve"], True)
+        self.assertEqual(create.call_args.kwargs["approval_ref"], "00000000-0000-4000-8000-000000000001")
+        self.assertEqual(retired["status"], "retired")
+        self.assertFalse(retired["physical_delete"])
+        retire.assert_called_once()
+
     @patch.dict("os.environ", {
         "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
