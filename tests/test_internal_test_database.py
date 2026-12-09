@@ -10,7 +10,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
         connection_context = Mock()
         connection_context.__enter__.return_value = Mock()
         with (
-            patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
+            patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured", "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID, "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true"}),
             patch("database.psycopg.connect", return_value=connection_context) as connect,
         ):
             with database.read_only_connection() as conn:
