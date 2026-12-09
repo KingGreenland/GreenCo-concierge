@@ -112,7 +112,24 @@
     "uploads/",
     "user_uploads/",
     "customer_data/",
-    "program-artifacts/"
+    "program-artifacts/",
+    ".pytest_cache/",
+    ".mypy_cache/",
+    ".ruff_cache/",
+    "coverage/",
+    "dist/",
+    "build/",
+    "*.db",
+    "*.sqlite",
+    "*.sqlite3",
+    "*.log",
+    "*.zip",
+    "*.tar",
+    "*.gz",
+    "*.bak",
+    "*.dump",
+    "member_data/",
+    "database_backups/"
   ],
   "optional_integrations": [
     {
