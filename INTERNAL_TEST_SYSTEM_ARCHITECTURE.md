@@ -11,12 +11,12 @@ Create one coherent internal verification system for GreenCo and its connected s
 The installed development-branch foundation is deliberately offline and side-effect free:
 - internal_test_system.py maintains the critical component registry, discovers repository Python modules, classifies modules by test domain, and enforces test-mode policy.
 - build_system_assessment() produces a repository inventory report.
-- run_offline_suite() parses discovered Python source with the AST parser and checks synthetic policy invariants. It does not import project modules, execute project code, contact PostgreSQL, open sockets, call a model provider, invoke agents, or write the Matrix.
+- run_offline_suite() parses discovered Python source with the AST parser, checks synthetic policy invariants, and runs internal_test_simulator.py against deterministic fake adapters. The simulator tests idempotent queue intake, lease ownership/recovery, evidence-gated completion, retry/dead-letter, bounded concurrency/backpressure, protected Matrix gates, default-deny egress, sandbox review-only behavior, and Concierge/Librarian/specialist handoffs. It imports only the test harness; it does not import or execute production GreenCo modules, contact PostgreSQL, open sockets, call a model provider, invoke live agents, or write the Matrix.
 - app.py exposes owner-authenticated GET endpoints at /api/admin/internal-testing/assessment and /api/admin/internal-testing/run-offline.
 - owner-console.html provides the Internal Testing panel with inventory refresh and offline test execution controls.
 - tests/test_internal_test_system.py, tests/test_app.py, and tests/test_owner_app.py cover the registry, policy gates, endpoint authorization, side-effect boundaries, and console integration.
 
-This is an operational offline test tier in development code, not yet a deployed clone-local runtime service or a complete network/AI/Matrix test suite.
+This is an operational offline plus fake-adapter simulation tier in development code, not yet a deployed clone-local runtime service or a complete network/AI/Matrix test suite.
 
 ## Research basis
 
