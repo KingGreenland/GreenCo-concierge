@@ -6384,6 +6384,46 @@ if __name__ == "__main__":
         if is_clone_deployment():
             _COORDINATOR_WORKER_ENABLED.clear()
             try:
+                tester_status = _initialize_clone_agent_testers()
+                import greenco_agent_communication
+                language_audit = greenco_agent_communication.run_clone_language_capability_audit()
+                import greenco_internal_progress
+                for audit_item in language_audit.get("results", []):
+                    greenco_internal_progress.record_event(
+                        audit_item["agent_id"],
+                        "language.capability_audit_" + audit_item["status"],
+                        severity="info" if audit_item["status"] == "passed" else "error",
+                        metadata={
+                            "english_read_access": audit_item.get("english_read_access", False),
+                            "writing_contract": audit_item.get("writing_contract", False),
+                            "external_provider_calls": 0,
+                            "database_queries": 0,
+                        },
+                    )
+                greenco_internal_progress.record_event(
+                    "greenco-concierge-evolution-test",
+                    "agent_testers.registered",
+                    metadata={
+                        "status": tester_status.get("status"),
+                        "tester_count": tester_status.get("tester_count", 0),
+                        "identity_count": language_audit.get("identity_count", 0),
+                    },
+                )
+                print("GREENCO_CLONE_OFFLINE_LANGUAGE_AUDIT: " + json.dumps(language_audit, sort_keys=True), flush=True)
+                print("GREENCO_CLONE_OFFLINE_TESTERS: " + json.dumps(tester_status, sort_keys=True), flush=True)
+            except Exception as offline_audit_error:
+                try:
+                    import greenco_internal_progress
+                    greenco_internal_progress.record_event(
+                        "greenco-concierge-evolution-test",
+                        "language.capability_audit_deferred",
+                        severity="error",
+                        metadata={"error_type": type(offline_audit_error).__name__},
+                    )
+                except Exception:
+                    pass
+                print("GREENCO_CLONE_OFFLINE_LANGUAGE_AUDIT: deferred (" + type(offline_audit_error).__name__ + ")", flush=True)
+            try:
                 import greenco_language_intelligence
                 language_status = greenco_language_intelligence.clone_language_catalog_status()
                 import greenco_internal_progress
