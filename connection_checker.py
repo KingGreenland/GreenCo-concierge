@@ -191,6 +191,11 @@ class ConnectionChecker:
             raise ConnectionCheckerError("Manual close requires administrator authority.")
         with self._lock:
             session = self._get_active(session_id)
+            unfinished = any(t.status in {"requested", "transferring"} for t in session.transfers.values())
+            if unfinished:
+                raise ConnectionCheckerError(
+                    "Cannot close while transfers are pending; seal the batch and wait for terminal transfer states."
+                )
             session.status = "closed"
             session.closed_at = datetime.now(timezone.utc).isoformat()
             session.close_reason = "administrator_manual_close"
