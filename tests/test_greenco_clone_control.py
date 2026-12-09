@@ -57,7 +57,8 @@ class CloneControlTests(unittest.TestCase):
             }],
         })
         self.assertTrue(result["persisted"])
-        self.assertEqual(result["owner_identity"], "greenco-clone-control")
+        self.assertEqual(result["owner_identity"], "greenco-concierge-evolution-test")
+        self.assertEqual(result["package"]["owner_identity"], "greenco-concierge-evolution-test")
         self.assertEqual(result["package"]["kind"], "greenco_clone_concierge_intelligence_package")
         self.assertFalse(result["authority_granted"])
         self.assertEqual(result["work_order"]["work_order_id"], "clone-work-1")
@@ -309,6 +310,24 @@ class CloneControlTests(unittest.TestCase):
         {"ai_id": "greenco-librarian-clone", "availability": "available",
          "current_status": {"operational_state": "idle"}, "signal_fresh": True},
     ])
+    def test_dispatch_refuses_lead_that_does_not_match_domain_adapter(
+        self, discover, active, capabilities, enqueue
+    ):
+        result = greenco_clone_control.submit_coordinated_work_order({
+            "domain": "program_creation",
+            "objective": "Prepare a program plan",
+            "required_capabilities": ["knowledge_curation"],
+            "payload": {"operation": "create_program_plan", "request": {
+                "title": "Example", "description": "Create a simple example program."
+            }},
+        })
+        self.assertEqual(result["status"], "unassigned")
+        self.assertEqual(
+            result["reason"],
+            "selected_domain_adapter_does_not_match_accountable_specialist",
+        )
+        enqueue.assert_not_called()
+
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order", side_effect=RuntimeError("queue unavailable"))
     @patch("coordinator_work_orders.capability_report", return_value={
@@ -338,24 +357,6 @@ class CloneControlTests(unittest.TestCase):
         self.assertEqual(result["reason"], "helper_support_queue_incomplete")
         self.assertFalse(result["lead_work_order_created"])
         enqueue.assert_called_once()
-
-    def test_dispatch_refuses_lead_that_does_not_match_domain_adapter(
-        self, discover, active, capabilities, enqueue
-    ):
-        result = greenco_clone_control.submit_coordinated_work_order({
-            "domain": "program_creation",
-            "objective": "Prepare a program plan",
-            "required_capabilities": ["knowledge_curation"],
-            "payload": {"operation": "create_program_plan", "request": {
-                "title": "Example", "description": "Create a simple example program."
-            }},
-        })
-        self.assertEqual(result["status"], "unassigned")
-        self.assertEqual(
-            result["reason"],
-            "selected_domain_adapter_does_not_match_accountable_specialist",
-        )
-        enqueue.assert_not_called()
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order", return_value={
