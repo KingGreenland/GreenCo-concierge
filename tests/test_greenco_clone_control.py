@@ -221,7 +221,10 @@ class CloneControlTests(unittest.TestCase):
     ])
     @patch("coordinator_work_orders.capability_report", return_value={
         "configured_adapter_domains": ["software"],
-        "adapter_capabilities": {"software": ["code_diagnostics", "code_repair_proposal"]},
+        "adapter_capabilities": {
+            "software": ["code_diagnostics", "code_repair_proposal"],
+            "support": ["shared_knowledge_review", "reasoning_support", "role_capability_review"],
+        },
     })
     @patch("coordinator_work_orders.active_work_order_for_ai", return_value=None)
     @patch("greenco_ai_registry.discover_ais")
