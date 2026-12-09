@@ -104,6 +104,14 @@ class DatabaseReconnectController:
             return False
 
     def connect(self, url):
+        import greenco_runtime_identity
+        if (
+            greenco_runtime_identity.is_clone_runtime()
+            and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() != "true"
+        ):
+            raise RuntimeError(
+                "Clone database isolation is not verified; managed database connections are blocked."
+            )
         if not isinstance(url, str) or not url.strip():
             with self._lock:
                 self._last_failure = "database_url_missing"
