@@ -399,18 +399,42 @@ def _safe_ai_registry_error_code(exc):
 # Runtime switch for the in-process work-order coordinator. Disabling prevents
 # new claims; a job already executing is allowed to finish safely.
 _COORDINATOR_WORKER_ENABLED = threading.Event()
-_AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
-    os.environ, database_available=bool(database.database_url())
-)
+_CLONE_QUEUE_READINESS = {"ready": False, "reason": "not_checked"}
+_CLONE_OPERATING_CYCLE_SEED = {"status": "not_started"}
 _COORDINATOR_WORKER_FLAG = (
     "GREENCO_CLONE_COORDINATOR_WORKER_ENABLED"
     if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
     else "GREENCO_COORDINATOR_WORKER_ENABLED"
 )
-if (_AUTO_START_DECISION["enabled"]
-        or (os.environ.get(_COORDINATOR_WORKER_FLAG, "").strip().lower() == "true"
-            and database.database_url())):
-    _COORDINATOR_WORKER_ENABLED.set()
+# Worker activation is fail-closed: exact Clone service identity, explicit opt-in,
+# Program Evolution enabled, live DB ping, and a read-only queue-scope audit.
+if (os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
+        and os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"):
+    try:
+        import clone_operating_cycle
+        _CLONE_QUEUE_READINESS = clone_operating_cycle.verify_clone_queue_readiness(
+            service_id=os.environ.get("RENDER_SERVICE_ID", "").strip(),
+            database_ping=database.ping,
+            scope_inventory=coordinator_work_orders.work_order_scope_inventory,
+        )
+        _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
+            os.environ, database_available=bool(_CLONE_QUEUE_READINESS.get("ready"))
+        )
+        if _AUTO_START_DECISION["enabled"] and _CLONE_QUEUE_READINESS.get("ready"):
+            _COORDINATOR_WORKER_ENABLED.set()
+    except Exception as _coordinator_readiness_error:
+        _CLONE_QUEUE_READINESS = {
+            "ready": False, "reason": "readiness_check_failed",
+            "error_code": type(_coordinator_readiness_error).__name__,
+        }
+        _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
+            os.environ, database_available=False
+        )
+else:
+    _AUTO_START_DECISION = coordinator_auto_start.evaluate_auto_start(
+        os.environ, database_available=False
+    )
 
 
 def coordinator_worker_control_status():
@@ -420,6 +444,8 @@ def coordinator_worker_control_status():
         "clone_worker_opt_in": os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true",
         "control": "runtime",
         "auto_start": _AUTO_START_DECISION,
+        "clone_queue_readiness": _CLONE_QUEUE_READINESS,
+        "operating_cycle_seed": _CLONE_OPERATING_CYCLE_SEED,
         "deactivation_behavior": "stops new work claims after any currently executing job finishes",
     }
 
@@ -436,10 +462,18 @@ def coordinator_worker_loop():
             continue
         try:
             if worker is None:
+                if (coordinator_work_orders.current_service_scope() != "clone"
+                        or service_id != "srv-dc9j8jou01pc73a9sa10"
+                        or not database.ping()):
+                    _COORDINATOR_WORKER_ENABLED.clear()
+                    raise RuntimeError("clone_worker_readiness_lost")
                 coordinator_work_orders.initialize()
+                _CLONE_OPERATING_CYCLE_SEED = clone_operating_cycle.seed_approved_operating_cycle()
+                print("Clone operating-cycle seed: " + json.dumps(_CLONE_OPERATING_CYCLE_SEED, default=str), flush=True)
                 worker = coordinator_work_orders.CoordinatorWorker(
                     adapters=coordinator_work_orders.build_default_adapters(),
                     worker_id=worker_id,
+                    service_scope="clone",
                 )
                 runtime_start = worker.store.start_worker(worker_id, service_id, instance_id)
                 print("GreenCo coordinator runtime monitor started: " + json.dumps(runtime_start, default=str))
@@ -6098,14 +6132,14 @@ if __name__ == "__main__":
             threading.Thread(target=start_knowledge_background_tasks,
                              name="greenco-knowledge-bootstrap", daemon=True).start()
         if is_clone_deployment():
-            if os.environ.get("GREENCO_CLONE_COORDINATOR_WORKER_ENABLED", "").strip().lower() == "true":
-                _COORDINATOR_WORKER_ENABLED.set()
+            if (_COORDINATOR_WORKER_ENABLED.is_set()
+                    and _CLONE_QUEUE_READINESS.get("ready") is True):
                 threading.Thread(
                     target=coordinator_worker_loop,
                     name="greenco-clone-coordinator-worker",
                     daemon=True,
                 ).start()
-                print("Clone-scoped coordinator worker started under explicit clone-only opt-in.", flush=True)
+                print("Clone-scoped coordinator worker started after live database and queue-scope readiness checks.", flush=True)
             else:
                 print("Clone coordinator worker remains disabled; clone-scoped queue audit is active and legacy/unscoped work will not be claimed.", flush=True)
         else:
