@@ -83,10 +83,15 @@ class SharedAgentTestAccessTests(unittest.TestCase):
     def test_loaded_modules_receive_their_own_operating_log(self):
         root = Path(__file__).resolve().parents[1]
         module = SimpleNamespace(__file__=str(root / "sample_module.py"))
-        bound = access.bind_loaded_modules({"sample_module": module}, root)
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            access, "_LOCAL_LOG_ROOT", Path(directory)
+        ), patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-not-clone"}, clear=True):
+            bound = access.bind_loaded_modules({"sample_module": module}, root)
+            events = module.operational_log.read()
         self.assertEqual(bound, ["sample_module"])
         self.assertEqual(module.operational_log.system_id, "greenco-module-sample_module")
         self.assertEqual(module.internal_test_access.agent_id, "greenco-module-sample_module")
+        self.assertEqual(events[0]["event_type"], "module.bound")
 
     def test_each_agent_facade_is_scoped_to_its_own_operating_log(self):
         evolver = access.create_agent_access("greenco-program-evolution-ai")
