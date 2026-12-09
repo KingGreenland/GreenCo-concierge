@@ -240,6 +240,8 @@ def run_subject_retrieval_smoke(matrix) -> dict:
 
 VOLUME_RETRIEVAL_QUERIES = [
     ("english-language-foundation", "morphology inflected forms"),
+    ("english-vocabulary-starter-glossary", "accurate allocate corroborate provenance"),
+    ("english-slang-and-idiom-starter-guide", "break the ice touch base informal idiom"),
     ("software-web-program-building-foundations", "frontend backend"),
     ("problem-solving-and-system-design-foundations", "functional requirement quality requirement"),
     ("testing-debugging-and-reliability-foundations", "circuit breakers bulkheads"),
@@ -248,6 +250,17 @@ VOLUME_RETRIEVAL_QUERIES = [
     ("vocabulary-writing-and-communication-foundations", "collocations archaic slang"),
     ("mathematics-and-quantitative-reasoning-foundations", "dimensional analysis significant figures"),
     ("research-and-evidence-evaluation-foundations", "primary evidence secondary analysis"),
+    ("programming-languages-and-software-architecture", "high cohesion low coupling architecture"),
+    ("web-application-and-interface-engineering", "semantic HTML accessibility API authorization"),
+    ("database-and-data-engineering", "transactions migrations provenance data quality"),
+    ("software-security-and-privacy-engineering", "threat modeling least privilege prompt injection"),
+    ("testing-build-release-and-reliability", "acceptance criteria exact commit test evidence"),
+    ("api-integration-and-workflow-engineering", "idempotency leases retries dead letter"),
+    ("algorithms-data-structures-and-computational-thinking", "hash maps graph traversal complexity"),
+    ("distributed-systems-and-cloud-architecture", "partial failure circuit breaker graceful shutdown"),
+    ("compilers-runtimes-and-language-toolchains", "lexical analysis semantic analysis reproducible build"),
+    ("mobile-desktop-and-embedded-software", "mobile lifecycle embedded watchdog safe updates"),
+    ("ai-machine-learning-and-agent-systems", "retrieval augmented generation agent permissions"),
 ]
 
 
