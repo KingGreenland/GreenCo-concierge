@@ -90,6 +90,7 @@ class CreatorPlan:
     required_approvals: tuple[str, ...]
     capability_status: dict[str, bool]
     created_at: str
+    knowledge_context: dict[str, Any] | None = None
 
 
 def _text(value: Any, field: str, limit: int, required: bool = False) -> str:
@@ -236,6 +237,12 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
         ])
     if mode == "cad_automation":
         approvals.append("Confirm licensed application access, file format compatibility and native adapter availability")
+    import greenco_agent_knowledge
+    knowledge_context = greenco_agent_knowledge.draw_for_agent(
+        "greenco-creator-agent",
+        "Engineering and creator planning: " + title + " " + description + " " + objectives,
+        limit=5,
+    )
     return CreatorPlan(
         job_id="creator-" + __import__("uuid").uuid4().hex,
         title=title, mode=mode, status=status,
@@ -257,6 +264,7 @@ def create_creator_plan(payload: dict[str, Any]) -> CreatorPlan:
             "sandbox_execution": False, "production_deployment": False, "collective_learning": learning_report(),
         },
         created_at=datetime.now(timezone.utc).isoformat(),
+        knowledge_context=knowledge_context,
     )
 
 
