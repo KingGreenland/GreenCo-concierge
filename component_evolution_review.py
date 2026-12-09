@@ -1,0 +1,261 @@
+"""Evidence-led component review and evolution planning.
+
+Research is supplied through an injected adapter; this module has no network
+access by default. It validates provenance, freshness, corroboration and
+compatibility, then emits a reviewable proposal. It never edits, executes,
+installs, or deploys an organ.
+"""
+from __future__ import annotations
+
+from datetime import date
+from urllib.parse import urlparse
+from typing import Any
+
+SYSTEM_VERSION = "greenco-component-evolution-review/0.1.0"
+CONTROL_DOMAINS = (
+    "security", "reliability", "compatibility", "maintainability",
+    "performance", "accessibility", "observability", "privacy",
+    "cost_efficiency",
+)
+AUTHORITY_WEIGHTS = {
+    "government_standard": 1.00,
+    "government_advisory": 0.98,
+    "recognized_standard": 0.96,
+    "peer_reviewed_research": 0.92,
+    "maintainer_documentation": 0.86,
+    "independent_audit": 0.84,
+    "vendor_documentation": 0.72,
+    "community_discussion": 0.48,
+}
+MAX_EVIDENCE_ITEMS = 100
+MAX_CANDIDATES = 50
+
+
+class EvolutionReviewError(ValueError):
+    """Raised when research evidence or an evolution proposal is malformed."""
+
+
+def _date(value: Any, field: str) -> date:
+    if not isinstance(value, str):
+        raise EvolutionReviewError(f"{field} must be an ISO-8601 date.")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise EvolutionReviewError(f"{field} must be an ISO-8601 date.") from exc
+
+
+def build_research_queries(component_name: str, purpose: str,
+                           controls: tuple[str, ...] = CONTROL_DOMAINS) -> list[str]:
+    """Create focused search prompts for an external, permissioned research adapter."""
+    if not isinstance(component_name, str) or not component_name.strip():
+        raise EvolutionReviewError("A component name is required.")
+    if not isinstance(purpose, str) or not purpose.strip():
+        raise EvolutionReviewError("A component purpose is required.")
+    if not controls or any(item not in CONTROL_DOMAINS for item in controls):
+        raise EvolutionReviewError("Research controls contain an unknown domain.")
+    return [
+        f'"{component_name.strip()}" {purpose.strip()} current best practices {control} '
+        'official standard guidance release notes'
+        for control in controls
+    ]
+
+
+def _validate_evidence(evidence: list[dict], as_of: date) -> list[dict]:
+    if not isinstance(evidence, list) or len(evidence) > MAX_EVIDENCE_ITEMS:
+        raise EvolutionReviewError("Evidence must be a list of at most 100 sources.")
+    validated = []
+    seen = set()
+    for item in evidence:
+        if not isinstance(item, dict):
+            raise EvolutionReviewError("Each evidence item must be an object.")
+        source_id = item.get("source_id")
+        title = item.get("title")
+        url = item.get("url")
+        publisher = item.get("publisher")
+        control = item.get("control")
+        authority = item.get("authority")
+        claim = item.get("claim")
+        if not isinstance(source_id, str) or not source_id.strip() or source_id in seen:
+            raise EvolutionReviewError("Evidence source IDs must be unique and non-empty.")
+        if not all(isinstance(v, str) and v.strip() for v in
+                   (title, url, publisher, control, authority, claim)):
+            raise EvolutionReviewError("Evidence is missing required provenance or claim fields.")
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+            raise EvolutionReviewError("Evidence URLs must be secure HTTPS URLs.")
+        if control not in CONTROL_DOMAINS:
+            raise EvolutionReviewError("Evidence references an unknown control domain.")
+        if authority not in AUTHORITY_WEIGHTS:
+            raise EvolutionReviewError("Evidence authority class is not recognized.")
+        published = _date(item.get("published_at"), "published_at")
+        retrieved = _date(item.get("retrieved_at"), "retrieved_at")
+        if published > as_of or retrieved > as_of or published > retrieved:
+            raise EvolutionReviewError("Evidence dates are inconsistent with the review date.")
+        age_days = (as_of - published).days
+        freshness = max(0.0, 1.0 - age_days / 730.0)
+        weight = AUTHORITY_WEIGHTS[authority] * freshness
+        validated.append({
+            "source_id": source_id,
+            "title": title.strip(),
+            "url": url,
+            "publisher": publisher.strip(),
+            "domain": parsed.netloc.lower().removeprefix("www."),
+            "control": control,
+            "authority": authority,
+            "claim": claim.strip(),
+            "published_at": published.isoformat(),
+            "retrieved_at": retrieved.isoformat(),
+            "age_days": age_days,
+            "freshness_score": round(freshness, 3),
+            "authority_weight": AUTHORITY_WEIGHTS[authority],
+            "evidence_weight": round(weight, 3),
+        })
+        seen.add(source_id)
+    return validated
+
+
+def _validate_profile(profile: dict) -> dict:
+    if not isinstance(profile, dict):
+        raise EvolutionReviewError("Component profile must be an object.")
+    for key in ("component_id", "name", "purpose", "current_version"):
+        if not isinstance(profile.get(key), str) or not profile[key].strip():
+            raise EvolutionReviewError(f"Component profile requires {key}.")
+    metrics = profile.get("current_metrics", {})
+    if not isinstance(metrics, dict):
+        raise EvolutionReviewError("current_metrics must be an object.")
+    clean_metrics = {}
+    for domain, score in metrics.items():
+        if domain not in CONTROL_DOMAINS or isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:
+            raise EvolutionReviewError("Current metrics must be numeric scores from 0 to 100.")
+        clean_metrics[domain] = float(score)
+    return {**profile, "current_metrics": clean_metrics}
+
+
+def _evolution_candidates(candidates: list[dict], source_ids: set[str]) -> list[dict]:
+    if not isinstance(candidates, list) or len(candidates) > MAX_CANDIDATES:
+        raise EvolutionReviewError("Evolution candidates must be a list of at most 50.")
+    accepted = []
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            raise EvolutionReviewError("Each evolution candidate must be an object.")
+        required = ("candidate_id", "description", "control", "expected_uplift",
+                    "estimated_risk", "compatible", "requires_new_program",
+                    "test_plan", "rollback_plan", "source_ids")
+        if any(key not in candidate for key in required):
+            raise EvolutionReviewError("Evolution candidate is missing required fields.")
+        if not isinstance(candidate["candidate_id"], str) or not candidate["candidate_id"].strip():
+            raise EvolutionReviewError("Evolution candidate ID is required.")
+        if candidate["control"] not in CONTROL_DOMAINS:
+            raise EvolutionReviewError("Evolution candidate has an unknown control domain.")
+        for key in ("expected_uplift", "estimated_risk"):
+            value = candidate[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+                raise EvolutionReviewError(f"{key} must be between 0 and 100.")
+        for key in ("compatible", "requires_new_program"):
+            if not isinstance(candidate[key], bool):
+                raise EvolutionReviewError(f"{key} must be a boolean.")
+        if not isinstance(candidate["test_plan"], list) or not candidate["test_plan"]:
+            raise EvolutionReviewError("Every candidate needs a non-empty test plan.")
+        if not isinstance(candidate["rollback_plan"], str) or not candidate["rollback_plan"].strip():
+            raise EvolutionReviewError("Every candidate needs a rollback plan.")
+        refs = candidate["source_ids"]
+        if not isinstance(refs, list) or not refs or any(ref not in source_ids for ref in refs):
+            raise EvolutionReviewError("Every candidate must cite known research evidence.")
+        if not isinstance(candidate["description"], str) or not candidate["description"].strip():
+            raise EvolutionReviewError("Every candidate needs a description.")
+        benefit = float(candidate["expected_uplift"])
+        risk = float(candidate["estimated_risk"])
+        score = round(benefit - risk * 0.65, 2)
+        accepted.append({
+            **candidate,
+            "source_ids": sorted(set(refs)),
+            "evolution_score": score,
+            "eligible_for_proposal": score > 0,
+        })
+    return sorted(accepted, key=lambda row: (-row["evolution_score"], row["candidate_id"]))
+
+
+def review_component(*, profile: dict, evidence: list[dict],
+                     evolution_candidates: list[dict], as_of: str) -> dict:
+    """Compare an organ to researched standards and run an evolution proposal pass."""
+    review_date = _date(as_of, "as_of")
+    component = _validate_profile(profile)
+    sources = _validate_evidence(evidence, review_date)
+    source_ids = {row["source_id"] for row in sources}
+    candidates = _evolution_candidates(evolution_candidates, source_ids)
+
+    by_control = {}
+    for control in CONTROL_DOMAINS:
+        group = [row for row in sources if row["control"] == control]
+        domains = {row["domain"] for row in group}
+        best_weight = max((row["evidence_weight"] for row in group), default=0.0)
+        corroboration = min(1.0, len(domains) / 2.0)
+        confidence = round(best_weight * corroboration, 3)
+        current_score = component["current_metrics"].get(control)
+        by_control[control] = {
+            "current_score": current_score,
+            "source_count": len(group),
+            "independent_publisher_domains": len(domains),
+            "evidence_confidence": confidence,
+            "research_needed": len(domains) < 2,
+            "evidence": [row["source_id"] for row in group],
+        }
+
+    supported_candidates = [
+        row for row in candidates
+        if row["eligible_for_proposal"]
+        and by_control[row["control"]]["evidence_confidence"] >= 0.45
+    ]
+    best = supported_candidates[0] if supported_candidates else None
+    if not sources or not any(row["independent_publisher_domains"] >= 2 for row in by_control.values()):
+        decision = "research_required"
+        rationale = "Insufficient independent, current evidence to establish a reliable operating standard."
+    elif best is None:
+        decision = "retain_and_monitor"
+        rationale = "No evidence-supported evolution candidate has a positive benefit-risk score."
+    elif best["requires_new_program"] or not best["compatible"]:
+        decision = "create_new_program"
+        rationale = "The strongest evidence-supported improvement is not safely compatible with the existing organ."
+    else:
+        decision = "upgrade_existing"
+        rationale = "The strongest evidence-supported improvement is compatible with the existing organ."
+
+    return {
+        "system_version": SYSTEM_VERSION,
+        "review_id": f'{component["component_id"]}:{component["current_version"]}:{review_date.isoformat()}',
+        "component": {
+            "component_id": component["component_id"],
+            "name": component["name"],
+            "purpose": component["purpose"],
+            "current_version": component["current_version"],
+        },
+        "review_date": review_date.isoformat(),
+        "research": {
+            "source_count": len(sources),
+            "independent_publisher_domains": len({row["domain"] for row in sources}),
+            "sources": sources,
+            "control_assessments": by_control,
+        },
+        "evolution_pass": {
+            "candidate_count": len(candidates),
+            "eligible_candidate_count": len(supported_candidates),
+            "ranked_candidates": candidates,
+            "best_candidate_id": best["candidate_id"] if best else None,
+            "second_pass_completed": True,
+        },
+        "decision": decision,
+        "rationale": rationale,
+        "proposed_change": best,
+        "apply_performed": False,
+        "source_code_written": False,
+        "execution_performed": False,
+        "deployment_performed": False,
+        "owner_review_required": True,
+        "rollback_required_before_activation": True,
+        "safety": {
+            "network_access_performed": False,
+            "secrets_accessed": False,
+            "production_matrix_changed": False,
+            "external_side_effects": False,
+        },
+    }
