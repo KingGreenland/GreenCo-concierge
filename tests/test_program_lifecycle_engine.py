@@ -68,7 +68,7 @@ class ProgramLifecycleEngineTests(unittest.TestCase):
         calls = adapters[-1]
         self.assertEqual(result["status"], "accepted_for_owner_release_review")
         self.assertEqual(result["manifest"]["version"], "0.1.0")
-        self.assertEqual(result["manifest"]["file_count"], 1)
+        self.assertEqual(result["manifest"]["file_count"], 2)
         self.assertEqual(result["repair_count"], 0)
         self.assertEqual(len(calls["validated"]), 1)
         self.assertEqual(len(calls["reviewed"]), 1)
