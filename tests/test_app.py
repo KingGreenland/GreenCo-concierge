@@ -226,6 +226,18 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(result["qualification_campaign"]["execution_authorized"])
         preflight.assert_called_once_with(app.ROOT)
 
+    def test_site_acceptance_registers_qualification_campaign_gate(self):
+        registered = []
+        with (
+            patch.object(app, "_CLONE_SITE_ACCEPTANCE_CHECKS_REGISTERED", False),
+            patch.object(app.CLONE_SITE_ACCEPTANCE_TESTER, "register_check",
+                         side_effect=lambda name, check: registered.append((name, check))),
+        ):
+            app._register_clone_site_acceptance_checks()
+        names = {name for name, _ in registered}
+        self.assertIn("qualification_campaign_gate", names)
+        self.assertIn("component_catalog", names)
+
     def test_workforce_role_inventory_is_authenticated_and_read_only(self):
         with patch.object(Handler, "authorized", return_value=False):
             status, _, _ = self.get("/api/admin/coordination/workforce-roles")
