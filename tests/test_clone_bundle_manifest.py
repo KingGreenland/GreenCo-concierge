@@ -211,6 +211,17 @@ class CloneBundleManifestTests(unittest.TestCase):
             self.assertFalse(report["integrity_passed"])
             self.assertIn("required_file_size_limit_exceeded:app.py", report["errors"])
 
+    def test_portable_manifest_covers_all_clone_agent_modules_and_excludes_master_control(self):
+        import app
+        manifest = json.loads((ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
+        expected = {
+            module_name + ".py"
+            for module_name in app.CLONE_AGENT_MODULES.values()
+            if module_name != "__main__"
+        }
+        self.assertTrue(expected.issubset(set(manifest["required_files"])))
+        self.assertNotIn("greenco_master_control.py", manifest["required_files"])
+
 
 if __name__ == "__main__":
     unittest.main()
