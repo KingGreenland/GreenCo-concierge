@@ -89,6 +89,7 @@ for _greenco_agent_module in (
     central_federation_worker,
 ):
     _greenco_agent_module.internal_test_access = internal_test_access
+    _greenco_agent_module.language_intelligence = greenco_language_intelligence
 
 from dataclasses import asdict
 from program_creation_ai import (
