@@ -420,3 +420,31 @@ The 13 tester identities are the current source-defined Clone roster, including 
 - Added `GREENCO_CLONE_DATABASE_HOST` as a separate owner-verified hostname allowlist. The application compares this value with the hostname parsed from `DATABASE_URL` before opening either a normal or protected read-only PostgreSQL connection.
 - A mismatched host is rejected before a network connection is attempted; only after the hostname matches does the code connect and verify `current_database()` against `GREENCO_CLONE_DATABASE_NAME`.
 - This closes the accidental Master-host connection path at the client boundary, provided the owner configures the actual Clone host correctly. No Render settings were inspected or changed; exact host/name values remain unknown until the owner confirms the workspace and the Clone database is inspected.
+
+
+## 2026-12-09 — resumed language, Matrix access, and Librarian governance checkpoint
+
+| Workstream | Source status | Runtime / acceptance status |
+|---|---|---|
+| English and writing foundation | Expanded existing indexed volumes with English grammar, vocabulary, writing, communication, slang/idioms, dictionary research, language identification, translation workflow, and localization guidance. The five language reference volumes are selected for shared retrieval. | Not verified on the current deployed revision. Exact-head regression is running; next startup smoke must show language retrieval for all 13 Clone tester identities. |
+| All-agent knowledge read access | Shared client now propagates the language foundation to each registered Clone agent; both Matrix flags and owner-verified database identity are required. Non-Clone services are blocked. | Not verified on latest runtime. Bootstrap is now fail-closed and will not mark success if any agent lacks language retrieval. |
+| Agent knowledge writing | All 13 agent facades expose text-only knowledge proposals. Proposals remain pending Librarian review; direct ingestion and publication are disabled. | Matrix database identity is not yet verified in Render, so proposals correctly remain blocked. |
+| Knowledge taxonomy | Any registered Clone agent can propose a category. Only the Librarian facade exposes activation/retirement; activation and retirement require a matching owner-approved work-order audit. Retirement is non-destructive; physical deletion is prohibited. | Source tests authored; live DB changes not attempted. |
+| Coding/language handoff | Static source review now continues when Matrix knowledge is unavailable and records the retrieval failure in its handoff rather than crashing. Repair-required status is explicit. | Exact-head CI pending; no source execution or deployment. |
+| Librarian worker / maintenance | Queue writes, maintenance, bootstrap, and category changes require the exact Clone service, both Matrix flags, and owner-verified database identity. Worker remains opt-in and disabled. | Not started. No external ingestion or queue processing. |
+| Speech / translation | Browser speech remains optional and user-initiated. Reference material documents language identification and translation quality controls. | No general-purpose translation model/provider is configured or authorized; reliable arbitrary-language translation is not claimed. Server-side speech is not enabled. |
+
+### Current Render database identity blocker
+
+Read-only Render resource metadata identifies one primary Postgres resource named `greenco-concierge-db`, database name `greenco_concierge_db`, on the Free plan, with no external IP allowlist and no read replicas. The resource currently reports an expiry date of **2027-01-01**. The Clone service has a `DATABASE_URL` key, but the required owner-verification keys `GREENCO_CLONE_DB_ISOLATED`, `GREENCO_CLONE_DATABASE_NAME`, and `GREENCO_CLONE_DATABASE_HOST` are absent from its listed environment-variable names.
+
+This is intentionally a hard stop: the resource name alone does not prove the database is Clone-only or that its Matrix tables are isolated from Master. Do not open the IP allowlist, read or copy credentials, set the isolation attestation, upgrade the Free database, or create another resource without the owner's confirmation. The database must be confirmed as the dedicated Clone Matrix store, or a separate Clone-only database must be selected. No Render environment variable, credential, allowlist, plan, or resource was changed.
+
+### Exact-head verification
+
+- Component auto-connect workflow passed on the current source checkpoint.
+- Security/regression workflow was still running at the time of this checkpoint; no full-suite pass is claimed.
+- Earlier regression run at an intermediate commit reported 42 failures and 45 errors. Relevant Matrix, language, roster, workbench, worker-gate, catalog, and coding-review regressions have since been corrected or had their tests aligned to the current Clone-only contract. The new exact-head run is the verification source.
+- The deployed Clone service remains on an older commit with automatic deployment disabled. No deployment, public-facing test, Matrix write, external source ingestion, paid action, or Master operation was performed.
+
+**Next required owner decision:** confirm whether `greenco-concierge-db` is the dedicated Clone Matrix database. Until then, source work may continue, but durable Matrix access and runtime acceptance remain blocked.
