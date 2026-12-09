@@ -14,12 +14,19 @@ class ClonePortabilityTests(unittest.TestCase):
             "schema_version": "1.0",
             "core_files": ["app.py", "database.py"],
             "knowledge_roots": ["knowledge/"],
+            "website_branch_assets": ["index.html"],
+            "deployment_adapters": ["render.yaml"],
+            "legacy_master_compatibility_modules": ["concierge_coordination_ai.py"],
+            "repository_checkout_required": True,
         }
         (root / "config" / "clone-portability-manifest.json").write_text(
             json.dumps(manifest), encoding="utf-8"
         )
         (root / "app.py").write_text("# app", encoding="utf-8")
         (root / "database.py").write_text("# db", encoding="utf-8")
+        (root / "index.html").write_text("<main>site</main>", encoding="utf-8")
+        (root / "render.yaml").write_text("services: []", encoding="utf-8")
+        (root / "concierge_coordination_ai.py").write_text("# legacy compatibility", encoding="utf-8")
 
     def test_clone_identity_and_source_inventory_are_reported_without_secrets(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -48,6 +55,16 @@ class ClonePortabilityTests(unittest.TestCase):
             serialized = json.dumps(result)
             self.assertNotIn("secret-value", serialized)
             self.assertNotIn("secret-token", serialized)
+
+    def test_missing_website_or_compatibility_asset_fails_package_completeness(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._package(root)
+            (root / "index.html").unlink()
+            result = greenco_portability.inspect_package(root, {})
+        self.assertFalse(result["source_inventory"]["complete"])
+        self.assertIn("index.html", result["source_inventory"]["missing_website_branch_assets"])
+        self.assertTrue(any("website branch assets" in item.lower() for item in result["blockers"]))
 
     def test_master_identity_overrides_clone_flags(self):
         env = {
