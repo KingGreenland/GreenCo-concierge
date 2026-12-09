@@ -52,6 +52,15 @@ class WorkOrderManagerV1Tests(unittest.TestCase):
         with self.assertRaises(WorkOrderError):
             self.manager.create("Title", "Description", priority="emergency")
 
+    def test_rejects_unhashable_priority_status_and_filter(self):
+        with self.assertRaises(WorkOrderError):
+            self.manager.create("Title", "Description", priority=[])
+        order = self.manager.create("Filter test", "Description")
+        with self.assertRaises(WorkOrderError):
+            self.manager.transition(order["id"], [])
+        with self.assertRaises(WorkOrderError):
+            self.manager.list_orders(status=[])
+
     def test_list_filters(self):
         a = self.manager.create("A", "Alpha")
         self.manager.create("B", "Beta")
