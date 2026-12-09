@@ -82,7 +82,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
                 }]
             return []
 
-        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True, database_writes_enabled=lambda: True)
         fake_matrix = types.SimpleNamespace(search=search)
         with patch.dict(sys.modules, {
             "database": fake_database,
@@ -102,7 +102,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
     def test_successful_empty_matrix_search_is_a_real_knowledge_gap(self):
-        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True, database_writes_enabled=lambda: True)
         fake_matrix = types.SimpleNamespace(search=lambda *args, **kwargs: [])
         with patch.dict(sys.modules, {
             "database": fake_database,
@@ -148,7 +148,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
                 "excerpt": "A bounded task reference", "score": 7.0,
             }]
 
-        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True, database_writes_enabled=lambda: True)
         fake_matrix = types.SimpleNamespace(search=search)
         with patch.dict(sys.modules, {
             "database": fake_database,
