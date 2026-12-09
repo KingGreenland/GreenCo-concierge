@@ -143,5 +143,98 @@ class ProgramEvolutionAITests(unittest.TestCase):
         )
 
 
+    def test_upgrade_research_stages_proposal_for_owner_review_without_execution(self):
+        class Result:
+            def fetchone(self):
+                return {"proposal_id": "proposal-1"}
+        class Connection:
+            def __init__(self):
+                self.query = ""
+                self.params = None
+            def execute(self, query, params=None):
+                self.query = query
+                self.params = params
+                return Result()
+        conn = Connection()
+        observations = [(
+            "high", "security", "Security review required",
+            "Review a measured security finding.", {"finding": "synthetic"},
+        )]
+        with patch.object(evolution, "_table_exists", return_value=True):
+            count = evolution._stage_upgrade_research(conn, observations)
+        self.assertEqual(count, 1)
+        self.assertIn("awaiting_owner_review", conn.query)
+        self.assertIn("FALSE,FALSE", conn.query)
+        self.assertIn("production", conn.params[-2])
+        self.assertIn("payments", conn.params[-2])
+
+    def test_master_escalations_are_approval_gated_and_skip_low_severity(self):
+        import coordinator_work_orders
+        observations = [
+            ("low", "continuity", "Low item", "Detail", {}),
+            ("high", "security", "High item", "Detail", {}),
+            ("critical", "safety", "Critical item", "Detail", {}),
+            ("medium", "performance", "Medium item", "Detail", {}),
+        ]
+        with patch.object(coordinator_work_orders, "enqueue_work_order",
+                          return_value={"status": "queued"}) as enqueue:
+            result = evolution._escalate_to_master_concierge(observations)
+        self.assertEqual(result["approval_gated_requests"], 2)
+        self.assertEqual(enqueue.call_count, 2)
+        for call in enqueue.call_args_list:
+            self.assertTrue(call.kwargs["requires_approval"])
+            self.assertEqual(
+                call.kwargs["payload"]["operation"],
+                "master_review_and_authorization",
+            )
+
+    def test_librarian_followups_are_capped_and_use_internal_intake(self):
+        import librarian_orchestrator
+        observations = [
+            ("medium", "knowledge", "Finding " + str(i), "Research this.", {})
+            for i in range(5)
+        ]
+        with patch.object(librarian_orchestrator, "submit_request",
+                          return_value={"status": "queued"}) as submit:
+            result = evolution._queue_librarian_followups(observations)
+        self.assertEqual(result["queued"], 3)
+        self.assertEqual(submit.call_count, 3)
+        for call in submit.call_args_list:
+            self.assertEqual(call.kwargs["source"], "specialist_module")
+            self.assertFalse(call.kwargs["requires_approval"])
+            self.assertLessEqual(len(call.kwargs["objective"]), 1700)
+
+    def test_runtime_diagnostics_request_a_proposal_not_an_autonomous_patch(self):
+        import coordinator_work_orders
+        class Result:
+            def fetchall(self):
+                return [{
+                    "worker_id": "worker-synthetic",
+                    "service_id": evolution.SERVICE_ID,
+                    "state": "paused",
+                    "last_error_code": "TimeoutError",
+                    "last_work_order_id": "work-123",
+                    "last_heartbeat_at": None,
+                    "heartbeat_age_seconds": 500,
+                }]
+        class Connection:
+            def execute(self, query, params=None):
+                return Result()
+        observations = []
+        with patch.object(evolution, "_table_exists", return_value=True), \
+             patch.object(coordinator_work_orders, "enqueue_work_order",
+                          return_value={"status": "queued"}) as enqueue:
+            result = evolution._diagnose_ai_runtime_errors(Connection(), observations)
+        self.assertEqual(result["coding_assistance_requests"], 1)
+        self.assertEqual(len(observations), 1)
+        request = enqueue.call_args.kwargs
+        self.assertFalse(request["requires_approval"])
+        self.assertEqual(
+            request["payload"]["operation"],
+            "diagnose_and_propose_repair",
+        )
+        self.assertIn("Master approval is required", request["payload"]["policy"])
+
+
 if __name__ == "__main__":
     unittest.main()
