@@ -76,7 +76,7 @@ class WorkOrderManager:
         title = _required(title, "title", 160)
         description = _required(description, "description", 4000)
         actor = _required(actor, "actor", 80)
-        if priority not in VALID_PRIORITIES:
+        if not isinstance(priority, str) or priority not in VALID_PRIORITIES:
             raise WorkOrderError("Unsupported priority.")
         if request_key is not None:
             request_key = _required(request_key, "request_key", 120)
@@ -112,7 +112,7 @@ class WorkOrderManager:
     def transition(self, order_id, new_status, *, actor="system", note=""):
         actor = _required(actor, "actor", 80)
         current = self.get(order_id)
-        if new_status not in TRANSITIONS.get(current["status"], set()):
+        if not isinstance(new_status, str) or new_status not in TRANSITIONS.get(current["status"], set()):
             raise WorkOrderError(f"Invalid status transition: {current['status']} -> {new_status}.")
         if not isinstance(note, str) or len(note) > 1000:
             raise WorkOrderError("note must be text of at most 1000 characters.")
@@ -125,7 +125,7 @@ class WorkOrderManager:
     def list_orders(self, *, status=None, assignee=None):
         query, params, clauses = "SELECT * FROM work_orders", [], []
         if status is not None:
-            if status not in VALID_STATUSES:
+            if not isinstance(status, str) or status not in VALID_STATUSES:
                 raise WorkOrderError("Unsupported status filter.")
             clauses.append("status=?"); params.append(status)
         if assignee is not None:
