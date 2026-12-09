@@ -8,6 +8,7 @@ must remain outside source control; raw file bytes are never logged.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import os
 import re
 import socket
@@ -19,6 +20,8 @@ MAX_ARTIFACT_BYTES = 10 * 1024 * 1024
 CLAMD_TIMEOUT_SECONDS = 5
 CLAMD_MAX_REPLY_BYTES = 1024
 CHUNK_BYTES = 64 * 1024
+# Harmless EICAR test signature used only to verify that ClamAV detects a known test pattern.
+EICAR_TEST_BYTES = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 
 ALLOWED_UPLOAD_TYPES = {
     "application/pdf", "image/jpeg", "image/png", "image/gif",
@@ -86,6 +89,30 @@ def _validate_declared_type(data: bytes, media_type: str) -> None:
             raise ArtifactSecurityError("Email evidence must contain message headers.")
 
 
+def _resolve_private_scanner_ip(host: str, port: int) -> str:
+    """Resolve the explicitly configured scanner host and pin it to a private IP."""
+    try:
+        rows = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        raise ScannerUnavailable("Malware scanner host could not be resolved; upload remains blocked.") from None
+    addresses = []
+    for row in rows:
+        try:
+            address = ipaddress.ip_address(str(row[4][0]).split("%", 1)[0])
+        except (ValueError, IndexError, TypeError):
+            raise ScannerUnavailable("Malware scanner returned an invalid network address.") from None
+        if (not (address.is_private or address.is_loopback)
+                or address.is_link_local or address.is_multicast
+                or address.is_reserved or address.is_unspecified):
+            raise ScannerUnavailable("Malware scanner must resolve only to private or loopback addresses.")
+        value = str(address)
+        if value not in addresses:
+            addresses.append(value)
+    if not addresses:
+        raise ScannerUnavailable("Malware scanner did not resolve to a usable private address.")
+    return addresses[0]
+
+
 def scan_with_clamd(data: bytes) -> str:
     """Send bytes using ClamAV's INSTREAM protocol; never silently bypass scanning."""
     host = os.environ.get("CLAMD_HOST", "").strip()
@@ -98,8 +125,9 @@ def scan_with_clamd(data: bytes) -> str:
         raise ScannerUnavailable("Malware scanner port is invalid.") from None
     if not 1 <= port <= 65535:
         raise ScannerUnavailable("Malware scanner port is invalid.")
+    scanner_ip = _resolve_private_scanner_ip(host, port)
     try:
-        with socket.create_connection((host, port), timeout=CLAMD_TIMEOUT_SECONDS) as conn:
+        with socket.create_connection((scanner_ip, port), timeout=CLAMD_TIMEOUT_SECONDS) as conn:
             conn.settimeout(CLAMD_TIMEOUT_SECONDS)
             conn.sendall(b"zINSTREAM" + bytes([0]))
             for offset in range(0, len(data), CHUNK_BYTES):
@@ -163,12 +191,13 @@ def scanner_status() -> dict[str, Any]:
         port = int(port_raw)
         if not 1 <= port <= 65535:
             raise ValueError("invalid port")
-        with socket.create_connection((host, port), timeout=1) as conn:
+        scanner_ip = _resolve_private_scanner_ip(host, port)
+        with socket.create_connection((scanner_ip, port), timeout=1) as conn:
             conn.settimeout(1)
             conn.sendall(b"zPING" + bytes([0]))
             reply = conn.recv(128).decode("ascii", "replace").strip("\x00\r\n ")
         reachable = reply.endswith("PONG")
-    except (OSError, ValueError):
+    except (OSError, ValueError, ScannerUnavailable):
         reachable = False
     return {
         "engine": "ClamAV daemon (INSTREAM)",
@@ -178,3 +207,20 @@ def scanner_status() -> dict[str, Any]:
         "fail_closed": True,
         "uploads_allowed_without_scan": False,
     }
+
+
+
+def scanner_self_test() -> dict[str, Any]:
+    """Require a private, reachable ClamAV daemon that detects the harmless EICAR test pattern."""
+    status = scanner_status()
+    if status.get("status") != "healthy":
+        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
+    try:
+        result = scan_with_clamd(EICAR_TEST_BYTES)
+    except MalwareDetected:
+        return {"ready": True, "reason": "eicar_signature_detected", "scanner": status}
+    except ScannerUnavailable:
+        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
+    if result == "clean":
+        return {"ready": False, "reason": "eicar_signature_not_detected", "scanner": status}
+    return {"ready": False, "reason": "unexpected_scanner_result", "scanner": status}
