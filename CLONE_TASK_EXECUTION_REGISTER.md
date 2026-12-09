@@ -308,3 +308,13 @@ For every task update, record: task ID, prior status, new status, exact commit/d
 - State: IMPLEMENTED in the active Clone branch; not yet exact-head TESTED or runtime-verified. Latest exact-head GitHub checks are queued/pending; no green result is available.
 - Render Clone auto-deploy remains off. No deployment, database migration, Matrix write, worker activation, Master change, purchase, or paid-resource action was performed.
 - Next: obtain exact-head CI/CodeQL results; resolve database identity and service-scope isolation; then validate the self-contained install/portable manifest and the per-agent plus site-level tester path.
+
+## 2026-12-08 — AI program workbench foundation
+
+- Added `greenco_program_workbench.py`: Clone-root-only source inventory and read, deterministic multi-file static review, and hash-pinned unified-diff proposals. The module blocks path traversal, hidden/private/generated directories, symlinks, secret/credential paths, unsupported file types and oversized requests. It performs no repository writes, code execution, network/database access or deployment.
+- Extended `internal_test_access.py` so every in-repository agent facade receives program workbench capability, inventory, source-read, project-review and change-proposal methods. Agent IDs are attribution only, not authorization.
+- Extended the Clone MCP bridge with `program_source_inventory`, `read_program_source`, `review_program_project` and `propose_program_changes`; every call checks the exact Clone identity, service ID and Master isolation flag.
+- Added focused tests for source inventory, allowlisted reading, traversal/secret rejection, project review, hash-pinned diffs, stale-source rejection, no-write behavior, agent facade access and MCP identity gates.
+- Updated the Clone interface, master build plan and syntax contract.
+- Status: IMPLEMENTED in source. Exact-head automated tests have not yet completed; no pass is claimed. Render Sandbox runner remains separately disabled unless configured and approved. No Render resources, database, Matrix, Master, or deployment state were changed.
+- Next: verify exact-head CI; wire durable proposal storage and owner-reviewed protected-branch/PR workflow; verify tester roster/runtime access; verify sandbox SDK compatibility and workspace availability before any sandbox resource creation; then controlled Clone-only runtime acceptance.
