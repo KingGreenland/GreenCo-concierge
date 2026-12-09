@@ -178,6 +178,21 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         ping.assert_not_called()
 
     @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": CLONE_SERVICE_ID,
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
+    @patch("database.database_writes_enabled", return_value=False)
+    @patch("database.ping", side_effect=AssertionError("DB ping must not run before identity verification"))
+    def test_missing_database_identity_blocks_retrieval_before_ping(self, ping, db_gate):
+        result = draw.get_agent_knowledge(
+            "greenco-concierge-evolution-test", "English writing and grammar"
+        )
+        self.assertEqual(result["retrieval_mode"], "matrix_access_not_verified")
+        self.assertEqual(result["retrieval_diagnostics"]["matrix_gate"], "clone_database_isolation_not_verified")
+        ping.assert_not_called()
+
+    @patch.dict(os.environ, {
         "RENDER_SERVICE_ID": "srv-not-the-clone",
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
