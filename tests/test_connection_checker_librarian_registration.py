@@ -73,7 +73,8 @@ class LibrarianRegistrationTransitionTests(unittest.TestCase):
             self.assertFalse(any("SET status='registered'" in query for query, _ in fake.calls))
 
     def test_complete_transition_is_not_removed_or_relabelled_as_quarantine(self):
-        source = open(cc.__file__, encoding="utf-8").read()
+        from pathlib import Path
+        source = Path(cc.__file__).read_text(encoding="utf-8")
         self.assertIn('action=="complete" and t["status"]=="transferring"', source)
         self.assertIn('status=\'registered\'', source)
         self.assertIn('registration_ref=%s', source)
