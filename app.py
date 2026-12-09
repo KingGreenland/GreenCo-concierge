@@ -1291,6 +1291,7 @@ class Handler(BaseHTTPRequestHandler):
                         "program_plan_handoff": True,
                         "program_workbench": __import__("greenco_program_workbench").capabilities(),
                         "sandbox_runtime": sandbox_runner.status(),
+                        "site_acceptance": clone_site_acceptance_status(),
                         "database_runtime": {
                             "normal_access_enabled": database.database_writes_enabled(),
                             "protected_diagnostics_enabled": database.protected_diagnostics_enabled(),
