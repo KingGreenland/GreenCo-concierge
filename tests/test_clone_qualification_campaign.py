@@ -58,6 +58,21 @@ class CloneQualificationCampaignTests(unittest.TestCase):
                 "evidence_ref": "synthetic://mock",
             }, {"provider": "render_sandboxes", "execution_enabled": True})
 
+    def test_case_evidence_requires_specific_per_run_owner_approval(self):
+        status = {
+            "provider": "clone_owned",
+            "execution_enabled": True,
+            "isolation_controls": {key: True for key in campaign._REQUIRED_ISOLATION},
+        }
+        with self.assertRaisesRegex(campaign.QualificationCampaignError, "specific owner approval"):
+            campaign.validate_case_evidence("001", {
+                "execution_mode": "exact_artifact_in_clone_sandbox",
+                "independent_oracle_passed": True,
+                "artifact_sha256": "a" * 64,
+                "oracle_sha256": "b" * 64,
+                "evidence_ref": "run://qualification/001",
+            }, status)
+
     def test_case_evidence_waits_for_independent_review_and_owner_approval(self):
         status = {
             "provider": "clone_owned",
