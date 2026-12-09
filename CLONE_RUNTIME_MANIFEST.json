@@ -147,6 +147,18 @@
         "exact_clone_render_service_id",
         "GREENCO_CLONE_DB_ISOLATED=true"
       ]
+    },
+    {
+      "id": "clone_database",
+      "module": "database.py",
+      "default_state": "normal_access_blocked",
+      "activation_requirements": [
+        "verified_clone_database_identity",
+        "positive_clone_scope_test",
+        "negative_master_scope_test",
+        "exact_clone_render_service_id",
+        "GREENCO_CLONE_DB_ISOLATED=true"
+      ]
     }
   ],
   "authority": {
