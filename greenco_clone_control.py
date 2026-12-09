@@ -41,6 +41,8 @@ def self_report() -> dict:
                 "owner_authority_boundaries",
                 "advisory_triage",
                 "clone_queue_scope_enforcement",
+                "cross_training_planning",
+                "non_preemptive_specialist_assignment",
             ],
         },
     )
@@ -99,6 +101,47 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
         "actions": [],
         "next_stage": "verify_clone_scoped_worker_before_assignment_dispatch",
     }
+
+
+
+
+def plan_specialist_collaboration(*, required_capabilities: list[str],
+                                  agent_states: list[dict],
+                                  active_assignments: list[dict] | None = None,
+                                  max_helpers: int = 2) -> dict:
+    """Expose cross-trained specialist planning through the Clone control plane.
+
+    Availability must come from an authoritative Clone roster/heartbeat read.
+    This function never guesses availability or dispatches the planned work.
+    """
+    import greenco_agent_cross_training
+    plan = greenco_agent_cross_training.plan_collaboration(
+        required_capabilities=required_capabilities,
+        agent_states=agent_states,
+        active_assignments=active_assignments,
+        max_helpers=max_helpers,
+    )
+    plan["planner_owner"] = AI_ID
+    plan["service_scope"] = "clone"
+    plan["dispatch_status"] = "advisory_only_until_live_queue_verification"
+    try:
+        import greenco_operational_log
+        greenco_operational_log.record_event(
+            AI_ID,
+            "cross_training.assignment_plan_created",
+            metadata={
+                "status": plan.get("status"),
+                "lead_ai_id": plan.get("lead_ai_id"),
+                "helper_count": len(plan.get("helper_ai_ids", [])),
+                "uncovered_count": len(plan.get("uncovered_capabilities", [])),
+            },
+        )
+    except Exception:
+        # Logging failure must not turn an advisory plan into a false dispatch.
+        plan["audit_log_status"] = "unavailable"
+    else:
+        plan["audit_log_status"] = "recorded"
+    return plan
 
 
 
