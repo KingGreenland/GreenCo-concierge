@@ -113,7 +113,7 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertIn("greenco-program-evolution-ai", ids)
         self.assertIn("greenco-fix-coding-ai", ids)
         self.assertIn("greenco-program-creation-ai", ids)
-        self.assertIn("greenco-librarian", ids)
+        self.assertIn("greenco-filing-system-clone", ids)
         self.assertIn("greenco-creator-agent", ids)
         self.assertIn("greenco-video-evolution-ai", ids)
         self.assertEqual(len(registry.CORE_AI_COMPONENTS), 14)
