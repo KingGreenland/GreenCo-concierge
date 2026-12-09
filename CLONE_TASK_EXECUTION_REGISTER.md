@@ -1249,3 +1249,17 @@ A further personal-context retrieval recovered additional dated user constraints
 These recovered excerpts are not full conversation transcripts. They now provide additional source leads for the existing CLONE-TASK-024/025 crosswalk. Do not mark PRs #121/#125/#126/#127 integrated or runtime-accepted without exact current source and evidence review.
 
 **Updated stage:** CLONE-TASK-024 remains OPEN (more dated summaries recovered, but complete transcript enumeration/export is still missing). CLONE-TASK-025 remains IN PROGRESS (additional historical PR/task claims identified; their full content and exact current status still need source verification). No new task IDs created.
+
+
+## 2026-12-09 — historical PR dependency-chain source review (CLONE-TASK-025)
+
+Rechecked PRs #121, #125, #126 and #127 after recovering their references from the Dec 6 conversation summaries. All remain open drafts and unmerged:
+
+- **#121** (28 files) — adaptive AI workspaces/telemetry. Head `feature/adaptive-ai-workspaces-2026-12-06` @ `c142d93a4d137aa2573eca3b41c938cdc730b874`; base `safety/founder-runtime-enforcement-2026-12-06` @ `0e11a57ff7981aa15d131c382a9022bfea766908`. Adds `ai_workspace_manager.py`, metrics, work-order/registry/monitor changes and tests. It is not based on the current active Clone branch.
+- **#125** (83 files) — Librarian routing and Matrix filing reconciliation. Head `feature/librarian-routing-reconciliation-2026-12-06` @ `14ee6e40ae1afa8f36e7dad880cad75f5b8f2d31`; base is #121's adaptive workspace head `c142d93a...`. Adds extensive role-based Matrix repair walkthrough, universal AI safety/logic and training packages, knowledge client/catalog/matrix and Librarian changes, plus database and test changes. It is a dependent branch, not an independently safe Clone patch.
+- **#126** (81 files) — Find Me database discovery and emergency acceptance contract. Head `feature/find-me-emergency-discovery-2026-12-06` @ `758dcc74b94a4dc041cbeea98ac5f304748dc85e`; base is also #121's adaptive workspace head `c142d93a...`. Adds Find Me design and emergency acceptance documentation plus many of the same universal logic, training, knowledge, and DB changes as #125. Overlap with #125 requires file-level reconciliation; do not combine both wholesale.
+- **#127** (46 files) — universal AI logic, specialist integration, work tables and Find Me. Head `feature/universal-specialist-logic-integration` @ `5bb22add88c924c9efd15dc4c7458ed4b1cb9bc6`; base `feature/concierge-evolution-coordinator` @ `21bb96151b1f42e150c3585dd66386d911fa6044`. Adds agent work tables, Find Me directory/runtime, universal logic and coordinator changes. This is a historical branch baseline, not current Clone head; prior log reports a stale Conversation AI version assertion and unverified live DB/heartbeat.
+- Historical PR sequence is therefore a dependency/overlap graph: #121 → #125/#126; #127 branches from the older `feature/concierge-evolution-coordinator` baseline. These source histories must be compared against the current Clone's already newer implementations before porting any specific file or test.
+- These PRs' historical CI/CodeQL pass claims do not prove live Matrix, DB isolation, heartbeat, Find Me or emergency runtime behavior. No PR was merged, rebased, retargeted or closed.
+
+**Stage:** PR dependency chain and major changed-file scope now recorded. Full diff/review/check/artifact review and task-by-task mapping remain open under CLONE-TASK-025.
