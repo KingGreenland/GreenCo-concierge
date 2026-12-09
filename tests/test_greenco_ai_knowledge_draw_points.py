@@ -121,6 +121,49 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
 
     @patch.dict(os.environ, {
         "RENDER_SERVICE_ID": CLONE_SERVICE_ID,
+        "GREENCO_CLONE_MATRIX_ENABLED": "true",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+    })
+    def test_all_thirteen_agents_receive_shared_language_foundation(self):
+        titles = [
+            "english language foundation",
+            "english vocabulary starter glossary",
+            "english slang and idiom starter guide",
+            "vocabulary writing and communication foundations",
+            "matrix language intelligence and adaptation service",
+        ]
+        language_rows = [
+            {"title": title, "source": "knowledge/developer/" + title.replace(" ", "-") + ".md",
+             "source_id": "language-" + str(index), "chunk_id": "chunk-" + str(index),
+             "excerpt": "Reference-only language foundation excerpt", "score": 8.0}
+            for index, title in enumerate(titles)
+        ]
+
+        def search(query, *args, **kwargs):
+            if query == draw.LANGUAGE_FOUNDATION_QUERY:
+                return language_rows
+            return [{
+                "title": "Task-specific reference", "source": "knowledge/developer/software.md",
+                "source_id": "task-source", "chunk_id": "task-chunk",
+                "excerpt": "A bounded task reference", "score": 7.0,
+            }]
+
+        fake_database = types.SimpleNamespace(database_url=lambda: "postgres://test", ping=lambda: True)
+        fake_matrix = types.SimpleNamespace(search=search)
+        with patch.dict(sys.modules, {
+            "database": fake_database,
+            "greenco_knowledge_matrix": fake_matrix,
+        }):
+            for ai_id in SERVICE_TESTER_PROFILES:
+                with self.subTest(ai_id=ai_id):
+                    result = draw.get_agent_knowledge(ai_id, "write a clear technical report")
+                    self.assertTrue(result["language_foundation_available"])
+                    self.assertEqual(len(result["language_foundation"]), 5)
+                    self.assertEqual(result["language_foundation"][0]["title"], titles[0])
+                    self.assertEqual(result["authority"], "reference_only")
+
+    @patch.dict(os.environ, {
+        "RENDER_SERVICE_ID": CLONE_SERVICE_ID,
         "GREENCO_CLONE_MATRIX_ENABLED": "false",
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
