@@ -1240,3 +1240,11 @@ The owner has asked that the three separately started projects be tracked as **I
 - Updated the Librarian bootstrap to run this validation immediately after the gated database readiness check and before Matrix or catalog schema setup, source metadata registration, research task creation, or ingestion. An invalid manifest now stops before those writes.
 - Added tests for the public offline validator and for the bootstrap refusing schema/catalog setup when the manifest is invalid. Updated the bootstrap's synthetic success fixture with the 22-volume validation result.
 - These are source and test changes only. CI has not executed them; the runtime database and Matrix remain unmodified.
+
+
+## 2026-12-09 — Expand Librarian acceptance coverage to all volumes and agents
+
+- The bootstrap smoke test previously checked only 9 foundation volumes and 12 AI draw points, while the current authored library contains 22 volumes and the current tester roster contains 13 identities. That left the newer engineering/glossary volumes and the knowledge research worker outside runtime retrieval acceptance.
+- Expanded `VOLUME_RETRIEVAL_QUERIES` to 22 entries, one for every indexed volume, including the two English vocabulary/idiom references and all 11 newly authored engineering volumes.
+- Added a dedicated knowledge draw point for `greenco-knowledge-research-worker`; the 13 draw points now match the 13 independent tester profiles.
+- Updated bootstrap acceptance tests to require all 22 volume retrieval probes and all 13 agent draw-point probes to pass. A source-level count audit confirms 22 volume queries and 13 draw points; the tests remain unexecuted.
