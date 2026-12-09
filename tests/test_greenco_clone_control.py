@@ -236,7 +236,7 @@ class CloneControlTests(unittest.TestCase):
             "domain": "software",
             "objective": "Review a small isolated code change",
             "required_capabilities": ["code_diagnostics", "knowledge_curation"],
-            "payload": {"change_id": "synthetic-test"},
+            "payload": {"operation": "diagnose_and_propose_repair", "change_id": "synthetic-test"},
         })
         self.assertEqual(result["status"], "queued_for_owner_review")
         self.assertEqual(result["assigned_lead_ai_id"], "greenco-fix-coding-ai-clone")
@@ -252,6 +252,28 @@ class CloneControlTests(unittest.TestCase):
         self.assertEqual(queued["source"], "clone_concierge")
         active.assert_any_call("greenco-fix-coding-ai-clone")
         active.assert_any_call("greenco-librarian-clone")
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
+    @patch("coordinator_work_orders.enqueue_work_order")
+    @patch("coordinator_work_orders.active_work_order_for_ai", return_value=None)
+    @patch("coordinator_work_orders.capability_report", return_value={
+        "configured_adapter_domains": ["software"],
+        "adapter_capabilities": {"software": ["code_diagnostics", "code_repair_proposal"]},
+    })
+    @patch("greenco_ai_registry.discover_ais", return_value=[
+        {"ai_id": "greenco-fix-coding-ai-clone", "availability": "available",
+         "current_status": {"operational_state": "idle"}, "signal_fresh": True},
+    ])
+    def test_coordinated_dispatch_rejects_unregistered_adapter_operation(
+        self, discover, capabilities, active, enqueue
+    ):
+        with self.assertRaisesRegex(ValueError, "allow-listed operation"):
+            greenco_clone_control.submit_coordinated_work_order({
+                "domain": "software", "objective": "Test",
+                "required_capabilities": ["code_diagnostics"],
+                "payload": {"operation": "execute_arbitrary_code"},
+            })
+        enqueue.assert_not_called()
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"})
     @patch("coordinator_work_orders.enqueue_work_order")
