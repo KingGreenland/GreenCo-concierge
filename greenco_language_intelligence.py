@@ -42,6 +42,105 @@ def _safe_id(value: Any, field_name: str) -> str:
     return value
 
 
+
+def identify_language(text: str) -> dict:
+    """Provide conservative script/stop-word language identification without a provider."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 20000:
+        raise LanguageServiceError("text must contain 1 to 20000 characters.")
+    sample = text.casefold()
+    script_counts = {
+        "Latin": sum(1 for ch in sample if "LATIN" in __import__("unicodedata").name(ch, "")),
+        "Cyrillic": sum(1 for ch in sample if "CYRILLIC" in __import__("unicodedata").name(ch, "")),
+        "Arabic": sum(1 for ch in sample if "ARABIC" in __import__("unicodedata").name(ch, "")),
+        "Han": sum(1 for ch in sample if "CJK UNIFIED IDEOGRAPH" in __import__("unicodedata").name(ch, "")),
+        "Hiragana": sum(1 for ch in sample if "HIRAGANA" in __import__("unicodedata").name(ch, "")),
+        "Katakana": sum(1 for ch in sample if "KATAKANA" in __import__("unicodedata").name(ch, "")),
+        "Hangul": sum(1 for ch in sample if "HANGUL" in __import__("unicodedata").name(ch, "")),
+        "Greek": sum(1 for ch in sample if "GREEK" in __import__("unicodedata").name(ch, "")),
+        "Hebrew": sum(1 for ch in sample if "HEBREW" in __import__("unicodedata").name(ch, "")),
+        "Thai": sum(1 for ch in sample if "THAI" in __import__("unicodedata").name(ch, "")),
+        "Devanagari": sum(1 for ch in sample if "DEVANAGARI" in __import__("unicodedata").name(ch, "")),
+    }
+    letter_count = sum(script_counts.values())
+    if not letter_count:
+        return {"language_code": "und", "script": "Unknown", "confidence": 0.0,
+                "status": "undetermined", "method": "local_heuristic",
+                "limitations": "No recognizable letters were found."}
+    script, count = max(script_counts.items(), key=lambda item: item[1])
+    ratio = count / letter_count
+    if ratio < 0.45:
+        return {"language_code": "und", "script": script, "confidence": round(ratio, 3),
+                "status": "mixed_or_undetermined", "method": "local_heuristic",
+                "limitations": "Multiple scripts or too little text; confirm with the user."}
+    if script == "Hiragana" or script == "Katakana" or (script == "Han" and (script_counts["Hiragana"] + script_counts["Katakana"])):
+        code, confidence = "ja", min(0.99, ratio)
+    elif script == "Han":
+        code, confidence = "zh", min(0.85, ratio * 0.85)
+    elif script == "Hangul":
+        code, confidence = "ko", min(0.99, ratio)
+    elif script == "Greek":
+        code, confidence = "el", min(0.99, ratio)
+    elif script == "Hebrew":
+        code, confidence = "he", min(0.99, ratio)
+    elif script == "Thai":
+        code, confidence = "th", min(0.99, ratio)
+    elif script == "Devanagari":
+        code, confidence = "und-Deva", min(0.75, ratio * 0.75)
+    elif script == "Arabic":
+        code = "fa" if any(ch in sample for ch in "پچژگ") else ("ur" if any(ch in sample for ch in "ٹڈڑںھ") else "ar")
+        confidence = min(0.85, ratio * 0.85)
+    elif script == "Cyrillic":
+        code = "uk" if any(ch in sample for ch in "іїєґ") else ("ru" if any(ch in sample for ch in "ыэъё") else "und-Cyrl")
+        confidence = min(0.85, ratio * 0.85)
+    else:
+        words = set(re.findall(r"[a-zà-ÿ]+", sample))
+        indicators = {
+            "en": {"the", "and", "is", "are", "you", "that", "with", "for", "this", "from"},
+            "es": {"el", "la", "los", "las", "y", "que", "de", "en", "para", "con"},
+            "fr": {"le", "la", "les", "et", "est", "des", "une", "pour", "avec", "dans"},
+            "de": {"der", "die", "das", "und", "ist", "ein", "eine", "mit", "für", "nicht"},
+            "pt": {"o", "a", "os", "as", "e", "que", "de", "para", "com", "uma"},
+            "it": {"il", "lo", "la", "gli", "e", "che", "di", "per", "con", "una"},
+            "nl": {"de", "het", "een", "en", "van", "voor", "met", "is", "niet", "dat"},
+        }
+        scores = {code: len(words & terms) for code, terms in indicators.items()}
+        ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
+        best, score = ranked[0]
+        second = ranked[1][1]
+        if score >= 2 and score > second:
+            code, confidence = best, min(0.95, 0.45 + 0.08 * score + 0.04 * (score - second))
+        else:
+            code, confidence = "und-Latn", min(0.6, ratio * 0.6)
+    return {"language_code": code, "script": script, "confidence": round(confidence, 3),
+            "status": "detected" if not code.startswith("und") else "undetermined",
+            "method": "local_heuristic",
+            "limitations": "Short text, names, mixed language, dialect, and closely related languages can reduce accuracy; confirm important decisions."}
+
+
+def build_translation_request(text: str, target_language: str, *,
+                              source_language: str | None = None,
+                              style: str = "neutral") -> dict:
+    """Build a bounded translation contract; this does not call a provider."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 20000:
+        raise LanguageServiceError("text must contain 1 to 20000 characters.")
+    target = _required(target_language, "target_language", 40)
+    if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?", target):
+        raise LanguageServiceError("target_language must be a language code such as en or es-MX.")
+    if source_language is not None:
+        source_language = _required(source_language, "source_language", 40)
+        if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?", source_language):
+            raise LanguageServiceError("source_language must be a language code such as en or es-MX.")
+    if style not in {"neutral", "formal", "conversational", "technical"}:
+        raise LanguageServiceError("style must be neutral, formal, conversational, or technical.")
+    return {
+        "operation": "translate", "source_language": source_language,
+        "target_language": target, "style": style, "text": text.strip(),
+        "preserve": ["names", "numbers", "dates", "units", "identifiers", "code", "negation", "qualifications"],
+        "uncertainty_policy": "flag ambiguous idioms, names, and technical terms; never invent an equivalent",
+        "authority": "reference_only", "provider_call_performed": False,
+        "execution_enabled": False,
+    }
+
 @dataclass
 class LanguagePackage:
     language_id: str
