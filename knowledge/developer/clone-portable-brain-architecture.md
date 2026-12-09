@@ -116,3 +116,26 @@ Legacy Master-only modules remain in the shared source checkout for compatibilit
 
 
 The runtime now loads the repository-owned 36-profile catalog (29 human-language and 7 technical profiles) into a shared in-memory language registry and registers the 11 Clone communication agents. Every allow-listed agent can read its language profile and bounded sections of English Language Volume 1 through the shared communication contract. These are reference reads only: packages remain drafts, no rollout/installation is claimed, and Matrix persistence remains unverified.
+
+
+## 9. Standalone website client branch — implementation checkpoint
+
+The candidate now contains a separate `website/` static client package:
+- `website/index.html`, `website/site.css`, and `website/site.js` are presentation and client-navigation assets only.
+- `website/config.js` contains the public Clone URL only. It must never contain the interface bearer token, database URL, or other secret.
+- The website embeds the Clone's `/concierge-widget` page in an iframe. The widget remains served by the Concierge and sends all commands to its own same-origin Clone API.
+- The Clone widget accepts framing only from exact HTTPS origins listed in `GREENCO_CLONE_ALLOWED_ORIGINS`. When no origin is configured, it remains same-origin only. Redirects and arbitrary postMessage origins are not trusted.
+- Navigation messages are accepted by the website only when they originate from the configured Clone origin and resolve back to that same origin.
+- The candidate Render Blueprint defines a separate free static-site service and a separate Clone database resource. The database isolation flag is deliberately set to false. This Blueprint has not been applied, no service has been created, and no deployment has occurred.
+
+**Scope limitation:** This is the first independent website client shell, not the complete migration of every existing GreenCo site page and backend route. Existing business, member, marketplace, account, and program pages still need their own API/client separation before the entire website can move independently. The Concierge brain and its core language/agent/Matrix ownership remain in the Clone program.
+
+## 10. Acceptance still required
+
+- Run the exact-head Python, CodeQL, and browser workflows.
+- Verify the iframe headers and widget navigation in a real browser.
+- Provision a distinct Clone database only after reviewing and approving the infrastructure plan; prove its resource identity before opening the isolation gate.
+- Configure persistent storage and pass write/restart/read-back or export/restore acceptance.
+- Restore the Matrix, language package records, and agent operating logs on the new Clone database.
+- Port remaining website routes to authenticated, versioned client APIs; do not move server-side secrets into static JavaScript.
+- Verify the website-to-Clone connection from a clean browser and the eventual target host.
