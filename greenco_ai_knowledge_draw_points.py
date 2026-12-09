@@ -128,96 +128,55 @@ def draw_point_for(ai_id: str) -> dict:
 
 def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
                         jurisdiction_code: str | None = None) -> dict:
-    """Fetch bounded excerpts for an AI's draw point, with local fallback."""
+    """Retrieve exclusively from the Clone's PostgreSQL knowledge library."""
     if not isinstance(task, str) or not task.strip() or len(task) > 2000:
         raise ValueError("task must be non-empty text of at most 2000 characters.")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
         raise ValueError("limit must be an integer from 1 to 10.")
     point = draw_point_for(ai_id)
-    # PostgreSQL plainto_tsquery treats the query as a conjunction. Keep each
-    # search short and targeted instead of concatenating every topic and phrase.
     queries = [task.strip()] + point["starter_queries"][:2]
     results = []
     seen = set()
-    retrieval_mode = "unavailable"
     diagnostics = {
         "postgres_attempted": False,
         "postgres_succeeded": False,
         "postgres_error_code": None,
-        "local_attempted": False,
-        "local_succeeded": False,
-        "local_error_code": None,
+        "filesystem_fallback": "disabled_database_is_source_of_truth",
     }
-
-    def add_rows(rows):
-        for item in rows or []:
-            if not isinstance(item, dict):
-                continue
-            key = (item.get("source"), item.get("title"), item.get("excerpt"))
-            if key not in seen:
-                seen.add(key)
-                results.append(item)
-            if len(results) >= min(limit, 5):
-                break
 
     try:
         import database
-        if database.database_url() and database.ping():
-            diagnostics["postgres_attempted"] = True
-            import greenco_knowledge_matrix
-            for query in queries:
-                add_rows(greenco_knowledge_matrix.search(
-                    query, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
-                ))
-                if len(results) >= min(limit, 5):
-                    break
-            # plainto_tsquery uses AND semantics. If a multiword task and both
-            # starter phrases are too restrictive, retry bounded individual
-            # high-signal terms against PostgreSQL before considering local files.
-            if not results:
-                retry_terms = []
-                for query in queries:
-                    for term in re.findall(r"[a-zA-Z0-9_+#.-]{3,}", query):
-                        folded = term.casefold()
-                        if folded not in retry_terms:
-                            retry_terms.append(folded)
-                for term in retry_terms[:12]:
-                    add_rows(greenco_knowledge_matrix.search(
-                        term, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
-                    ))
-                    if len(results) >= min(limit, 5):
-                        break
-            diagnostics["postgres_succeeded"] = True
-            if results:
-                retrieval_mode = "postgres_full_text"
-            else:
-                retrieval_mode = "postgres_no_matches"
-    except Exception as exc:
+        if not database.database_url() or not database.ping():
+            raise RuntimeError("clone_knowledge_database_unavailable")
         diagnostics["postgres_attempted"] = True
-        diagnostics["postgres_error_code"] = type(exc).__name__
-        results = []
-        seen = set()
-
-    if not results:
-        try:
-            diagnostics["local_attempted"] = True
-            import greenco_knowledge_retrieval
-            for query in queries:
-                add_rows(greenco_knowledge_retrieval.search(query, limit=min(limit, 5)))
+        import greenco_knowledge_matrix
+        for query in queries:
+            rows = greenco_knowledge_matrix.search(
+                query, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
+            )
+            for item in rows or []:
+                if not isinstance(item, dict):
+                    continue
+                key = (item.get("source_id"), item.get("title"), item.get("excerpt"))
+                if key not in seen:
+                    seen.add(key)
+                    results.append(item)
                 if len(results) >= min(limit, 5):
                     break
-            diagnostics["local_succeeded"] = True
-            retrieval_mode = "local_markdown_fallback" if results else "no_matches"
-        except Exception as exc:
-            diagnostics["local_error_code"] = type(exc).__name__
-            results = []
-            retrieval_mode = "unavailable" if not diagnostics["postgres_succeeded"] else "no_matches"
+            if len(results) >= min(limit, 5):
+                break
+        diagnostics["postgres_succeeded"] = True
+    except Exception as exc:
+        diagnostics["postgres_error_code"] = type(exc).__name__
+        raise RuntimeError(
+            "Clone knowledge database retrieval failed; no external or filesystem fallback is permitted."
+        ) from exc
 
     return {
         "ai_id": ai_id,
         "draw_point": point,
         "task": task,
-        "retrieval_mode": retrieval_mode,
+        "retrieval_mode": "clone_postgres_full_text" if results else "clone_postgres_no_matches",
         "retrieval_diagnostics": diagnostics,
         "results": results[:min(limit, 5)],
         "result_count": min(len(results), 5),
