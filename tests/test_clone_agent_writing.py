@@ -2,13 +2,15 @@ import unittest
 from unittest.mock import patch
 
 from greenco_agent_communication import (
-    CLONE_AGENT_IDS, CommunicationError, generate_agent_writing,
+    CLONE_AGENT_IDS, CLONE_WRITING_CAPABLE_IDS, CommunicationError, generate_agent_writing,
 )
 
 
 class CloneAgentWritingTests(unittest.TestCase):
-    def test_all_eleven_agents_can_use_the_shared_consent_gated_writer(self):
-        for agent_id in CLONE_AGENT_IDS:
+    def test_all_specialist_agents_and_system_components_can_use_the_shared_consent_gated_writer(self):
+        self.assertEqual(len(CLONE_AGENT_IDS), 11)
+        self.assertEqual(len(CLONE_WRITING_CAPABLE_IDS), 15)
+        for agent_id in CLONE_WRITING_CAPABLE_IDS:
             with self.subTest(agent_id=agent_id):
                 with patch("model_gateway.generate_concierge_reply", return_value={
                     "reply": "A reviewed draft.", "provider": "openai", "model": "test-model",
