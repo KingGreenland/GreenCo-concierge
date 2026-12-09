@@ -70,7 +70,11 @@
     "scripts/build_clone_bundle.py",
     "tests/test_clone_bundle_builder.py",
     "scripts/__init__.py",
-    "tests/test_database_access_gate.py"
+    "tests/test_database_access_gate.py",
+    "tests/test_operational_log.py",
+    "tests/test_internal_test_database.py",
+    "tests/test_knowledge_matrix.py",
+    "tests/test_clone_database_only_knowledge_retrieval.py"
   ],
   "excluded_paths": [
     ".git/",
