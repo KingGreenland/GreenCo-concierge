@@ -1146,3 +1146,12 @@ The owner has asked that the three separately started projects be tracked as **I
 
 
 - Render monitoring was not advanced during this pass: the current session has no selected workspace. Read-only workspace discovery returned one workspace, `My Workspace` (`tea-dc82m7mtlv9c73c8utug`); service/deploy/log inspection is paused until the owner confirms that is the intended workspace. No Render mutation was attempted.
+
+
+## 2026-12-09 — Knowledge-volume manifest hardening
+
+- Hardened `greenco_knowledge_matrix._expected_library_volume_paths`: the Clone Librarian now resolves every indexed path, rejects paths escaping the knowledge root, rejects unsupported file types, rejects duplicate entries, and fails on each missing registered volume. This is a source-level guard against a modified volume index pointing outside the Clone library.
+- Added focused unit tests for a valid indexed volume, path traversal rejection, and duplicate-path rejection in `tests/test_knowledge_matrix.py`.
+- Exact commit containing these changes: `9ce91619689cee181db0222c6f6dacf471176ae0` (the implementation was committed immediately before the test commit).
+- GitHub Actions detected the test commit: regression workflow run `48221285214` is pending with no job record yet; component auto-connect run `48221285262` is queued. No test result is available; tests are not claimed to pass.
+- Runtime ingestion remains disabled pending verified Clone database identity and owner authorization. This change does not open the Matrix write gate or change any database contents.
