@@ -118,7 +118,11 @@ def require_matrix_writer() -> None:
                         WHERE n.nspname NOT LIKE 'pg_%'
                           AND n.nspname <> 'information_schema'
                           AND s.relkind='S'
-                          AND (n.nspname <> 'public' OR s.relname NOT IN ('knowledge_access_audit_audit_id_seq'))
+                          AND (
+                            n.nspname <> 'public'
+                            OR s.relname <> 'knowledge_access_audit_audit_id_seq'
+                            OR has_sequence_privilege(current_user,s.oid,'UPDATE')
+                          )
                           AND (
                             has_sequence_privilege(current_user,s.oid,'USAGE')
                             OR has_sequence_privilege(current_user,s.oid,'UPDATE')
