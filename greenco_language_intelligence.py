@@ -1,8 +1,9 @@
-"""Versioned shared language registry and rollout coordinator.
+"""Versioned Clone language registry and rollout coordinator.
 
 The in-memory repository is for deterministic tests and local prototyping only.
-A production deployment must inject a durable Matrix repository and authenticated
-agent delivery adapter; this module does not claim network delivery or model training.
+MatrixLanguageRepository uses pre-provisioned tables and separate reader/writer
+credentials. No network delivery is claimed until an authenticated delivery adapter
+is installed; package profiles do not imply model training or a translation engine.
 """
 from __future__ import annotations
 
@@ -337,9 +338,15 @@ class LanguageService:
         rollout_id = f"{language_id}@{version}"
         rollout = self.repo.rollouts.setdefault(rollout_id, {})
         for agent_id in targets:
-            rollout.setdefault(agent_id, {"state": "delivered", "installed_version": None,
-                                          "competency_passed": None, "updated_at": _now()})
-        self._audit("rollout_started", actor, rollout_id, targets=targets)
+            rollout.setdefault(agent_id, {
+                "state": "registered",
+                "delivery_status": "not_dispatched",
+                "installed_version": None,
+                "competency_passed": None,
+                "updated_at": _now(),
+            })
+        self._audit("rollout_prepared", actor, rollout_id, targets=targets,
+                    delivery_status="not_dispatched")
         return self.rollout_status(language_id, version)
 
     def acknowledge(self, language_id: str, version: str, agent_id: str, *,
@@ -349,6 +356,10 @@ class LanguageService:
         item = self.repo.rollouts.get(rollout_id, {}).get(agent_id)
         if item is None:
             raise LanguageServiceError("Agent is not part of this rollout.")
+        if item.get("delivery_status") != "delivered":
+            raise LanguageServiceError(
+                "Agent acknowledgement requires an authenticated delivery receipt."
+            )
         if installed is not True:
             item.update(state="failed", updated_at=_now())
         else:
@@ -385,9 +396,11 @@ class LanguageService:
         entries = {k: dict(v) for k, v in rollout.items()}
         total = len(entries)
         ready = sum(v["state"] == "ready" for v in entries.values())
+        pending_delivery = sum(v.get("delivery_status") != "delivered" for v in entries.values())
         return {"language_id": language_id, "version": version, "total_agents": total,
-                "ready_agents": ready, "all_ready": total > 0 and ready == total,
-                "agents": entries}
+                "ready_agents": ready, "pending_delivery_agents": pending_delivery,
+                "all_ready": total > 0 and ready == total,
+                "delivery_adapter_configured": False, "agents": entries}
 
     def rollback(self, language_id: str, version: str, *, agent_id: str,
                  known_good_version: str, actor: str = "administrator") -> dict:
