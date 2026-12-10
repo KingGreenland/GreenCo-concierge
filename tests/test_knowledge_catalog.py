@@ -75,8 +75,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
         def connection():
             yield Connection()
 
-        with patch.object(catalog, "ensure_schema"), patch.object(
-            catalog.database, "connection", side_effect=connection
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            catalog.database, "matrix_read_only_connection", side_effect=connection
         ), patch.object(catalog, "_event") as event:
             result = catalog.open_section("Physics")
         self.assertTrue(result["opened"])
@@ -100,8 +100,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
         @contextmanager
         def connection():
             yield Connection()
-        with patch.object(catalog, "ensure_schema"), patch.object(
-            catalog.database, "connection", side_effect=connection
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            catalog.database, "matrix_read_only_connection", side_effect=connection
         ):
             self.assertEqual(catalog.search_catalog("knowledge retrieval"), [])
         self.assertTrue(any(
@@ -142,8 +142,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
         @contextmanager
         def connection():
             yield Connection()
-        with patch.object(catalog, "ensure_schema"), patch.object(
-            catalog.database, "connection", side_effect=connection
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            catalog.database, "matrix_read_only_connection", side_effect=connection
         ):
             with self.assertRaisesRegex(ValueError, "not found"):
                 catalog.open_section("missing-section")
