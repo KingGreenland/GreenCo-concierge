@@ -1760,3 +1760,13 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 - The outbound map now states explicitly that `public` is a caller/owner declaration, not an automated DLP or PII classifier. The gateway blocks stored internal Matrix sources and unknown/private artifact classes, but it cannot independently prove that arbitrary user-authored prompt text contains no sensitive information.
 - This limitation remains part of the external model processing approval boundary and reinforces the need for a network-level egress policy.
+
+
+### 2026-12-10 — Restrict PostgreSQL backup/restore helper to owner-approved Clone targets
+
+- **Finding:** `scripts/postgres_backup.py` could run `pg_dump` against any `DATABASE_URL` and `pg_restore` against any target URL once a generic non-production label/confirmation was supplied. It did not require Clone service identity, Clone DB isolation, or exact owner-approved source/target host/name/port.
+- **Fix:** backup now requires Clone service identity, `GREENCO_CLONE_DB_ISOLATED=true`, `GREENCO_CLONE_BACKUP_OWNER_APPROVED=true`, and an exact `GREENCO_CLONE_DATABASE_HOST/NAME/PORT` match. Restore requires a separate `GREENCO_CLONE_RESTORE_OWNER_APPROVED=true` plus exact `GREENCO_CLONE_RESTORE_TARGET_HOST/NAME/PORT`, the existing non-production label/confirmation, and a manifest proving the archive came from the configured Clone source. Same-source restore remains blocked.
+- **Tests:** added no-Clone/no-approval and wrong-host backup rejection tests, plus restore gate checks. Existing backup/restore tests use only mocked subprocess calls and synthetic URLs; no pg_dump/pg_restore was run.
+- **Runbook:** clarified that the historical Render free-tier continuity runbook is not authorization for any live backup or restore.
+- **Safety:** no database URL was contacted, no backup was made, no restore occurred, and no production/Master database was accessed.
+- **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.
