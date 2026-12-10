@@ -480,6 +480,7 @@ def open_section(slug: str, *, limit: int = 50) -> dict:
                JOIN knowledge_documents d ON d.document_id=link.document_id
                JOIN knowledge_sources s ON s.source_id=d.source_id
                WHERE d.document_status='active' AND s.review_status='approved'
+                 AND s.license_status IN ('approved_storage','public_domain','internal')
                ORDER BY d.title LIMIT %s""",
             (section["node_id"], limit),
         ).fetchall()
@@ -561,6 +562,44 @@ def classify_document(document_id: str, text: str, *, requested_by: str = "catal
         _event(conn, "document_classified", document_id, {"suggestions": suggestions, "linked": linked})
     return {"document_id": document_id, "suggestions": suggestions, "linked": linked}
 
+def _compare_exact_duplicate_files(file_records, read_bytes):
+    """Confirm byte-for-byte equality after hash grouping; never delete or merge files."""
+    canonical = []
+    duplicate_pairs = []
+    mismatches = []
+    unreadable = []
+    for record in file_records:
+        relative_path = record["relative_path"]
+        try:
+            content = read_bytes(relative_path)
+        except (OSError, ValueError):
+            unreadable.append(relative_path)
+            continue
+        digest = hashlib.sha256(content).hexdigest()
+        if digest != record["sha256"] or len(content) != record["size_bytes"]:
+            mismatches.append(relative_path)
+            continue
+        match = next((item for item in canonical if item["content"] == content), None)
+        if match:
+            duplicate_pairs.append({
+                "file_id": record["file_id"],
+                "relative_path": relative_path,
+                "duplicate_of": match["file_id"],
+                "canonical_path": match["relative_path"],
+            })
+        else:
+            canonical.append({
+                "file_id": record["file_id"],
+                "relative_path": relative_path,
+                "content": content,
+            })
+    return {
+        "duplicate_pairs": duplicate_pairs,
+        "hash_mismatches": mismatches,
+        "unreadable": unreadable,
+    }
+
+
 def scan_files() -> dict:
     ensure_schema()
     seen = set()
@@ -621,20 +660,46 @@ def scan_files() -> dict:
             if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
                 conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
                 _event(conn, "file_missing", row["relative_path"], {}, "warning")
-        # Recompute duplicate flags from the current scan so changed files can recover.
+        # Recompute duplicate flags from the current scan. Hashes only nominate
+        # candidates; byte-for-byte comparison confirms duplicates. Nothing is deleted.
         conn.execute("UPDATE knowledge_file_registry SET file_status='indexed',duplicate_of=NULL WHERE file_status='duplicate'")
-        duplicates = conn.execute(
+        groups = conn.execute(
             "SELECT sha256,COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='indexed' "
             "GROUP BY sha256 HAVING COUNT(*)>1"
         ).fetchall()
-        for group in duplicates:
-            files = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry WHERE sha256=%s ORDER BY relative_path",
-                                 (group["sha256"],)).fetchall()
-            canonical = files[0]["file_id"]
-            for duplicate in files[1:]:
-                conn.execute("UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid WHERE file_id=%s::uuid",
-                             (canonical, duplicate["file_id"]))
+        stats["duplicate_candidates"] = sum(int(group["n"]) for group in groups)
+        stats["hash_mismatches"] = 0
+        def read_managed_file(relative_path):
+            candidate = (ROOT / relative_path).resolve()
+            candidate.relative_to(ROOT)
+            return candidate.read_bytes()
+        for group in groups:
+            files = conn.execute(
+                "SELECT file_id::text AS file_id,relative_path,size_bytes,sha256 "
+                "FROM knowledge_file_registry WHERE sha256=%s AND file_status='indexed' ORDER BY relative_path",
+                (group["sha256"],),
+            ).fetchall()
+            comparison = _compare_exact_duplicate_files(files, read_managed_file)
+            for item in comparison["duplicate_pairs"]:
+                conn.execute(
+                    "UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid "
+                    "WHERE file_id=%s::uuid",
+                    (item["duplicate_of"], item["file_id"]),
+                )
                 stats["duplicates"] += 1
+                _event(conn, "exact_duplicate_confirmed", item["relative_path"], {
+                    "duplicate_of": item["canonical_path"],
+                    "method": "sha256_candidate_plus_byte_for_byte_comparison",
+                    "source_files_preserved": True,
+                })
+            for relative_path in comparison["hash_mismatches"]:
+                stats["hash_mismatches"] += 1
+                _event(conn, "duplicate_hash_mismatch_review", relative_path, {
+                    "sha256_group": group["sha256"],
+                    "automatic_duplicate_classification": False,
+                }, "warning")
+            for relative_path in comparison["unreadable"]:
+                stats["errors"].append({"path": relative_path, "error": "duplicate_candidate_unreadable"})
         _event(conn, "file_scan_completed", None, stats, "warning" if stats["errors"] else "info")
     return stats
 
