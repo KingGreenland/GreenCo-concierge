@@ -82,7 +82,8 @@ def require_matrix_writer() -> None:
                               'knowledge_topics','knowledge_jurisdictions','knowledge_sources',
                               'knowledge_documents','knowledge_chunks','knowledge_source_topics',
                               'knowledge_claims','knowledge_research_tasks',
-                              'knowledge_ingestion_runs','knowledge_test_cases'
+                              'knowledge_ingestion_runs','knowledge_test_cases',
+                              'knowledge_access_audit','knowledge_reviews','knowledge_claim_evidence'
                             ) AND (
                               has_table_privilege(current_user,t.oid,'INSERT')
                               OR has_table_privilege(current_user,t.oid,'UPDATE')
@@ -115,7 +116,8 @@ def require_matrix_writer() -> None:
         raise KnowledgeMatrixError("Active database role does not match the dedicated Matrix writer role.")
     if any(row.get(key) is True for key in (
         "is_superuser", "can_create_database", "can_create_roles",
-        "can_create_schema", "unsafe_table_grants", "unsafe_sequence_grants",
+        "can_assume_other_roles", "can_create_schema",
+        "unsafe_table_grants", "unsafe_sequence_grants",
     )):
         raise KnowledgeMatrixError("Matrix writer role exceeds the approved least-privilege grant set.")
 
@@ -134,6 +136,11 @@ def require_matrix_reader() -> dict:
                       COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user), TRUE) AS is_superuser,
                       COALESCE((SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_database,
                       COALESCE((SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_roles,
+                      EXISTS (
+                        SELECT 1 FROM pg_auth_members
+                        WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+                          AND set_option
+                      ) AS can_assume_other_roles,
                       EXISTS (
                         SELECT 1 FROM pg_namespace n
                         WHERE n.nspname NOT LIKE 'pg_%'
