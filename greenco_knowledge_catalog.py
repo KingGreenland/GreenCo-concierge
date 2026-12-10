@@ -159,9 +159,15 @@ def ensure_schema():
     matrix.ensure_schema()
     with database.matrix_reader_connection() as conn:
         row = conn.execute(
-            "SELECT to_regclass('public.knowledge_catalog_nodes') AS catalog_nodes"
+            "SELECT to_regclass('public.knowledge_catalog_nodes') AS catalog_nodes, "
+            "to_regclass('public.knowledge_catalog_aliases') AS catalog_aliases, "
+            "to_regclass('public.knowledge_catalog_document_links') AS document_links, "
+            "to_regclass('public.knowledge_file_registry') AS file_registry, "
+            "to_regclass('public.knowledge_maintenance_events') AS maintenance_events"
         ).fetchone()
-    if not row or not row.get("catalog_nodes"):
+    if not row or not all(row.get(key) for key in (
+        "catalog_nodes", "catalog_aliases", "document_links", "file_registry", "maintenance_events"
+    )):
         raise matrix.KnowledgeMatrixError(
             "The Clone-owned catalog schema is not initialized; runtime DDL is disabled."
         )
