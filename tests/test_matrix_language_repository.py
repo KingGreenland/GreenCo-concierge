@@ -157,7 +157,9 @@ class MatrixLanguageRepositoryTests(unittest.TestCase):
         self.assertFalse(any("CREATE TABLE" in q or "ALTER TABLE" in q for q in sql))
 
     def test_language_service_rejects_master_bound_agents(self):
-        service = language.LanguageService(language.InMemoryLanguageRepository())
+        repository = language.InMemoryLanguageRepository()
+        repository.clone_only = True
+        service = language.LanguageService(repository)
         with self.assertRaisesRegex(language.LanguageServiceError, "eleven Clone-owned"):
             service.register_agent("greenco-master-control", role="Master Control")
 
