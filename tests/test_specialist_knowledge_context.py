@@ -47,6 +47,32 @@ class SharedKnowledgeContextTests(unittest.TestCase):
         retrieve.assert_not_called()
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+                               "GREENCO_CLONE_MATRIX_ENABLED": "false",
+                               "GREENCO_CLONE_MATRIX_ISOLATED": "false"})
+    @patch("greenco_knowledge_client.retrieve_for_agent")
+    @patch("greenco_knowledge_retrieval.search", return_value=[{
+        "title": "English Language Foundation",
+        "source": "knowledge/developer/english-language-foundation.md",
+        "score": 4.5,
+        "matched_terms": ["language"],
+        "excerpt": "Preserve meaning, names, numbers, dates, and constraints.",
+    }])
+    def test_all_registered_clone_agents_can_read_bundled_language_reference(self, local_search, retrieve):
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+
+        for ai_id in SERVICE_TESTER_PROFILES:
+            with self.subTest(ai_id=ai_id):
+                result = greenco_agent_knowledge.draw_for_agent(
+                    ai_id, "Read and write clear English"
+                )
+                self.assertEqual(result["knowledge_state"], "available")
+                self.assertEqual(result["retrieval_mode"], "bundled_local_reference")
+                self.assertTrue(result["english_language_volume_available"])
+                self.assertEqual(result["knowledge_write_state"]["status"], "blocked")
+        self.assertEqual(local_search.call_count, len(SERVICE_TESTER_PROFILES))
+        retrieve.assert_not_called()
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
                                "GREENCO_CLONE_MATRIX_ENABLED": "true",
                                "GREENCO_CLONE_MATRIX_ISOLATED": "true"})
     @patch("greenco_knowledge_client.retrieve_for_agent", return_value=SAMPLE_CONTEXT)
