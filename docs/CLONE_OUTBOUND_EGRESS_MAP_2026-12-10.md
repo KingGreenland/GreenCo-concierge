@@ -39,7 +39,7 @@ The review identified and hardened several paths that could send content outside
 
 ## Verification boundary
 
-The current exact-head CI evidence is recorded in the Clone execution register. It consists of static/regression tests, extracted portable-bundle smoke tests, disposable PostgreSQL acceptance, and CodeQL. Those checks do not prove Render runtime egress restrictions, DNS pinning at every service boundary, live ClamAV availability, production database identity, backup/restore isolation, or actual service-to-service isolation.
+The current exact-head CI evidence is recorded in the Clone execution register. It consists of static/regression tests, extracted portable-bundle smoke tests, disposable PostgreSQL acceptance, and CodeQL. Those checks do not prove Render runtime egress restrictions, DNS pinning at every service boundary, live ClamAV availability, production database identity, backup/restore isolation, or actual service-to-service isolation. Public sensitivity is a required caller/owner declaration, not an automated data-loss-prevention classifier; it does not independently detect personal or confidential content in arbitrary prompt text. Only explicitly approved public content should be submitted.
 
 ## Remaining release blockers
 

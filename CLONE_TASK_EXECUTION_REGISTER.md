@@ -1754,3 +1754,9 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - The map records that CI uploads repository-scoped source/test artifacts to GitHub Actions but uses only synthetic test data and disposable PostgreSQL; no live Render/Matrix database or customer/member records were accessed.
 - Current candidate `4f5ad04df34a9ae9c57bd843dbc38a72bdd79ed8` passed exact-head regression (1,719 tests, 0 failures, 42 database-gated skips; all covered by separate PostgreSQL acceptance), 30 extracted-bundle smoke tests, disposable PostgreSQL acceptance, and CodeQL. A documentation/register-only follow-up commit will receive fresh exact-head CI before final evidence closure.
 - No Render deployment, live Matrix write, external provider call, SMTP send, video dispatch, external source download, generated-code execution, Master change, or spending occurred.
+
+
+### 2026-12-10 — Clarify classification and DLP limitation
+
+- The outbound map now states explicitly that `public` is a caller/owner declaration, not an automated DLP or PII classifier. The gateway blocks stored internal Matrix sources and unknown/private artifact classes, but it cannot independently prove that arbitrary user-authored prompt text contains no sensitive information.
+- This limitation remains part of the external model processing approval boundary and reinforces the need for a network-level egress policy.
