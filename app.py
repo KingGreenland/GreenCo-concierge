@@ -5402,6 +5402,7 @@ class Handler(BaseHTTPRequestHandler):
                     "filename": filename,
                     "source_text": source,
                     "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+                    "data_sensitivity": validated.data_sensitivity,
                 })
                 self.json_response(201, {
                     "status": "artifact_created",
@@ -5535,6 +5536,12 @@ class Handler(BaseHTTPRequestHandler):
                 if original is None:
                     self.json_response(404, {"error": "Original program artifact not found or expired"})
                     return
+                original_sensitivity = original["data_sensitivity"]
+                if original_sensitivity != "public":
+                    self.json_response(403, {
+                        "error": "External AI repair is blocked unless the original artifact was classified public when it was created."
+                    })
+                    return
                 review = fix_coding_ai.review_source({
                     "artifact_id": original["artifact_id"], "title": original["title"],
                     "language": original["language"], "source": original["source_text"],
@@ -5555,7 +5562,7 @@ class Handler(BaseHTTPRequestHandler):
                     "title": "Repaired " + original["title"],
                     "description": repair_brief,
                     "language": original["language"],
-                    "data_sensitivity": "public",
+                    "data_sensitivity": original_sensitivity,
                     "provider_processing_approved": True,
                     "model_usage_cost_approved": True,
                     "constraints": [
@@ -5577,6 +5584,7 @@ class Handler(BaseHTTPRequestHandler):
                     "title": generated["title"], "language": generated["language"],
                     "filename": filename, "source_text": source,
                     "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+                    "data_sensitivity": original_sensitivity,
                 })
                 repaired_review = fix_coding_ai.review_source({
                     "artifact_id": record["artifact_id"], "title": record["title"],

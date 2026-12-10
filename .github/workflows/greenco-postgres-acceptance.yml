@@ -65,6 +65,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_member_artifacts_postgres.py' -v
       - name: Run member project lifecycle and tenant-isolation PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_member_projects_postgres.py' -v
+      - name: Verify program-artifact sensitivity migration and round-trip
+        run: python -m unittest discover -s tests -p 'test_program_artifact_sensitivity_postgres.py' -v
 
   kjv-knowledge-acceptance:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')

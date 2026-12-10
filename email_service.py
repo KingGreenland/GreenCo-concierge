@@ -13,7 +13,6 @@ import smtplib
 import access_boundary
 import email_validation
 from email.message import EmailMessage
-from urllib.parse import urlencode
 from email.utils import parseaddr
 
 

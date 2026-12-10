@@ -1684,3 +1684,12 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Tests:** updated readiness and delivery fixtures and added a mismatch test proving no SMTP connection is attempted.
 - **Safety:** no email was sent; no SMTP host was contacted. No Render or live infrastructure change.
 - **Verification:** exact-head regression, PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Prevent external repair of non-public program artifacts
+
+- **Finding:** program artifacts did not persist `data_sensitivity`. The AI repair endpoint then hard-coded the original artifact's classification to `public` before sending its source text to the external model provider. This could send legacy/unknown or internally classified source outside the Clone boundary after the request's consent booleans were supplied.
+- **Fix:** added durable artifact sensitivity metadata with an allowed-value constraint and a migration default of `unknown`. Existing artifacts are therefore classified `unknown`, never silently promoted. New generation persists the validated classification. Repair generation refuses all artifacts except those stored as `public`, passes the stored classification through to the model gateway, and preserves it on the repaired candidate.
+- **Tests:** added unit tests for default/explicit classification persistence and invalid-value rejection; added HTTP tests proving unknown/internal/confidential/regulated artifacts are blocked before source review or external model invocation; added a disposable PostgreSQL round-trip/migration acceptance test and workflow step.
+- **Safety:** no external model call, email, SMTP connection, or live database migration occurred. PostgreSQL acceptance uses only the ephemeral CI database.
+- **Verification:** exact-head regression, PostgreSQL, and CodeQL required.
