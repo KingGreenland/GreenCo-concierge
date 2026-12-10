@@ -634,3 +634,13 @@ Render confirmed these updates did not trigger a deployment. They do not change 
 7. **Additional source acceptance:** KJV seed/licensing acceptance and external provider smoke tests remain skipped. No external line testing was performed.
 
 **Disposition:** The isolated Clone runtime's current internal acceptance is green, including the 13-agent suite, English local retrieval, protected interface smoke test, operating logs, and recovery checks. This is not full production readiness: Matrix least-privilege access, owner authentication, worker enablement, backup/restore, and final external/licensing acceptance remain open. No production deployment or paid commitment is authorized.
+
+
+## 2026-12-10 — specialist capability expansion and founder identity checkpoint
+
+- Added `knowledge/developer/specialist-design-and-engineering-departments.md`: seed specifications for web design, GUI programming, software/systems, mechanical/manufacturing, electrical/electronics/controls, civil/structural/environmental/chemical, and additional engineering disciplines. Includes shared work-order and quality/qualified-review requirements.
+- Added `knowledge/developer/cyber-operations-lab.md`: restricted, non-public defensive cybersecurity capability specification. Requires verified owner access, written authorization, exact target scope, isolated sandboxes, default-deny egress, audit trails, and hard stop conditions. Lab remains disabled until release gates pass.
+- Added `knowledge/developer/translation-and-language-services.md`: language identification, translation modes, terminology/glossaries, localization, optional speech support, quality testing, licensing, and initial rollout targets (English foundation; Spanish, French, German, Portuguese, Simplified Chinese).
+- The bounded local knowledge retriever dynamically loads Markdown files from `knowledge/developer/*.md`; these three new documents are therefore discoverable by the bundled retrieval layer after the next deployment. Retrieval and agent visibility still require runtime verification.
+- Saved `OWNER_EMAILS=greenlandcommunications@gmail.com` to the Clone Render service environment with deploy disabled. This is only the allowlist identity. Owner sign-in remains unconfigured because Google OAuth client ID/secret, HTTPS redirect URI, and a 32+ character session signing secret are not present. No login is claimed active and no secret was generated or guessed.
+- No deployment was triggered by these changes. Next safe deploy must include the previously saved closed Matrix/worker/egress gates; then run consolidated CI and Clone runtime acceptance. Master/production remains untouched.
