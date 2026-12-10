@@ -21,8 +21,10 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         with database.connection() as conn:
             for statement in checker.DDL:
                 conn.execute(statement)
-        # Schema creation is permitted only in this disposable CI database.
-        matrix.ensure_schema()
+        # Schema creation is permitted only in this disposable CI database,
+        # under the isolated Clone service identity expected by Matrix.
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10"}, clear=False):
+            matrix.ensure_schema()
 
     def test_librarian_registration_then_seal_auto_closes_and_audits(self):
         actor = "greenco-librarian"
