@@ -117,6 +117,36 @@ class MatrixArchivePostgresTests(unittest.TestCase):
             conn.execute("GRANT SELECT ON TABLE " + ",".join("public." + name for name in archive_tables) + " TO greenco_matrix_archive_reader")
             conn.execute("GRANT SELECT ON TABLE " + ",".join("public." + name for name in asset_tables) + " TO greenco_asset_rights_reader")
 
+    def test_librarian_retention_preview_is_read_only_and_non_destructive(self):
+        fixture_ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+        with database.connection() as conn:
+            conn.execute(
+                """INSERT INTO knowledge_file_registry
+                   (file_id,relative_path,file_name,file_kind,sha256,size_bytes,file_status,last_seen_at,metadata)
+                   VALUES
+                   (%s::uuid,%s,%s,'md',%s,120,'duplicate',NOW()-INTERVAL '365 days',%s::jsonb),
+                   (%s::uuid,%s,%s,'md',%s,200,'quarantined',NOW()-INTERVAL '400 days',%s::jsonb)""",
+                (fixture_ids[0], "knowledge/ci-duplicate.md", "ci-duplicate.md", "a" * 64,
+                 json.dumps({"retention_class": "transient"}),
+                 fixture_ids[1], "knowledge/ci-held.md", "ci-held.md", "b" * 64,
+                 json.dumps({"legal_hold": True})),
+            )
+        result = catalog.preview_retention_candidates(older_than_days=30, limit=20)
+        self.assertEqual(result["mode"], "read_only_dry_run")
+        self.assertGreaterEqual(result["candidate_count"], 2)
+        by_path = {item["relative_path"]: item for item in result["candidates"]}
+        self.assertEqual(by_path["knowledge/ci-duplicate.md"]["classification"], "human_review_required")
+        self.assertEqual(by_path["knowledge/ci-held.md"]["classification"], "protected_hold")
+        self.assertFalse(result["deletion_authorized"])
+        self.assertFalse(result["deletion_performed"])
+        self.assertTrue(all(item["safe_to_delete"] is False for item in result["candidates"]))
+        with database.connection() as conn:
+            remaining = conn.execute(
+                "SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_id = ANY(%s::uuid[])",
+                (fixture_ids,),
+            ).fetchone()["n"]
+        self.assertEqual(remaining, 2)
+
     def test_customer_asset_rights_tenant_isolation_and_reader_boundary(self):
         tenant_a, tenant_b = str(uuid.uuid4()), str(uuid.uuid4())
         asset_id, evidence_id = str(uuid.uuid4()), str(uuid.uuid4())
