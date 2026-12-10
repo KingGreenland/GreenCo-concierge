@@ -22,9 +22,22 @@ class LocalKnowledgeRetrievalScopeTests(unittest.TestCase):
                 "# Development Log\nInternal change history.\n",
                 encoding="utf-8",
             )
-            with patch.object(retrieval, "KNOWLEDGE_DIR", root):
+            languages = root / "languages"
+            languages.mkdir()
+            (languages / "human-language-foundations.md").write_text(
+                "# Human Language Foundations\\nLocale profiles and translation review.\\n",
+                encoding="utf-8",
+            )
+            (languages / "catalog-operations-log.md").write_text(
+                "# Catalog Operations Log\\nInternal acceptance history.\\n",
+                encoding="utf-8",
+            )
+            with patch.object(retrieval, "KNOWLEDGE_DIRS", (root, languages)):
                 documents = retrieval._load_documents()
-        self.assertEqual([item["title"] for item in documents], ["English Language Volume 1"])
+        self.assertEqual(
+            [item["title"] for item in documents],
+            ["English Language Volume 1", "Human Language Foundations"],
+        )
 
     def test_local_search_returns_bounded_reference_excerpts(self):
         with patch.object(retrieval, "DOCUMENTS", [{
