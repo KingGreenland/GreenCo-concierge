@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -36,8 +37,23 @@ def dispatch_video_job(job: dict) -> dict:
     profile = payload.get("profile", "preview")
     if not isinstance(project_id, str) or not project_id or len(project_id) > 80:
         raise VideoWorkerError("A staged video project_id is required.")
+    if not isinstance(job.get("work_order_id"), str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", job["work_order_id"]):
+        raise VideoWorkerError("A valid work-order identifier is required.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", project_id or ""):
+        raise VideoWorkerError("A safe staged project identifier is required.")
     if not isinstance(scenes, list) or not 1 <= len(scenes) <= 24:
         raise VideoWorkerError("A staged scene manifest is required.")
+    for scene in scenes:
+        if not isinstance(scene, dict) or set(scene) != {"image_path", "duration_seconds", "usage_rights_confirmed"}:
+            raise VideoWorkerError("Only the minimal staged image manifest may be sent to the separate worker.")
+        image_path = scene.get("image_path")
+        duration = scene.get("duration_seconds")
+        if not isinstance(image_path, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", image_path):
+            raise VideoWorkerError("Scene asset names must be safe staged filenames, not paths or URLs.")
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not 1 <= duration <= 300:
+            raise VideoWorkerError("Scene duration is outside the allowed range.")
+        if scene.get("usage_rights_confirmed") is not True:
+            raise VideoWorkerError("Every staged scene requires confirmed usage rights.")
     if profile not in {"preview", "standard", "cinema"}:
         raise VideoWorkerError("Unsupported video render profile.")
     base_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").rstrip("/")
