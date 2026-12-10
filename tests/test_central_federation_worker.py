@@ -284,5 +284,29 @@ class CentralFederationWorkerTests(unittest.TestCase):
         self.assertFalse(worker.capability_report()["worker_default_enabled"])
 
 
+    def test_clone_federation_delivery_and_reply_polling_are_disabled_by_default(self):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": worker.database.CLONE_SERVICE_ID,
+        }, clear=False):
+            store = Mock()
+            peer_provider = Mock()
+            result = worker.deliver_one(store=store, peer_provider=peer_provider)
+            self.assertEqual(result["status"], "clone_federation_egress_disabled")
+            store.claim_next.assert_not_called()
+            peer_provider.list_peers.assert_not_called()
+
+            poll = worker.poll_peer_replies(store=store, peer_provider=peer_provider)
+            self.assertEqual(poll["status"], "clone_federation_egress_disabled")
+            peer_provider.list_peers.assert_not_called()
+
+    def test_clone_federation_requires_both_owner_approval_and_explicit_egress_switch(self):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": worker.database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true",
+            "GREENCO_CLONE_FEDERATION_EGRESS_ENABLED": "true",
+        }, clear=False):
+            self.assertTrue(worker.clone_federation_egress_enabled())
+
+
 if __name__ == "__main__":
     unittest.main()
