@@ -1,0 +1,136 @@
+import os
+import unittest
+from contextlib import contextmanager
+from unittest.mock import patch
+
+import greenco_knowledge_matrix as matrix
+
+
+SAFE_ROLE = {
+    "role_name": "greenco_matrix_reader",
+    "is_superuser": False,
+    "can_create_database": False,
+    "can_create_roles": False,
+    "can_create_schema": False,
+    "can_write_objects": False,
+    "can_write_sequences": False,
+}
+
+
+class MatrixReaderRoleGateTests(unittest.TestCase):
+    def _connection(self, row):
+        class Cursor:
+            def fetchone(self):
+                return row
+
+        class Connection:
+            def execute(self, sql, args=None):
+                self.sql = sql
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        return connection
+
+    def test_verified_read_only_role_is_accepted(self):
+        with (
+            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "connection", side_effect=self._connection(dict(SAFE_ROLE))),
+        ):
+            result = matrix.require_matrix_reader()
+        self.assertTrue(result["verified"])
+        self.assertTrue(result["read_only"])
+        self.assertEqual(result["role_name"], "greenco_matrix_reader")
+
+    def test_any_effective_write_or_admin_privilege_is_rejected(self):
+        unsafe_flags = (
+            "is_superuser",
+            "can_create_database",
+            "can_create_roles",
+            "can_create_schema",
+            "can_write_objects",
+            "can_write_sequences",
+        )
+        for flag in unsafe_flags:
+            with self.subTest(flag=flag):
+                row = dict(SAFE_ROLE)
+                row[flag] = True
+                with (
+                    patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
+                    patch.object(matrix.database, "connection", side_effect=self._connection(row)),
+                ):
+                    with self.assertRaises(matrix.KnowledgeMatrixError):
+                        matrix.require_matrix_reader()
+
+    def test_missing_database_url_fails_closed(self):
+        with patch.object(matrix.database, "database_url", return_value=""):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "DATABASE_URL"):
+                matrix.require_matrix_reader()
+
+    def test_existing_schema_never_runs_runtime_bootstrap_ddl(self):
+        class Cursor:
+            def fetchone(self):
+                return {
+                    "sources": "knowledge_sources",
+                    "documents": "knowledge_documents",
+                    "chunks": "knowledge_chunks",
+                    "research_tasks": "knowledge_research_tasks",
+                }
+
+        class Connection:
+            def execute(self, sql, args=None):
+                self.sql = sql
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with (
+            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "initialize_once") as initialize,
+            patch.dict(os.environ, {
+                "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+                "GREENCO_MATRIX_OWNER": "clone",
+                "GREENCO_MATRIX_SCHEMA_BOOTSTRAP_ENABLED": "false",
+            }),
+            patch.object(matrix, "_SCHEMA_READY", None),
+        ):
+            matrix.ensure_schema()
+        initialize.assert_not_called()
+
+    def test_missing_schema_requires_explicit_bootstrap_approval(self):
+        class Cursor:
+            def fetchone(self):
+                return {"sources": None, "documents": None, "chunks": None, "research_tasks": None}
+
+        class Connection:
+            def execute(self, sql, args=None):
+                self.sql = sql
+                return Cursor()
+
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with (
+            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "initialize_once") as initialize,
+            patch.dict(os.environ, {
+                "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+                "GREENCO_MATRIX_OWNER": "clone",
+                "GREENCO_MATRIX_SCHEMA_BOOTSTRAP_ENABLED": "false",
+            }),
+            patch.object(matrix, "_SCHEMA_READY", None),
+        ):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "bootstrap is disabled"):
+                matrix.ensure_schema()
+        initialize.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
