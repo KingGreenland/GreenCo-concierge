@@ -54,6 +54,13 @@ def _configured_external_root(env_name: str) -> Path:
     root = Path(configured)
     if not root.is_absolute():
         raise RuntimeError(env_name + " must be an absolute persistent-storage path.")
+    preliminary = root.resolve(strict=False)
+    try:
+        preliminary.relative_to(ROOT)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Persistent archive/restore storage must be outside the application source tree.")
     root.mkdir(parents=True, exist_ok=True)
     resolved = root.resolve(strict=True)
     try:
