@@ -406,3 +406,51 @@ def restore_archive_to_new_directory(*, archive_id: str, approved_by: str,
         "total_uncompressed_bytes": restored["total_uncompressed_bytes"],
         "source_files_preserved": True,
     }
+
+
+def retrieve_document_version(*, document_id: str, version_id: str,
+                              key_provider: Callable[[str], bytes]) -> dict:
+    """Retrieve a complete archived Matrix document and its ordered chunks on demand."""
+    try:
+        document_id = str(uuid.UUID(document_id))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Invalid document ID.") from None
+    if not isinstance(version_id, str) or len(version_id) != 64 or any(
+        char not in "0123456789abcdef" for char in version_id.lower()
+    ):
+        raise ValueError("version_id must be a SHA-256 hex digest.")
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    with database.matrix_archive_read_only_connection() as conn:
+        rows = conn.execute(
+            """SELECT a.archive_id::text AS archive_id,m.member_path
+               FROM knowledge_archive_members m
+               JOIN knowledge_archives a ON a.archive_id=m.archive_id
+               JOIN knowledge_documents d ON d.document_id=m.document_id
+               JOIN knowledge_sources s ON s.source_id=m.source_id
+               WHERE m.document_id=%s::uuid AND m.version_id=%s
+                 AND a.archive_status IN ('verified','active','restore_tested')
+                 AND d.document_status IN ('active','superseded')
+                 AND s.review_status='approved'
+                 AND s.license_status IN ('approved_storage','public_domain','internal')
+               ORDER BY a.created_at DESC""",
+            (document_id, version_id),
+        ).fetchall()
+    for row in rows:
+        raw = retrieve_member(
+            archive_id=row["archive_id"], member_path=row["member_path"],
+            key_provider=key_provider,
+        )
+        try:
+            package = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            continue
+        document = package.get("document") if isinstance(package, dict) else None
+        if (package.get("package_format") == "greenco-matrix-document"
+                and package.get("package_version") == 1
+                and isinstance(document, dict)
+                and document.get("document_id") == document_id
+                and str(document.get("content_sha256", "")).strip() == version_id
+                and isinstance(package.get("chunks"), list)):
+            return package
+    raise LookupError("No verified, rights-cleared archive contains this Matrix document version.")
