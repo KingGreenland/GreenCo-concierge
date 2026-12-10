@@ -31,3 +31,13 @@ This is the volume's append-only development and acceptance record. Add a new da
 - Updated the manifest to identify the target branch and integration PR #162.
 - The volume remains staged only. It has not been live-indexed or retrieved from Matrix. Indexing remains blocked pending verified dedicated reader/writer roles and explicit owner-approved bootstrap/migration.
 - The volume is first-party instructional material. Webster 1913 remains a metadata-only external candidate and was not downloaded or ingested.
+
+## 2026-12-10 — Runtime safety gates added to the integration branch
+
+- Added a database-role verification gate that requires the configured `greenco_matrix_reader` role and rejects effective schema-create, table-write, sequence-write, database-create, role-create, or superuser privileges before Matrix reads.
+- Added a separate writer gate requiring the Clone service identity, explicit writer enablement, the configured `greenco_matrix_writer` role, and a narrow Matrix table/sequence grant allowlist. No writer was enabled and no credentials were created.
+- Changed schema detection to use SELECT-only metadata checks first; runtime schema bootstrap is disabled unless explicitly approved. Normal reads no longer trigger schema DDL when the schema already exists.
+- Gated Librarian catalog reads through the verified reader role.
+- Disabled the HTTP Matrix ownership-claim mutation and removed it from the runtime smoke test. Ownership changes must be handled by a reviewed, owner-approved migration, not by a smoke test.
+- Added unit tests for reader/writer privilege gates, bootstrap deferral, and catalog read blocking. Exact-head CI has not run yet; these tests are not claimed as passed.
+- The volume remains staged and has not been live-indexed, retrieved, or written to the Matrix.
