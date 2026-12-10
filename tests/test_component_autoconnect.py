@@ -137,5 +137,34 @@ class AutoConnectTests(unittest.TestCase):
         self.assertTrue(any("10000ms" in statement for statement in sql))
 
 
+    def test_clone_database_connector_refuses_privileged_connection_when_gate_closed(self):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "DATABASE_URL": "postgresql://user:secret@db.internal:5432/greenco",
+        }, clear=False):
+            with patch("database.database_writes_enabled", return_value=False):
+                with patch.object(auto.DATABASE_RECONNECT, "connect") as connect:
+                    with self.assertRaisesRegex(RuntimeError, "writes are disabled"):
+                        with auto.database_connection("postgresql://user:secret@db.internal:5432/greenco"):
+                            self.fail("connector must not yield")
+                    connect.assert_not_called()
+
+    def test_clone_database_connector_rejects_unconfigured_url_even_if_gate_open(self):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "DATABASE_URL": "postgresql://user:secret@db.internal:5432/greenco",
+        }, clear=False):
+            with (
+                patch("database.database_writes_enabled", return_value=True),
+                patch("database.expected_clone_database_host", return_value="db.internal"),
+                patch("database.expected_clone_database_name", return_value="greenco"),
+                patch.object(auto.DATABASE_RECONNECT, "connect") as connect,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "unconfigured database URL"):
+                    with auto.database_connection("postgresql://other:secret@db.internal:5432/greenco"):
+                        self.fail("connector must not yield")
+                connect.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
