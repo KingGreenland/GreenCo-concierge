@@ -89,12 +89,13 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         raw_url = database.database_url()
         parsed = urlparse(raw_url)
         env = {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": parsed.path.lstrip("/"),
             "GREENCO_CLONE_DATABASE_HOST": parsed.hostname,
             "GREENCO_CLONE_DATABASE_SERVICE_ID": "ci-disposable-postgres",
         }
-        body = b"librarian lifecycle acceptance searchable knowledge matrix evidence"
+        body = b"librarian lifecycle acceptance staged source pending rights review"
         digest = __import__("hashlib").sha256(body).hexdigest()
         quarantine_id = str(uuid.uuid4())
         original_url = "https://example.org/ci-librarian-" + str(uuid.uuid4())
@@ -125,17 +126,17 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
                 candidates=[{
                     "url": original_url, "title": source_title,
                     "publisher": "GreenCo CI", "authority_level": "primary",
-                    "license_status": "public_domain",
-                    "rights_evidence": "CI fixture: explicit public-domain test material",
+                    "license_status": "link_only",
+                    "rights_evidence": "CI fixture: source provenance queued for human rights review",
                     "version_label": str(uuid.uuid4()),
                 }],
             )
 
-        self.assertTrue(result["verified"])
+        self.assertTrue(result["verified"], result)
         self.assertEqual(result["registered_count"], 1)
         self.assertEqual(result["session"]["status"], "closed")
         self.assertEqual(result["session"]["transfers"][0]["status"], "registered")
-        self.assertTrue(result["results"][0]["document_id"])
+        self.assertIsNone(result["results"][0]["document_id"])
 
         with database.connection() as conn:
             quarantine = conn.execute(
@@ -146,15 +147,15 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
                 "SELECT review_status,license_status FROM knowledge_sources WHERE canonical_url=%s",
                 (original_url,),
             ).fetchone()
-            document = conn.execute(
-                "SELECT content_sha256 FROM knowledge_documents WHERE source_id=%s::uuid",
+            document_count = conn.execute(
+                "SELECT COUNT(*) AS n FROM knowledge_documents WHERE source_id=%s::uuid",
                 (result["results"][0]["source_id"],),
-            ).fetchone()
+            ).fetchone()["n"]
         self.assertEqual(quarantine["review_status"], "approved")
         self.assertEqual(quarantine["sha256"], digest)
-        self.assertEqual(source["review_status"], "approved")
-        self.assertEqual(source["license_status"], "public_domain")
-        self.assertEqual(document["content_sha256"], digest)
+        self.assertEqual(source["review_status"], "pending")
+        self.assertEqual(source["license_status"], "link_only")
+        self.assertEqual(document_count, 0)
 
     def test_runtime_schema_creation_remains_disabled(self):
         with self.assertRaisesRegex(checker.CheckerError, "Runtime schema creation is disabled"):
