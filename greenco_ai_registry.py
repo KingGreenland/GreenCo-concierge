@@ -595,7 +595,7 @@ CORE_AI_COMPONENTS = (
         "domain": "knowledge",
         "version": "greenco-knowledge-matrix/0.2.0",
         "module_ref": "greenco_knowledge_matrix.py",
-        "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks"],
+        "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks", "connection_checker_control", "bounded_external_research", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access", "matrix_archive_storage", "matrix_archive_retrieval", "matrix_storage_metrics", "knowledge_retention_preview"],
     },
     {
         "ai_id": "greenco-creator-agent",
