@@ -237,11 +237,6 @@ class LanguageService:
         self.repo = repository
         self.delivery_adapter = delivery_adapter
 
-def create_matrix_language_service(*, delivery_adapter: AgentDeliveryAdapter | None = None):
-    """Create a durable service; fails closed if dedicated Matrix access is unavailable."""
-    return LanguageService(MatrixLanguageRepository(), delivery_adapter=delivery_adapter)
-
-
     def _audit(self, action: str, actor: str, ref: str, **details):
         self.repo.audit.append({"at": _now(), "action": action, "actor": actor,
                                 "ref": ref, "details": details})
@@ -464,6 +459,66 @@ def create_matrix_language_service(*, delivery_adapter: AgentDeliveryAdapter | N
         self._audit("agent_language_rollback", actor, f"{language_id}@{version}",
                     agent_id=agent_id, restored=known_good_version)
         return self.agent_status(agent_id)
+
+
+def create_matrix_language_service(*, delivery_adapter: AgentDeliveryAdapter | None = None):
+    """Create a durable service; fails closed if dedicated Matrix access is unavailable."""
+    return LanguageService(MatrixLanguageRepository(), delivery_adapter=delivery_adapter)
+
+
+def register_clone_agent_roster(service: LanguageService, *,
+                              actor: str = "greenco-curated-language-library") -> dict:
+    """Register all eleven Clone agents for language-package delivery tracking."""
+    from greenco_agent_communication import CLONE_AGENT_IDS
+    from greenco_ai_registry import CORE_AI_COMPONENTS
+
+    roles = {}
+    for component in CORE_AI_COMPONENTS:
+        if not isinstance(component, dict):
+            continue
+        agent_id = component.get("ai_id")
+        if agent_id in CLONE_AGENT_IDS:
+            roles[agent_id] = component.get("role") or component.get("name") or agent_id
+
+    repository = service.repo
+    previous_auto_persist = getattr(repository, "auto_persist", None)
+    if previous_auto_persist is not None:
+        repository.auto_persist = False
+    registered = []
+    try:
+        for agent_id in sorted(CLONE_AGENT_IDS):
+            if agent_id in repository.agents:
+                continue
+            service.register_agent(
+                agent_id,
+                role=roles.get(agent_id, agent_id),
+                required_capabilities=[
+                    "human_readable_output", "plain_language", "technical_writing",
+                ],
+                actor=actor,
+            )
+            registered.append(agent_id)
+        if previous_auto_persist:
+            repository.persist()
+    except Exception:
+        if previous_auto_persist is not None:
+            try:
+                repository.reload()
+            except Exception:
+                repository.packages.clear()
+                repository.agents.clear()
+                repository.rollouts.clear()
+                repository.audit.clear()
+        raise
+    finally:
+        if previous_auto_persist is not None:
+            repository.auto_persist = previous_auto_persist
+    return {
+        "registered_count": len(registered),
+        "registered_agent_ids": registered,
+        "clone_agent_count": len(CLONE_AGENT_IDS),
+        "delivery_started": False,
+    }
 
 
 def register_builtin_language_catalog(service: LanguageService, catalog_path: str | None = None) -> dict:
