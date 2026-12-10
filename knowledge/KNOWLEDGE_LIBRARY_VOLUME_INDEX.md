@@ -21,7 +21,7 @@
 | K-008 / K-009 | `mathematics-and-quantitative-reasoning-foundations.md` | Arithmetic, algebra, units, statistics, probability and calculation checks | Reasoning, Engineering, Finance, all agents |
 | K-009 / K-010 / K-016 | `research-and-evidence-evaluation-foundations.md` | Source quality, corroboration, scientific method, provenance and uncertainty | Librarian, Research, Reasoning, all agents |
 | K-022 | `genetics-and-genomics-knowledge-base.md` | Genetics, genomics, inheritance, sequencing concepts, bioinformatics, privacy and responsible research | Science Research Worker, Librarian, all agents |
-| K-023 | `science-research-and-critical-analysis-knowledge-base.md` | Broad scientific disciplines, theoretical research, critical analysis, scientific programming, simulation, and reproducibility | Knowledge Research & Science Worker, Reasoning, Librarian, all agents |
+| K-023 | `science-research-and-critical-analysis-knowledge-base.md` | Broad scientific disciplines, theoretical research, critical analysis, scientific programming, simulation, and reproducibility | Science Research Worker, Reasoning, Librarian, all agents |
 
 | K-013 | `programming-languages-and-software-architecture.md` | Language selection, architecture patterns, code quality and complexity decomposition | Program Creator, Coding, Integration, all agents |
 | K-013 / K-025 | `web-application-and-interface-engineering.md` | Front end, back end, APIs, accessibility, security and web testing | Program Creator, Conversation, Coding, all agents |
