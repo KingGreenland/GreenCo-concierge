@@ -78,8 +78,10 @@ class MatrixLanguageRepositoryTests(unittest.TestCase):
         reader = self._reader_connection(
             registry_rows=[
                 {"record_type": "package", "record_key": "en-us@1.0.0", "payload": package, "content_hash": "a" * 64},
-                {"record_type": "agent", "record_key": "greenco-librarian", "payload": agent, "content_hash": "b" * 64},
-                {"record_type": "rollout", "record_key": "en-us@1.0.0", "payload": rollout, "content_hash": "c" * 64},
+                {"record_type": "agent", "record_key": "greenco-librarian", "payload": agent,
+                 "content_hash": language.MatrixLanguageRepository._digest(agent)},
+                {"record_type": "rollout", "record_key": "en-us@1.0.0", "payload": rollout,
+                 "content_hash": language.MatrixLanguageRepository._digest(rollout)},
             ],
             audit_rows=[{
                 "occurred_at": datetime(2026, 12, 10, tzinfo=timezone.utc),
@@ -165,6 +167,54 @@ class MatrixLanguageRepositoryTests(unittest.TestCase):
         self.assertEqual(result["registered_count"], 11)
         self.assertEqual(set(repository.agents), set(CLONE_AGENT_IDS))
         self.assertFalse(result["delivery_started"])
+
+    def test_matrix_repository_rejects_package_version_content_conflict(self):
+        import database
+        import greenco_knowledge_matrix as matrix
+
+        class Cursor:
+            def fetchone(self):
+                return None
+
+        class ReaderConnection:
+            def execute(self, sql, args=None):
+                return type("ReaderCursor", (), {"fetchone": lambda self: {
+                    "registry": "knowledge_language_registry", "audit": "knowledge_language_audit"
+                }, "fetchall": lambda self: []})()
+
+        class WriterConnection:
+            def execute(self, sql, args=None):
+                return Cursor()
+
+        @contextmanager
+        def reader():
+            yield ReaderConnection()
+
+        @contextmanager
+        def writer():
+            yield WriterConnection()
+
+        with (
+            patch.object(matrix, "require_matrix_reader"),
+            patch.object(matrix, "require_matrix_writer"),
+            patch.object(matrix, "ensure_schema"),
+            patch.object(database, "matrix_reader_database_url", return_value="postgresql://reader"),
+            patch.object(database, "matrix_reader_connection", side_effect=reader),
+            patch.object(database, "matrix_writer_database_url", return_value="postgresql://writer"),
+            patch.object(database, "matrix_writer_connection", side_effect=writer),
+        ):
+            repo = language.MatrixLanguageRepository(auto_persist=False)
+            pkg = language.LanguagePackage(
+                language_id="en-us", version="1.0.0", kind="human",
+                display_name="English", specification={"locale": "en-US"},
+                examples=[{"input": "x", "expected": "y"}],
+                conformance_tests=[{"name": "plain_language", "expected": "pass"}],
+                provenance=["internal-guide"], rights_status="internal",
+                content_hash="a" * 64,
+            )
+            repo.packages[("en-us", "1.0.0")] = pkg
+            with self.assertRaisesRegex(language.LanguageServiceError, "Immutable language package version"):
+                repo.persist()
 
     def test_language_service_rejects_master_bound_agents(self):
         repository = language.InMemoryLanguageRepository()
