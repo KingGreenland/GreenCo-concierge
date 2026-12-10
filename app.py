@@ -7,6 +7,7 @@ if (__name__ == "__main__"
     import http.client as _clone_http_client
     import json as _clone_json
     import subprocess as _clone_subprocess
+    import greenco_operational_log as _clone_operational_log
     import sys as _clone_sys
     import time as _clone_time
     from http.server import BaseHTTPRequestHandler as _CloneBaseHandler, ThreadingHTTPServer as _CloneHTTPServer
@@ -83,7 +84,16 @@ if (__name__ == "__main__"
                     "user_agent": _audit_agent,
                     "error_type": _audit_error,
                 }
-                print("GREENCO_EXTERNAL_ACCESS " + _clone_json.dumps(_audit_record, separators=(",", ":")), flush=True)
+                try:
+                    _clone_operational_log.record_event(
+                        "greenco-concierge-evolution-test",
+                        "security.external_http_request",
+                        severity=("warning" if _audit_status >= 400 else "info"),
+                        metadata=_audit_record,
+                    )
+                except Exception as _audit_log_error:
+                    # Keep the proxy alive; report only a sanitized failure class.
+                    print("GREENCO_INTERNAL_AUDIT_WRITE_FAILED " + type(_audit_log_error).__name__, flush=True)
 
         do_GET = _forward
         do_HEAD = _forward
