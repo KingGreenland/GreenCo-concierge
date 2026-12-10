@@ -644,3 +644,10 @@ Render confirmed these updates did not trigger a deployment. They do not change 
 - The bounded local knowledge retriever dynamically loads Markdown files from `knowledge/developer/*.md`; these three new documents are therefore discoverable by the bundled retrieval layer after the next deployment. Retrieval and agent visibility still require runtime verification.
 - Saved `OWNER_EMAILS=greenlandcommunications@gmail.com` to the Clone Render service environment with deploy disabled. This is only the allowlist identity. Owner sign-in remains unconfigured because Google OAuth client ID/secret, HTTPS redirect URI, and a 32+ character session signing secret are not present. No login is claimed active and no secret was generated or guessed.
 - No deployment was triggered by these changes. Next safe deploy must include the previously saved closed Matrix/worker/egress gates; then run consolidated CI and Clone runtime acceptance. Master/production remains untouched.
+
+
+### Founder identity clarification
+- Founder identity/display name: **Cory Greenland**, also known as **King Greenland**.
+- Authorized Google sign-in identifier: `greenlandcommunications@gmail.com`.
+- The email address is an authentication identifier only; it must not replace the founder's name/alias in owner-facing identity, records, or UI.
+- Owner login is still not active until the remaining Google OAuth and session-signing configuration is completed.
