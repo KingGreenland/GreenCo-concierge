@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import greenco_knowledge_matrix as matrix
+import greenco_knowledge_catalog as catalog
 
 
 SAFE_ROLE = {
@@ -93,6 +94,46 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "does not match"):
                 matrix.require_matrix_writer()
+
+    def test_writer_rejects_write_grants_outside_the_matrix_allowlist(self):
+        row = {
+            "role_name": "greenco_matrix_writer",
+            "is_superuser": False,
+            "can_create_database": False,
+            "can_create_roles": False,
+            "can_create_schema": False,
+            "unsafe_table_grants": True,
+            "unsafe_sequence_grants": False,
+        }
+        with (
+            patch.dict(os.environ, {
+                "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+                "GREENCO_MATRIX_OWNER": "clone",
+                "GREENCO_MATRIX_WRITER_ENABLED": "true",
+                "GREENCO_MATRIX_WRITER_ROLE": "greenco_matrix_writer",
+            }),
+            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "connection", side_effect=self._connection(row)),
+        ):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "least-privilege"):
+                matrix.require_matrix_writer()
+
+    def test_catalog_data_reads_fail_before_query_when_reader_role_is_unverified(self):
+        operations = (
+            lambda: catalog.catalog_tree(),
+            lambda: catalog.find_subcategories("engineering"),
+            lambda: catalog.maintenance_report(),
+            lambda: catalog.search_catalog("engineering"),
+        )
+        for operation in operations:
+            with self.subTest(operation=operation):
+                with (
+                    patch.object(matrix, "require_matrix_reader", side_effect=matrix.KnowledgeMatrixError("reader blocked")),
+                    patch.object(catalog.database, "connection") as connection,
+                ):
+                    with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "reader blocked"):
+                        operation()
+                    connection.assert_not_called()
 
     def test_existing_schema_never_runs_runtime_bootstrap_ddl(self):
         class Cursor:
