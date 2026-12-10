@@ -243,7 +243,7 @@ def run_tester_batch(testers: dict[str, AgentTester], context: dict | None = Non
         report = tester.run({**shared_context, "ai_id": ai_id}, synchronize=False)
         results.append({
             "ai_id": ai_id,
-            "accepted": report.get("accepted") is True,
+            "accepted": report.get("accepted") is True and report.get("state") == READY and int(report.get("failed", 0)) == 0,
             "state": report.get("state"),
             "passed": int(report.get("passed", 0)),
             "failed": int(report.get("failed", 0)),
