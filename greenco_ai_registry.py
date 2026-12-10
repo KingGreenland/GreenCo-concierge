@@ -263,7 +263,6 @@ def update_availability(ai_id, availability, note=None):
 def record_heartbeat(ai_id, note=None, presence=None):
     """Record an observed heartbeat and optional bounded discovery metadata."""
     _require_clone_registry_write_ready(verify_connection=False)
-    _require_clone_registry_write_ready(verify_connection=False)
     ai_id = _scope_ai_id(ai_id)
     note = _text(note, "note", 500, required=False)
     if presence is not None and not isinstance(presence, dict):
