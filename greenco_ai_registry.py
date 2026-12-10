@@ -18,6 +18,18 @@ def _database():
     import database
     return database
 
+
+def _require_clone_registry_write_ready(*, verify_connection=True):
+    database = _database()
+    clone_service_id = getattr(database, "CLONE_SERVICE_ID", None)
+    if not clone_service_id or os.environ.get("RENDER_SERVICE_ID", "").strip() != clone_service_id:
+        return
+    if not database.database_writes_enabled():
+        raise AIRegistryError("clone_database_write_gate_closed")
+    if verify_connection and not database.ping():
+        raise AIRegistryError("clone_database_connection_not_verified")
+
+
 VERSION = "greenco-ai-registry/0.1.0"
 AVAILABILITY_STATES = {"unknown", "available", "busy", "offline", "degraded", "restricted"}
 OPERATIONAL_STATES = {"unknown", "active", "idle", "busy", "offline", "degraded", "restricted"}
@@ -32,6 +44,11 @@ class AIRegistryError(ValueError):
 
 def safe_error_code(exc):
     """Classify registry failures without logging connection strings or secret-bearing messages."""
+    if isinstance(exc, AIRegistryError) and str(exc) in {
+        "clone_database_write_gate_closed",
+        "clone_database_connection_not_verified",
+    }:
+        return str(exc)
     if isinstance(exc, RuntimeError) and str(exc) == "DATABASE_URL is not configured":
         return "database_url_missing"
     if type(exc).__module__.startswith("psycopg"):
@@ -98,6 +115,7 @@ def ensure_schema():
     A transaction-scoped advisory lock also serializes first-time DDL across
     multiple app instances. Failed setup is not cached, so the next report retries.
     """
+    _require_clone_registry_write_ready(verify_connection=False)
     global _SCHEMA_READY_DATABASE_URL
     database = _database()
     current_url = database.database_url()
@@ -165,6 +183,7 @@ def ensure_schema():
 
 def register_ai(item):
     """Register a newly created AI; repeated IDs update details without duplicating creation."""
+    _require_clone_registry_write_ready()
     if not isinstance(item, dict):
         raise AIRegistryError("AI registration must be an object.")
     ai_id = _scope_ai_id(item.get("ai_id"))
@@ -215,6 +234,7 @@ def register_ai(item):
 
 def update_availability(ai_id, availability, note=None):
     """Change availability and append an audit event; never starts or stops an AI."""
+    _require_clone_registry_write_ready()
     ai_id = _scope_ai_id(ai_id)
     availability = _availability(availability)
     note = _text(note, "note", 500, required=False)
@@ -242,6 +262,7 @@ def update_availability(ai_id, availability, note=None):
 
 def record_heartbeat(ai_id, note=None, presence=None):
     """Record an observed heartbeat and optional bounded discovery metadata."""
+    _require_clone_registry_write_ready(verify_connection=False)
     ai_id = _scope_ai_id(ai_id)
     note = _text(note, "note", 500, required=False)
     if presence is not None and not isinstance(presence, dict):
@@ -342,6 +363,7 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
 
 def report_self_status(ai_id, report):
     """Persist a component's own bounded lifecycle/status report and audit event."""
+    _require_clone_registry_write_ready()
     ai_id = _scope_ai_id(ai_id)
     if not isinstance(report, dict):
         raise AIRegistryError("Self-report must be an object.")
