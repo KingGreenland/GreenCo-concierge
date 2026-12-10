@@ -161,6 +161,33 @@ class MatrixLanguageRepositoryTests(unittest.TestCase):
         with self.assertRaisesRegex(language.LanguageServiceError, "eleven Clone-owned"):
             service.register_agent("greenco-master-control", role="Master Control")
 
+    def test_rollout_does_not_claim_delivery_without_authenticated_adapter(self):
+        service = language.LanguageService(language.InMemoryLanguageRepository())
+        service.register_agent("greenco-librarian", role="Librarian")
+        service.create_package(
+            language_id="en-us", version="1.0.0", kind="human",
+            display_name="English", specification={"locale": "en-US"},
+            examples=[{"input": "x", "expected": "y"}],
+            conformance_tests=[{"name": "plain_language", "expected": "pass"}],
+            provenance=["internal-guide"], rights_status="internal",
+        )
+        for state in ("research", "validation", "pending_approval"):
+            service.advance_state("en-us", "1.0.0", state)
+        service.advance_state(
+            "en-us", "1.0.0", "released",
+            evidence={
+                "conformance_passed": True,
+                "security_review_passed": True,
+                "rights_review_passed": True,
+            },
+        )
+        rollout = service.start_rollout("en-us", "1.0.0")
+        self.assertEqual(rollout["pending_delivery_agents"], 1)
+        self.assertFalse(rollout["delivery_adapter_configured"])
+        self.assertEqual(rollout["agents"]["greenco-librarian"]["delivery_status"], "not_dispatched")
+        with self.assertRaisesRegex(language.LanguageServiceError, "authenticated delivery receipt"):
+            service.acknowledge("en-us", "1.0.0", "greenco-librarian", installed=True)
+
     def test_builtin_catalog_batches_durable_persistence_without_release_or_rollout(self):
         class DurableTestRepository(language.InMemoryLanguageRepository):
             def __init__(self):
