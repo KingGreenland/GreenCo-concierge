@@ -161,6 +161,28 @@ class MatrixLanguageRepositoryTests(unittest.TestCase):
         with self.assertRaisesRegex(language.LanguageServiceError, "eleven Clone-owned"):
             service.register_agent("greenco-master-control", role="Master Control")
 
+    def test_builtin_catalog_batches_durable_persistence_without_release_or_rollout(self):
+        class DurableTestRepository(language.InMemoryLanguageRepository):
+            def __init__(self):
+                super().__init__()
+                self.auto_persist = True
+                self.persist_calls = 0
+
+            def persist(self):
+                self.persist_calls += 1
+
+            def reload(self):
+                return None
+
+        repository = DurableTestRepository()
+        service = language.LanguageService(repository)
+        result = language.register_builtin_language_catalog(service)
+        self.assertEqual(result["packages_seen"], 36)
+        self.assertEqual(len(repository.packages), 36)
+        self.assertEqual(repository.persist_calls, 1)
+        self.assertEqual(result["released"], 0)
+        self.assertEqual(result["rollouts_started"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
