@@ -27,6 +27,7 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
 
     def test_isolation_attestation_matches_clone_database_url(self):
         env = {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": "greenco_test",
             "GREENCO_CLONE_DATABASE_HOST": "postgres",
