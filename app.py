@@ -2865,9 +2865,11 @@ class Handler(BaseHTTPRequestHandler):
                 import librarian_connection_checker
                 librarian_connection_checker.verify_clone_database_isolation()
                 import connection_checker_store
+                import connection_checker_fetch
                 import greenco_knowledge_matrix
                 connection_checker_store.verify_schema()
                 greenco_knowledge_matrix.verify_schema()
+                connection_checker_fetch.require_malware_scanner()
                 import librarian_orchestrator
                 result = librarian_orchestrator.submit_research_candidate(
                     url=payload.get("url"), requested_by=self.authenticated_email() or "administrator"
