@@ -73,3 +73,15 @@ A repository commit is not proof that the Matrix contains the material. Completi
 - Operating-log entries and exact evidence references.
 
 Until those checks pass, status remains **CONTENT COMMITTED / RUNTIME NOT VERIFIED**.
+
+
+## 2026-12-10 — additional Clone source volumes staged
+
+The following repository volumes are now included in the isolated Clone source candidate. They are **not yet claimed as indexed or available from the live Matrix**; Matrix ingestion remains gated on verified database identity, approved writer permissions, and read-after-write retrieval acceptance.
+
+- `developer/genetics-and-genomics-knowledge-base.md` — genetics, genomics, bioinformatics and research boundaries.
+- `developer/science-research-and-critical-analysis-knowledge-base.md` — scientific method, source evaluation, uncertainty and reproducibility.
+- `developer/kjv-moral-reference-index.md` — index to a public-domain moral-reference corpus; interpretive reference only, not a substitute for law, safety review or human judgment.
+- `developer/knowledge-accuracy-option-exploration-and-simulation.md` — evaluation options and limitations of deterministic accuracy simulations.
+- `developer/site-wide-capability-coverage.md` — staged capability taxonomy and integration coverage.
+
