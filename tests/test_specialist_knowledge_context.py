@@ -75,6 +75,29 @@ class SharedKnowledgeContextTests(unittest.TestCase):
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
                                "GREENCO_CLONE_MATRIX_ENABLED": "true",
                                "GREENCO_CLONE_MATRIX_ISOLATED": "true"})
+    @patch("greenco_knowledge_client.retrieve_for_agent", side_effect=RuntimeError("reader role rejected"))
+    @patch("greenco_knowledge_retrieval.search", return_value=[{
+        "title": "English Language Foundation",
+        "source": "knowledge/developer/english-language-foundation.md",
+        "score": 4.5,
+        "matched_terms": ["english"],
+        "excerpt": "Preserve meaning and constraints.",
+    }])
+    def test_unsafe_or_unavailable_matrix_reader_falls_back_to_local_reference(self, local_search, retrieve):
+        result = greenco_agent_knowledge.draw_for_agent(
+            "greenco-program-creation-ai", "Write clear English instructions"
+        )
+        self.assertEqual(result["knowledge_state"], "available")
+        self.assertEqual(result["retrieval_mode"], "bundled_local_reference")
+        self.assertEqual(result["matrix_state"], "read_only_matrix_unavailable")
+        self.assertEqual(result["matrix_error_code"], "RuntimeError")
+        self.assertEqual(result["knowledge_write_state"]["status"], "blocked")
+        local_search.assert_called_once()
+        retrieve.assert_called_once()
+
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+                               "GREENCO_CLONE_MATRIX_ENABLED": "true",
+                               "GREENCO_CLONE_MATRIX_ISOLATED": "true"})
     @patch("greenco_knowledge_client.retrieve_for_agent", return_value=SAMPLE_CONTEXT)
     def test_enabled_clone_uses_role_aware_client_without_automatic_gap_flood(self, retrieve):
         result = greenco_agent_knowledge.draw_for_agent(
