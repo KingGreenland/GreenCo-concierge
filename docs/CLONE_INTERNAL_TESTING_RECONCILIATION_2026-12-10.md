@@ -275,3 +275,6 @@ Correction:
 
 
 - Third read-only external smoke requested after applying the same exact generic-unavailable response check to sensitive POST routes; no authenticated payloads or credentials are sent.
+
+
+- Fourth read-only outside smoke requested after adding the exact generic task-storage 503 response to the safe fail-closed allowlist; it continues to reject any non-generic or data-bearing response.
