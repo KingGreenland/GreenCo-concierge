@@ -112,6 +112,21 @@ class ArtifactSecurityTests(unittest.TestCase):
             with self.assertRaises(guard.ScannerUnavailable):
                 guard._resolve_private_scanner_ip("scanner.example", 3310)
 
+
+    def test_scanner_self_test_requires_eicar_detection(self):
+        with patch("artifact_security.scanner_status", return_value={"status": "healthy"}), \
+             patch("artifact_security.scan_with_clamd", side_effect=guard.MalwareDetected("EICAR detected")):
+            result = guard.scanner_self_test()
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["reason"], "eicar_signature_detected")
+
+    def test_scanner_self_test_rejects_engine_that_misses_eicar(self):
+        with patch("artifact_security.scanner_status", return_value={"status": "healthy"}), \
+             patch("artifact_security.scan_with_clamd", return_value="clean"):
+            result = guard.scanner_self_test()
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["reason"], "eicar_signature_not_detected")
+
     def test_scanner_status_reports_fail_closed_when_unconfigured(self):
         with patch.dict(os.environ, {"CLAMD_HOST": ""}, clear=False):
             status = guard.scanner_status()
