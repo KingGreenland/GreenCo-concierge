@@ -1,6 +1,6 @@
 import unittest
 import uuid
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import central_federation_worker as worker
 
@@ -287,7 +287,7 @@ class CentralFederationWorkerTests(unittest.TestCase):
     def test_clone_federation_delivery_and_reply_polling_are_disabled_by_default(self):
         with patch.dict("os.environ", {
             "RENDER_SERVICE_ID": worker.database.CLONE_SERVICE_ID,
-        }, clear=False):
+        }, clear=True):
             store = Mock()
             peer_provider = Mock()
             result = worker.deliver_one(store=store, peer_provider=peer_provider)
@@ -304,7 +304,7 @@ class CentralFederationWorkerTests(unittest.TestCase):
             "RENDER_SERVICE_ID": worker.database.CLONE_SERVICE_ID,
             "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true",
             "GREENCO_CLONE_FEDERATION_EGRESS_ENABLED": "true",
-        }, clear=False):
+        }, clear=True):
             self.assertTrue(worker.clone_federation_egress_enabled())
 
 
