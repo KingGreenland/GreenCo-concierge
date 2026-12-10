@@ -269,3 +269,6 @@ Correction:
 
 
 - Post-deployment read-only external smoke requested against live Clone deployment `dep-dcd0frvavr4c73a4r620`, including unauthenticated checks across sensitive admin, Clone-interface, and member-data routes.
+
+
+- Repeat read-only external smoke requested after tightening the member-route 503 handling and adding unauthenticated POST checks; the previous run failed only because it treated the member service's generic unavailable response as an exposure.
