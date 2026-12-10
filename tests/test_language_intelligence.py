@@ -7,11 +7,18 @@ from greenco_language_intelligence import (
 # Provenance fixtures use explicit references; production validation remains strict.
 class LanguageServiceTests(unittest.TestCase):
     def setUp(self):
+        class Delivery:
+            def deliver(self, agent_id, package):
+                return {"receipt_id": "receipt-" + agent_id, "agent_id": agent_id}
+
+            def verify_receipt(self, receipt, *, agent_id, language_id, version):
+                return receipt.get("agent_id") == agent_id and receipt.get("receipt_id") == "receipt-" + agent_id
+
         self.repo = InMemoryLanguageRepository()
-        self.service = LanguageService(self.repo)
+        self.service = LanguageService(self.repo, delivery_adapter=Delivery())
         self.service.register_agent("greenco-librarian", role="librarian")
-        self.service.register_agent("coordinator-alpha", role="coordinator")
-        self.service.register_agent("code-builder", role="programming")
+        self.service.register_agent("greenco-concierge-evolution-test", role="concierge")
+        self.service.register_agent("greenco-programming-ai", role="programming")
         self.service.create_package(
             language_id="sample-lang", version="1.0.0", kind="programming",
             display_name="Sample Language",
@@ -89,13 +96,13 @@ class LanguageServiceTests(unittest.TestCase):
         rollout = self.service.start_rollout("sample-lang", "1.0.0")
         self.assertEqual(rollout["total_agents"], 3)
         self.assertFalse(rollout["all_ready"])
-        for agent in ("greenco-librarian", "coordinator-alpha"):
+        for agent in ("greenco-librarian", "greenco-concierge-evolution-test"):
             self.service.acknowledge("sample-lang", "1.0.0", agent,
                                      installed=True, competency_passed=True)
         partial = self.service.rollout_status("sample-lang", "1.0.0")
         self.assertEqual(partial["ready_agents"], 2)
         self.assertFalse(partial["all_ready"])
-        self.service.acknowledge("sample-lang", "1.0.0", "code-builder",
+        self.service.acknowledge("sample-lang", "1.0.0", "greenco-programming-ai",
                                   installed=True, competency_passed=True)
         self.assertTrue(self.service.rollout_status("sample-lang", "1.0.0")["all_ready"])
 
@@ -120,10 +127,10 @@ class LanguageServiceTests(unittest.TestCase):
             self.service.start_rollout("sample-lang", "1.0.0")
 
     def test_new_agents_are_registered_in_registry(self):
-        self.service.register_agent("new-worker", role="specialist")
+        self.service.register_agent("greenco-fix-coding-ai", role="specialist")
         self.release()
         status = self.service.start_rollout("sample-lang", "1.0.0")
-        self.assertIn("new-worker", status["agents"])
+        self.assertIn("greenco-fix-coding-ai", status["agents"])
 
     def test_rollback_requires_known_good_release(self):
         self.release()
@@ -131,11 +138,11 @@ class LanguageServiceTests(unittest.TestCase):
             language_id="sample-lang", version="2.0.0", kind="programming",
             display_name="Sample Language 2", specification={"grammar": "v2"},
             examples=[2], conformance_tests=[2], provenance=[{"source": "internal test specification", "reference": "test://rollback-case"}], rights_status="internal")
-        self.service.register_agent("worker", role="specialist")
+        self.service.register_agent("greenco-evolver-ai", role="specialist")
         with self.assertRaises(LanguageServiceError):
-            self.service.rollback("sample-lang", "2.0.0", agent_id="worker",
+            self.service.rollback("sample-lang", "2.0.0", agent_id="greenco-evolver-ai",
                                   known_good_version="9.0.0")
-        result = self.service.rollback("sample-lang", "2.0.0", agent_id="worker",
+        result = self.service.rollback("sample-lang", "2.0.0", agent_id="greenco-evolver-ai",
                                        known_good_version="1.0.0")
         self.assertEqual(result["installed_languages"]["sample-lang"], "1.0.0")
 
@@ -146,7 +153,7 @@ class LanguageServiceTests(unittest.TestCase):
                                  installed=True, competency_passed=True)
         actions = {x["action"] for x in self.repo.audit}
         self.assertIn("package_created", actions)
-        self.assertIn("rollout_started", actions)
+        self.assertIn("rollout_dispatched", actions)
         self.assertIn("agent_language_acknowledged", actions)
 
 if __name__ == "__main__":
