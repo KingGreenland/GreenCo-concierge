@@ -16,7 +16,7 @@ from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowle
 MAX_SUBJECTS = 40
 MAX_SUBJECT_CHARS = 240
 MAX_OBJECTIVE_CHARS = 1800
-LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake", "connection_checker_control", "bounded_external_research", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access", "matrix_archive_storage", "matrix_archive_retrieval", "matrix_storage_metrics", "customer_asset_rights_lookup"]
+LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake", "connection_checker_control", "bounded_external_research", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access", "matrix_archive_storage", "matrix_archive_retrieval", "matrix_storage_metrics", "customer_asset_rights_lookup", "knowledge_retention_preview"]
 
 
 class LibrarianRequestError(ValueError):
@@ -271,6 +271,16 @@ def build_worker_adapter():
                 "completion_kind": "librarian_research_candidate",
                 "result": result,
                 "evidence_ref": result.get("gate_session") or ("librarian-research-candidate:" + job["work_order_id"]),
+            }
+        if operation == "retention_preview":
+            import greenco_knowledge_catalog as catalog
+            result = catalog.preview_retention_candidates(
+                older_than_days=payload.get("older_than_days", 180),
+                limit=payload.get("limit", 100),
+            )
+            return {
+                "verified": True, "completion_kind": "knowledge_retention_dry_run",
+                "result": result, "evidence_ref": "knowledge-retention-preview:" + job["work_order_id"],
             }
         if operation == "archive_preview":
             import greenco_matrix_archive as archive
