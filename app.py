@@ -694,8 +694,44 @@ def register_runtime_ai_status():
             try:
                 assessment = internal_test_system.build_system_assessment(Path(__file__).resolve().parent)
                 flow = assessment.get("data_flow_audit") or {}
+                from urllib.parse import urlsplit
+                video_worker_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip()
+                try:
+                    video_worker_host = urlsplit(video_worker_url).hostname if video_worker_url else None
+                except ValueError:
+                    video_worker_host = None
+                configured_database_url = database.database_url()
+                runtime_connections = {
+                    "database": {
+                        "expected_host": database.expected_clone_database_host() or None,
+                        "expected_name": database.expected_clone_database_name() or None,
+                        "render_service_id": os.environ.get("GREENCO_CLONE_DATABASE_SERVICE_ID") or None,
+                        "url_host_attested": bool(configured_database_url and database.database_url_host_matches(configured_database_url)),
+                        "writes_enabled": database.database_writes_enabled(),
+                        "matrix_reader_url_configured": bool(database.matrix_read_only_url()),
+                        "matrix_reader_enabled": database.matrix_read_only_enabled(),
+                    },
+                    "video_worker": {
+                        "configured": bool(video_worker_url),
+                        "host": video_worker_host,
+                        "payload_policy": "explicit_approval_public_or_synthetic_minimal_manifest",
+                    },
+                    "model_provider": {
+                        "credentials_configured": bool(os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_MODEL")),
+                        "usage_enabled": os.environ.get("MODEL_USAGE_ENABLED", "").strip().lower() == "true",
+                        "payload_policy": "explicit_request_approval_cost_approval_public_data_only",
+                    },
+                    "email": {
+                        "smtp_configured": bool(os.environ.get("SMTP_HOST") and os.environ.get("SMTP_FROM")),
+                        "payload_policy": "member_confirmation_recipient_grant_and_cost_approval",
+                    },
+                    "artifact_scanner": {
+                        "clamav_configured": bool(os.environ.get("CLAMD_HOST") and os.environ.get("CLAMD_PORT")),
+                    },
+                }
                 flow_payload = {
                     "status": flow.get("status"),
+                    "runtime_connections": runtime_connections,
                     "python_source_count": flow.get("python_source_count"),
                     "outbound_surface_count": flow.get("outbound_surface_count"),
                     "outbound_surfaces": [
