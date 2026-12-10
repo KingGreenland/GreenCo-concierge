@@ -27,6 +27,25 @@ def summarize_test_output(stdout: str, stderr: str) -> dict:
                     if re.match(r"^(OK|FAILED)\b", line.strip())), None)
     return {"failed_test_cases": failures, "ran_summary": ran, "result_summary": summary}
 
+
+def build_test_environment(base_env: dict[str, str], *, database_enabled: bool) -> dict[str, str]:
+    """Separate pure unit tests from DB integration tests using only disposable CI data."""
+    env = dict(base_env)
+    # Never let a local test suite inherit managed Matrix/asset-rights credentials.
+    for key in list(env):
+        if key.startswith(("GREENCO_CLONE_MATRIX_", "GREENCO_CLONE_ASSET_RIGHTS_")):
+            env.pop(key, None)
+    env.pop("RENDER_SERVICE_NAME", None)
+    if not database_enabled:
+        for key in (
+            "DATABASE_URL", "RENDER_SERVICE_ID", "GREENCO_CLONE_DB_ISOLATED",
+            "GREENCO_CLONE_DATABASE_NAME", "GREENCO_CLONE_DATABASE_HOST",
+            "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED",
+        ):
+            env.pop(key, None)
+    return env
+
+
 def run(command, *, env=None):
     result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, env=env)
     summary = summarize_test_output(result.stdout, result.stderr)
@@ -44,16 +63,19 @@ def main():
 
     checks = {}
     checks["compile"] = run([sys.executable, "-m", "compileall", "-q", "."])
-    # The regression suite uses only this job's disposable local PostgreSQL.
-    # Keep the synthetic Clone service ID so database.py can exercise its strict
-    # Clone identity and host/name gates against that ephemeral database. Do not
-    # pass RENDER_SERVICE_NAME: tests should retain the normal default display name.
-    # No managed Render or Matrix credentials are present in this environment.
-    unit_test_env = os.environ.copy()
-    unit_test_env.pop("RENDER_SERVICE_NAME", None)
+    # Keep ordinary unit tests independent of database and Render identity.
+    # Run PostgreSQL integration tests separately with only the synthetic Clone
+    # identity and this workflow's disposable local PostgreSQL URL. The helper
+    # always strips Matrix and customer-rights credentials from both environments.
+    unit_test_env = build_test_environment(os.environ, database_enabled=False)
     checks["unit_tests"] = run(
         [sys.executable, "-m", "unittest", "discover", "-v"],
         env=unit_test_env,
+    )
+    postgres_test_env = build_test_environment(os.environ, database_enabled=True)
+    checks["postgres_integration_tests"] = run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "*_postgres.py", "-v"],
+        env=postgres_test_env,
     )
     checks["dependency_consistency"] = run([sys.executable, "-m", "pip", "check"])
     checks["outdated_dependencies"] = run([
