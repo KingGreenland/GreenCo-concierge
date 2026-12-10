@@ -261,11 +261,11 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         fake = Connection()
 
         @contextmanager
-        def read_only_connection():
+        def matrix_read_only_connection():
             yield fake
 
         with (
-            patch.object(matrix.database, "read_only_connection", side_effect=read_only_connection) as read_only,
+            patch.object(matrix.database, "matrix_read_only_connection", side_effect=matrix_read_only_connection) as read_only,
             patch.object(matrix.database, "connection") as writable,
         ):
             result = matrix.matrix_connection_check()
@@ -285,5 +285,33 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(result["completion_kind"],"knowledge_retrieval")
         self.assertEqual(len(result["results"]),1)
+
+
+    def test_search_uses_only_the_dedicated_read_only_matrix_connection(self):
+        class Cursor:
+            def fetchall(self):
+                return []
+        class Connection:
+            def __init__(self):
+                self.statements = []
+            def execute(self, sql, params=None):
+                self.statements.append(sql.strip().upper())
+                return Cursor()
+        fake = Connection()
+
+        @contextmanager
+        def matrix_reader():
+            yield fake
+
+        with (
+            patch.object(matrix, "verify_schema"),
+            patch.object(matrix.database, "matrix_read_only_connection", side_effect=matrix_reader) as reader,
+            patch.object(matrix.database, "connection") as writable,
+        ):
+            self.assertEqual(matrix.search("test query"), [])
+        reader.assert_called_once()
+        writable.assert_not_called()
+        self.assertTrue(all(sql.startswith("SELECT") or sql.startswith("WITH") for sql in fake.statements))
+
 
 if __name__=="__main__": unittest.main()
