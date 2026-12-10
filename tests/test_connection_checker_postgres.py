@@ -89,6 +89,7 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         raw_url = database.database_url()
         parsed = urlparse(raw_url)
         env = {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": parsed.path.lstrip("/"),
             "GREENCO_CLONE_DATABASE_HOST": parsed.hostname,
