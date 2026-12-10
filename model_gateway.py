@@ -243,6 +243,12 @@ def generate_concierge_reply(payload: dict, *, coordination_package=None, opener
             "greenco_clone_concierge_intelligence_package",
         }:
             raise ModelGatewayError("The active Concierge control plane supplied an invalid evidence package.")
+        if (payload.get("coordination_package_processing_approved") is not True
+                or coordination_package.get("external_processing_approved") is not True
+                or coordination_package.get("data_sensitivity") != "public"):
+            raise PermissionError(
+                "Coordination evidence remains internal unless the package itself is classified public and both package-export and provider-processing approvals are explicit."
+            )
         clone_package = coordination_package.get("kind") == "greenco_clone_concierge_intelligence_package"
         coordination_owner = "Clone Concierge" if clone_package else "Master Concierge"
         coordination_package_id = coordination_package.get("package_id")

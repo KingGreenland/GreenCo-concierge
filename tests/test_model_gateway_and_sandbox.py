@@ -281,6 +281,37 @@ class ModelGatewayTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             model_gateway.generate_concierge_reply(dict(base, model_usage_cost_approved=False))
 
+
+    def test_concierge_chat_blocks_internal_coordination_package_export(self):
+        payload = {
+            "message": "Summarize the work plan.", "data_sensitivity": "public",
+            "provider_processing_approved": True, "model_usage_cost_approved": True,
+        }
+        package = {
+            "kind": "greenco_clone_concierge_intelligence_package",
+            "package_id": "synthetic-package", "data_sensitivity": "internal",
+            "external_processing_approved": False,
+            "records": [{"text": "synthetic internal agent note"}],
+        }
+        with patch.object(model_gateway, "build_opener") as opener:
+            with self.assertRaises(PermissionError):
+                model_gateway.generate_concierge_reply(payload, coordination_package=package)
+        opener.assert_not_called()
+
+    def test_concierge_chat_requires_separate_approval_for_public_coordination_package(self):
+        payload = {
+            "message": "Summarize the public work plan.", "data_sensitivity": "public",
+            "provider_processing_approved": True, "model_usage_cost_approved": True,
+            "coordination_package_processing_approved": True,
+        }
+        package = {
+            "kind": "greenco_clone_concierge_intelligence_package",
+            "package_id": "synthetic-public-package", "data_sensitivity": "public",
+            "external_processing_approved": False,
+        }
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(payload, coordination_package=package)
+
     def test_concierge_chat_uses_non_stored_bounded_provider_request(self):
         payload = {
             "message": "Help me organize a safe test plan.",
