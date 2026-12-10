@@ -60,6 +60,7 @@ class LibrarianAdapterPostgresTests(unittest.TestCase):
                 self.assertTrue(report["retrieval_diagnostics"]["postgres_succeeded"], (ai_id, report))
                 self.assertTrue(report["language_foundation_available"], (ai_id, report))
                 self.assertTrue(report["language_foundation"], (ai_id, report))
+                self.assertEqual(len(report["language_foundation"]), 5, (ai_id, report))
 
 
 if __name__ == "__main__":
