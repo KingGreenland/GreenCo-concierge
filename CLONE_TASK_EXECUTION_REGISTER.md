@@ -1645,3 +1645,23 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 **Evidence:** specification `docs/CLONE_LIBRARIAN_SECURE_LIFECYCLE_AND_CUSTOMER_ASSET_RIGHTS.md` committed at `e35d051d42b710974350299fc24bf9b8d6fc9a0b`.
 
 **Status:** architecture documented; compression, archive service, customer rights schema and runtime enforcement are NOT yet implemented or tested. No Matrix access/write, Internet gate activation, deployment, Master change, destructive cleanup, paid action or external commitment occurred. Existing database identity warning remains a hard gate.
+
+## 2026-12-10 — Librarian compression implementation foundation
+
+**Scope:** isolated Clone branch `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`; draft PR #183 targets `feat/clone-sitewide-capability-coverage`.
+
+- [x] Add `greenco_librarian_archive.py` with AES-256-GCM authenticated encryption, injected key reference, ZIP_DEFLATED compression, bounded member/total/archive sizes, safe relative paths, symlink/special-file rejection, and a versioned manifest.
+- [x] Record archive ID, compression/encryption formats, key reference, UTC creation time, document/version/source IDs, retention class, member sizes and SHA-256 hashes.
+- [x] Add atomic no-overwrite archive publication, whole-archive authentication, on-demand member retrieval after full integrity verification, and staged restore that refuses to overwrite an existing destination.
+- [x] Add unit tests for round-trip fidelity, member retrieval, wrong-key/tamper rejection, duplicate paths, traversal, symlink input and no-overwrite restore.
+- [x] Add regression workflow triggers for `feat/**` branches so this feature branch is included in CI.
+- [ ] Exact-head regression workflow and CodeQL are running; results not yet verified.
+- [ ] Review archive code and remediate any CI/security findings before marking the module tested.
+- [ ] Wire pack/unpack to approved Librarian catalog records, Matrix archive manifests and managed key provider.
+- [ ] Implement customer identity/asset/rights schema and authorization service separately from Librarian knowledge tables.
+- [ ] Implement retention dry-run, archive/restore evidence and approval-gated deletion.
+- [ ] Verify Clone-vs-Master database identity, least-privilege grants and backup/restore before live Matrix migrations or writes.
+
+**Evidence:** architecture specification `docs/CLONE_LIBRARIAN_SECURE_LIFECYCLE_AND_CUSTOMER_ASSET_RIGHTS.md`; archive module `greenco_librarian_archive.py`; tests `tests/test_greenco_librarian_archive.py`; draft PR https://github.com/KingGreenland/GreenCo-concierge/pull/183.
+
+**Status:** compression code is committed but not yet CI-verified or runtime-integrated. It does not delete originals and cannot itself approve content. Customer rights is architecturally specified but not yet implemented. No live Matrix access/write, Render change, Master change, Internet gate activation, deployment, destructive cleanup, paid action or external commitment occurred.
