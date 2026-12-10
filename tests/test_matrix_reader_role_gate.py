@@ -38,8 +38,8 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
 
     def test_verified_read_only_role_is_accepted(self):
         with (
-            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
-            patch.object(matrix.database, "connection", side_effect=self._connection(dict(SAFE_ROLE))),
+            patch.object(matrix.database, "matrix_reader_database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "matrix_reader_connection", side_effect=self._connection(dict(SAFE_ROLE))),
         ):
             result = matrix.require_matrix_reader()
         self.assertTrue(result["verified"])
@@ -61,14 +61,14 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
                 row = dict(SAFE_ROLE)
                 row[flag] = True
                 with (
-                    patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
-                    patch.object(matrix.database, "connection", side_effect=self._connection(row)),
+                    patch.object(matrix.database, "matrix_reader_database_url", return_value="postgresql://redacted"),
+                    patch.object(matrix.database, "matrix_reader_connection", side_effect=self._connection(row)),
                 ):
                     with self.assertRaises(matrix.KnowledgeMatrixError):
                         matrix.require_matrix_reader()
 
     def test_missing_database_url_fails_closed(self):
-        with patch.object(matrix.database, "database_url", return_value=""):
+        with patch.object(matrix.database, "matrix_reader_database_url", return_value=""):
             with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "DATABASE_URL"):
                 matrix.require_matrix_reader()
 
@@ -91,8 +91,8 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
                 "GREENCO_MATRIX_WRITER_ENABLED": "true",
                 "GREENCO_MATRIX_WRITER_ROLE": "greenco_matrix_writer",
             }),
-            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
-            patch.object(matrix.database, "connection", side_effect=self._connection(row)),
+            patch.object(matrix.database, "matrix_writer_database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "matrix_writer_connection", side_effect=self._connection(row)),
         ):
             with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "does not match"):
                 matrix.require_matrix_writer()
@@ -115,8 +115,8 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
                 "GREENCO_MATRIX_WRITER_ENABLED": "true",
                 "GREENCO_MATRIX_WRITER_ROLE": "greenco_matrix_writer",
             }),
-            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
-            patch.object(matrix.database, "connection", side_effect=self._connection(row)),
+            patch.object(matrix.database, "matrix_writer_database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "matrix_writer_connection", side_effect=self._connection(row)),
         ):
             with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "least-privilege"):
                 matrix.require_matrix_writer()
@@ -158,8 +158,8 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
             yield Connection()
 
         with (
-            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
-            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "matrix_reader_database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "matrix_reader_connection", side_effect=connection),
             patch.object(matrix.database, "initialize_once") as initialize,
             patch.dict(os.environ, {
                 "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
@@ -186,8 +186,8 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
             yield Connection()
 
         with (
-            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
-            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "matrix_reader_database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "matrix_reader_connection", side_effect=connection),
             patch.object(matrix.database, "initialize_once") as initialize,
             patch.dict(os.environ, {
                 "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
@@ -196,7 +196,7 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
             }),
             patch.object(matrix, "_SCHEMA_READY", None),
         ):
-            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "bootstrap is disabled"):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "runtime DDL is disabled"):
                 matrix.ensure_schema()
         initialize.assert_not_called()
 
