@@ -142,3 +142,9 @@ All of these remain subject to the Clone-only, no-Master, no-public-testing, no-
 - The router now resolves agent modules only from `sys.modules`; it does not import a module on demand and therefore cannot trigger import-time registration or worker startup as a side effect of a message.
 - Local AST parsing and the updated mocked router suite passed 15/15 tests (zero failures/errors). The tests use stubbed module interfaces and do not prove real module integration or live transport.
 - Current integration code head before this documentation update: `bca4900c35c7394ceecc2f2368c418488200710c`. No exact-head CI workflow run is available for PR #212.
+
+
+### Import-side-effect guard verification
+- Final router adapter code now resolves each target agent and the Evolver/Clone Control dependencies only from already-loaded `sys.modules` entries. It refuses with `agent_module_not_loaded` instead of importing a module on demand, avoiding self-registration, activity tracking, or worker-start side effects during message dispatch.
+- Re-ran AST parsing and the mocked suite after this guard: 15/15 passed, zero failures/errors.
+- Current integration code head before this documentation update: `4e4ab04fb30c01c3c73ec59b3c03c81de5862b9f`.
