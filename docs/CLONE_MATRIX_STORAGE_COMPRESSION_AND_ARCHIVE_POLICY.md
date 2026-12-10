@@ -42,7 +42,7 @@ The Matrix catalog must retain a searchable archive record and member mapping. A
 - Archive status: staged, verified, active, restore-tested, superseded, quarantined, or retired.
 - Links to the original Matrix catalog records and provenance.
 
-The Matrix catalog remains authoritative for search and authorization. An archive is not considered active or eligible for cleanup until its catalog mapping is committed and independently verified. The archive service packages the actual Matrix document body and chunk payloads (plus their IDs, hashes and metadata), not merely the local file mirror. The original database text remains intact after archive creation; this stage provides verified compressed copies and recoverability, not yet database-space reclamation.
+The Matrix catalog remains authoritative for search and authorization. An archive is not considered active or eligible for cleanup until its catalog mapping is committed and independently verified. The existing core reader retains its exact nine-table allowlist and URL; archive reads use a separate reader URL and role with SELECT on exactly those nine tables plus the two archive registry tables. The two roles must not be combined, because doing so would broaden the core reader's access. The archive service packages the actual Matrix document body and chunk payloads (plus their IDs, hashes and metadata), not merely the local file mirror. The original database text remains intact after archive creation; this stage provides verified compressed copies and recoverability, not yet database-space reclamation.
 
 ## Safe lifecycle
 
@@ -76,7 +76,7 @@ Do not archive a document solely because it is old, and do not delete a document
 - Add idempotency, bounded batch sizing, concurrency control, resumability, and failure recovery.
 - Add metrics and maintenance reports for live Matrix document/chunk bytes, file-registry bytes, archive bytes, archive health, restore tests, and backlog. Do not label copied bytes as reclaimed storage.
 - Test synthetic Matrix-to-archive-to-Matrix round trips, wrong-key/tamper rejection, partial failures, retries, interrupted publication, authorization denials, and rollback.
-- Prove Clone database identity and exact reader/writer grants before any live Matrix integration or write.
+- Prove Clone database identity and exact reader/writer grants before any live Matrix integration or write. The core reader and archive reader use distinct credentials and exact nine-table/eleven-table allowlists.
 
 ## Acceptance criteria
 
