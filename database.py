@@ -230,6 +230,7 @@ MATRIX_ASSET_RIGHTS_READ_TABLES = frozenset({
     ("public", "customer_asset_versions"),
     ("public", "customer_asset_lineage"),
     ("public", "customer_asset_rights_evidence"),
+    ("public", "customer_asset_rights_evidence_reviews"),
     ("public", "customer_asset_rights_events"),
     ("public", "customer_asset_export_receipts"),
 })
