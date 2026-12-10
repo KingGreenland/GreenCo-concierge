@@ -32,8 +32,8 @@ AGENTS = frozenset({
     "greenco-concierge-evolution-test",
 })
 # Only synchronous adapters with bounded, non-executing behavior are callable.
-# Program Evolution and Clone Control stay unavailable because their normal
-# entry points can mutate queues/work orders or run background cycles.
+# Side-effecting worker/coordination agents stay unavailable; the Concierge
+# identity is a sender only, not a callable specialist recipient.
 SUPPORTED = frozenset({
     "greenco-conversation-ai",
     "greenco-reasoning-core",
@@ -145,12 +145,15 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
     elif recipient == "greenco-reasoning-core":
         import greenco_reasoning_core
         result = greenco_reasoning_core.analyze(message, conversation=context)
-        reply = result.get("message", "The reasoning core returned no readable summary.")
+        reply = result.get("message") if isinstance(result, dict) else None
+        if not isinstance(reply, str) or not reply.strip():
+            reply = _render_reply(result)
         detail = {"agent_result": _plain_result(result), "adapter_kind": "read_only_reasoning"}
 
     elif recipient in {"greenco-knowledge-research-worker", "greenco-filing-system-clone"}:
         import greenco_knowledge_retrieval
-        matches = greenco_knowledge_retrieval.search(message, limit=5, max_chars=700)
+        raw_matches = greenco_knowledge_retrieval.search(message, limit=5, max_chars=700)
+        matches = [item for item in raw_matches if isinstance(item, dict)][:5] if isinstance(raw_matches, list) else []
         reply = (
             "The Librarian found these matching references:\n" +
             "\n".join(
