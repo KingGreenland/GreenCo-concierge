@@ -14,7 +14,21 @@ import artifact_security
 class ComplaintEvidencePostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from urllib.parse import urlsplit
+        import database
+        parts = urlsplit(os.environ["DATABASE_URL"])
+        cls._clone_test_env = patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": (parts.path or "").lstrip("/"),
+            "GREENCO_CLONE_DATABASE_HOST": parts.hostname or "",
+        }, clear=False)
+        cls._clone_test_env.start()
         cr.initialize()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._clone_test_env.stop()
 
     def setUp(self):
         with cr._db() as conn:
