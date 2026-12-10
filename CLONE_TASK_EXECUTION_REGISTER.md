@@ -1666,3 +1666,100 @@ E. Re-run site acceptance and recovery tests; record exact commit, deployment, r
 - The deployed Clone data-flow audit reports the external model provider is not configured and model usage is disabled. The 13 registered tester profiles are deterministic test harnesses, not 13 live autonomous model instances. Do not describe them as independently reasoning/creating agents.
 - Owner OAuth/session authentication is also reported unconfigured. Owner email presence alone does not establish a working authenticated owner session.
 - No model-provider calls, API spending, secret changes, OAuth credential creation, or permission expansion were performed. These require the appropriate owner-controlled configuration and approval.
+
+
+## 2026-12-10 — owner-readable instructions, full-list reconciliation, and milestone baseline
+
+**New operating guide:** `CLONE_DEVELOPMENT_INSTRUCTIONS.md` (commit `f850e66e3781834a4079c495adc6319a555cd0dc`). This guide is a readable operating procedure, not a claim of runtime activation. It incorporates the user's two-entry architecture: (1) direct human founder login to the Clone core and (2) a separate God Concierge owner AI registered as its own authenticated AI peer and accessed from phone/laptop.
+
+### Current source and installation snapshot
+
+- Canonical Clone branch: `fix/librarian-retrieval-observability-and-gap-gating`.
+- Branch head before the documentation-only update: `418e5cf3ae15f54320b0c47771693f6fce508d64`.
+- Documentation-only instruction commit: `f850e66e3781834a4079c495adc6319a555cd0dc`. Exact-head CI for this new documentation commit has not yet been returned.
+- Last confirmed Clone deployment: `dep-dcdcmot9el5s73edv6b0`, source `f8cf0818e5e1b204eaf2891e73844a537a69e22d`. It predates the current branch head. The service is configured with auto-deploy off.
+- The last checked pre-documentation branch head `418e5cf...` had three successful checks (regression/test, disposable PostgreSQL, component auto-connect) and two skipped checks (external smoke and KJV acceptance). No CodeQL result was returned for that exact head. Do not treat skipped checks as passes.
+- No source deployment was performed for this documentation update. The existing no-Render owner instruction remains binding; do not use Render for development, testing, execution, diagnostics, deployment, or infrastructure changes.
+
+### Milestone counter — acceptance-defined, not estimated
+
+**4 of 12 milestones complete (33.3% milestone closure). 8 of 12 remain open.** This is the fraction of the defined Clone delivery milestones whose scoped acceptance has been met; it is not a percentage of all GreenCo features, code, or product value.
+
+| Milestone | Scope | State | Evidence / remaining acceptance |
+|---|---|---|---|
+| M1 | Clone candidate baseline installed on the isolated Clone service | COMPLETE — baseline only | Deployment `dep-dcdcmot9el5s73edv6b0` runs `f8cf081...`; auto-deploy is off. This does not certify database isolation or all features. |
+| M2 | English Language Volume 1 authored and integrated into Clone source | COMPLETE — source milestone | PR #190 merged; exact-head regression and CodeQL passed. Live Matrix indexing and agent readback are separate milestones. |
+| M3 | Plain-language agent communication contract integrated | COMPLETE — offline source milestone | PR #194 merged after exact-head regression and CodeQL. Helper is not yet wired into every live agent response path. |
+| M4 | Synthetic Clone site/test/recovery baseline | COMPLETE — synthetic acceptance only | Deployed checkpoint reported site acceptance 16/16, offline suite 16/16, 13 tester profiles ready / 39 profile checks, recovery drill passed, and 12/12 operating-log hash chains verified. No autonomous model or live worker is implied. |
+| M5 | Clone database identity, isolation, backup and least-privilege roles | BLOCKED | Only one Postgres resource was visible in the inspected workspace; Clone-only ownership is unproven. Required isolation key names are present but their values were not inspected. No private identity/grant/backup-restore proof. |
+| M6 | Matrix/Librarian live indexing, retrieval and agent acknowledgements | BLOCKED | Dedicated reader/writer grants and authenticated delivery transport are unverified; no live migration/indexing/read-after-write or per-agent receipt proof. |
+| M7 | Durable agent registry, coordinator, Evolver and work-order runtime | BLOCKED | Presence writes and logs are gated; coordinator worker remains disabled; no live claim/lease/handoff/retry/completion/readback cycle. |
+| M8 | Real model-backed reasoning and governed model evaluation | BLOCKED | Model usage remains disabled and no provider/model runtime is configured. Tester profiles are deterministic harnesses, not reasoning models. |
+| M9 | Clone-owned safe program execution and 100-case qualification | BLOCKED | Campaign remains 0/100 actual execution cases; no independently verified no-egress/no-secrets execution boundary. |
+| M10 | Direct founder login and responsive owner PWA | BLOCKED / SOURCE PARTIAL | Owner auth and `owner-app.html` / manifest foundations exist, but OAuth/session activation and end-to-end owner login are not verified. No signed native app exists. |
+| M11 | God Concierge identity, device enrollment and secure remote control | NOT IMPLEMENTED END-TO-END | New architecture recorded in guide and tasks CLONE-TASK-048–054 below; no independent AI identity, device-bound credentials, relay, command approvals or remote-control acceptance yet. |
+| M12 | Archive/customer ownership, backup/restore, site-wide product acceptance | PARTIAL / OPEN | Source foundations exist in unmerged PRs and design documents; persistent key management, rights enforcement, restore, integrations and whole-product acceptance remain open. |
+
+### Crosswalk against the broader GreenCo master inventory
+
+The older `MASTER_IMPLEMENTATION_BACKLOG.md`, `MASTER_PROGRAM_RECONCILIATION.md`, and `MASTER_PRODUCT_INDEX.md` contain whole-product requirements and historical candidate/branch references. Their older branch/deployment labels are not the current Clone release target. The current Clone branch and this register control Clone execution. The broader product index remains a catalogue, not proof that each product is operational.
+
+| Master inventory group | Current disposition |
+|---|---|
+| P0 release integrity / reliability | Clone candidate is installed, but current-head/deployed-SHA parity, external/browser acceptance, backup/restore, monitoring and recovery remain open. |
+| P1 identity / privacy / tenant isolation | Source foundations exist; Clone/Master DB separation, least privilege, real founder login, MFA/step-up and cross-tenant adversarial acceptance remain open. |
+| P2 Concierge / program creation | Planning and review-only blueprint source exists; live model runtime, durable orchestration, safe code execution and 100-case qualification remain open. |
+| P3 individual Concierge / social / collaboration | Partial source and UI foundations; persistent member workflows, moderation, live federation and production-grade collaboration remain open. |
+| P4 media / standalone Concierge | Video/media source and owner PWA scaffold exist; end-to-end media production and signed native app packages are not accepted. |
+| P5 Piggyback / device control | Architecture/source only; no live carrier, radio, phone-control or laptop companion acceptance. |
+| P6 payments / 5% participation / marketplace | Policy and calculation foundations only; no live checkout, webhooks, settlement, refunds or payouts. Keep disabled. |
+| P7 IP/security review / release control | Fail-closed source foundations; independent reviewer runtime and end-to-end release enforcement remain open. |
+| P8 funding / vendors / manufacturing / future programs | Planning and advisory foundations; no live broker, custody, supplier contracting, manufacturing plant or physical control. |
+| Product index groups A–W | Catalogue preserved. Member, social, health, emergency, games, jobs, vendor, email, finance, manufacturing, device, video, and Open Discovery capabilities remain individually staged or require dedicated acceptance; none is promoted to live merely from source/UI presence. |
+
+### Source and PR dispositions refreshed
+
+- PR #190 — English Language Volume 1: merged; source/CI milestone complete, live Matrix work remains open.
+- PR #194 — plain-language communication contract: merged; offline source/CI milestone complete, live agent wiring remains open.
+- PR #193 — local English volume manifest registration: merged; local/portable manifest only, not live Matrix indexing.
+- PR #195 — monthly maintenance: open; current-head integration/CI/CodeQL/maintenance acceptance must be rechecked before merge.
+- PR #201 — archive/customer-rights/sitewide foundation: open and not mergeable at inspection; source candidate only until exact-head regression, CodeQL, disposable DB and security review pass.
+- PR #205 — provider/egress and six-volume English retrieval hardening: open draft and not mergeable at inspection; exact-head regression, CodeQL and disposable PostgreSQL acceptance pending.
+- PR #170 — internal test/evolution package: open/unmerged; earlier exact-head CI passed, but runtime/clean-install/generated-code acceptance remains open.
+- PR #182/#183 — site-wide capability and archive foundations: draft/unmerged; earlier source CI passed, not live dispatch/storage acceptance.
+- PR #166 is the active Clone branch's historical review record targeting `main`; do not merge it to `main`. No merge to Master/main is authorized.
+- The historical branch/PR inventory is not yet exhaustively reconciled: the previous register recorded 79 open PRs, and every remaining PR's latest diff, dependency, CI, security and disposition has not been re-reviewed in this pass. CLONE-TASK-024/025/027 remain open for that exhaustive crosswalk.
+
+### New owner-requested identity and remote-control tasks
+
+These are new unique tasks; they do not replace existing owner-authentication or device architecture work.
+
+| Task | Priority | Requirement | Acceptance | Current status |
+|---|---:|---|---|---|
+| CLONE-TASK-048 | 100 | Implement the dual-entry founder authority and identity model: direct human login to Clone core plus a separate God Concierge AI peer identity. | Threat model, identity/role schema, permission matrix, signed request contract, audit events, revocation and negative impersonation tests. | DESIGN RECORDED in `CLONE_DEVELOPMENT_INSTRUCTIONS.md`; implementation open. |
+| CLONE-TASK-049 | 100 | Complete direct founder authentication to the Clone core. | Real owner-controlled sign-in, verified identity, secure sessions, step-up/MFA, recovery, rate limits, owner-only route tests and unlisted-user denial. | SOURCE PARTIAL; live OAuth/session not configured or verified. |
+| CLONE-TASK-050 | 100 | Build the God Concierge as a distinct owner-controlled AI service registered with the Clone. | Independent service identity/key, model adapter, scope-limited API, authenticated handshake, revocation, audit, no founder impersonation, end-to-end tests. | DESIGN RECORDED; runtime not implemented. |
+| CLONE-TASK-051 | 95 | Build phone/laptop device enrollment and registry for the God Concierge. | Per-device key/pairing, capability/permission inventory, session expiry, rotation, lost-device revocation, recovery and audit. | SOURCE PARTIAL: owner PWA shell exists; device identity/registry is not proven. |
+| CLONE-TASK-052 | 100 | Build secure remote command relay and approval controls between God Concierge and Clone. | Mutual authentication, encryption, replay/idempotency protection, strict command schema/scopes, founder confirmation for sensitive actions, visible sessions, append-only audit and safe disconnect. | DESIGN RECORDED; no live relay or remote command acceptance. |
+| CLONE-TASK-053 | 95 | Complete responsive installable Owner PWA for phone and laptop, then separately plan signed native packages. | Mobile/desktop browser acceptance, authenticated owner session, offline/cache privacy checks, accessible status/approval flows, device registration and revocation. | SOURCE PARTIAL: `owner-app.html` and manifest exist; operational sign-in is blocked. |
+| CLONE-TASK-054 | 95 | Establish a lawful, cost-bounded model evaluation and reasoning improvement pipeline for GreenCo's own AI. | Model/license registry, controlled benchmark suite, reproducible scorecards, synthetic/consented training data, evaluation gate, safety/privacy tests, owner-approved activation and no proprietary weight extraction. | DESIGN RECORDED; model usage disabled and no model configured. |
+
+### Immediate ordered work after this audit
+
+1. Reconcile the active branch, open release issue #184, and current PR #195/#201/#205 evidence at their exact heads; fix or defer each failure without weakening security gates.
+2. Finish the repository-only source audit and update CLONE-TASK-024/025/027 crosswalk; do not use Render under the standing no-Render instruction.
+3. Complete the Clone database isolation proof and least-privilege role design through an approved non-Render/private route; no database reads/writes/migrations until identity, backup and grants are proven.
+4. Complete Matrix/Librarian read-only retrieval and then separately approved write/delivery acceptance.
+5. Wire real agent communication, registry, queue, worker and evidence readback; deterministic tester profiles remain test fixtures.
+6. Implement direct founder authentication and responsive Owner PWA, then the separate God Concierge AI identity, device registry and secure remote command relay.
+7. Only then activate a model under the no-spend/local-first evaluation gate and complete the isolated program-execution qualification.
+8. Reconcile all wider master-product categories and keep provider, payment, production, and physical-system integrations disabled until their own acceptance and approvals.
+
+### Audit integrity and limitations
+
+- This audit used repository source, current GitHub PR/issue metadata, and the latest recorded Clone deployment/test evidence. It did not read secret values or query/write a database.
+- The current branch head after this audit's documentation change is `f850e66e3781834a4079c495adc6319a555cd0dc`; exact-head CI is pending.
+- No Render deployment, database/Matrix mutation, migration, secret/credential change, network/ingress change, paid provider activation, merge to main, or Master operation was performed.
+- The owner previously instructed that Render must not be used for further development, testing, execution, diagnostics, deployment, or infrastructure operations. That restriction remains binding.
+- The broader historical PR/branch inventory and every historical conversation have not yet been exhaustively reviewed one by one; tasks CLONE-TASK-024/025/027 remain OPEN until that work is finished.
+
