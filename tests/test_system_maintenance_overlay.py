@@ -136,6 +136,17 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         self.assertFalse(report["paid_services_authorized"])
 
 
+    def test_batch_registration_survives_audit_sink_failure_and_reports_it(self):
+        first = create_agent_tester("greenco-program-evolution-ai")
+        second = create_agent_tester("greenco-fix-coding-ai")
+        with patch("greenco_agent_tester.operational_log.record_event", side_effect=OSError("audit sink unavailable")):
+            reports = maintenance.register_testers([first, second], synchronize=False)
+        self.assertTrue(all(row["overlay_version"] == OVERLAY_VERSION for row in reports))
+        self.assertTrue(all(row["upgrade_pending"] is False for row in reports))
+        self.assertTrue(all(row["audit_log_state"] == "unavailable" for row in (
+            first.status(), second.status()
+        )))
+
     def test_batch_registration_can_remain_in_memory_when_clone_database_is_gated(self):
         first = create_agent_tester("greenco-program-evolution-ai")
         second = create_agent_tester("greenco-fix-coding-ai")
