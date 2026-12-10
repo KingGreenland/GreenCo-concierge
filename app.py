@@ -753,7 +753,7 @@ def register_runtime_ai_status():
             except Exception as audit_error:
                 print("GREENCO_CLONE_DATA_FLOW_AUDIT: " + json.dumps({
                     "status": "inconclusive", "error_type": type(audit_error).__name__,
-                    "secret_values_read": False,
+                    "credential_values_logged": False,
                 }, sort_keys=True), flush=True)
             threading.Thread(
                 target=run_clone_interface_smoke_test,
