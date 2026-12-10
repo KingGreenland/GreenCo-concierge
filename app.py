@@ -1079,9 +1079,16 @@ def run_clone_interface_smoke_test():
         "current_path": "/",
     }).encode("utf-8")
     try:
+        token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
+        if not token:
+            raise RuntimeError("clone interface token is not configured")
         status_request = urllib.request.Request(
             "http://127.0.0.1:%s/api/clone-interface/status" % port,
-            headers={"Accept": "application/json"},
+            headers={
+                "Accept": "application/json",
+                "Authorization": "Bearer " + token,
+                "X-Forwarded-Proto": "https",
+            },
         )
         with urllib.request.urlopen(status_request, timeout=8) as response:
             status_data = json.loads(response.read(50000).decode("utf-8"))
@@ -1113,9 +1120,6 @@ def run_clone_interface_smoke_test():
             if exc.code != 401:
                 raise RuntimeError("unauthorized request returned HTTP %s" % exc.code)
 
-        token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
-        if not token:
-            raise RuntimeError("clone interface token is not configured")
         authorized = urllib.request.Request(
             base, data=payload,
             headers={
