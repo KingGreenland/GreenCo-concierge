@@ -169,7 +169,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             yield FakeConnection()
 
         database = types.SimpleNamespace(
-            database_url=lambda: "configured", ping=lambda: True, database_writes_enabled=lambda: True, connection=fake_connection
+            database_url=lambda: "configured", ping=lambda: True, database_writes_enabled=lambda: True, matrix_read_only_enabled=lambda: True, connection=fake_connection
         )
         def fake_search(query, limit=5, jurisdiction_code=None):
             from greenco_ai_knowledge_draw_points import LANGUAGE_FOUNDATION_QUERY, LANGUAGE_FOUNDATION_TITLES
