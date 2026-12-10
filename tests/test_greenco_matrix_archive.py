@@ -18,15 +18,14 @@ class MatrixArchiveSelectionTests(unittest.TestCase):
 
     def test_selects_only_within_member_and_batch_bounds(self):
         rows = [
-            self.row("large.md", MAX_MEMBER_BYTES + 1),
-            self.row("first.md", 40 * 1024 * 1024),
-            self.row("second.md", 40 * 1024 * 1024),
-            self.row("third.md", 40 * 1024 * 1024),
+            self.row("oversized.md", MAX_MEMBER_BYTES + 1),
+            self.row("first.md", 12 * 1024 * 1024),
+            self.row("second.md", 12 * 1024 * 1024),
+            self.row("third.md", 12 * 1024 * 1024),
         ]
-        selected = _select_bounded(rows, max_members=100, max_bytes=MAX_BATCH_BYTES)
-        self.assertEqual([r["relative_path"] for r in selected],
-                         ["knowledge/first.md", "knowledge/second.md"])
-        self.assertLessEqual(sum(r["size_bytes"] for r in selected), MAX_BATCH_BYTES)
+        selected = _select_bounded(rows, max_members=100, max_bytes=20 * 1024 * 1024)
+        self.assertEqual([r["relative_path"] for r in selected], ["knowledge/first.md"])
+        self.assertLessEqual(sum(r["size_bytes"] for r in selected), 20 * 1024 * 1024)
 
     def test_member_count_limit_is_respected(self):
         rows = [self.row(f"{n}.md", 100) for n in range(5)]
@@ -36,7 +35,7 @@ class MatrixArchiveSelectionTests(unittest.TestCase):
     def test_archive_candidates_are_matrix_documents_with_approved_rights(self):
         self.assertIn("FROM knowledge_documents d", CANDIDATE_SQL)
         self.assertIn("JOIN knowledge_sources s", CANDIDATE_SQL)
-        self.assertIn("JOIN knowledge_archive_members", CANDIDATE_SQL)
+        self.assertIn("FROM knowledge_archive_members", CANDIDATE_SQL)
         self.assertIn("s.review_status='approved'", CANDIDATE_SQL)
         self.assertIn("s.license_status IN ('approved_storage','public_domain','internal')", CANDIDATE_SQL)
         self.assertIn("d.document_status IN ('active','superseded')", CANDIDATE_SQL)
