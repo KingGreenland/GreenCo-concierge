@@ -651,3 +651,13 @@ Render confirmed these updates did not trigger a deployment. They do not change 
 - Authorized Google sign-in identifier: `greenlandcommunications@gmail.com`.
 - The email address is an authentication identifier only; it must not replace the founder's name/alias in owner-facing identity, records, or UI.
 - Owner login is still not active until the remaining Google OAuth and session-signing configuration is completed.
+
+
+## 2026-12-10 — regression triage and specialist retrieval acceptance
+
+- The post-expansion GitHub regression run completed 1,676 tests with 5 failures (4 assertion failures and 1 error); this is an actual red CI result, not a pass.
+- Root causes found: tests assumed Matrix environment flags alone authorize database reads; the Clone now correctly requires `database.matrix_read_only_enabled()`. Conversation blend also lacked this read-only gate. One test expected a second direct Librarian client call that the current architecture no longer makes. Matrix response counts could overstate the number of returned evidence rows.
+- Corrective code changes: conversation blend now requires the verified read-only Matrix gate before invoking the Postgres client; agent knowledge result_count is clamped to the actual returned row count.
+- Corrective test changes: Matrix-client tests explicitly mock the verified read-only gate; conversation blend tests assert the current single direct Concierge retrieval and its bounded gap behavior.
+- Expanded site acceptance with a per-agent specialist knowledge check: all 13 registered Clone agent facades must retrieve all three new knowledge volumes (design/engineering, restricted cyber operations, translation/localization) through the reference-only retrieval API. Expected retrievals: 39. No write or publication path is invoked.
+- These corrections are committed to the Clone feature branch only. They have not yet been validated by a fresh full CI run. Next: deploy the latest branch to the Clone service only, verify runtime acceptance and specialist retrieval, then obtain a fresh full regression run. Do not weaken the database gate to satisfy old tests.
