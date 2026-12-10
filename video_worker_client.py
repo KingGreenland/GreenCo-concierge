@@ -6,17 +6,57 @@ secret are server-side environment variables. The adapter fails closed if absent
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import hmac
 import json
 import os
 import re
+import ssl
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 
 class VideoWorkerError(RuntimeError):
     pass
+
+
+class _RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects so worker credentials never cross to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _worker_origin() -> str:
+    raw_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").strip()
+    approved_host = os.environ.get("GREENCO_VIDEO_WORKER_ALLOWED_HOST", "").strip().lower().rstrip(".")
+    if not raw_url or not approved_host:
+        raise VideoWorkerError("An exact owner-approved video worker host and URL are required.")
+    try:
+        parsed = urlsplit(raw_url)
+        host = (parsed.hostname or "").encode("idna").decode("ascii").lower().rstrip(".")
+        port = parsed.port
+        ipaddress.ip_address(host)
+        is_ip_literal = True
+    except ValueError:
+        is_ip_literal = False
+    except (UnicodeError, AttributeError):
+        raise VideoWorkerError("The configured video worker destination is invalid.") from None
+    if is_ip_literal:
+        raise VideoWorkerError("Video worker destinations must use an approved DNS hostname.")
+    try:
+        approved = approved_host.encode("idna").decode("ascii").lower().rstrip(".")
+    except UnicodeError:
+        raise VideoWorkerError("The approved video worker hostname is invalid.") from None
+    if (parsed.scheme.lower() != "https" or host != approved
+            or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or port not in (None, 443) or parsed.path not in ("", "/")
+            or host in {"localhost", "localhost.localdomain"}
+            or host.endswith((".localhost", ".local", ".internal"))):
+        raise VideoWorkerError("Video worker URL must match the exact approved HTTPS origin.")
+    return "https://" + host
 
 
 def _signature(secret: str, timestamp: str, body: bytes) -> str:
@@ -56,9 +96,9 @@ def dispatch_video_job(job: dict) -> dict:
             raise VideoWorkerError("Every staged scene requires confirmed usage rights.")
     if profile not in {"preview", "standard", "cinema"}:
         raise VideoWorkerError("Unsupported video render profile.")
-    base_url = os.environ.get("GREENCO_VIDEO_WORKER_URL", "").rstrip("/")
+    base_url = _worker_origin()
     secret = os.environ.get("GREENCO_VIDEO_WORKER_SECRET", "")
-    if not base_url.startswith("https://") or len(secret) < 32:
+    if len(secret) < 32:
         raise VideoWorkerError("The authenticated video worker connection is not configured.")
     body = json.dumps({
         "work_order_id": job["work_order_id"],
@@ -77,7 +117,12 @@ def dispatch_video_job(job: dict) -> dict:
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=900) as response:
+        client = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            urllib.request.HTTPSHandler(context=ssl.create_default_context()),
+            _RejectRedirects(),
+        )
+        with client.open(request, timeout=900) as response:
             response_body = response.read(256_001)
             response_timestamp = response.headers.get("X-GreenCo-Response-Timestamp", "")
             response_signature = response.headers.get("X-GreenCo-Response-Signature", "")

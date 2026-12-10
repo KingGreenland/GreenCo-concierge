@@ -132,3 +132,10 @@ The corrected candidate is pending fresh exact-head CI. No external source was f
 ## Update — fixed-host MCP bridge redirect control
 
 A further outbound-path review found that the Clone MCP bridge used Python's default URL opener for its fixed Clone Render endpoint, which follows redirects. The bridge now uses a redirect-rejecting opener so its bearer-authenticated requests cannot be forwarded to a redirected host. Regression tests assert the rejecting opener is used and the redirect handler refuses a different host. Exact-head CI is required before this correction is closed.
+
+
+## Update — FX and video-worker outbound client hardening
+
+The FX client now uses a no-proxy HTTPS opener and rejects redirects to destinations other than its fixed Frankfurter endpoint. The video worker now requires a separate exact hostname approval matching its HTTPS origin, rejects IP/local/internal destinations and non-origin URL components, disables environment proxies, and rejects redirects before a signed request can be forwarded. No network request or video dispatch was performed during this code change.
+
+These controls harden the two application clients only. They do not establish DNS pinning, host ownership, network-level egress denial, or global runtime egress enforcement. Browser automation remains disabled unless an isolated browser driver can enforce member authorization before every network request.

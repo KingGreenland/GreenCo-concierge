@@ -2,12 +2,24 @@ import unittest
 from unittest.mock import patch
 import finance_data
 
+
+class FakeResponse:
+    def __init__(self, payload): self.payload = payload
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+    def read(self, limit): return self.payload[:limit]
+
+
+class FakeOpener:
+    def __init__(self, response): self.response = response; self.request = None; self.timeout = None
+    def open(self, request, timeout): self.request = request; self.timeout = timeout; return self.response
+
 class FinanceDataTests(unittest.TestCase):
     def setUp(self):
         finance_data._FX_CACHE.clear()
 
     def test_identity_conversion_does_not_call_provider(self):
-        with patch.object(finance_data, "urlopen") as opener:
+        with patch.object(finance_data, "build_opener") as opener:
             result = finance_data.convert_currency("12.50", "usd", "USD")
         opener.assert_not_called()
         self.assertEqual(result["converted_amount"], "12.50")
@@ -15,15 +27,22 @@ class FinanceDataTests(unittest.TestCase):
 
     def test_decimal_conversion_and_rate_date(self):
         payload = b'{"date":"2026-12-02","base":"USD","quote":"EUR","rate":0.9}'
-        class Response:
-            def __enter__(self): return self
-            def __exit__(self, *args): return False
-            def read(self, limit): return payload
-        with patch.object(finance_data, "urlopen", return_value=Response()):
+        opener = FakeOpener(FakeResponse(payload))
+        with patch.object(finance_data, "build_opener", return_value=opener):
             result = finance_data.convert_currency("100.00", "USD", "EUR")
+        self.assertEqual(opener.request.full_url, "https://api.frankfurter.dev/v2/rate/USD/EUR")
+        self.assertEqual(opener.timeout, 8)
         self.assertEqual(result["converted_amount"], "90.00")
         self.assertEqual(result["rate_date"], "2026-12-02")
         self.assertEqual(result["rate"], "0.9")
+
+    def test_fx_redirect_handler_refuses_redirects(self):
+        handler = finance_data._RejectRedirects()
+        request = finance_data.Request("https://api.frankfurter.dev/v2/rate/USD/EUR")
+        self.assertIsNone(handler.redirect_request(
+            request, None, 302, "Found", {"Location": "https://evil.example/collect"},
+            "https://evil.example/collect"
+        ))
 
     def test_rejects_bad_currency(self):
         with self.assertRaises(finance_data.FinanceDataError):
