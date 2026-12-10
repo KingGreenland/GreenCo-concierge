@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from typing import Any, Protocol
+from pathlib import Path
 
 LANGUAGE_KINDS = {"human", "programming", "domain", "markup", "data"}
 PACKAGE_STATES = {"draft", "research", "validation", "pending_approval", "released",
@@ -253,3 +254,52 @@ class LanguageService:
         self._audit("agent_language_rollback", actor, f"{language_id}@{version}",
                     agent_id=agent_id, restored=known_good_version)
         return self.agent_status(agent_id)
+
+
+def register_builtin_language_catalog(service: LanguageService, catalog_path: str | None = None) -> dict:
+    """Load reviewed, repository-owned draft language packages into a supplied repository.
+
+    This is intentionally opt-in and in-memory unless the caller supplies a durable
+    repository adapter. It never releases packages or starts agent rollouts.
+    """
+    path = Path(catalog_path) if catalog_path else Path(__file__).resolve().parent / "data" / "clone_language_catalog_v1.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise LanguageServiceError("Built-in language catalog could not be read.") from exc
+    if not isinstance(payload, dict) or payload.get("schema_version") != "1.0":
+        raise LanguageServiceError("Unsupported built-in language catalog schema.")
+    packages = payload.get("packages")
+    if not isinstance(packages, list) or not 1 <= len(packages) <= 40:
+        raise LanguageServiceError("Built-in catalog must contain 1 to 40 packages.")
+    created, existing = [], []
+    for item in packages:
+        if not isinstance(item, dict):
+            raise LanguageServiceError("Every built-in language package must be an object.")
+        language_id, version = item.get("language_id"), item.get("version")
+        if (language_id, version) in service.repo.packages:
+            existing.append(f"{language_id}@{version}")
+            continue
+        status = service.create_package(
+            language_id=language_id,
+            version=version,
+            kind=item.get("kind"),
+            display_name=item.get("display_name"),
+            specification=item.get("specification"),
+            examples=item.get("examples"),
+            conformance_tests=item.get("conformance_tests"),
+            provenance=item.get("provenance"),
+            rights_status=item.get("rights_status", "internal"),
+            compatibility=item.get("compatibility", {}),
+            actor="greenco-curated-language-library",
+        )
+        created.append(f"{status['language_id']}@{status['version']}")
+    return {
+        "catalog_version": payload.get("catalog_version", "unspecified"),
+        "packages_seen": len(packages),
+        "packages_created": created,
+        "packages_already_present": existing,
+        "released": 0,
+        "rollouts_started": 0,
+        "storage_mode": "in_memory_unless_durable_repository_injected",
+    }
