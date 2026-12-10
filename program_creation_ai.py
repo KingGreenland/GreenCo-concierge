@@ -64,6 +64,7 @@ class ProgramPlan:
     commercial_terms: dict[str, Any]
     created_at: str
     knowledge_context: dict[str, Any] | None = None
+    project_blueprint: dict[str, Any] | None = None
 
 
 class ProgramRequestError(ValueError):
@@ -229,6 +230,11 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         "Program architecture and implementation guidance: " + request.title + " " + request.description,
         limit=5,
     )
+    from greenco_project_execution_engine import build_project_blueprint
+    project_blueprint = build_project_blueprint({
+        "title": request.title,
+        "objective": request.description,
+    })
     return ProgramPlan(
         request=asdict(request),
         status="draft_for_review",
@@ -241,6 +247,7 @@ def create_program_plan(payload: dict[str, Any]) -> ProgramPlan:
         commercial_terms=program_commercial_terms(),
         created_at=datetime.now(timezone.utc).isoformat(),
         knowledge_context=knowledge_context,
+        project_blueprint=project_blueprint,
     )
 
 
