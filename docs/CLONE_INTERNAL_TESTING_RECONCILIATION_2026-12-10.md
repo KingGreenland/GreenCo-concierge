@@ -83,3 +83,21 @@ Correction:
 - **Completed:** corrected tester component mapping is present in the live Clone deployment; deployment status is live; health endpoint is returning HTTP 200; prior CI regression, disposable PostgreSQL acceptance, and component auto-connect runs passed.
 - **Still open:** live execution of all 13 service-level testers; verified mapping of Clone `DATABASE_URL` to the candidate PostgreSQL resource; explicit four-part database identity attestation; persistent registry write/readback; private ClamAV scanner configuration and EICAR self-test; bounded Connection Checker test with verified session closure.
 - Do not mark the live database/registry, scanner, or Connection Checker steps complete until their own evidence is recorded.
+
+
+## Follow-up reliability fix — 2026-12-10 01:16 UTC
+
+### Concurrent connection-history schema setup
+- The latest disposable PostgreSQL acceptance run passed its assertions, but its server log exposed repeated concurrent attempts to create the same greenco_network_connection_log table/index. Under concurrent startup traffic, PostgreSQL reported lock waits, statement timeouts, and deadlocks. The telemetry writer correctly failed open for the application connection and retained queued events, but this noise is a reliability defect and is not being dismissed.
+- Corrected component_autoconnect.py to initialize the telemetry table/index once per worker under a process lock and serialize first-use DDL across workers with a PostgreSQL transaction advisory lock. The telemetry statement timeout is now bounded at 10 seconds for this one-time setup. The normal application connection still remains usable if best-effort telemetry fails; failed history events remain queued.
+- Added test_connection_history_schema_is_initialized_once_per_worker to assert one table/index initialization, advisory lock ordering, and the bounded timeout.
+- Source commit: 4634b231bd7e2e4ddfdfe2975cb3233979887806.
+- Regression-test commit: 1194d8c9df6cdec5bf62d9209ac7715054c86368.
+- Component auto-connect, security/regression, and disposable PostgreSQL workflows are running against the new revision. Their results are not yet claimed here.
+- The independent outside smoke workflow was explicitly triggered by this reconciliation commit. It remains read-only and targets the isolated Clone URL only. Its result will be recorded separately.
+- No Render settings were applied, no live Clone deployment was initiated, no Master resources were touched, and no database allowlist, DB-write gate, Matrix gate, or ClamAV safeguard was changed.
+
+### Current testing boundary
+- CI/disposable database: latest earlier revision passed; the concurrency correction awaits fresh CI confirmation.
+- Live Clone service: remains on its previously verified healthy deployment. The new concurrency correction is source-only until separately authorized and deployed.
+- Live DB identity/registry persistence and ClamAV remain blocked by the previously recorded prerequisites. The temporary Connection Checker gate has not been activated.
