@@ -35,8 +35,8 @@ class EnglishLanguageVolumeTests(unittest.TestCase):
     def test_manifest_keeps_live_indexing_status_explicit(self):
         manifest = MANIFEST.read_text(encoding="utf-8")
         self.assertIn("status: staged_not_live_indexed", manifest)
-        self.assertIn("staged_branch: feature/english-language-volume-integration-2026-12-08", manifest)
-        self.assertIn("active_pr: 150", manifest)
+        self.assertIn("staged_branch: review/clone-writing-language-communications-2026-12-08", manifest)
+        self.assertIn("active_pr: 162", manifest)
         self.assertIn("artifact_sha256: pending_matrix_catalog_hash", manifest)
 
 
