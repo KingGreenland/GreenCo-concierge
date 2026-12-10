@@ -42,6 +42,7 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
 
     def test_url_or_database_identity_mismatch_fails_closed(self):
         env = {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": "greenco_master",
             "GREENCO_CLONE_DATABASE_HOST": "postgres",
