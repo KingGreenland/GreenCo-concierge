@@ -516,3 +516,26 @@ Scope: read-only runtime/repository inspection of the isolated Clone service and
 - These diagnostics are required before safely correcting the 12/14 site acceptance and 12/13 readiness failures. Do not infer which checks failed or weaken gates to force acceptance.
 
 **Status:** IMPLEMENTED (source-only); CI and runtime evidence OPEN.
+
+
+## 2026-12-09 — Clone knowledge fallback merged and exact-head verified (23:18 ET / 2026-12-10 04:18 UTC)
+
+### Merged source correction
+- PR #171 merged by squash into the active Clone development branch; merge commit `be853eef92d77308a7966b0d592f2ea0350c0156`. The active branch read-back confirms the merged `greenco_agent_knowledge.py` contains the bundled-local fallback.
+- All 13 registered Clone agent identities can now use the curated, checked-in local knowledge library when Matrix gates are closed. Retrieval is bounded and source-path-backed; returned text remains reference-only and cannot grant authority or execute instructions.
+- If the Matrix reader is unavailable or returns no results, the Clone can fall back to bundled local references while exposing Matrix failure state/error type.
+- Knowledge proposals, Matrix writes, ingestion, and publishing remain blocked. This does **not** claim the English volume is populated in PostgreSQL or that live Matrix access is verified.
+
+### Exact PR-head verification before merge
+- Tested head: `5f379d511a523414174d6a1136788c72e4effc1f`.
+- Security/regression workflow run #9270: SUCCESS; 1,662 tests run, 40 skipped, zero failures; Python compile step passed.
+- CodeQL workflow run #5594: SUCCESS.
+- The 13-agent local access harness also passed; all writes remained blocked and the Matrix client was not called while the gate was closed.
+- The heartbeat-gate repair and site-acceptance diagnostics were part of the PR base and included in the tested candidate.
+
+### Deployment and exposure boundary recheck
+- Render Clone service still has automatic deploy OFF and remains on deployed commit `63a782bdc07210426150104bfecf6767b147ecb1`. The merged source has **not** been deployed or runtime-verified.
+- Render metadata reports public web ingress allowlist `0.0.0.0/0` and a public Render subdomain. This confirms the Clone web service is internet-reachable; it does not prove customer records were exposed or transmitted. The operating-log endpoint requires the Clone bearer token, while the public status route exposes service/runtime metadata. Treat public ingress as an open security review item; do not silently change access and risk breaking owner access.
+- The PostgreSQL resource remains separate from the public web ingress: external database IP allowlist is still empty. No DB allowlist or credential changes were made.
+
+**Disposition:** Local English/reference access is IMPLEMENTED on the active Clone branch and CI/CodeQL verified, but not deployed. Site acceptance 12/14, internal audit 12/13 ready, Matrix reader role safety, Clone/Master database identity, backup/restore, owner authentication, authenticated command gateway, public ingress review, external smoke, and KJV acceptance remain OPEN/BLOCKED. No production readiness claim.
