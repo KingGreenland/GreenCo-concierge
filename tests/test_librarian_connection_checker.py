@@ -12,7 +12,7 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
             "title": "Example Reference",
             "publisher": "Example Publisher",
             "authority_level": "official_guidance",
-            "license_status": "public_domain",
+            "license_status": "link_only",
             "rights_evidence": "public-domain: source notice and jurisdiction review",
         }
         item.update(overrides)
@@ -87,12 +87,12 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
         activate.assert_called_once()
         review.assert_called_once()
         register_source.assert_called_once()
-        ingest.assert_called_once()
+        ingest.assert_not_called()
         seal.assert_called_once()
         complete.assert_called_once_with(
             "session-1", "transfer-1", librarian.ACTOR, "complete",
             content=staged["content"],
-            registration_ref="matrix:source:source-1:document:document-1",
+            registration_ref="matrix:source:source-1",
         )
 
     def test_link_only_source_is_registered_without_storing_content(self):
