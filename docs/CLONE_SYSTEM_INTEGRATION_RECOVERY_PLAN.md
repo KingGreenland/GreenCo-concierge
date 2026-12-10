@@ -127,9 +127,18 @@ All of these remain subject to the Clone-only, no-Master, no-public-testing, no-
 
 - Router version `greenco-clone-agent-router/1.1.0` adds six bounded synchronous adapters on the integration branch: read-only Filing System search, review-only Program Creation planning, static Fix Coding review, review-only Creator planning, Video Evolution production planning only, and Integration Deployment metadata-contract validation.
 - The existing Conversation AI, Reasoning Core and read-only Librarian search adapters remain.
-- Nine of twelve specialist recipient identities now have callable, non-executing adapters. The two side-effecting worker/coordination identities (Program Evolution and Clone Control) remain unavailable. Conversation Blend remains unavailable because its normal enrichment path can queue knowledge gaps when the Matrix gate is enabled. The Clone Concierge identity remains the fixed sender, not a specialist recipient.
+- Eleven of twelve specialist recipient identities now have callable, bounded adapters. Conversation Blend remains unavailable because its normal enrichment path can queue knowledge gaps and writes activity records. The Clone Concierge identity remains the fixed sender, not a specialist recipient.
 - The knowledge-research worker and filing-system adapters are explicitly read-only search facades; they do not start a background worker or claim to complete queued research tasks.
 - Program Creation and Creator adapters return review-only plans; Fix Coding performs static review without source mutation/execution; Video Evolution returns a plan with rendering/publishing disabled; Integration Deployment validates metadata contracts only.
 - Added regression tests for each new adapter, Clone identity and sender checks, Master/unknown recipient rejection, message/context bounds, and honest unavailable responses for side-effecting specialists.
 - Local Python AST parsing passed for the router and test file. A bounded mocked unit run passed 13/13 tests with zero failures/errors. This used stubbed agent modules and proves router contract behavior only; it is not the full repository CI, actual module integration, HTTP/MCP test, or live Clone round-trip.
 - Current integration code head before this documentation update: `4dd4606a7366bbaba4c7a330c9e981e215b09f70`. No exact-head GitHub Actions runs are available for PR #212; full regression, CodeQL and disposable PostgreSQL acceptance remain mandatory.
+
+
+### Follow-up safe-adapter completion
+- Program Evolution now exposes only `run_connection_diagnostic()` through messaging. This is a bounded read-only Librarian/Matrix retrieval plus `SELECT 1` diagnostic; it does not start the evolution cycle, create work orders, change permissions or record secrets. A failed diagnostic is still returned as a delivered diagnostic result, not reported as a successful connection.
+- Clone Control now exposes only an advisory `coordinate_chat()` call with an empty response object. That prevents the explicit-build dispatch branch from activating; the adapter rejects any result that indicates a queued work order or execution.
+- Conversation Blend remains unavailable until its activity-recording and optional research-gap side effects can be explicitly disabled for this adapter.
+- The router now resolves agent modules only from `sys.modules`; it does not import a module on demand and therefore cannot trigger import-time registration or worker startup as a side effect of a message.
+- Local AST parsing and the updated mocked router suite passed 15/15 tests (zero failures/errors). The tests use stubbed module interfaces and do not prove real module integration or live transport.
+- Current integration code head before this documentation update: `bca4900c35c7394ceecc2f2368c418488200710c`. No exact-head CI workflow run is available for PR #212.
