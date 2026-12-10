@@ -77,7 +77,7 @@ def require_matrix_writer() -> None:
                         WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema'
                           AND (n.nspname <> 'public' OR t.relname NOT IN ('knowledge_topics','knowledge_jurisdictions','knowledge_sources','knowledge_documents',
                             'knowledge_chunks','knowledge_source_topics','knowledge_research_tasks',
-                            'knowledge_ingestion_runs','knowledge_test_cases','knowledge_access_audit',
+                            'knowledge_ingestion_runs','knowledge_test_cases',
                             'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
                             'knowledge_catalog_document_links','knowledge_file_registry',
                             'knowledge_access_audit','knowledge_maintenance_events',
