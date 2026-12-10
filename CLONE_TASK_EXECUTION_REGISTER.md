@@ -1538,3 +1538,69 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Additional database isolation warning (2026-12-10):** Render's read-only key inventories show a direct `DATABASE_URL` key on both the Clone and Master services. Secret values were not read, and this does not prove the URLs are the same; it does mean database separation is unverified and must not be assumed. No DB connection/query/write/migration is authorized until resource identity and backup/restore isolation are proven.
+
+
+## 2026-12-10 — resumed consolidated audit continuation
+
+**Canonical target:** fix/librarian-retrieval-observability-and-gap-gating only.  
+**No-go controls carried forward:** no Master changes; no PR #170 merge; no Render deployment or live service test; no live Matrix/managed database access or writes; no worker activation; no paid provider, external acquisition, secret, role, network, or ingress change.
+
+### Source work completed and independently tested
+
+1. **English Language Volume 1 — source content integrated**
+   - PR #190 merged at 8ad7fd9f63f94e77ab2915469f0d7679efef3980.
+   - Adds the first-party English language volume (2,689 whitespace-delimited words), source/provenance metadata, operations record, and structural tests.
+   - Exact-head regression and CodeQL passed.
+   - Disposition: SOURCE-INTEGRATED. Matrix index registration, database indexing, read-after-write, and live agent delivery remain open.
+
+2. **Clone-wide plain-language communication contract — source and CI complete**
+   - Added greenco_agent_communication.py v1.1.0 and tests/test_agent_communication.py on the canonical Clone branch.
+   - The canonical roster is exactly the 13 IDs in greenco_ai_knowledge_draw_points.AGENT_DRAW_POINTS, including greenco-filing-system-clone and greenco-knowledge-research-worker; this corrects the earlier PR #162 roster mismatch.
+   - Provides offline plain-language capability declarations, operating notes, evidence-based reasoning summaries, handoffs, and text validation. Master/unknown IDs and code-fenced memory notes are rejected.
+   - It makes no provider calls, external requests, database writes, persistence, execution, or publication.
+   - Validation-only PR #194 passed exact-head full regression and CodeQL and was merged as documentation-only evidence at 5e7c0682e2b3c8016d7839225c6bfeadfef47c8c.
+   - Disposition: SOURCE-INTEGRATED / OFFLINE TESTED. The helper has not yet been wired into every agent response/self-report path, and no live agents were updated or restarted.
+
+### Active integration and testing work
+
+3. **English volume Matrix manifest — PR #193**
+   - Current branch integration/english-volume-matrix-manifest-2026-12-10, current head f4ab08e0fb975f0e37bee65109e130194b3e9cbf.
+   - Adds the English volume to the local knowledge index and portable runtime manifest and updates the expected volume count from 22 to 23.
+   - First exact-head run exposed two source defects: literal backslash-n text made the JSON invalid and the Markdown index row was not split onto a new line. Both were corrected.
+   - Latest exact-head regression and CodeQL were queued/running at this checkpoint. Do not merge until both pass and the portable bundle tests pass.
+   - Even after merge, this is only local/portable manifest registration; it does not index the live Matrix.
+
+4. **Monthly system maintenance and dependency audit — PR #195**
+   - Clean current-base port on integration/monthly-maintenance-current-clone-base-2026-12-10b, head 7256cd301aff4f72d3494b790be3959befcfd09d.
+   - Includes the scheduled/manual maintenance workflow, full report, test-failure parser, isolated ephemeral PostgreSQL job, and dependency floor cryptography>=50.0.0,<52.
+   - The previous PR #192 run correctly detected seven advisories in cryptography 46.0.7; the updated audit resolved to 51.0.1 and reported no known vulnerabilities.
+   - The previous monthly report also recorded 13/13 tester profiles, 21/21 subject retrieval probes, and 22/22 existing volume retrieval probes against the workflow's disposable PostgreSQL fixture. These are CI-fixture results only, not live Matrix/agent acceptance.
+   - That run's full suite failed 41 tests and 7 errors because the full regression subprocess inherited the synthetic live Clone Render identity, causing runtime-gated startup behavior and Clone-suffixed identities to interfere with ordinary unit tests. PR #195 separates the general offline regression subprocess from the synthetic Clone tester overlay while retaining the disposable database. This is a test-environment correction, not a waiver of Clone-specific tests.
+   - Latest PR #195 regression passed; CodeQL and the corrected monthly maintenance workflow were still running at this checkpoint. Do not merge until all pass and the artifact reports successful full regression, dependency audit, 13-profile parity, and complete source coverage.
+
+### Superseded / preserved branches and PRs
+
+- PR #192 closed as superseded by #195; its branch remains preserved.
+- PR #188 and #191 were superseded and closed; their source branches remain preserved.
+- PR #139 was closed as a stale merge target; the active Clone branch itself remains intact. It was not merged into the obsolete coordinator feature branch.
+- PR #170 remains open and unmerged by explicit owner constraint. Its candidate's historical CI evidence and release_ready=false status do not authorize a merge or deployment.
+- PR #162 remains stale/unmergeable and is not to be merged wholesale. The new communication contract resolves the roster mismatch for that helper only; Matrix language repository, migration, authenticated delivery transport, and package rollout still require selective review and exact-head testing.
+
+### Current blockers — do not bypass
+
+- Clone/Master database identity and backup/restore separation remain unproven. A DATABASE_URL key on both Render services does not prove they share a database, but it also does not prove isolation. No live DB access, query, write, migration, indexing, or permission change is authorized.
+- Dedicated least-privilege Matrix reader/writer identities and effective grants remain unverified. Do not run the language migration or enable Matrix retrieval.
+- English volume live indexing and read-after-write acceptance remain blocked.
+- Authenticated delivery, verified receipts, acknowledgements, and rollback for all 13 canonical agents remain unimplemented/untested at runtime.
+- Speech provider, translation engine, and multilingual runtime are not installed; source profiles or browser API references do not prove those capabilities.
+- Connection Checker remains fail-closed: no live gate activation, no live ClamAV endpoint, no external acquisition, and no live scan/register/close test.
+- Internal test system has source and CI evidence but no live agent overlay activation, worker, queue dispatch, or service restart.
+- Generated-code execution campaign remains 0/100 actual execution cases until a Clone-owned no-egress sandbox is proven.
+- Archive/compression, customer ownership enforcement, encryption-key provider, persistent backup/restore, cold-data reclamation, specialist dispatch, external integration/deployment agent, and site-wide/browser acceptance remain open.
+- The long historical PR/branch/issue crosswalk (CLONE-TASK-024/025) remains incomplete; 79 open PRs were in the inventory and not all have current diff/review/task mapping.
+
+### Status normalization
+
+- A source commit, a passing unit test, a disposable PostgreSQL run, a tester profile, and a live runtime installation are five different evidence classes.
+- Do not promote a task to COMPLETE unless implementation, exact-head tests, intended-environment installation, independent verification, evidence readback, and rollback are all present.
+- Current completed source items above remain explicitly separate from Matrix, live-agent, Render, and production acceptance.
