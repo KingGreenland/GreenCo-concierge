@@ -21,13 +21,13 @@ DOMAIN_AGENT_DEFAULTS = {
     "research": "greenco-reasoning-core",
     "legal": "greenco-reasoning-core",
     "investment": "greenco-reasoning-core",
-    "operations": "greenco-coordination-ai",
-    "infrastructure": "greenco-coordination-ai",
-    "security": "greenco-master-control",
-    "identity": "greenco-master-control",
-    "billing": "greenco-master-control",
-    "finance": "greenco-master-control",
-    "payments": "greenco-master-control",
+    "operations": "greenco-concierge-evolution-test",
+    "infrastructure": "greenco-integration-deployment-ai",
+    "security": "greenco-reasoning-core",
+    "identity": "greenco-concierge-evolution-test",
+    "billing": "greenco-reasoning-core",
+    "finance": "greenco-reasoning-core",
+    "payments": "greenco-reasoning-core",
     "testing": "greenco-concierge-evolution-test",
     "member_support": "greenco-concierge-evolution-test",
     "general": "greenco-concierge-evolution-test",
@@ -41,13 +41,14 @@ class KnowledgeClientError(ValueError):
 def resolve_agent_id(domain: str, requested_ai_id: str | None = None) -> str:
     """Resolve a registered draw-point ID without accepting arbitrary identifiers."""
     from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS
+    from greenco_agent_communication import CLONE_AGENT_IDS
 
     if requested_ai_id:
-        if requested_ai_id not in AGENT_DRAW_POINTS:
-            raise KnowledgeClientError("No knowledge draw point is registered for this AI.")
+        if requested_ai_id not in CLONE_AGENT_IDS or requested_ai_id not in AGENT_DRAW_POINTS:
+            raise KnowledgeClientError("Agent is not in the approved Clone-only knowledge roster.")
         return requested_ai_id
     candidate = DOMAIN_AGENT_DEFAULTS.get(domain, "greenco-concierge-evolution-test")
-    if candidate not in AGENT_DRAW_POINTS:
+    if candidate not in CLONE_AGENT_IDS or candidate not in AGENT_DRAW_POINTS:
         return "greenco-concierge-evolution-test"
     return candidate
 
