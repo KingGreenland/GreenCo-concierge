@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: greenco-concierge-evolution-test
+    name: feature/concierge-evolution-coordinator
     runtime: python
     plan: free
     region: ohio
