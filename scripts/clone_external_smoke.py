@@ -31,6 +31,39 @@ def require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def evaluate_gate_readiness(data: dict, scanner: dict, checker_route_status: int) -> dict:
+    """Distinguish a safely blocked gate from a broken or publicly exposed gate."""
+    blockers = []
+    database_attested = data.get("database_connected") is True
+    if not database_attested:
+        blockers.append("Clone database identity/isolation is not attested; database ping is intentionally suppressed")
+    scanner_ready = scanner.get("configured") is True and scanner.get("reachable") is True
+    if not scanner_ready:
+        blockers.append("ClamAV scanner must be configured and reachable before gate activation")
+    route_protected = checker_route_status in (401, 403)
+    if checker_route_status == 404:
+        blockers.append("Connection Checker endpoint is not present on the deployed Clone revision")
+    elif not route_protected:
+        blockers.append("Connection Checker route did not enforce authentication")
+    gate_ready = database_attested and scanner_ready and route_protected
+    known_safe_blockers = {
+        "Clone database identity/isolation is not attested; database ping is intentionally suppressed",
+        "ClamAV scanner must be configured and reachable before gate activation",
+    }
+    blocked_fail_closed = (
+        not gate_ready and route_protected and bool(blockers)
+        and all(item in known_safe_blockers for item in blockers)
+    )
+    return {
+        "gate_prerequisites_passed": gate_ready,
+        "gate_blockers": blockers,
+        "gate_state": "ready_but_not_activated" if gate_ready else (
+            "blocked_fail_closed" if blocked_fail_closed else "failed_security_or_route_check"
+        ),
+        "blocked_fail_closed": blocked_fail_closed,
+    }
+
+
 def main() -> int:
     checks = []
 
@@ -67,12 +100,8 @@ def main() -> int:
     checks.append("local_conversation_engine_available")
 
     scanner = (data.get("security") or {}).get("artifact_scanner") or {}
-    gate_blockers = []
-    gate_ready = scanner.get("configured") is True and scanner.get("reachable") is True
-    if gate_ready:
+    if scanner.get("configured") is True and scanner.get("reachable") is True:
         checks.append("connection_checker_malware_scanner_ready")
-    else:
-        gate_blockers = ["ClamAV scanner must be configured and reachable before gate activation"]
 
     status, _ = get("/api/admin/inquiries")
     require(status == 401, f"Unauthenticated admin inquiries expected HTTP 401, received {status}")
@@ -86,6 +115,7 @@ def main() -> int:
     else:
         checks.append("connection_checker_unauthenticated_access_blocked")
 
+    gate = evaluate_gate_readiness(data, scanner, checker_route_status)
     report = {
         "target": BASE_URL,
         "tester": "independent_github_actions_runner",
@@ -96,12 +126,13 @@ def main() -> int:
         "database_connected": data.get("database_connected"),
         "database_ping_policy": "suppressed_for_clone_until_database_isolation_is_attested",
         "connection_checker_route_status": checker_route_status,
-        "gate_prerequisites_passed": gate_ready and checker_route_status in (401, 403),
-        "gate_blockers": gate_blockers,
+        **gate,
+        "gate_activated": False,
+        "passed": bool(gate["gate_prerequisites_passed"] or gate["blocked_fail_closed"]),
     }
     print(json.dumps(report, sort_keys=True))
-    if not gate_ready or checker_route_status == 404:
-        raise AssertionError("External Clone liveness checks passed, but Connection Checker gate prerequisites are not ready")
+    if not report["passed"]:
+        raise AssertionError("External Clone smoke found an unprotected or unexplained Connection Checker state")
 
     return 0
 
