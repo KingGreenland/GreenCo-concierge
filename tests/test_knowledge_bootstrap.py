@@ -58,7 +58,9 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             yield ExistingConnection()
 
         fake_database = types.SimpleNamespace(matrix_reader_connection=fake_connection)
-        with patch.dict(sys.modules, {"database": fake_database}), patch.object(matrix, "create_research_task") as create:
+        with patch.dict(sys.modules, {"database": fake_database}), \
+             patch.object(matrix, "require_matrix_writer"), \
+             patch.object(matrix, "create_research_task") as create:
             result = bootstrap.register_subject_research_tasks(matrix)
         self.assertEqual(result["created"], 0)
         self.assertEqual(result["already_queued"], 21)
