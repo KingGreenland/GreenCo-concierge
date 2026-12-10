@@ -37,6 +37,26 @@ class CloneDatabaseOnlyRetrievalTests(unittest.TestCase):
 
     @patch.dict("os.environ", CLONE_ENV, clear=True)
     @patch("database.matrix_read_only_enabled", return_value=True)
+    @patch("greenco_knowledge_matrix.search", return_value=[{
+        "title": "Shared Clone knowledge",
+        "source": "greenco://clone/library/knowledge/shared.md",
+        "source_id": "shared-source",
+        "excerpt": "Authorized read-only library evidence",
+    }])
+    def test_every_registered_clone_agent_can_retrieve_shared_library_evidence(
+        self, search, matrix_reader
+    ):
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+        for ai_id in SERVICE_TESTER_PROFILES:
+            with self.subTest(ai_id=ai_id):
+                result = draws.get_agent_knowledge(ai_id, "shared library access test", limit=3)
+                self.assertEqual(result["retrieval_mode"], "clone_postgres_full_text")
+                self.assertEqual(result["result_count"], 1)
+                self.assertEqual(result["results"][0]["source_id"], "shared-source")
+        self.assertTrue(search.called)
+
+    @patch.dict("os.environ", CLONE_ENV, clear=True)
+    @patch("database.matrix_read_only_enabled", return_value=True)
     @patch("greenco_knowledge_matrix.search", side_effect=RuntimeError("reader_role_rejected"))
     def test_database_unavailable_returns_explicit_unavailable_without_fallback(
         self, search, matrix_reader
