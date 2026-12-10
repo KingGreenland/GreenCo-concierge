@@ -174,3 +174,31 @@ Correction:
 5. Configure a private ClamAV scanner without unapproved spending; run the EICAR detection test; only then perform a bounded Librarian-owned Connection Checker lifecycle test and verify automatic sealing.
 6. Classify and add meaningful coverage for the 35 unclassified source modules; do not clear the degraded status by merely relabeling them.
 7. Once the internal replacement is live and independently verified, remove the temporary Render Blueprint/configuration, Clone service, video worker and temporary access. Preserve source, Matrix data, agent configurations and logs during migration.
+
+
+## Expanded traceability and Matrix read-only boundary — 2026-12-10 01:40 UTC
+
+### Source and outbound-flow tracing implemented in the feature branch
+- Added `clone_data_flow_audit.py`, a static AST inventory of Python outbound integration surfaces. It records source path, line, connector call, URL host, and environment-variable **names only**. It does not read environment values, import project modules, execute source, resolve DNS, connect to services, or access databases.
+- The scanner covers HTTP clients, urllib, sockets, SMTP, PostgreSQL, Redis, and related connectors. It explicitly reports limitations: static source inspection is not runtime network telemetry and can miss dynamically assembled calls.
+- Integrated the scanner into `internal_test_system.build_system_assessment` and its offline suite so each assessment carries the outbound surface inventory and safety assertions.
+- Added unit tests for HTTPS and SMTP sink discovery, environment-key name discovery/redaction, parse errors, excluded test sources, and no-side-effect guarantees.
+- Added explicit domain mappings for every source path listed as unclassified by the latest live audit, including the Master-control boundary. These mappings are taxonomy classifications only; they do not claim that those modules have passed runtime tests.
+- Registered the data-flow audit as a Clone test component.
+- Source-domain classification test now asserts no source module remains unclassified. This test awaits the current regression workflow result.
+
+### Librarian read-only access corrected in source
+- Found a design defect: agent retrieval previously depended on `database_writes_enabled()`, and Matrix `search()` called `ensure_schema()`, which can run DDL. That meant read-only retrieval was coupled to the write gate.
+- Added a separate `GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL` connection path. It never falls back to `DATABASE_URL`.
+- The dedicated reader requires Clone service identity, owner approval, both Matrix enable/isolation flags, exact configured database host/name, and a dedicated reader URL.
+- Before yielding a connection, the code checks the PostgreSQL role is not superuser, database/role creator, replication, or RLS-bypass; owns no application objects; has no table write privileges; has no schema CREATE privileges; and has SELECT on exactly these four tables: `public.knowledge_sources`, `public.knowledge_documents`, `public.knowledge_chunks`, and `public.knowledge_jurisdictions`. Any extra readable table (including member/account tables) fails closed.
+- Matrix `search()`, `verify_schema()` by default, and `matrix_connection_check()` now use that dedicated read-only role and do not run DDL. The Librarian draw checks the reader gate, not the database-write flag.
+- The Connection Checker ingestion path explicitly requests writable schema verification and still requires `database_writes_enabled()`; it cannot use the read-only role to ingest or modify Matrix.
+- `GREENCO_CLONE_DB_ISOLATED` remains false in the live Clone. No database write gate was enabled, no role or credential was created, and no new environment secret was installed.
+- A live reader URL and PostgreSQL role with exactly those grants are still required before the Librarian can retrieve. The existing Render SQL tool is read-only, so it cannot create that role or grants. The existing database resource's sharing status with Master also remains unresolved; a dedicated Clone database is the stronger isolation option if the underlying data is shared.
+
+### Current CI state
+- Earlier disposable PostgreSQL acceptance exposed two expected test assumptions that needed updating after the reader separation: the bounded ingestion gate should use the verified writable disposable database, while agent retrieval should use the strict reader role. The source now explicitly separates those paths.
+- Latest branch commits are undergoing regression and disposable-PostgreSQL acceptance. Do not claim these latest changes passed until the workflow runs finish.
+- Latest Clone deployment remains on the prior live commit. These new code changes have **not** been deployed to Render.
+- Master service remains suspended and untouched. No change to public ingress, database allowlists, credentials, external services, paid infrastructure, or gate state was made.
