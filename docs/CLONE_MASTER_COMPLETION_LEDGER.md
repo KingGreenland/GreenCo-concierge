@@ -561,3 +561,38 @@ Scope: read-only runtime/repository inspection of the isolated Clone service and
 - No database credentials were read, no database roles were changed, no rows were written, and no paid resource was created.
 
 **Status:** Matrix/worker gates SAVED CLOSED for next deploy; live runtime remains on previous configuration until a safe deployment/restart is approved.
+
+
+## 2026-12-10 — consolidated Clone candidate checkpoint before safe redeploy
+
+### Source changes merged to active Clone branch
+- PR #171 (merge `be853eef92d77308a7966b0d592f2ea0350c0156`): read-only bundled knowledge fallback for all 13 Clone agent identities, including fallback when Matrix is unavailable/empty; proposal submission, ingestion, Matrix writes, and publishing remain blocked.
+- PR #172 (merge `0e3632f6a2ea9fe5faa684ec5cbb590885da8af9`): registry heartbeat starts only after Clone write gate and identity-checked database ping pass; otherwise it is deferred visibly.
+- PR #173 (merge `da4c9eaaedce391c7558dbe8d5a9b83d90584fd7`): detailed public Clone status endpoint now requires HTTPS and Clone bearer-token authentication. The Clone interface client already sends this token; the static homepage does not call the status route.
+- PR #174 (merge `aebe267a35ff48c8c3878d1826a436df2af01fff`): Evolver startup now requires explicit opt-in, exact Clone service, database write gate, and successful identity-checked database ping.
+- Existing site-acceptance diagnostics now include failed check IDs/status/details and the internal audit's non-ready tester identities. Acceptance criteria were not weakened.
+
+### Per-PR exact-head verification
+- PR #171: 1,662 tests, 40 skipped, zero failures; CodeQL SUCCESS.
+- PR #172: 1,663 tests, 40 skipped, zero failures; CodeQL SUCCESS.
+- PR #173: 1,664 tests, 40 skipped, zero failures; CodeQL SUCCESS.
+- PR #174: 1,666 tests, 40 skipped, zero failures; CodeQL SUCCESS.
+- A final consolidated regression + CodeQL run is required on the merged candidate below; per-PR runs are not being misrepresented as one combined run.
+
+### Render safety configuration saved (deploy=false)
+The following explicit false settings are saved for the next deployment:
+`GREENCO_CLONE_DB_ISOLATED`, `GREENCO_CLONE_MATRIX_ENABLED`, `GREENCO_CLONE_MATRIX_ISOLATED`, `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED`, `GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED`, `GREENCO_PROGRAM_EVOLUTION_ENABLED`, `MODEL_USAGE_ENABLED`, `IP_GUARD_USAGE_ENABLED`, `GREENCO_CLONE_FEDERATION_EGRESS_ENABLED`, and `GREENCO_VIDEO_CONNECTION_SMOKE_TEST`.
+Render confirmed these updates did not trigger a deployment. They do not change the current running process until the next deployment.
+
+### Live state and unresolved blockers
+- Render service `srv-dc9j8jou01pc73a9sa10` remains on deployed commit `63a782bdc07210426150104bfecf6767b147ecb1`; autoDeploy remains OFF. The merged source changes have not yet been deployed or runtime-verified.
+- A daily knowledge-maintenance loop was observed as started in the current process. The next deploy with the saved false gates is required to prevent its next scheduled scan and stop any old Evolver/maintenance startup path.
+- Live Matrix reader role is not least-privilege: the diagnostic found 75 objects visible/writable to the configured reader role, rather than the four-table read-only boundary. Matrix and DB write gates are held false for the next deploy; no DB rows were written in this session.
+- The single Render PostgreSQL resource is Free and expires 2027-01-01 16:10:58Z. Backup/restore is not verified and no backup artifact was created; the available Render connector does not expose backup/restore controls. No DB IP allowlist changes were made.
+- Site acceptance on the old live deployment remains 12/14 and internal audit 12/13 testers ready. The new logs will reveal exact failures after the safe redeploy; no guesses or greenwashing.
+- Owner authentication is unconfigured; the authenticated ChatGPT-to-Clone command gateway has not been connected from this session.
+- Render web ingress remains `0.0.0.0/0`; health and homepage remain public. Detailed status, operating logs, and command endpoints require the Clone bearer token in the candidate source. This is not yet live until deploy.
+- Static source inventory found outbound integration surfaces; no evidence of private-record transmission was found in sampled logs. Egress flags are saved false for next deploy, but the current process remains on old configuration until deployment.
+- External smoke and KJV acceptance remain skipped. The English foundation and lexicon guides are checked-in source material; live Matrix indexing/read-after-write is not verified.
+
+**Disposition:** Consolidated source is merged and per-PR checks pass. Final combined CI is pending. A safe Clone redeploy is required to apply the new code and closed gates. After that, internal runtime acceptance, exact failure diagnostics, and backup/restore remain to be completed. No production readiness claim.
