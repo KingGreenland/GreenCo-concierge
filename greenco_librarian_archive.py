@@ -79,7 +79,8 @@ def _read_source(root: Path, relative: str) -> bytes:
 
 
 def pack_archive(*, source_root: str | os.PathLike, members: list[dict[str, str]],
-                 output_path: str | os.PathLike, key: bytes, key_ref: str,\n                 archive_id: str) -> dict[str, Any]:
+                 output_path: str | os.PathLike, key: bytes, key_ref: str,
+                 archive_id: str) -> dict[str, Any]:
     """Pack approved files into an authenticated encrypted archive.
 
     Each descriptor requires path, document_id and version_id. The caller must
