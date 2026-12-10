@@ -462,6 +462,15 @@ def run_clone_site_acceptance():
     initialized = _initialize_clone_agent_testers()
     if initialized.get("status") == "failed":
         return {"status": "agent_tester_initialization_failed", "accepted": False}
+    agent_suite = greenco_agent_tester.run_tester_batch(
+        CLONE_AGENT_TESTERS,
+        {"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip()},
+    )
+    print("GREENCO_CLONE_AGENT_TEST_SUITE: " + json.dumps(agent_suite, sort_keys=True), flush=True)
+    operational_log.record_event(
+        "greenco-clone-agent-test-suite", "agent_test_suite.completed",
+        metadata={key: agent_suite[key] for key in ("status", "tester_count", "passed", "failed", "network_accessed", "database_writes_performed")},
+    )
     _register_clone_site_acceptance_checks()
     context = {
         "service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
@@ -469,6 +478,7 @@ def run_clone_site_acceptance():
         "repository_root": Path(__file__).resolve().parent,
     }
     report = CLONE_SITE_ACCEPTANCE_TESTER.run(context)
+    report["agent_tester_suite"] = {key: agent_suite[key] for key in ("status", "tester_count", "passed", "failed", "network_accessed", "database_writes_performed", "results")}
     operational_log.record_event(
         "greenco-clone-site-acceptance", "site_acceptance.completed",
         metadata={"accepted": report.get("accepted"), "summary": report.get("summary")},
