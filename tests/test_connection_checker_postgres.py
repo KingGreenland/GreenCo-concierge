@@ -1,8 +1,14 @@
 """Disposable-PostgreSQL lifecycle tests for the Librarian-controlled Connection Checker store."""
+import os
 import unittest
 import uuid
+from urllib.parse import urlparse
+from unittest.mock import patch
 
 import connection_checker_store as checker
+import connection_checker_fetch as fetch
+import greenco_knowledge_matrix as matrix
+import librarian_connection_checker as librarian
 import database
 
 
@@ -15,6 +21,8 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         with database.connection() as conn:
             for statement in checker.DDL:
                 conn.execute(statement)
+        # Schema creation is permitted only in this disposable CI database.
+        matrix.ensure_schema()
 
     def test_librarian_registration_then_seal_auto_closes_and_audits(self):
         actor = "greenco-librarian"
@@ -75,6 +83,78 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(failed["status"], "closed")
         self.assertEqual(failed["close_reason"], "batch_drained")
+
+
+    def test_full_librarian_batch_registers_matrix_content_and_closes_checker(self):
+        raw_url = database.database_url()
+        parsed = urlparse(raw_url)
+        env = {
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": parsed.path.lstrip("/"),
+            "GREENCO_CLONE_DATABASE_HOST": parsed.hostname,
+            "GREENCO_CLONE_DATABASE_SERVICE_ID": "ci-disposable-postgres",
+        }
+        body = b"librarian lifecycle acceptance searchable knowledge matrix evidence"
+        digest = __import__("hashlib").sha256(body).hexdigest()
+        quarantine_id = str(uuid.uuid4())
+        original_url = "https://example.org/ci-librarian-" + str(uuid.uuid4())
+        source_title = "CI Librarian Lifecycle " + str(uuid.uuid4())
+
+        def stage(session_id, transfer_id, actor):
+            with database.connection() as conn:
+                conn.execute(
+                    """INSERT INTO connection_checker_quarantine
+                    (quarantine_id,session_id,transfer_id,requested_url,final_url,
+                     content_type,byte_count,sha256,content,review_status)
+                    VALUES(%s,%s,%s,%s,%s,'text/plain',%s,%s,%s,'pending')""",
+                    (quarantine_id,session_id,transfer_id,original_url,original_url,
+                     len(body),digest,body),
+                )
+            return {
+                "quarantine_id": quarantine_id, "transfer_id": transfer_id,
+                "final_url": original_url, "content": body, "sha256": digest,
+                "content_type": "text/plain",
+            }
+
+        with patch.dict(os.environ, env, clear=False), \
+             patch.object(fetch, "require_malware_scanner", return_value={"ready": True}), \
+             patch.object(fetch, "fetch_to_librarian_staging", side_effect=stage), \
+             patch.object(fetch, "clamd_scanner", return_value=lambda data: True):
+            result = librarian.run_bounded_batch(
+                objective="Verify Librarian-to-Matrix registration on disposable PostgreSQL",
+                candidates=[{
+                    "url": original_url, "title": source_title,
+                    "publisher": "GreenCo CI", "authority_level": "primary",
+                    "license_status": "public_domain",
+                    "rights_evidence": "CI fixture: explicit public-domain test material",
+                    "version_label": str(uuid.uuid4()),
+                }],
+            )
+
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["registered_count"], 1)
+        self.assertEqual(result["session"]["status"], "closed")
+        self.assertEqual(result["session"]["transfers"][0]["status"], "registered")
+        self.assertTrue(result["results"][0]["document_id"])
+
+        with database.connection() as conn:
+            quarantine = conn.execute(
+                "SELECT review_status,sha256 FROM connection_checker_quarantine WHERE quarantine_id=%s",
+                (quarantine_id,),
+            ).fetchone()
+            source = conn.execute(
+                "SELECT review_status,license_status FROM knowledge_sources WHERE canonical_url=%s",
+                (original_url,),
+            ).fetchone()
+            document = conn.execute(
+                "SELECT content_sha256 FROM knowledge_documents WHERE source_id=%s::uuid",
+                (result["results"][0]["source_id"],),
+            ).fetchone()
+        self.assertEqual(quarantine["review_status"], "approved")
+        self.assertEqual(quarantine["sha256"], digest)
+        self.assertEqual(source["review_status"], "approved")
+        self.assertEqual(source["license_status"], "public_domain")
+        self.assertEqual(document["content_sha256"], digest)
 
     def test_runtime_schema_creation_remains_disabled(self):
         with self.assertRaisesRegex(checker.CheckerError, "Runtime schema creation is disabled"):
