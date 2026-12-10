@@ -14,6 +14,7 @@ LANGUAGE_FOUNDATION_QUERIES = (
     ("english-slang-and-idiom-starter-guide", "break ice"),
     ("vocabulary-writing-and-communication-foundations", "collocations archaic"),
     ("matrix-language-intelligence-and-adaptation-service", "language identification"),
+    ("english-language-volume-1", "reading comprehension grammar spelling punctuation vocabulary technical vocabulary"),
 )
 LANGUAGE_FOUNDATION_QUERY = LANGUAGE_FOUNDATION_QUERIES[0][1]
 LANGUAGE_FOUNDATION_TITLES = {title for title, _query in LANGUAGE_FOUNDATION_QUERIES}
