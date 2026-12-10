@@ -170,7 +170,7 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
             "GREENCO_CLONE_DATABASE_HOST": parsed.hostname,
             "GREENCO_CLONE_DATABASE_SERVICE_ID": "ci-disposable-postgres",
         }
-        source_url = "https://example.org/greenco-checker-" + str(uuid.uuid4())
+        source_url = "https://example.org/?greenco-checker=" + str(uuid.uuid4())
         with patch.dict(os.environ, env, clear=False), \
              patch.object(fetch, "require_malware_scanner", return_value={"ready": True}), \
              patch.object(fetch, "clamd_scanner", return_value=True):
