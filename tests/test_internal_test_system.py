@@ -75,6 +75,7 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertTrue(report["source_inventory_complete"],
                         report["unclassified_source_modules"])
         self.assertIn("clone_data_flow_audit", report["component_test_plans"])
+        self.assertIn("knowledge_accuracy_simulator", report["component_test_plans"])
         self.assertIn("master_boundary", {row["domain"] for row in report["source_modules"]})
 
 
