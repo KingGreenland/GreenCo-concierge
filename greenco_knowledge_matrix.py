@@ -80,7 +80,7 @@ def require_matrix_writer() -> None:
                             'knowledge_ingestion_runs','knowledge_test_cases','knowledge_access_audit',
                             'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
                             'knowledge_catalog_document_links','knowledge_file_registry',
-                              'knowledge_access_audit','knowledge_maintenance_events','knowledge_maintenance_events',
+                            'knowledge_access_audit','knowledge_maintenance_events',
                             'knowledge_claims','knowledge_claim_evidence','knowledge_reviews'))
                           AND t.relkind IN ('r','p','v','m','f')
                           AND has_table_privilege(current_user,t.oid,'SELECT')
@@ -96,7 +96,8 @@ def require_matrix_writer() -> None:
                               'knowledge_sources','knowledge_documents','knowledge_chunks',
                               'knowledge_source_topics','knowledge_research_tasks','knowledge_ingestion_runs',
                               'knowledge_catalog_nodes','knowledge_catalog_aliases',
-                              'knowledge_catalog_document_links','knowledge_file_registry'
+                              'knowledge_catalog_document_links','knowledge_file_registry',
+                              'knowledge_access_audit','knowledge_maintenance_events'
                             ) OR n.nspname <> 'public') AND (
                               has_table_privilege(current_user,t.oid,'INSERT')
                               OR has_table_privilege(current_user,t.oid,'UPDATE')
