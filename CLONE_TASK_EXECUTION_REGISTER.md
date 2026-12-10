@@ -1659,3 +1659,10 @@ D. Only after A–C pass, enable the Clone-specific worker and Program Evolution
 E. Re-run site acceptance and recovery tests; record exact commit, deployment, run IDs, logs, and rollback evidence. Keep all Master routes and external smoke tests disabled.
 
 **Checkpoint disposition:** Clone deployment and read-only/synthetic acceptance are verified. Full operational workforce, durable registry, Matrix/Librarian retrieval, and autonomous handoff remain **BLOCKED / NOT COMPLETE** by the access and execution gates above. This checkpoint does not authorize Master access, public release, paid resources, or network allowlist changes.
+
+
+### Supplemental runtime finding — model and owner controls
+
+- The deployed Clone data-flow audit reports the external model provider is not configured and model usage is disabled. The 13 registered tester profiles are deterministic test harnesses, not 13 live autonomous model instances. Do not describe them as independently reasoning/creating agents.
+- Owner OAuth/session authentication is also reported unconfigured. Owner email presence alone does not establish a working authenticated owner session.
+- No model-provider calls, API spending, secret changes, OAuth credential creation, or permission expansion were performed. These require the appropriate owner-controlled configuration and approval.
