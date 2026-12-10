@@ -11,6 +11,7 @@ import re
 VERSION = "greenco-knowledge-retrieval/0.1.0"
 ROOT = Path(__file__).resolve().parent
 KNOWLEDGE_DIR = ROOT / "knowledge" / "developer"
+KNOWLEDGE_DIRS = (KNOWLEDGE_DIR, ROOT / "knowledge" / "languages")
 TOKEN_RE = re.compile(r"[a-z0-9_+#.-]+", re.I)
 STOP = {"a","an","the","is","are","am","i","me","my","you","your","to","for","of","in","on","it","this","that","with","do","can","please","and","or","be","we","our","how","what","why","when","where"}
 
@@ -19,23 +20,24 @@ def _tokens(text: str) -> list[str]:
 
 def _load_documents() -> list[dict]:
     docs = []
-    if not KNOWLEDGE_DIR.exists():
-        return docs
-    for path in sorted(KNOWLEDGE_DIR.glob("*.md")):
-        # Operational logs are audit records, not reference knowledge. Never
-        # surface them as answer material through the local fallback index.
-        if "operations-log" in path.stem.casefold() or path.stem.casefold() in {
-            "development_log", "clone_master_completion_ledger"
-        }:
+    for directory in KNOWLEDGE_DIRS:
+        if not directory.exists():
             continue
-        try:
-            body = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        if not body.strip():
-            continue
-        title = next((line.lstrip("# ").strip() for line in body.splitlines() if line.startswith("# ")), path.stem)
-        docs.append({"path": path.relative_to(ROOT).as_posix(), "title": title, "body": body[:30000]})
+        for path in sorted(directory.glob("*.md")):
+            # Operational logs are audit records, not reference knowledge. Never
+            # surface them as answer material through the local fallback index.
+            if "operations-log" in path.stem.casefold() or path.stem.casefold() in {
+                "development_log", "clone_master_completion_ledger"
+            }:
+                continue
+            try:
+                body = path.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if not body.strip():
+                continue
+            title = next((line.lstrip("# ").strip() for line in body.splitlines() if line.startswith("# ")), path.stem)
+            docs.append({"path": path.relative_to(ROOT).as_posix(), "title": title, "body": body[:30000]})
     return docs
 
 DOCUMENTS = _load_documents()
