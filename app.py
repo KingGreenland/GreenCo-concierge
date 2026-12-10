@@ -5320,8 +5320,6 @@ class Handler(BaseHTTPRequestHandler):
                     conversation=payload.get("conversation", []),
                 )
                 self.json_response(200, decorate_clone_interface_result(result))
-            except greenco_clone_agent_router.AgentMessageError as exc:
-                self.json_response(400, {"error": str(exc)})
             except ValueError as exc:
                 self.json_response(400, {"error": str(exc)})
             except Exception as exc:
