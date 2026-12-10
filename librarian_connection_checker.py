@@ -19,7 +19,7 @@ import greenco_knowledge_matrix as matrix
 
 ACTOR = "greenco-librarian"
 MAX_BATCH = 20
-ALLOWED_LICENSES = {"link_only", "approved_storage", "public_domain"}
+ALLOWED_LICENSES = {"link_only"}
 ALLOWED_AUTHORITIES = {"primary", "official_guidance", "standards", "secondary", "community"}
 
 
@@ -123,12 +123,36 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
     checker.verify_schema()
     matrix.verify_schema()
 
+    # Idempotent source lookup happens only after Clone DB isolation and schema
+    # checks. Existing candidates are not fetched again or used to reset review.
+    new_sources = []
+    results = []
+    for source in sources:
+        existing = matrix.get_source_by_canonical_url(source["url"])
+        if existing:
+            results.append({
+                "url": source["url"], "status": "already_in_matrix",
+                "source_id": existing.get("source_id"),
+                "review_status": existing.get("review_status"),
+                "license_status": existing.get("license_status"),
+                "document_id": existing.get("document_id"),
+            })
+        else:
+            new_sources.append(source)
+    if not new_sources:
+        return {
+            "verified": True, "completion_kind": "librarian_connection_checker_batch",
+            "session": None, "gate_opened": False,
+            "database_isolation": isolation, "scanner_ready": True,
+            "registered_count": 0, "existing_count": len(results), "failed_count": 0,
+            "results": results, "evidence_ref": "matrix-existing-source-check",
+        }
+
     session = checker.activate(ACTOR, "Librarian bounded research by " + requested_by + ": " + objective)
     sid = session["session_id"]
     transfers = []
-    results = []
     try:
-        for source in sources:
+        for source in new_sources:
             requested = checker.request_download(sid, ACTOR, source["url"])
             transfer = requested["transfers"][-1]
             transfers.append((source, transfer["transfer_id"]))
@@ -142,40 +166,35 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
                 fetch.quarantine_review(quarantine_id, "approved", ACTOR, scanner=fetch.clamd_scanner)
 
                 registered = matrix.register_source(
-                    canonical_url=staged["final_url"], title=source["title"],
+                    canonical_url=source["url"], title=source["title"],
                     publisher=source["publisher"], source_type=source["source_type"],
                     authority_level=source["authority_level"],
                     jurisdiction_code=source["jurisdiction_code"],
                     version_label=source["version_label"],
-                    license_status=source["license_status"], review_status="approved",
+                    license_status="link_only", review_status="pending",
                     metadata={
-                        "admitted_by": ACTOR, "requested_by": requested_by,
+                        "candidate_only": True, "admitted_by": ACTOR,
+                        "requested_by": requested_by,
                         "rights_evidence": source["rights_evidence"],
-                        "rights_review": "librarian_policy_review",
+                        "rights_review": "pending_human_review",
                         "quarantine_id": quarantine_id, "content_sha256": staged["sha256"],
-                        "content_type": staged["content_type"], "objective": objective,
+                        "content_type": staged["content_type"], "final_url": staged["final_url"],
+                        "objective": objective, "ingestion_allowed": False,
+                        "research_text_not_instructions": True,
                     },
                 )
-                document = None
-                if source["license_status"] in {"approved_storage", "public_domain"}:
-                    text_content = _extract_text(staged["content"], staged["content_type"])
-                    document = matrix.ingest_document(
-                        registered["source_id"], text_content, title=source["title"],
-                        language_code="en",
-                        metadata={"quarantine_id": quarantine_id, "rights_evidence": source["rights_evidence"]},
-                    )
+                # The durable Matrix source record is the registration reference.
+                # Full-text storage remains blocked until a separate rights review
+                # approves an eligible license; link-only candidates stay pending.
                 registration_ref = "matrix:source:" + registered["source_id"]
-                if document:
-                    registration_ref += ":document:" + document["document_id"]
                 checker.update_transfer(
                     sid, transfer_id, ACTOR, "complete",
                     content=staged["content"], registration_ref=registration_ref,
                 )
                 results.append({
-                    "url": staged["final_url"], "status": "registered",
-                    "source_id": registered["source_id"],
-                    "document_id": document["document_id"] if document else None,
-                    "license_status": source["license_status"],
+                    "url": source["url"], "status": "registered_pending_review",
+                    "source_id": registered["source_id"], "document_id": None,
+                    "license_status": "link_only", "review_status": "pending",
                     "quarantine_id": quarantine_id,
                 })
             except Exception as exc:
@@ -208,13 +227,15 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
 
     final_state = checker.status(sid)
     return {
-        "verified": all(x["status"] == "registered" for x in results)
+        "verified": all(x["status"] in {"registered_pending_review", "already_in_matrix"} for x in results)
                     and final_state["status"] == "closed",
         "completion_kind": "librarian_connection_checker_batch",
         "session": final_state,
         "database_isolation": isolation,
         "scanner_ready": True,
-        "registered_count": sum(x["status"] == "registered" for x in results),
+        "gate_opened": True,
+        "registered_count": sum(x["status"] == "registered_pending_review" for x in results),
+        "existing_count": sum(x["status"] == "already_in_matrix" for x in results),
         "failed_count": sum(x["status"] == "failed" for x in results),
         "results": results,
         "evidence_ref": "connection-checker-session:" + sid,
