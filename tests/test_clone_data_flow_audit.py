@@ -37,6 +37,26 @@ API_KEY = os.environ.get("VENDOR_API_KEY")
             {"smtplib.SMTP", "smtp.send_message"},
         )
 
+
+    def test_finds_http_client_subprocess_and_external_sdk_surfaces(self):
+        source = '''
+import http.client
+import subprocess
+from render import RenderAsync
+connection = http.client.HTTPSConnection("render.example")
+subprocess.run(["curl", "https://example.invalid/data"])
+os.system("wget https://example.invalid/other")
+RenderAsync()
+'''
+        result = audit.scan_source_text(source, "external_surfaces.py")
+        self.assertIn("http.client", result["network_imports"])
+        self.assertIn("subprocess", result["network_imports"])
+        self.assertIn("render", result["network_imports"])
+        calls = {item["call"] for item in result["outbound_calls"]}
+        self.assertIn("http.client.HTTPSConnection", calls)
+        self.assertIn("subprocess.run", calls)
+        self.assertIn("os.system", calls)
+
     def test_parse_errors_are_reported_without_execution(self):
         result = audit.scan_source_text("def broken(:\n  pass", "broken.py")
         self.assertEqual(result["status"], "parse_error")

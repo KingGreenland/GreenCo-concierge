@@ -1724,3 +1724,11 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 - A separate readiness test module also asserted Render sandbox enablement from the older configuration alone. Updated its positive readiness fixture to include the new owner approval flag and added a negative test proving technical readiness cannot enable external execution without that approval.
 - This is test-fixture alignment only; the production gate remains unchanged.
+
+
+### 2026-12-10 — Expand static outbound-surface detection
+
+- **Finding:** the source inventory recognized common urllib/requests/socket/SMTP calls but did not explicitly classify lower-level `http.client`, subprocess launchers, or the Render/OpenAI/Stripe SDK imports as outbound-capable surfaces. This could undercount paths such as `subprocess.run(["curl", ...])`.
+- **Fix:** expanded the static inventory to identify HTTP client classes, subprocess process launchers, async connection APIs, common SDK imports, and shell launch sinks. This remains a source-level inventory, not a runtime firewall.
+- **Tests:** added synthetic fixtures for `http.client.HTTPSConnection`, `subprocess.run`, and `os.system` detection; existing secret-safe host-only reporting remains.
+- **Safety:** scanner parses source text only; no imports, sockets, processes, or network requests are executed.
