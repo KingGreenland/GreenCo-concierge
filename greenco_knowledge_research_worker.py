@@ -24,7 +24,7 @@ def process_one_task() -> dict:
     """Claim one queued task safely across workers and triage local evidence."""
     matrix.require_matrix_writer()
     matrix.ensure_schema()
-    with database.connection() as conn:
+    with database.matrix_writer_connection() as conn:
         row = conn.execute(
             """
             WITH candidate AS (
@@ -77,7 +77,7 @@ def process_one_task() -> dict:
                 "External research is not enabled; administrator or approved "
                 "research-adapter action is required."
             )
-        with database.connection() as conn:
+        with database.matrix_writer_connection() as conn:
             conn.execute(
                 """
                 UPDATE knowledge_research_tasks
@@ -103,7 +103,7 @@ def process_one_task() -> dict:
             "status": status, "evidence_count": len(evidence_refs),
         }
     except Exception as exc:
-        with database.connection() as conn:
+        with database.matrix_writer_connection() as conn:
             conn.execute(
                 """
                 UPDATE knowledge_research_tasks
@@ -141,6 +141,12 @@ def start() -> dict:
         return {"started": False, "reason": "matrix_owner_read_only"}
     if os.environ.get("GREENCO_KNOWLEDGE_RESEARCH_WORKER_ENABLED", "").strip().lower() != "true":
         return {"started": False, "reason": "feature_flag_disabled"}
+    try:
+        matrix.require_matrix_reader()
+        matrix.require_matrix_writer()
+        matrix.ensure_schema()
+    except Exception:
+        return {"started": False, "reason": "matrix_roles_not_verified"}
     thread = threading.Thread(
         target=worker_loop, name="greenco-knowledge-research-worker", daemon=True
     )
