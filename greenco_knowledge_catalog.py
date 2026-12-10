@@ -733,7 +733,10 @@ def maintenance_report(*, limit: int = 100) -> dict:
         }
         events = conn.execute("SELECT event_type,severity,object_ref,details,created_at FROM knowledge_maintenance_events ORDER BY created_at DESC LIMIT %s",
                               (limit,)).fetchall()
-    return {"version": VERSION, "counts": counts, "recent_events": [dict(e) for e in events],
+    from greenco_matrix_archive import storage_report
+    storage = storage_report()
+    return {"version": VERSION, "counts": counts, "storage": storage,
+            "recent_events": [dict(e) for e in events],
             "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
