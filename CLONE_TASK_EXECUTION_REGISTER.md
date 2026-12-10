@@ -1555,3 +1555,6 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [ ] Verify whether a spare AI exists in the actual Clone registry before assigning it; no availability claim is made.
 
 **Important limits:** deterministic checks evaluate evidence completeness and process behavior, not scientific truth. No model-level answer evaluation or real-world simulation has been run. Genetics clinical, human-subject, gene-editing, biosafety, and wet-lab work remain subject to qualified human review and applicable approvals. Current Matrix connection and database isolation gates remain closed.
+
+
+**Regression correction:** the first post-change CI run exposed five failures: four were caused by registering a proposed Genetics specialist as if it were a live AI identity, and one was a stale knowledge-volume count. The specialist identity was removed; genetics queries now route through the existing Knowledge Research Worker. The subsequent run confirmed the four identity/catalog failures are resolved; one remaining stale path-count assertion was isolated and corrected. Latest regression rerun pending.
