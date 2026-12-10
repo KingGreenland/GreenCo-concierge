@@ -62,3 +62,24 @@ Correction:
 - Protected DB diagnostics: **failed / blocked; no mutation**.
 - Connection Checker live gate: **blocked by scanner prerequisite**.
 - Clone release readiness: **not ready; evidence incomplete**.
+
+
+## Follow-up verification — 2026-12-10 01:12 UTC
+
+### Deployment state corrected
+- Render service inspection confirms Clone service `srv-dc9j8jou01pc73a9sa10` is on branch `fix/librarian-retrieval-observability-and-gap-gating`, with automatic deployment disabled.
+- Deployment `dep-dccvl9navr4c73a1i3jg` is **live**, and its deployed commit is `7733553934f77fbee862a4e186ae03669a4e5d3f` (the reconciliation-document update).
+- The deployment's health endpoint returned repeated HTTP 200 responses in the latest available application logs.
+- The previous wording that the corrected mapping deployment was still pending is superseded by this live deployment evidence.
+
+### Database isolation configuration diagnosis
+- Render's Clone environment-variable inventory contains `DATABASE_URL`, but does **not** contain `GREENCO_CLONE_DB_ISOLATED`, `GREENCO_CLONE_DATABASE_NAME`, `GREENCO_CLONE_DATABASE_HOST`, or `GREENCO_CLONE_DATABASE_SERVICE_ID`.
+- The source code requires all four values for the database and Librarian Connection Checker isolation checks. The database name and host must exactly match the connection URL; the database service ID is separately required by the Librarian gate.
+- Render lists one available PostgreSQL resource in the workspace: `greenco-concierge-db`, database name `greenco_concierge_db`, resource ID `dpg-dc8464h5efls73a8u210-a`, region Ohio. This establishes the candidate resource metadata, **not** proof that the Clone's current `DATABASE_URL` points to it.
+- The Render read-only SQL connector could not connect because the database external IP allowlist is empty. No allowlist entry was added. Same-region Render services should use the database's internal connection route; obtain/attest the internal host through the Render-managed connection configuration, not by opening external access.
+- No environment variables or credentials were changed. No database writes, schema changes, Matrix writes, or Connection Checker gate activation occurred.
+
+### Current completion evidence and remaining work
+- **Completed:** corrected tester component mapping is present in the live Clone deployment; deployment status is live; health endpoint is returning HTTP 200; prior CI regression, disposable PostgreSQL acceptance, and component auto-connect runs passed.
+- **Still open:** live execution of all 13 service-level testers; verified mapping of Clone `DATABASE_URL` to the candidate PostgreSQL resource; explicit four-part database identity attestation; persistent registry write/readback; private ClamAV scanner configuration and EICAR self-test; bounded Connection Checker test with verified session closure.
+- Do not mark the live database/registry, scanner, or Connection Checker steps complete until their own evidence is recorded.
