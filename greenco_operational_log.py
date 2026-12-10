@@ -95,6 +95,17 @@ def _validate_system_id(system_id: str) -> str:
     return system_id.strip()
 
 
+def _assert_clone_system_id(value: object) -> str:
+    system_id = _validate_system_id(value)
+    try:
+        from greenco_agent_communication import CLONE_AGENT_IDS
+    except Exception:
+        raise OperationalLogError("Clone operating-log allowlist is unavailable") from None
+    if system_id not in CLONE_AGENT_IDS:
+        raise OperationalLogError("Operating-log access is restricted to the eleven Clone-owned agents.")
+    return system_id
+
+
 def require_log_reader() -> dict:
     """Verify a dedicated read-only Clone log reader with no role escalation."""
     if not database.clone_log_reader_database_url():
@@ -312,7 +323,7 @@ def record_error(system_id: str, operation: str, exc: Exception, *,
 def read_events(system_id: str, *, limit: int = 100,
                 before_event_id: str | None = None) -> list[dict]:
     """Read one system's stream; access control belongs to the calling admin API."""
-    system_id = _validate_system_id(system_id)
+    system_id = _assert_clone_system_id(system_id)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise OperationalLogError("limit must be between 1 and 500")
     require_log_reader()
@@ -345,14 +356,17 @@ def list_systems(*, limit: int = 500) -> list[dict]:
         raise OperationalLogError("limit must be between 1 and 1000")
     require_log_reader()
     ensure_schema()
+    from greenco_agent_communication import CLONE_AGENT_IDS
+    allowed_ids = sorted(CLONE_AGENT_IDS)
     with database.clone_log_reader_connection() as conn:
         rows = conn.execute("""
             SELECT system_id,COUNT(*)::bigint AS event_count,
                    MAX(occurred_at) AS last_event_at,
                    (ARRAY_AGG(event_type ORDER BY event_seq DESC))[1] AS last_event_type
             FROM greenco_operational_events
+            WHERE system_id = ANY(%s)
             GROUP BY system_id ORDER BY system_id LIMIT %s
-        """, (limit,)).fetchall()
+        """, (allowed_ids, limit)).fetchall()
     return [dict(row) for row in rows]
 
 
