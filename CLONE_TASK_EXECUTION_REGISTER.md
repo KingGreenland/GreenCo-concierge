@@ -1573,3 +1573,10 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - CodeQL passed on the same candidate head in run 48458246400.
 - Added an additional extracted-bundle smoke test to the regression workflow. It runs the internal test-system, manifest-verifier, and bundle-builder tests from the unpacked ZIP before upload. This additional gate is pending its first run.
 - The portable bundle remains source-only. Clean dependency installation and live Clone runtime acceptance remain pending; release_ready remains false.
+## Final agent-ledger integration verification — 2026-12-09
+
+- Agent Test Access API v0.4.0 now exposes append_test_result_evidence. Each authorized agent can append normalized test-result rows with a SHA-256-bound summary; the ledger explicitly reports durable PostgreSQL versus local ephemeral persistence.
+- Offline suite runs now record their evidence through the ledger. The Evolver snapshot includes runtime route/table/worker inventory counts, static test-reference gap counts, and ledger persistence status. These are source-level observations, not live health or execution claims.
+- Exact candidate head ee272c2114ed6117758852eb5f83f6ed8f74b9aa passed 1,689 regression tests with 0 failures and 40 skips; the extracted portable bundle smoke suite passed 30 tests; source inventory verification, bundle build, and artifact upload passed in run 48458841848.
+- CodeQL passed on the same candidate head in run 48458830203.
+- The verified source-only bundle includes 239 manifest-listed files plus BUNDLE_BUILD_REPORT.json. Its integrity passes; no secrets, user data, database contents, network access, project execution, or deployment were involved. Clean-install and live runtime acceptance remain pending, so release_ready remains false.
