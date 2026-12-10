@@ -103,9 +103,15 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     # The clone keeps Matrix retrieval off until its database path is verified.
     # Its local intent/reasoning path remains responsive while the shared DB is repaired.
     clone_mode = _active_concierge_ai_id() == "greenco-concierge-evolution-test"
+    try:
+        import database
+        clone_matrix_reader_ready = database.matrix_read_only_enabled()
+    except Exception:
+        clone_matrix_reader_ready = False
     clone_matrix_enabled = (
         os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
         and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+        and clone_matrix_reader_ready
     )
     if clone_mode and not clone_matrix_enabled and len(message.strip()) >= 12:
         knowledge_state = "matrix_access_not_verified"
