@@ -25,6 +25,31 @@ class ProgramEvolutionAITests(unittest.TestCase):
             with patch.object(evolution.database, "database_url", return_value=""):
                 self.assertFalse(evolution._enabled())
 
+    def test_feature_requires_clone_database_write_gate(self):
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
+                                    "RENDER_SERVICE_ID": evolution.SERVICE_ID}, clear=True):
+            with patch.object(evolution.database, "database_url", return_value="postgresql://test"):
+                with patch.object(evolution.database, "database_writes_enabled", return_value=False):
+                    with patch.object(evolution.database, "ping") as ping:
+                        self.assertFalse(evolution._enabled())
+                        ping.assert_not_called()
+
+    def test_feature_requires_identity_checked_database_ping(self):
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
+                                    "RENDER_SERVICE_ID": evolution.SERVICE_ID}, clear=True):
+            with patch.object(evolution.database, "database_url", return_value="postgresql://test"):
+                with patch.object(evolution.database, "database_writes_enabled", return_value=True):
+                    with patch.object(evolution.database, "ping", return_value=False):
+                        self.assertFalse(evolution._enabled())
+
+    def test_feature_starts_only_after_database_gate_and_ping_pass(self):
+        with patch.dict(os.environ, {"GREENCO_PROGRAM_EVOLUTION_ENABLED": "true",
+                                    "RENDER_SERVICE_ID": evolution.SERVICE_ID}, clear=True):
+            with patch.object(evolution.database, "database_url", return_value="postgresql://test"):
+                with patch.object(evolution.database, "database_writes_enabled", return_value=True):
+                    with patch.object(evolution.database, "ping", return_value=True):
+                        self.assertTrue(evolution._enabled())
+
     def test_network_report_lists_missing_names_not_secret_values(self):
         secret = "do-not-disclose-this-secret"
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://user:" + secret + "@host/db"}, clear=True):
