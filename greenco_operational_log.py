@@ -70,6 +70,18 @@ def sanitize_metadata(metadata: dict | None) -> dict:
         return {}
     if not isinstance(metadata, dict):
         raise OperationalLogError("metadata must be a mapping")
+    # Bound the caller-supplied payload before truncation/redaction as well as
+    # the sanitized value. Otherwise an oversized input can be silently accepted
+    # after _safe_value truncates it, hiding a producer-side payload defect.
+    try:
+        raw_encoded = json.dumps(
+            metadata, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, default=lambda value: type(value).__name__,
+        )
+    except (TypeError, ValueError, RecursionError):
+        raise OperationalLogError("metadata must be a bounded JSON-compatible mapping") from None
+    if len(raw_encoded.encode("utf-8")) > _MAX_METADATA_BYTES:
+        raise OperationalLogError("metadata exceeds the operational log size limit")
     safe = _safe_value(metadata)
     encoded = json.dumps(safe, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     if len(encoded.encode("utf-8")) > _MAX_METADATA_BYTES:
