@@ -33,6 +33,7 @@
 | K-017 | `compilers-runtimes-and-language-toolchains.md` | Parsing, compilers, runtimes, build systems, dependencies and safe code generation | Program Creation, Coding, Integration |
 | K-018 | `mobile-desktop-and-embedded-software.md` | Mobile, desktop, embedded, firmware, hardware interfaces and release testing | Program Creation, Creator, Engineering |
 | K-019 / K-020 | `ai-machine-learning-and-agent-systems.md` | ML lifecycle, evaluation, retrieval, agent architecture, collaboration and safety | Reasoning, Program Creation, Librarian, Clone Control, all agents |
+| K-001 / K-002 / K-005 | `english-language-volume-1.md` | Expanded English reading, grammar, writing, punctuation, vocabulary, usage, and communication | All Clone agents |
 
 ## Required publishing metadata
 
