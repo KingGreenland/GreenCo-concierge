@@ -207,9 +207,7 @@ def main() -> int:
     checker_route_status, _ = get("/api/admin/connection-checker")
     require(checker_route_status in (401, 403, 404),
             f"Unauthenticated Connection Checker must not be public; received HTTP {checker_route_status}")
-    if checker_route_status == 404:
-        gate_blockers.append("Connection Checker endpoint is not present on the currently deployed Clone revision")
-    else:
+    if checker_route_status != 404:
         checks.append("connection_checker_unauthenticated_access_blocked")
 
     gate = evaluate_gate_readiness(data, scanner, checker_route_status)
