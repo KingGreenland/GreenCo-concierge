@@ -158,7 +158,7 @@ class OperationalLogTests(unittest.TestCase):
             "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_OPERATIONAL_LOG_WRITES_ENABLED": "true",
         }), patch.object(logs.database, "clone_log_writer_database_url", return_value=""):
-            result = logs.record_event("greenco-test-agent", "system.started")
+            result = logs.record_event("greenco-librarian", "system.started")
         self.assertFalse(result["recorded"])
         self.assertFalse(result["durable"])
         self.assertEqual(result["error_code"], "OperationalLogError")
