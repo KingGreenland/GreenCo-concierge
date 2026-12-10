@@ -51,8 +51,21 @@ class InternalTestDatabaseTests(unittest.TestCase):
             "librarian_audit": "knowledge_access_audit",
             "librarian_catalog": "knowledge_catalog_nodes",
         }
+        cursor3 = Mock()
+        cursor3.fetchone.return_value = {
+            "rolsuper": False, "rolcreatedb": False, "rolcreaterole": False,
+            "rolreplication": False, "rolbypassrls": False,
+        }
+        cursor4 = Mock()
+        cursor4.fetchall.return_value = [
+            {"schema_name": "public", "object_name": table, "object_kind": "r",
+             "is_owner": False, "can_select": True, "can_write": False}
+            for table in ("knowledge_sources", "knowledge_documents", "knowledge_chunks", "knowledge_jurisdictions")
+        ]
+        cursor5 = Mock()
+        cursor5.fetchall.return_value = [{"schema_name": "public", "can_create": False}]
         connection = MagicMock()
-        connection.__enter__.return_value.execute.side_effect = [cursor1, cursor2]
+        connection.__enter__.return_value.execute.side_effect = [cursor1, cursor2, cursor3, cursor4, cursor5]
         with (
             patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
             patch("database.read_only_connection", return_value=connection),
@@ -64,6 +77,9 @@ class InternalTestDatabaseTests(unittest.TestCase):
         self.assertFalse(result["writes_performed"])
         self.assertFalse(result["ddl_performed"])
         self.assertFalse(result["matrix_changed"])
+        self.assertTrue(result["matrix_reader_role_safe"])
+        self.assertEqual(result["matrix_extra_select_tables"], [])
+        self.assertEqual(result["matrix_writable_object_count"], 0)
         queries = [call.args[0].strip().upper() for call in connection.__enter__.return_value.execute.call_args_list]
         self.assertTrue(all(query.startswith("SELECT") for query in queries))
 
@@ -80,6 +96,47 @@ class InternalTestDatabaseTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["error_type"], "RuntimeError")
         self.assertNotIn("private connection detail", str(result))
+
+
+    def test_shared_or_privileged_database_role_is_not_accepted_as_matrix_reader(self):
+        cursor1 = Mock()
+        cursor1.fetchone.return_value = {"connection_ok": 1}
+        cursor2 = Mock()
+        cursor2.fetchone.return_value = {
+            "operational_log": "greenco_operational_events",
+            "agent_registry": "greenco_ai_registry",
+            "knowledge_documents": "knowledge_documents",
+            "knowledge_chunks": "knowledge_chunks",
+            "librarian_audit": "knowledge_access_audit",
+            "librarian_catalog": "knowledge_catalog_nodes",
+        }
+        cursor3 = Mock()
+        cursor3.fetchone.return_value = {
+            "rolsuper": True, "rolcreatedb": False, "rolcreaterole": False,
+            "rolreplication": False, "rolbypassrls": False,
+        }
+        cursor4 = Mock()
+        cursor4.fetchall.return_value = [
+            {"schema_name": "public", "object_name": table, "object_kind": "r",
+             "is_owner": False, "can_select": True, "can_write": False}
+            for table in ("knowledge_sources", "knowledge_documents", "knowledge_chunks",
+                          "knowledge_jurisdictions", "member_accounts")
+        ]
+        cursor5 = Mock()
+        cursor5.fetchall.return_value = [{"schema_name": "public", "can_create": False}]
+        connection = MagicMock()
+        connection.__enter__.return_value.execute.side_effect = [cursor1, cursor2, cursor3, cursor4, cursor5]
+        with (
+            patch.dict("os.environ", {"DATABASE_URL": "postgresql://configured"}),
+            patch("database.read_only_connection", return_value=connection),
+        ):
+            result = diagnostic.run_read_only_acceptance(
+                owner_approved=True, service_id=diagnostic.CLONE_SERVICE_ID,
+            )
+        self.assertEqual(result["status"], "passed")
+        self.assertFalse(result["matrix_reader_role_safe"])
+        self.assertIn("public.member_accounts", result["matrix_extra_select_tables"])
+        self.assertFalse(result["writes_performed"])
 
 
 if __name__ == "__main__":
