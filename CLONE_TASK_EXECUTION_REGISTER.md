@@ -1799,3 +1799,11 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Finding:** the backup helper encrypted database transport by default but allowed an environment override to downgrade PostgreSQL TLS verification.
 - **Fix:** `pg_dump` and `pg_restore` child environments now force `PGSSLMODE=verify-full`; the configured CA root certificate is passed through when supplied. Environment configuration can no longer set SSL to disabled or unverified mode.
 - **Tests:** added a downgrade-attempt test proving a supplied `PGSSLMODE=disable` is ignored.
+
+
+### 2026-12-10 — Tighten Matrix reader role boundary beyond table grants
+
+- **Finding:** the dedicated Matrix reader already had to be non-privileged and have SELECT on exactly four knowledge tables, but the connection verifier did not check role memberships or executable user-defined `SECURITY DEFINER` functions. A role membership could permit `SET ROLE`, and a security-definer function could expose data beyond the table allowlist.
+- **Fix:** Matrix connection verification now rejects any membership in another PostgreSQL role and any executable user-defined `SECURITY DEFINER` function in application schemas. The existing exact table/sequence, ownership, write, and schema-CREATE checks remain.
+- **Tests:** added fake-role cases proving membership and security-definer execution are rejected before yielding the reader connection.
+- **Safety:** no live Matrix connection or query was performed.

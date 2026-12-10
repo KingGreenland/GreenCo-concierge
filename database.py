@@ -147,6 +147,26 @@ def matrix_read_only_connection():
                 "rolsuper", "rolcreatedb", "rolcreaterole", "rolreplication", "rolbypassrls"
             )):
                 raise RuntimeError("Matrix reader role has prohibited PostgreSQL role privileges.")
+            memberships = conn.execute("""
+                SELECT granted.rolname AS granted_role
+                FROM pg_auth_members m
+                JOIN pg_roles member ON member.oid = m.member
+                JOIN pg_roles granted ON granted.oid = m.roleid
+                WHERE member.rolname = current_user
+            """).fetchall()
+            if memberships:
+                raise RuntimeError("Matrix reader role must not be a member of any other PostgreSQL role.")
+            security_definers = conn.execute("""
+                SELECT n.nspname AS schema_name, p.proname AS function_name,
+                       has_function_privilege(current_user, p.oid, 'EXECUTE') AS can_execute
+                FROM pg_proc p
+                JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE p.prosecdef
+                  AND n.nspname NOT IN ('pg_catalog','information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+            """).fetchall()
+            if any(row.get("can_execute") for row in security_definers):
+                raise RuntimeError("Matrix reader role has EXECUTE access to a user-defined SECURITY DEFINER function.")
             rows = conn.execute("""
                 SELECT n.nspname AS schema_name, c.relname AS object_name,
                        c.relkind AS object_kind,
