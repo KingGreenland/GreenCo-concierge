@@ -217,3 +217,13 @@ The active assignment remains the Clone-only completion of writing, language, co
 - No concrete authenticated delivery adapter is connected. No per-agent installation is claimed.
 - Added adapter, hash-verification, Clone-roster, rollout-receipt, and batch-catalog tests. They are committed but not executed because exact-head Actions still return no runs.
 - Current PR #162 head: `b813da8be4bb504b3e912e107e71240a417ac1c1`; base remains stale and unmergeable; no pull_request or push Actions runs returned.
+
+
+### 2026-12-10 — durable registry and agent roster completion pass
+
+- Added a batch helper to register exactly the eleven Clone-owned agents in the language registry, with human-readable, plain-language, and technical-writing capabilities. It does not dispatch packages.
+- Added immutable package-version conflict protection at the Matrix database layer: an existing version can update review/rollout state only when the content hash matches; conflicting content is rejected.
+- Added hash verification for persisted agent and rollout records on reload.
+- Added authenticated delivery receipts to the rollout protocol and required verified delivery for acknowledgements and rollback. No concrete transport is configured, so no agent is marked delivered by default.
+- Added tests for Clone roster registration, immutable version conflicts, persisted hashes, batch registration, and receipt-gated rollback. These remain unexecuted because exact-head Actions are unavailable.
+- Current PR #162 head: `85df4074e43a2c07619f29f67d21fc6c1a01510e`; stale base and no exact-head CI remain unresolved.
