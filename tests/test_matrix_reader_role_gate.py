@@ -69,6 +69,31 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
             with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "DATABASE_URL"):
                 matrix.require_matrix_reader()
 
+    def test_writer_is_disabled_without_explicit_owner_approval(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+            "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_MATRIX_WRITER_ENABLED": "false",
+        }):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "writer is disabled"):
+                matrix.require_matrix_writer()
+
+    def test_writer_rejects_a_non_dedicated_database_role(self):
+        row = dict(SAFE_ROLE)
+        row["role_name"] = "greenco_concierge_db_user"
+        with (
+            patch.dict(os.environ, {
+                "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
+                "GREENCO_MATRIX_OWNER": "clone",
+                "GREENCO_MATRIX_WRITER_ENABLED": "true",
+                "GREENCO_MATRIX_WRITER_ROLE": "greenco_matrix_writer",
+            }),
+            patch.object(matrix.database, "database_url", return_value="postgresql://redacted"),
+            patch.object(matrix.database, "connection", side_effect=self._connection(row)),
+        ):
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "does not match"):
+                matrix.require_matrix_writer()
+
     def test_existing_schema_never_runs_runtime_bootstrap_ddl(self):
         class Cursor:
             def fetchone(self):
