@@ -733,8 +733,12 @@ def maintenance_report(*, limit: int = 100) -> dict:
         }
         events = conn.execute("SELECT event_type,severity,object_ref,details,created_at FROM knowledge_maintenance_events ORDER BY created_at DESC LIMIT %s",
                               (limit,)).fetchall()
-    from greenco_matrix_archive import storage_report
-    storage = storage_report()
+    try:
+        from greenco_matrix_archive import storage_report
+        storage = storage_report()
+    except Exception as exc:
+        storage = {"available": False, "error_code": type(exc).__name__,
+                   "note": "Archive metrics are unavailable until the separate archive reader and schema gates pass."}
     return {"version": VERSION, "counts": counts, "storage": storage,
             "recent_events": [dict(e) for e in events],
             "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
