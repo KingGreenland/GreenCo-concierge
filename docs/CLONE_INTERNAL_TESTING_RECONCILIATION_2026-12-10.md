@@ -202,3 +202,28 @@ Correction:
 - Latest branch commits are undergoing regression and disposable-PostgreSQL acceptance. Do not claim these latest changes passed until the workflow runs finish.
 - Latest Clone deployment remains on the prior live commit. These new code changes have **not** been deployed to Render.
 - Master service remains suspended and untouched. No change to public ingress, database allowlists, credentials, external services, paid infrastructure, or gate state was made.
+
+
+## Final privacy hardening and current verification — 2026-12-10 01:46 UTC
+
+### Video-worker egress minimization
+- The Clone-to-video-worker client now requires explicit per-job external-processing approval and a data-sensitivity label of `synthetic` or `public`.
+- It validates the work-order/project identifiers and accepts only a minimal scene manifest with exactly `image_path`, `duration_seconds`, and `usage_rights_confirmed`. Asset names must be safe staged filenames (not paths or URLs); arbitrary metadata, free-form content, private-record fields, and unconfirmed-rights assets are rejected before network I/O.
+- The synthetic connection smoke explicitly marks its data synthetic and approved. Added regression tests prove private/unapproved payloads, unsafe paths, URLs, extra record fields, and missing rights confirmation do not call the worker.
+- Existing model-provider adapter still requires per-request provider-processing approval, cost approval, and public-only data. No provider credentials are configured on Clone.
+- Email delivery still requires member confirmation, recipient-specific access grant, and cost approval. SMTP delivery credentials are not configured.
+- Matrix retrieval now filters to `approved_storage`, `public_domain`, or `internal` source licenses in addition to active documents and approved review status.
+
+### Verified source and test evidence
+- Current source inventory: 140 Python source files; 30 registered test components; 35 explicit domain overrides; zero remaining unclassified modules. This is a source taxonomy result, not a statement that every module has an individual test.
+- Full regression workflow on commit `a323d4dc665115e9931d6dfcc9b3f882c3889f5b`: **success**, 1,645 tests, 40 skipped, zero failures.
+- Disposable PostgreSQL acceptance on the same commit: **success**.
+- Component auto-connect on the same commit: **success**.
+- External smoke workflow for that commit was skipped by its commit-message condition; a new read-only outside smoke is still required after the Clone deployment finishes.
+- Portable Clone runtime manifest now includes the data-flow scanner and its tests; the bundle-import regression passed on the latest successful run.
+
+### Deployment and live boundary
+- Manual Clone-only deploy `dep-dcd093pksfps73bc8o90` was triggered for commit `a323d4dc665115e9931d6dfcc9b3f882c3889f5b`; it is still in `build_in_progress` at the time of this record. Do not claim it is live until Render records deploy success and the health/startup checks pass.
+- No Master deploy, database writes, new credentials, database role creation, public database allowlist changes, or paid infrastructure were performed.
+- Clone and video-worker service inbound IP allowlists still read `0.0.0.0/0`. The available Render management actions do not expose an IP-allowlist update operation. Treat both as internet-reachable until an owner-only network boundary is configured.
+- The live Clone still lacks `GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL`. The Librarian therefore remains fail-closed until a dedicated role/connection is provisioned and verified. The Render SQL connector is read-only and cannot create that role. Do not use the general `DATABASE_URL` as a substitute.
