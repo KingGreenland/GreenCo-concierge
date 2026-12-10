@@ -33,6 +33,7 @@ COMPONENTS = (
     {"id":"private_network_probe","module":"internal_test_network.py","domain":"network_diagnostics","dependencies":["database.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"read_only_database_acceptance","module":"internal_test_database.py","domain":"database_diagnostics","dependencies":["database.py","greenco_operational_log.py","greenco_ai_registry.py","greenco_knowledge_matrix.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"local_capacity_smoke","module":"internal_test_capacity.py","domain":"local_capacity","dependencies":["app.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
+    {"id":"clone_data_flow_audit","module":"clone_data_flow_audit.py","domain":"security","dependencies":["database.py","model_gateway.py","video_worker_client.py","email_service.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
 )
 
 TEST_MODES = {
@@ -111,6 +112,47 @@ def plan_test_modes(component_id, *, owner_approved=False,
     }
 
 
+# Explicit source-domain assignments for modules that do not fit safe filename heuristics.
+# These are inventory classifications, not claims that a module has passed runtime tests.
+SOURCE_DOMAIN_OVERRIDES = {
+    "advancement_classification.py": "governance",
+    "advancement_reviews.py": "governance",
+    "automation_capabilities.py": "orchestration",
+    "bidding_engine.py": "commerce",
+    "browser_automation.py": "execution_security",
+    "business_operations.py": "business_operations",
+    "character_customization.py": "concierge_interface",
+    "clone_operating_cycle.py": "orchestration",
+    "conversational_personality.py": "conversation",
+    "critical_event_detection.py": "resilience",
+    "cross_specialization.py": "agent_workforce",
+    "custom_voice_consent.py": "privacy",
+    "finance_data.py": "finance",
+    "greenco_clone_interface_client.py": "concierge_interface",
+    "greenco_conversation_blend.py": "conversation",
+    "greenco_language_intelligence.py": "language",
+    "greenco_logic_system.py": "reasoning",
+    "greenco_master_control.py": "master_boundary",
+    "internal_test_simulator.py": "testing",
+    "internal_test_system.py": "testing",
+    "member_accounts.py": "identity",
+    "member_commercial.py": "commerce",
+    "member_emergency_profile.py": "safety",
+    "member_projects.py": "projects",
+    "piggyback_command.py": "integration",
+    "plant_marketplace.py": "marketplace",
+    "revenue_share.py": "finance",
+    "scripts/__init__.py": "packaging",
+    "scripts/clone_external_smoke.py": "testing",
+    "scripts/generate_owner_secret_file.py": "security",
+    "self_improvement.py": "evolution",
+    "signal_command_contract.py": "orchestration",
+    "signal_finder.py": "orchestration",
+    "social_marketplace.py": "social",
+    "workforce_role_adapter.py": "agent_workforce",
+}
+
+
 def discover_source_inventory(root):
     """Discover repository Python modules without importing or executing them."""
     base = Path(root).resolve()
@@ -127,6 +169,9 @@ def discover_source_inventory(root):
         stem = candidate.stem.lower()
         if registered:
             domain = registered["domain"]
+            mapped = True
+        elif path in SOURCE_DOMAIN_OVERRIDES:
+            domain = SOURCE_DOMAIN_OVERRIDES[path]
             mapped = True
         else:
             keywords = {
