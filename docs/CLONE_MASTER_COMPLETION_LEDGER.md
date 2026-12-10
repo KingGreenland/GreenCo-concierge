@@ -795,3 +795,6 @@ Final head confirmation (2026-12-10): PR #162 current head is `1378285d139e72bdd
 
 
 Language persistence subtask created: [Issue #187 — Persist Clone language packages and per-agent delivery acknowledgements in Matrix](https://github.com/KingGreenland/GreenCo-concierge/issues/187). It tracks the remaining in-memory registry, versioned package persistence, per-agent rollout, and acknowledgement work. The 36-profile catalog remains draft-only until those gates pass.
+
+
+Final PR #162 source head after allowlist cleanup: `c69275b516bf1972424150eccc3b46d870d39696`. PR remains unmergeable against stale base `4009065f004503c7d48378057c1e27c969363c2d`; exact-head pull_request and push Actions returned no runs. Durable language package persistence is separately tracked in issue #187.
