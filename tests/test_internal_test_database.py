@@ -40,6 +40,7 @@ class InternalTestDatabaseTests(unittest.TestCase):
         connection.assert_not_called()
 
     def test_database_acceptance_uses_select_only_and_checks_audit_tables(self):
+        import database
         cursor1 = Mock()
         cursor1.fetchone.return_value = {"connection_ok": 1}
         cursor2 = Mock()
@@ -58,9 +59,9 @@ class InternalTestDatabaseTests(unittest.TestCase):
         }
         cursor4 = Mock()
         cursor4.fetchall.return_value = [
-            {"schema_name": "public", "object_name": table, "object_kind": "r",
+            {"schema_name": schema, "object_name": table, "object_kind": "r",
              "is_owner": False, "can_select": True, "can_write": False}
-            for table in ("knowledge_sources", "knowledge_documents", "knowledge_chunks", "knowledge_jurisdictions")
+            for schema, table in database.MATRIX_READ_TABLES
         ]
         cursor5 = Mock()
         cursor5.fetchall.return_value = [{"schema_name": "public", "can_create": False}]
