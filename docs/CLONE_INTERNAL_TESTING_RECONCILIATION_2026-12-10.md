@@ -227,3 +227,6 @@ Correction:
 - No Master deploy, database writes, new credentials, database role creation, public database allowlist changes, or paid infrastructure were performed.
 - Clone and video-worker service inbound IP allowlists still read `0.0.0.0/0`. The available Render management actions do not expose an IP-allowlist update operation. Treat both as internet-reachable until an owner-only network boundary is configured.
 - The live Clone still lacks `GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL`. The Librarian therefore remains fail-closed until a dedicated role/connection is provisioned and verified. The Render SQL connector is read-only and cannot create that role. Do not use the general `DATABASE_URL` as a substitute.
+
+
+- Post-deployment read-only outside smoke was requested after deployment `dep-dcd093pksfps73bc8o90` went live; its workflow result will be recorded separately.
