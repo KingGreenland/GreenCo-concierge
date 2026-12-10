@@ -134,9 +134,42 @@ def ensure_schema():
 """CREATE TABLE IF NOT EXISTS knowledge_ingestion_runs(run_id UUID PRIMARY KEY,source_id UUID REFERENCES knowledge_sources(source_id) ON DELETE RESTRICT,status VARCHAR(24) NOT NULL,documents_seen INTEGER NOT NULL DEFAULT 0,documents_added INTEGER NOT NULL DEFAULT 0,chunks_added INTEGER NOT NULL DEFAULT 0,error_code VARCHAR(80),started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),completed_at TIMESTAMPTZ)""",
 """CREATE TABLE IF NOT EXISTS knowledge_access_audit(audit_id BIGSERIAL PRIMARY KEY,actor VARCHAR(160) NOT NULL,action VARCHAR(80) NOT NULL,object_type VARCHAR(32) NOT NULL,object_ref VARCHAR(240),details JSONB NOT NULL DEFAULT '{}'::jsonb,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""",
 """CREATE TABLE IF NOT EXISTS knowledge_test_cases(test_case_id UUID PRIMARY KEY,topic_key VARCHAR(80) REFERENCES knowledge_topics(topic_key),question TEXT NOT NULL,expected_source_ids JSONB NOT NULL DEFAULT '[]'::jsonb,expected_terms JSONB NOT NULL DEFAULT '[]'::jsonb,status VARCHAR(24) NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"""
+"""CREATE TABLE IF NOT EXISTS knowledge_archives(
+ archive_id UUID PRIMARY KEY,
+ archive_path TEXT NOT NULL UNIQUE,
+ archive_sha256 CHAR(64) NOT NULL,
+ compression_format VARCHAR(40) NOT NULL,
+ encryption_format VARCHAR(40) NOT NULL,
+ key_ref VARCHAR(240) NOT NULL,
+ archive_status VARCHAR(24) NOT NULL CHECK(archive_status IN ('staged','verified','active','restore_tested','superseded','quarantined','retired')),
+ member_count INTEGER NOT NULL CHECK(member_count BETWEEN 1 AND 1000),
+ uncompressed_bytes BIGINT NOT NULL CHECK(uncompressed_bytes > 0),
+ encrypted_bytes BIGINT NOT NULL CHECK(encrypted_bytes > 0),
+ created_by VARCHAR(160) NOT NULL,
+ approval_ref UUID NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ verified_at TIMESTAMPTZ
+)""",
+"""CREATE TABLE IF NOT EXISTS knowledge_archive_members(
+ archive_id UUID NOT NULL REFERENCES knowledge_archives(archive_id) ON DELETE RESTRICT,
+ document_id UUID NOT NULL REFERENCES knowledge_documents(document_id) ON DELETE RESTRICT,
+ source_id UUID NOT NULL REFERENCES knowledge_sources(source_id) ON DELETE RESTRICT,
+ version_id VARCHAR(64) NOT NULL,
+ member_path TEXT NOT NULL,
+ content_sha256 CHAR(64) NOT NULL,
+ size_bytes BIGINT NOT NULL CHECK(size_bytes > 0),
+ retention_class VARCHAR(80) NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ PRIMARY KEY(archive_id,member_path),
+ UNIQUE(archive_id,document_id,version_id)
+)""",
         ]
         for sql in statements: c.execute(sql)
         for sql in ("CREATE INDEX IF NOT EXISTS knowledge_sources_review_idx ON knowledge_sources(review_status,authority_level)","CREATE INDEX IF NOT EXISTS knowledge_documents_source_idx ON knowledge_documents(source_id,document_status)","CREATE INDEX IF NOT EXISTS knowledge_chunks_document_idx ON knowledge_chunks(document_id,chunk_index)","CREATE INDEX IF NOT EXISTS knowledge_research_tasks_due_idx ON knowledge_research_tasks(status,priority DESC,created_at)","CREATE INDEX IF NOT EXISTS knowledge_document_proposals_status_idx ON knowledge_document_proposals(status,created_at DESC)","CREATE INDEX IF NOT EXISTS knowledge_audit_created_idx ON knowledge_access_audit(created_at DESC)","CREATE INDEX IF NOT EXISTS knowledge_chunks_fts_idx ON knowledge_chunks USING GIN (to_tsvector('english', chunk_text))"): c.execute(sql)
+        for sql in (
+            "CREATE INDEX IF NOT EXISTS knowledge_archives_status_created_idx ON knowledge_archives(archive_status,created_at DESC)",
+            "CREATE INDEX IF NOT EXISTS knowledge_archive_members_document_idx ON knowledge_archive_members(document_id,version_id)",
+        ): c.execute(sql)
         for key,title in TOPICS:
             c.execute("INSERT INTO knowledge_topics(topic_key,title) VALUES(%s,%s) ON CONFLICT DO NOTHING",(key,title))
         for code,name,kind in JURISDICTIONS:
