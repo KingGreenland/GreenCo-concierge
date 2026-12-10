@@ -23,3 +23,12 @@ This is the volume's append-only development and acceptance record. Add a new da
 - The active Knowledge Matrix recursively catalogs `knowledge/`; this path is eligible for indexing after merge and approved deployment.
 - Current state remains `staged_not_live_indexed`. No database write, import, schema change, or deployment was performed.
 - Live indexing remains blocked until Clone/Master database identity and isolation are confirmed. The external SQL connector remains blocked by the empty database IP allowlist.
+
+
+## 2026-12-10 — Selective integration into Clone recovery branch
+
+- Copied the canonical first-party Volume 1, YAML source manifest, operations log, and acceptance test into `integration/clone-system-reconciliation-2026-12-10`.
+- Updated the manifest and test to identify this branch and draft PR #211 as the current staging location; prior source-branch and PR #150 history remains above as historical provenance.
+- The artifact remains `staged_not_live_indexed`. No Matrix catalog write, chunk ingestion, database operation, or deployment was performed.
+- Current blocker is unchanged: Clone/Master database identity and isolation have not been independently verified, and the scanner readiness prerequisite remains unresolved.
+- The English volume acceptance test checks file presence, required learning topics, and explicit non-live status; it does not claim live retrieval or agent delivery.
