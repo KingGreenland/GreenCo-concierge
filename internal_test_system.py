@@ -1,7 +1,7 @@
 """"Offline, side-effect-free foundation for GreenCo's internal test system."""
 from pathlib import Path
 
-SYSTEM_VERSION = "greenco-internal-test-system/0.4.3"
+SYSTEM_VERSION = "greenco-internal-test-system/0.4.4"
 
 COMPONENTS = (
     {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -18,6 +18,7 @@ COMPONENTS = (
     {"id":"evolver","module":"program_evolution_ai.py","domain":"evolution","dependencies":["evolver_training.py","evolution_governance.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"coder_and_repair_review","module":"fix_coding_ai.py","domain":"engineering","dependencies":["artifact_security.py","program_creation_ai.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"librarian_and_knowledge","module":"librarian_orchestrator.py","domain":"knowledge","dependencies":["greenco_knowledge_retrieval.py","greenco_librarian_admission.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
+    {"id":"knowledge_accuracy_simulator","module":"greenco_knowledge_accuracy_simulator.py","domain":"knowledge_quality","dependencies":[],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"logic_and_training","module":"greenco_logic_training.py","domain":"ai_quality","dependencies":["greenco_logic_system.py","greenco_training_engine.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"sandbox_gate","module":"sandbox_runner.py","domain":"execution_security","dependencies":[],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"recovery_and_incident_response","module":"greenco_recovery.py","domain":"resilience","dependencies":["concierge_recovery.py","critical_event_detection.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
