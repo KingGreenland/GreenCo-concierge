@@ -116,7 +116,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": bootstrap.TEST_SERVICE_ID, "GREENCO_MATRIX_OWNER": "clone", "GREENCO_KNOWLEDGE_BOOTSTRAP": "true"}):
             with patch.dict(sys.modules, modules):
                 result = bootstrap.run_if_enabled()
-        self.assertTrue(result["schema_initialized"])
+        self.assertTrue(result["schema_verified"])
         self.assertEqual(result["matrix"]["documents"], 2)
         self.assertEqual(result["catalog"]["counts"]["files"], 2)
         self.assertEqual(result["taxonomy"]["domain_count"], 1)
