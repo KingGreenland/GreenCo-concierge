@@ -44,12 +44,15 @@ def main():
 
     checks = {}
     checks["compile"] = run([sys.executable, "-m", "compileall", "-q", "."])
-    # Run the complete regression suite under the synthetic Clone identity and
-    # ephemeral PostgreSQL service configured by this workflow. This exercises
-    # the real Clone database gate against disposable CI data; it does not use
-    # Render credentials or the managed Matrix database.
+    # Run general regression tests under a neutral test identity so they do not
+    # queue live Clone self-reports or suffix Clone agent IDs. The only DB access
+    # is the explicit GitHub Actions localhost fixture gate in database.py.
+    unit_test_env = os.environ.copy()
+    unit_test_env["RENDER_SERVICE_ID"] = "greenco-ci-unit-tests"
+    unit_test_env["GREENCO_TEST_DATABASE_ISOLATED"] = "true"
     checks["unit_tests"] = run(
-        [sys.executable, "-m", "unittest", "discover", "-v"]
+        [sys.executable, "-m", "unittest", "discover", "-v"],
+        env=unit_test_env,
     )
     checks["dependency_consistency"] = run([sys.executable, "-m", "pip", "check"])
     checks["outdated_dependencies"] = run([
