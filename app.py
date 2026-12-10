@@ -1490,6 +1490,12 @@ class Handler(BaseHTTPRequestHandler):
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone interface is available only on the isolated clone service"})
                 return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
             try:
                 self.json_response(200, {
                     "interface_id": "greenco-clone-interface.v1",
