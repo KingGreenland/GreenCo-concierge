@@ -12,7 +12,7 @@ import re
 VERSION = "greenco-knowledge-retrieval/0.1.0"
 ROOT = Path(__file__).resolve().parent
 KNOWLEDGE_DIR = ROOT / "knowledge" / "developer"
-TOKEN_RE = re.compile(r"[a-z0-9_+#.-]+", re.I)
+TOKEN_RE = re.compile(r"[a-z][a-z0-9]*(?:[_+#.-][a-z0-9]+)*", re.I)
 STOP = {"a","an","the","is","are","am","i","me","my","you","your","to","for","of","in","on","it","this","that","with","do","can","please","and","or","be","we","our","how","what","why","when","where"}
 
 def _tokens(text: str) -> list[str]:
@@ -47,8 +47,12 @@ def search(query: str, *, limit: int = 3, max_chars: int = 900) -> list[dict]:
         body_terms = _tokens(doc["body"])
         frequencies = Counter(body_terms)
         score = sum(min(frequencies.get(term, 0), 5) for term in terms)
-        matched = [term for term, count in frequencies.items() if count]
-        if not matched:
+        matched = sorted(terms.intersection(frequencies))
+        # Require more than one distinct query concept for multiword searches.
+        # This prevents long, broad documents from appearing relevant merely
+        # because their vocabulary overlaps one incidental term.
+        minimum_matches = 1 if len(terms) == 1 else 2
+        if len(matched) < minimum_matches:
             continue
         # Prefer coverage of distinct query concepts over repeated keyword stuffing.
         score += len(matched) * 1.5
