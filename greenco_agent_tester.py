@@ -17,6 +17,9 @@ import greenco_operational_log as operational_log
 
 TESTER_CONTRACT_VERSION = 1
 
+# Serialize full acceptance sweeps; individual AgentTester locks remain independent.
+_BATCH_RUN_LOCK = threading.Lock()
+
 READY = "ready"
 BUSY = "busy"
 OFFLINE = "offline"
@@ -235,31 +238,39 @@ class AgentTester:
             return deepcopy(list(self._history))
 
 
-def run_tester_batch(testers: dict[str, AgentTester], context: dict | None = None) -> dict:
-    """Run each registered tester independently without global overlay synchronization."""
-    shared_context = dict(context or {})
-    results = []
-    for ai_id, tester in sorted(testers.items()):
-        report = tester.run({**shared_context, "ai_id": ai_id}, synchronize=False)
-        results.append({
-            "ai_id": ai_id,
-            "accepted": report.get("accepted") is True and report.get("state") == READY and int(report.get("failed", 0)) == 0,
-            "state": report.get("state"),
-            "passed": int(report.get("passed", 0)),
-            "failed": int(report.get("failed", 0)),
-        })
-    passed = sum(1 for row in results if row["accepted"])
-    failed = len(results) - passed
-    return {
-        "status": "passed" if failed == 0 else "degraded",
-        "tester_count": len(results),
-        "passed": passed,
-        "failed": failed,
-        "results": results,
-        "network_accessed": False,
-        "database_writes_performed": False,
-    }
-
+def run_tester_batch(testers: dict[str, AgentTester], context: dict | None = None,
+                     *, synchronize: bool = False) -> dict:
+    """Serialize acceptance sweeps while keeping each agent's own tester state independent."""
+    with _BATCH_RUN_LOCK:
+        synchronization = None
+        if synchronize:
+            from greenco_system_maintenance import synchronize_registered_testers
+            synchronization = synchronize_registered_testers()
+        shared_context = dict(context or {})
+        results = []
+        for ai_id, tester in sorted(testers.items()):
+            report = tester.run({**shared_context, "ai_id": ai_id}, synchronize=False)
+            results.append({
+                "ai_id": ai_id,
+                "accepted": report.get("accepted") is True and report.get("state") == READY and int(report.get("failed", 0)) == 0,
+                "state": report.get("state"),
+                "passed": int(report.get("passed", 0)),
+                "failed": int(report.get("failed", 0)),
+            })
+        passed = sum(1 for row in results if row["accepted"])
+        failed = len(results) - passed
+        batch_result = {
+            "status": "passed" if failed == 0 else "degraded",
+            "tester_count": len(results),
+            "passed": passed,
+            "failed": failed,
+            "results": results,
+            "network_accessed": False,
+            "database_writes_performed": False,
+        }
+        if synchronization is not None:
+            batch_result["synchronization"] = synchronization
+        return batch_result
 
 def create_agent_tester(ai_id: str, profile: str | None = None) -> AgentTester:
     """Create a fresh tester instance; never returns a shared singleton."""
