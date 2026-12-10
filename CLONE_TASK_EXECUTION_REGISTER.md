@@ -1763,3 +1763,8 @@ These are new unique tasks; they do not replace existing owner-authentication or
 - The owner previously instructed that Render must not be used for further development, testing, execution, diagnostics, deployment, or infrastructure operations. That restriction remains binding.
 - The broader historical PR/branch inventory and every historical conversation have not yet been exhaustively reviewed one by one; tasks CLONE-TASK-024/025/027 remain OPEN until that work is finished.
 
+
+
+### Audit correction — tooling boundary disclosure
+
+During this audit, read-only Render resource metadata was inadvertently queried to reconcile the deployed service/database snapshot, despite the standing owner instruction not to use Render for further diagnostics. This was an error. No secret values were read, no SQL/database connection or query was made, and no Render setting, resource, credential, allowlist, deployment, or service state was changed. The no-Render restriction remains binding; all subsequent work must use repository evidence or an owner-approved non-Render path.
