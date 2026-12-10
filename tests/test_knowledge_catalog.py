@@ -60,8 +60,10 @@ class KnowledgeCatalogTests(unittest.TestCase):
             def fetchall(self):
                 return self.rows
 
+        statements = []
         class Connection:
             def execute(self, sql, args=None):
+                statements.append(sql)
                 if "FROM knowledge_catalog_nodes WHERE slug=%s" in sql:
                     return Cursor(row=section)
                 if "WITH RECURSIVE section_tree" in sql:
@@ -81,8 +83,51 @@ class KnowledgeCatalogTests(unittest.TestCase):
         self.assertEqual(result["section"]["slug"], "physics")
         self.assertEqual(result["document_count"], 1)
         self.assertEqual(result["documents"][0]["source_url"], document["source_url"])
+        self.assertTrue(any("license_status IN ('approved_storage','public_domain','internal')" in sql for sql in statements))
         event.assert_called_once()
         self.assertEqual(event.call_args.args[1], "section_opened")
+
+    def test_catalog_search_excludes_link_only_and_restricted_source_content(self):
+        statements = []
+        class Cursor:
+            def fetchall(self):
+                return []
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append(sql)
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "ensure_schema"), patch.object(
+            catalog.database, "connection", side_effect=connection
+        ):
+            self.assertEqual(catalog.search_catalog("knowledge retrieval"), [])
+        self.assertTrue(any(
+            "license_status IN ('approved_storage','public_domain','internal')" in sql
+            for sql in statements
+        ))
+
+    def test_exact_duplicate_detection_requires_matching_hash_size_and_bytes(self):
+        digest = __import__("hashlib").sha256(b"same content").hexdigest()
+        records = [
+            {"file_id": "a", "relative_path": "knowledge/a.md", "sha256": digest, "size_bytes": 12},
+            {"file_id": "b", "relative_path": "knowledge/b.md", "sha256": digest, "size_bytes": 12},
+            {"file_id": "c", "relative_path": "knowledge/c.md", "sha256": digest, "size_bytes": 12},
+        ]
+        contents = {
+            "knowledge/a.md": b"same content",
+            "knowledge/b.md": b"same content",
+            "knowledge/c.md": b"other content",
+        }
+        result = catalog._compare_exact_duplicate_files(records, contents.__getitem__)
+        self.assertEqual(len(result["duplicate_pairs"]), 1)
+        self.assertEqual(result["duplicate_pairs"][0]["file_id"], "b")
+        self.assertEqual(result["duplicate_pairs"][0]["duplicate_of"], "a")
+        self.assertEqual(result["hash_mismatches"], ["knowledge/c.md"])
+        self.assertEqual(result["unreadable"], [])
+        self.assertEqual(set(contents), {item["relative_path"] for item in records})
 
     def test_open_section_rejects_unknown_or_invalid_section(self):
         with self.assertRaisesRegex(ValueError, "valid section slug"):
