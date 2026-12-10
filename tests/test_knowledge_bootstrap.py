@@ -173,11 +173,11 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         )
         def fake_search(query, limit=5, jurisdiction_code=None):
             from greenco_ai_knowledge_draw_points import LANGUAGE_FOUNDATION_QUERIES, LANGUAGE_FOUNDATION_TITLES
-            if query in {item[1] for item in LANGUAGE_FOUNDATION_QUERIES}:
-                return [{"title": title.replace("-", " ")} for title in sorted(LANGUAGE_FOUNDATION_TITLES)]
             expected = {query: title for title, query in bootstrap.VOLUME_RETRIEVAL_QUERIES}.get(query)
             if expected:
                 return [{"title": expected}]
+            if query in {item[1] for item in LANGUAGE_FOUNDATION_QUERIES}:
+                return [{"title": title.replace("-", " ")} for title in sorted(LANGUAGE_FOUNDATION_TITLES)]
             return [{"title": "test"}]
 
         fake_matrix = types.SimpleNamespace(
