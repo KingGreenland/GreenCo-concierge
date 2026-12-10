@@ -1,0 +1,221 @@
+"""Librarian-owned, bounded Connection Checker research batches.
+
+The module refuses to touch a database until Clone isolation is explicitly attested.
+It stages bytes in quarantine, requires a clean malware scan and rights evidence,
+registers the source in Matrix, then uses the intentional transferring->registered
+store transition. It never opens the public/master gate.
+"""
+from __future__ import annotations
+
+import html
+import os
+import re
+from urllib.parse import urlparse
+
+import database
+import connection_checker_store as checker
+import connection_checker_fetch as fetch
+import greenco_knowledge_matrix as matrix
+
+ACTOR = "greenco-librarian"
+MAX_BATCH = 20
+ALLOWED_LICENSES = {"link_only", "approved_storage", "public_domain"}
+ALLOWED_AUTHORITIES = {"primary", "official_guidance", "standards", "secondary", "community"}
+
+
+class LibrarianCheckerError(RuntimeError):
+    pass
+
+
+def verify_clone_database_isolation() -> dict:
+    """Check explicit Clone-only attestation before making any DB connection."""
+    if os.getenv("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() != "true":
+        raise LibrarianCheckerError("clone_database_isolation_not_attested")
+    raw = database.database_url()
+    if not raw:
+        raise LibrarianCheckerError("clone_database_url_not_configured")
+    parsed = urlparse(raw)
+    expected_name = os.getenv("GREENCO_CLONE_DATABASE_NAME", "").strip()
+    expected_host = os.getenv("GREENCO_CLONE_DATABASE_HOST", "").strip().lower()
+    expected_resource = os.getenv("GREENCO_CLONE_DATABASE_SERVICE_ID", "").strip()
+    if not expected_name or not expected_host or not expected_resource:
+        raise LibrarianCheckerError("clone_database_identity_attestation_incomplete")
+    actual_name = (parsed.path or "").lstrip("/")
+    actual_host = (parsed.hostname or "").lower()
+    if actual_name != expected_name or actual_host != expected_host:
+        raise LibrarianCheckerError("clone_database_url_does_not_match_attested_identity")
+    return {"database_name": actual_name, "database_host": actual_host,
+            "database_service_id": expected_resource, "isolation_attested": True}
+
+
+def _validate_candidates(candidates: list[dict]) -> list[dict]:
+    if not isinstance(candidates, list) or not 1 <= len(candidates) <= MAX_BATCH:
+        raise LibrarianCheckerError("candidate_batch_must_contain_1_to_20_sources")
+    clean, seen = [], set()
+    for item in candidates:
+        if not isinstance(item, dict):
+            raise LibrarianCheckerError("each_source_candidate_must_be_an_object")
+        url = checker.validate_url(item.get("url"))
+        parsed = urlparse(url)
+        if parsed.scheme != "https":
+            raise LibrarianCheckerError("source_candidate_must_use_https")
+        if url in seen:
+            continue
+        seen.add(url)
+        title = item.get("title")
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 500:
+            raise LibrarianCheckerError("source_title_required")
+        license_status = item.get("license_status", "link_only")
+        if license_status not in ALLOWED_LICENSES:
+            raise LibrarianCheckerError("source_license_not_eligible_for_matrix_admission")
+        rights_evidence = item.get("rights_evidence")
+        if not isinstance(rights_evidence, str) or not rights_evidence.strip() or len(rights_evidence) > 2000:
+            raise LibrarianCheckerError("source_rights_evidence_required")
+        authority = item.get("authority_level", "secondary")
+        if authority not in ALLOWED_AUTHORITIES:
+            raise LibrarianCheckerError("unsupported_source_authority")
+        clean.append({
+            "url": url, "title": title.strip(),
+            "publisher": (item.get("publisher") or "Unspecified")[:240],
+            "source_type": (item.get("source_type") or "reference")[:40],
+            "authority_level": authority,
+            "jurisdiction_code": item.get("jurisdiction_code"),
+            "version_label": (item.get("version_label") or "current")[:120],
+            "license_status": license_status,
+            "rights_evidence": rights_evidence.strip(),
+        })
+    if not clean:
+        raise LibrarianCheckerError("candidate_batch_contains_no_unique_sources")
+    return clean
+
+
+def _extract_text(body: bytes, content_type: str) -> str:
+    if content_type == "application/pdf":
+        raise LibrarianCheckerError("pdf_text_extraction_not_enabled")
+    try:
+        value = body.decode("utf-8-sig", errors="strict")
+    except UnicodeDecodeError as exc:
+        raise LibrarianCheckerError("source_content_is_not_valid_utf8") from exc
+    if content_type == "text/html":
+        value = re.sub(r"(?is)<(script|style).*?>.*?</\\1>", " ", value)
+        value = re.sub(r"(?s)<[^>]+>", " ", value)
+        value = html.unescape(value)
+    value = re.sub(r"[ \\t]+", " ", value)
+    if not value.strip():
+        raise LibrarianCheckerError("source_content_is_empty")
+    return value[:2_000_000]
+
+
+def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: str = "greenco-librarian") -> dict:
+    """Open, acquire, scan, rights-check, register, seal and close one bounded batch."""
+    objective = objective.strip() if isinstance(objective, str) else ""
+    requested_by = requested_by.strip() if isinstance(requested_by, str) else ""
+    if not objective or len(objective) > 500:
+        raise LibrarianCheckerError("bounded_research_objective_required")
+    if not requested_by or len(requested_by) > 160:
+        raise LibrarianCheckerError("librarian_requester_required")
+    sources = _validate_candidates(candidates)
+
+    # This check is deliberately first: no DB calls, schema creation, or gate
+    # activation are allowed until the Clone's isolated DB identity is attested.
+    isolation = verify_clone_database_isolation()
+    fetch.require_malware_scanner()
+    checker.verify_schema()
+    matrix.verify_schema()
+
+    session = checker.activate(ACTOR, "Librarian bounded research by " + requested_by + ": " + objective)
+    sid = session["session_id"]
+    transfers = []
+    results = []
+    try:
+        for source in sources:
+            requested = checker.request_download(sid, ACTOR, source["url"])
+            transfer = requested["transfers"][-1]
+            transfers.append((source, transfer["transfer_id"]))
+        checker.seal(sid, ACTOR)
+
+        for source, transfer_id in transfers:
+            try:
+                staged = fetch.fetch_to_librarian_staging(sid, transfer_id, ACTOR)
+                quarantine_id = staged["quarantine_id"]
+                # Scanner verdict applies to the exact bytes held in quarantine.
+                fetch.quarantine_review(quarantine_id, "approved", ACTOR, scanner=fetch.clamd_scanner)
+
+                registered = matrix.register_source(
+                    canonical_url=staged["final_url"], title=source["title"],
+                    publisher=source["publisher"], source_type=source["source_type"],
+                    authority_level=source["authority_level"],
+                    jurisdiction_code=source["jurisdiction_code"],
+                    version_label=source["version_label"],
+                    license_status=source["license_status"], review_status="approved",
+                    metadata={
+                        "admitted_by": ACTOR, "requested_by": requested_by,
+                        "rights_evidence": source["rights_evidence"],
+                        "rights_review": "librarian_policy_review",
+                        "quarantine_id": quarantine_id, "content_sha256": staged["sha256"],
+                        "content_type": staged["content_type"], "objective": objective,
+                    },
+                )
+                document = None
+                if source["license_status"] in {"approved_storage", "public_domain"}:
+                    text_content = _extract_text(staged["content"], staged["content_type"])
+                    document = matrix.ingest_document(
+                        registered["source_id"], text_content, title=source["title"],
+                        language_code="en",
+                        metadata={"quarantine_id": quarantine_id, "rights_evidence": source["rights_evidence"]},
+                    )
+                registration_ref = "matrix:source:" + registered["source_id"]
+                if document:
+                    registration_ref += ":document:" + document["document_id"]
+                checker.update_transfer(
+                    sid, transfer_id, ACTOR, "complete",
+                    content=staged["content"], registration_ref=registration_ref,
+                )
+                results.append({
+                    "url": staged["final_url"], "status": "registered",
+                    "source_id": registered["source_id"],
+                    "document_id": document["document_id"] if document else None,
+                    "license_status": source["license_status"],
+                    "quarantine_id": quarantine_id,
+                })
+            except Exception as exc:
+                try:
+                    checker.update_transfer(sid, transfer_id, ACTOR, "fail",
+                                            error_code="librarian_" + type(exc).__name__.lower())
+                except Exception:
+                    pass
+                results.append({"url": source["url"], "status": "failed",
+                                "error_code": type(exc).__name__})
+    except Exception:
+        # If request creation or batch setup fails, fail every already-created
+        # transfer before sealing so the gate cannot be stranded open.
+        try:
+            state = checker.status(sid)
+            for pending in state["transfers"]:
+                if pending["status"] in {"requested", "transferring"}:
+                    checker.update_transfer(
+                        sid, pending["transfer_id"], ACTOR, "fail",
+                        error_code="librarian_batch_aborted",
+                    )
+        except Exception:
+            pass
+        raise
+    finally:
+        state = checker.status(sid)
+        if state["status"] == "active" and not state["sealed"]:
+            checker.seal(sid, ACTOR)
+        state = checker.status(sid)
+
+    final_state = checker.status(sid)
+    return {
+        "verified": all(x["status"] == "registered" for x in results)
+                    and final_state["status"] == "closed",
+        "completion_kind": "librarian_connection_checker_batch",
+        "session": final_state,
+        "database_isolation": isolation,
+        "scanner_ready": True,
+        "registered_count": sum(x["status"] == "registered" for x in results),
+        "failed_count": sum(x["status"] == "failed" for x in results),
+        "results": results,
+        "evidence_ref": "connection-checker-session:" + sid,
+    }
