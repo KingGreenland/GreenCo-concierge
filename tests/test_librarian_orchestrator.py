@@ -19,6 +19,18 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         with self.assertRaises(librarian.LibrarianRequestError):
             librarian.normalize_subjects(["subject"] * 41)
 
+    def test_master_bound_identities_cannot_request_librarian_draws_or_work(self):
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.draw_for_task("greenco-master-control", "security policy")
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.draw_for_task("greenco-coordination-ai", "work order routing")
+        with self.assertRaises(librarian.LibrarianRequestError):
+            librarian.submit_request(
+                objective="Test isolation",
+                subjects=["security"],
+                requested_by="greenco-master-control",
+            )
+
     @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
     def test_submit_request_queues_bounded_knowledge_work(self, enqueue):
         enqueue.return_value = {"work_order_id": "abc", "status": "queued"}
