@@ -88,3 +88,36 @@ Integration recovery branch created from deployed Clone base. No feature branche
 5. Configure a verified scanner and explicit Matrix reader path; then run authenticated read-only Librarian retrieval against approved English-volume content.
 6. Run an authenticated Clone-only round-trip through each actual callable adapter. Keep the remaining specialists marked unavailable until their adapters are implemented and independently verified.
 7. Only after these pass, consider a deployment candidate. Auto-deploy remains off; no deployment is authorized by this audit.
+
+
+## Historical PR disposition audit — 2026-12-10 23:30 UTC
+
+The following open PRs were inspected by head, changed-file list, and available workflow evidence. They are not automatically merge instructions.
+
+| PR | Workstream | Evidence / disposition |
+|---|---|---|
+| #206 | Archive + customer asset rights repair | 50 changed paths including database, Matrix, Librarian, archive, manifest and rights service. No workflow runs found for the current head. Keep separate; exact-head regression, CodeQL, disposable DB and rights acceptance required. |
+| #183 | Matrix/Librarian archive foundation | Regression, CodeQL and disposable PostgreSQL workflows passed on its head. However, it is based on the site-wide capability branch, not the deployed Clone base. Archive key provider intentionally fails closed; live identity, key management, persistent archive storage and restore remain unverified. Reconcile selectively after DB isolation. |
+| #182 | Site-wide capability coverage | Regression and CodeQL passed; no disposable PostgreSQL run found for the current head. Reference-only planning, not live dispatch or execution. |
+| #170 | Internal testing/evidence bundle | Regression, CodeQL and disposable PostgreSQL workflows passed. PR evidence reports 1,690 regression tests, 41 DB-gated skips covered by a separate 47-case disposable PostgreSQL run, and 30 bundle smoke tests. Bundle remains `release_ready=false`; generated-program qualification remains 0/100 and live acceptance is not complete. Broad overlap with app, DB, bridge and Matrix means selective integration only. |
+| #168 | Fail-closed internal testing | Regression and CodeQL runs passed on latest head; PR notes 1,677 tests with 39 skipped at code head, while later head commits are log-only. Live DB identity, durable logs, worker heartbeat, Matrix and sandbox proof remain outstanding. |
+| #166 | Coordinator operating cycle + 20-volume program library | Based on main and spans 2,601 commits / 505 files. Exact-head CI pending in its own record; no live worker/DB/Matrix acceptance. Not a safe merge candidate. |
+| #164 | Portable brain/language/speech integration | Exact-head regression and browser smoke failed. Regression log contains a Python syntax error in `app.py` and `tests/test_coordinator_work_orders_postgres.py`, plus additional test failures/errors. Do not integrate until repaired and retested. |
+| #163 | Progress ledger | PR body says default ledger is container-local/possibly ephemeral and runtime persistence is unverified. Preserve as reference; do not claim durable ledger completion. |
+| #160 | Clone-only tester isolation | Superseded according to its own record by later integration work; do not merge independently. Verify all isolation changes remain present in the selected candidate before closing as superseded. |
+| #154 | MCP bridge hardening | CodeQL passed but regression workflow failed (8 failures, 5 errors, 37 skipped). Do not integrate independently until failures are fixed. PR #210 adds direct messaging to the bridge but does not substitute for passing the #154 hardening acceptance. |
+| #142 | Shared internal testing foundation | Broad independent foundation branch. No current exact-head acceptance proof was established in this audit. Reconcile only through the tested #170/#168 lineage where changes are proven present. |
+| #140 | Connection Checker control plane | Separate branch based on the older coordinator feature branch; no current exact-head workflow runs found. Scanner approval is intentionally unavailable until a verified scanner callback exists; break-glass token remains unconfigured and inactive. Keep closed. |
+| #125 | Librarian routing / Matrix filing | Older 52-case disposable DB acceptance and CI evidence are recorded in its body, but its head is on a different adaptive-workspace base and its own report identifies major divergence from the deployed Clone branch. Preserve as source evidence; do not merge wholesale. |
+| #127 | Universal logic / specialist roster | Strong historical unit/DB/CodeQL results are recorded, but live independent-worker transport and separate Find Me database are unresolved. It is not proof of independent running agents. |
+
+### Consolidated integration order
+1. PR #212: obtain exact-head regression, CodeQL and disposable PostgreSQL results; resolve all failures before advancing.
+2. Apply #170's internal testing/evidence improvements only after file-level overlap review against #212, especially `app.py`, bridge, database and Matrix.
+3. Review #206 and #183 archive/rights code as one lineage; preserve owner rights, encryption key fail-closed behavior, non-destructive archive and restore semantics.
+4. Reconcile #182 site-wide planning after the Matrix and Librarian runtime path is stable; it is a planning layer, not an active dispatcher.
+5. Repair #154 and #164 on their own source branches before considering any selected changes.
+6. Keep #140 Connection Checker gate closed until a scanner is configured and its self-test is independently verified.
+7. Keep #166, #125, #127 and older divergent branches as source records until a commit-level reconciliation proves which unique changes are still needed. Do not merge duplicate or superseded work merely to close the PR count.
+
+All of these remain subject to the Clone-only, no-Master, no-public-testing, no-spending and no-unapproved-deployment boundaries.
