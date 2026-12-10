@@ -1781,3 +1781,24 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [ ] The Render PostgreSQL instance currently reports an expiry date of 2027-01-01; backup/renewal planning must precede that date.
 
 **Safety boundary:** No Master/production modifications, merge, deployment, live Matrix write, external acquisition, destructive cleanup, paid resource provisioning, or spending occurred. The tested source remains on the isolated Clone feature branch.
+
+
+
+## 2026-12-10 — Exact branch-head verification reconciliation
+
+**Scope:** isolated Clone branch `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`. Master, production, merges and deployments remain untouched.
+
+- [x] Reconciled the actual branch ref: head `4680f9cd2a14833b57aa131e1699ad991cedd0ff`; parent/source implementation head `6dc5b27733e9d08913c879579bacd69f455dd721`.
+- [x] Confirmed the latest head commit changes only `CLONE_TASK_EXECUTION_REGISTER.md`; it does not change executable source.
+- [x] Verified exact latest branch-head regression workflow `48494910290`: compile and full regression job completed successfully.
+- [x] Verified exact latest branch-head disposable PostgreSQL workflow `48494910332`: all seven PostgreSQL test steps completed successfully, including Matrix archive lifecycle acceptance.
+- [x] Classified the skipped `kjv-knowledge-acceptance` job. Its workflow condition is restricted to push events on `feature/**`; this Clone branch is `feat/**`, so the job is skipped by branch policy. The job downloads external KJV and U.S. business source material and ingests it into disposable PostgreSQL. Because external acquisition is still gated and no owner-approved source-acquisition window is recorded, this skip is **intentionally not overridden**. It is not a pass and full KJV/business-source ingestion remains open.
+- [x] Confirmed PR #183 remains open, draft, unmerged; base is `feat/clone-sitewide-capability-coverage`, head is this isolated branch.
+- [ ] Complete full KJV and external business-source ingestion only after the owner-controlled Connection Checker, rights/source review, quarantine/scanning and acquisition approval are accepted. Then run the KJV/business ingestion acceptance job on an explicitly authorized isolated CI path.
+- [ ] Review historical skipped tests in the older full regression campaign individually; current run summaries show 41 skipped tests but do not, by themselves, establish that every skip is obsolete, expected or resolved.
+- [ ] Continue Phase 1 prerequisites before any live Matrix migration/write: positively verify Clone database identity and negatively verify Master/cross-scope denial; inventory backups; perform a non-production restore and checksum verification.
+- [ ] Managed archive KMS adapter, persistent archive/restore storage, customer asset create/grant/revoke/transfer APIs and UI, durable language package registry and authenticated agent delivery remain open. No live Matrix access, migration, reader grant, customer record write, KMS access, persistent-storage test, Render operation, deployment, external acquisition, destructive cleanup, paid action or spending occurred.
+
+**Evidence:** branch ref `4680f9cd2a14833b57aa131e1699ad991cedd0ff`; regression run `48494910290`; disposable PostgreSQL run `48494910332`; skipped job condition in `.github/workflows/greenco-postgres-acceptance.yml`; draft PR #183.
+
+**Status:** source regression and disposable PostgreSQL acceptance are verified at the exact current branch head. The KJV job skip is explained and remains a gated open item. This does not close Phase 1 database identity/backup/restore, live Matrix, KMS, persistent archive, or durable agent-language tasks.
