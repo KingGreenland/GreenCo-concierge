@@ -343,8 +343,9 @@ def list_systems(*, limit: int = 500) -> list[dict]:
     """Central index of every system with an operating-log stream."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         raise OperationalLogError("limit must be between 1 and 1000")
+    require_log_reader()
     ensure_schema()
-    with database.connection() as conn:
+    with database.clone_log_reader_connection() as conn:
         rows = conn.execute("""
             SELECT system_id,COUNT(*)::bigint AS event_count,
                    MAX(occurred_at) AS last_event_at,
