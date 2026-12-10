@@ -237,6 +237,11 @@ class LanguageService:
         self.repo = repository
         self.delivery_adapter = delivery_adapter
 
+def create_matrix_language_service(*, delivery_adapter: AgentDeliveryAdapter | None = None):
+    """Create a durable service; fails closed if dedicated Matrix access is unavailable."""
+    return LanguageService(MatrixLanguageRepository(), delivery_adapter=delivery_adapter)
+
+
     def _audit(self, action: str, actor: str, ref: str, **details):
         self.repo.audit.append({"at": _now(), "action": action, "actor": actor,
                                 "ref": ref, "details": details})
