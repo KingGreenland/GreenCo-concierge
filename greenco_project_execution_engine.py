@@ -174,15 +174,17 @@ def build_project_blueprint(payload: dict[str, Any]) -> dict[str, Any]:
         # The design/feasibility phase cannot proceed past this review gate.
         tasks[3]["depends_on"] = ["P01", "P01A", "SPECIAL-HUMAN-REVIEW"]
     if "manufacturing" in domains or "engineering" in domains:
-        tasks.insert(4, _task(
+        safety_task = _task(
             "SPECIAL-SAFETY", "verification",
             "Obtain qualified discipline review, current standards, site-specific evidence, and required permits.",
             "qualified_engineer_and_safety_reviewer", ("P04",),
             "Mandatory human approval before construction, energizing, manufacture, or use.",
             ("Applicable standards and permits are identified.", "Qualified review is recorded.")
-        ))
+        )
+        implementation_index = next(i for i, item in enumerate(tasks) if item["task_id"] == "P05")
+        tasks.insert(implementation_index, safety_task)
         # Physical implementation is blocked until the qualified safety review passes.
-        tasks[5]["depends_on"] = ["P04", "SPECIAL-SAFETY"]
+        next(item for item in tasks if item["task_id"] == "P05")["depends_on"] = ["P04", "SPECIAL-SAFETY"]
     if any(term in brief.casefold() for term in EXTERNAL_ACTION_TERMS):
         tasks[0]["acceptance_checks"].append("External actions remain disabled until separately approved.")
 
