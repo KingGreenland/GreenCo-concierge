@@ -1675,3 +1675,12 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Tests:** model gateway verifies no-proxy HTTPS and redirect rejection; MCP bridge verifies the same handler policy. Video-worker tests patch the active opener factory, not the removed `urlopen` call.
 - **Limitations:** this does not block operating-system, service-mesh, DNS, or network-layer routing, and does not prove egress firewall policy. It removes environment-derived proxy routing from these application clients only.
 - **Verification:** exact-head CI required.
+
+
+### 2026-12-10 — SMTP destination allowlist
+
+- **Finding:** SMTP delivery required member confirmation, a recipient-specific grant, and cost approval, but the configured SMTP hostname did not have a separate owner-approved destination value.
+- **Fix:** SMTP delivery now requires `SMTP_ALLOWED_HOST` and refuses to connect unless the configured SMTP hostname matches it exactly after DNS-name normalization. Provider readiness reports false unless both values match. Existing STARTTLS, recipient grant, explicit send confirmation, and cost-approval gates remain.
+- **Tests:** updated readiness and delivery fixtures and added a mismatch test proving no SMTP connection is attempted.
+- **Safety:** no email was sent; no SMTP host was contacted. No Render or live infrastructure change.
+- **Verification:** exact-head regression, PostgreSQL, and CodeQL required.
