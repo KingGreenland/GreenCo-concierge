@@ -103,9 +103,33 @@ def main() -> int:
     if scanner.get("configured") is True and scanner.get("reachable") is True:
         checks.append("connection_checker_malware_scanner_ready")
 
-    status, _ = get("/api/admin/inquiries")
-    require(status == 401, f"Unauthenticated admin inquiries expected HTTP 401, received {status}")
-    checks.append("admin_api_unauthenticated_401")
+    sensitive_routes = (
+        "/api/admin/inquiries",
+        "/api/admin/system-components",
+        "/api/admin/ai-status",
+        "/api/admin/internal-testing/assessment",
+        "/api/admin/internal-testing/run-offline",
+        "/api/admin/knowledge/search",
+        "/api/admin/knowledge/catalog",
+        "/api/admin/coordination/work-orders",
+        "/api/admin/coordination/remote-credentials",
+        "/api/admin/federation/peers",
+        "/api/clone-interface/operating-logs",
+        "/api/clone-interface/internal-testing",
+        "/api/clone-interface/command",
+        "/api/member/identity",
+        "/api/member/audit",
+        "/api/member/artifacts",
+        "/api/member/tasks",
+        "/api/member/projects",
+    )
+    protected_route_results = {}
+    for route in sensitive_routes:
+        route_status, _ = get(route)
+        require(route_status in (401, 403, 404),
+                f"Unauthenticated sensitive route {route} must be blocked; received HTTP {route_status}")
+        protected_route_results[route] = route_status
+    checks.append("all_sensitive_data_routes_unauthenticated_blocked")
 
     checker_route_status, _ = get("/api/admin/connection-checker")
     require(checker_route_status in (401, 403, 404),
@@ -126,6 +150,7 @@ def main() -> int:
         "database_connected": data.get("database_connected"),
         "database_ping_policy": "suppressed_for_clone_until_database_isolation_is_attested",
         "connection_checker_route_status": checker_route_status,
+        "sensitive_route_statuses": protected_route_results,
         **gate,
         "gate_activated": False,
         "passed": bool(gate["gate_prerequisites_passed"] or gate["blocked_fail_closed"]),
