@@ -1,0 +1,67 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import clone_data_flow_audit as audit
+
+
+class CloneDataFlowAuditTests(unittest.TestCase):
+    def test_finds_https_outbound_sink_and_only_reports_host(self):
+        source = '''
+import urllib.request
+import os
+ENDPOINT = "https://example.invalid/private/path?token=never-print-this"
+def send():
+    return urllib.request.urlopen(ENDPOINT)
+API_KEY = os.environ.get("VENDOR_API_KEY")
+'''
+        result = audit.scan_source_text(source, "sample.py")
+        self.assertEqual(result["status"], "scanned")
+        self.assertIn("urllib.request", result["network_imports"])
+        self.assertEqual(result["url_hosts"], ["example.invalid"])
+        self.assertEqual(result["environment_keys"], ["VENDOR_API_KEY"])
+        self.assertEqual(result["secret_like_environment_keys"], ["VENDOR_API_KEY"])
+        self.assertEqual(result["outbound_calls"][0]["call"], "urllib.request.urlopen")
+        serialized = repr(result)
+        self.assertNotIn("never-print-this", serialized)
+        self.assertNotIn("/private/path", serialized)
+
+    def test_finds_smtp_delivery_surface(self):
+        result = audit.scan_source_text(
+            "import smtplib\nsmtp = smtplib.SMTP(host, port)\nsmtp.send_message(message)",
+            "email_service.py",
+        )
+        self.assertIn("smtplib", result["network_imports"])
+        self.assertEqual(
+            {item["call"] for item in result["outbound_calls"]},
+            {"smtplib.SMTP", "smtp.send_message"},
+        )
+
+    def test_parse_errors_are_reported_without_execution(self):
+        result = audit.scan_source_text("def broken(:\n  pass", "broken.py")
+        self.assertEqual(result["status"], "parse_error")
+        self.assertFalse(result["outbound_calls"])
+
+    def test_repository_scan_never_claims_runtime_observation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "client.py").write_text(
+                'import urllib.request\nURL = "https://example.invalid/api"\n'
+                'urllib.request.urlopen(URL)\n',
+                encoding="utf-8",
+            )
+            (root / "tests").mkdir()
+            (root / "tests" / "ignored.py").write_text(
+                "import socket\nsocket.create_connection(('bad', 1))",
+                encoding="utf-8",
+            )
+            report = audit.scan_repository(root)
+        self.assertEqual(report["status"], "completed")
+        self.assertEqual(report["python_source_count"], 1)
+        self.assertEqual(report["outbound_surface_count"], 1)
+        self.assertTrue(all(value is False for value in report["safety"].values()))
+        self.assertIn("Static analysis", report["limitations"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()
