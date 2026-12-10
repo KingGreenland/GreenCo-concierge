@@ -6,6 +6,7 @@ include source paths so the caller can show provenance.
 from __future__ import annotations
 
 from pathlib import Path
+from collections import Counter
 import re
 
 VERSION = "greenco-knowledge-retrieval/0.1.0"
@@ -44,8 +45,8 @@ def search(query: str, *, limit: int = 3, max_chars: int = 900) -> list[dict]:
     ranked = []
     for doc in DOCUMENTS:
         body_terms = _tokens(doc["body"])
-        frequencies = {term: body_terms.count(term) for term in terms}
-        score = sum(min(count, 5) for count in frequencies.values())
+        frequencies = Counter(body_terms)
+        score = sum(min(frequencies.get(term, 0), 5) for term in terms)
         matched = [term for term, count in frequencies.items() if count]
         if not matched:
             continue
