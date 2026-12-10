@@ -470,12 +470,34 @@ class LanguageService:
             raise LanguageServiceError("Rollback target must be a known-good released version.")
         if agent_id not in self.repo.agents:
             raise LanguageServiceError("Unknown agent.")
+        if self.delivery_adapter is None:
+            raise LanguageServiceError("Rollback requires an authenticated agent-delivery adapter.")
+        try:
+            receipt = self.delivery_adapter.deliver(agent_id, asdict(old))
+            verified = (
+                isinstance(receipt, dict)
+                and isinstance(receipt.get("receipt_id"), str)
+                and bool(receipt.get("receipt_id").strip())
+                and self.delivery_adapter.verify_receipt(
+                    receipt, agent_id=agent_id, language_id=language_id,
+                    version=known_good_version,
+                ) is True
+            )
+        except Exception:
+            receipt, verified = {}, False
+        if not verified:
+            raise LanguageServiceError("Rollback delivery receipt could not be authenticated.")
         self.repo.agents[agent_id].installed[language_id] = known_good_version
         rollout = self.repo.rollouts.setdefault(f"{language_id}@{version}", {})
-        rollout[agent_id] = {"state": "ready", "installed_version": known_good_version,
-                             "competency_passed": True, "updated_at": _now()}
+        rollout[agent_id] = {
+            "state": "ready", "delivery_status": "delivered",
+            "delivery_receipt_id": receipt["receipt_id"],
+            "installed_version": known_good_version,
+            "competency_passed": True, "updated_at": _now(),
+        }
         self._audit("agent_language_rollback", actor, f"{language_id}@{version}",
-                    agent_id=agent_id, restored=known_good_version)
+                    agent_id=agent_id, restored=known_good_version,
+                    delivery_receipt_id=receipt["receipt_id"])
         return self.agent_status(agent_id)
 
 
