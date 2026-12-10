@@ -1538,3 +1538,20 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Additional database isolation warning (2026-12-10):** Render's read-only key inventories show a direct `DATABASE_URL` key on both the Clone and Master services. Secret values were not read, and this does not prove the URLs are the same; it does mean database separation is unverified and must not be assumed. No DB connection/query/write/migration is authorized until resource identity and backup/restore isolation are proven.
+
+
+## 2026-12-10 — Genetics knowledge foundation and accuracy/simulation layer
+
+**Scope:** isolated Clone feature branch `feat/clone-sitewide-capability-coverage`; no Master, Render, Matrix, public endpoint, or external data activity.
+
+- [x] Add Genetics/Genomics knowledge-domain reference volume and website capability coverage.
+- [x] Add a dedicated Genetics/Genomics reviewer knowledge draw point with research, privacy, provenance, and safety starter queries. This registers a retrieval identity only; it does not prove a staffed or active specialist agent exists.
+- [x] Add `greenco_knowledge_accuracy_simulator.py`: evidence-structure checks, source metadata/date/review validation, conflict disclosure, unknown/abstention handling, high-impact human-review flags, and side-by-side option comparison.
+- [x] Add deterministic synthetic scenario tests and an accuracy/simulation operating guide.
+- [x] Register new files in the Clone runtime manifest.
+- [ ] Run CI against the latest branch head and remediate any failures.
+- [ ] Verify Genetics knowledge retrieval through the Librarian/Clone PostgreSQL read path using isolated runtime evidence.
+- [ ] Populate Matrix only after Clone-vs-Master database identity, read/write boundaries, and backup/restore are independently verified.
+- [ ] Verify whether a spare AI exists in the actual Clone registry before assigning it; no availability claim is made.
+
+**Important limits:** deterministic checks evaluate evidence completeness and process behavior, not scientific truth. No model-level answer evaluation or real-world simulation has been run. Genetics clinical, human-subject, gene-editing, biosafety, and wet-lab work remain subject to qualified human review and applicable approvals. Current Matrix connection and database isolation gates remain closed.
