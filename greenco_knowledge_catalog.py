@@ -154,89 +154,18 @@ def _event(conn, event_type, object_ref=None, details=None, severity="info"):
     )
 
 def ensure_schema():
-    # The matrix schema owns the source/document/chunk tables. Initialize it first.
+    """Verify the pre-provisioned catalog schema using the read-only Matrix role."""
     import greenco_knowledge_matrix as matrix
     matrix.ensure_schema()
-    # Existing catalog structures are inspected with SELECT only. Runtime reads
-    # never trigger DDL, even when this process is the designated Clone owner.
-    with database.connection() as conn:
+    with database.matrix_reader_connection() as conn:
         row = conn.execute(
             "SELECT to_regclass('public.knowledge_catalog_nodes') AS catalog_nodes"
         ).fetchone()
-    if row and row.get("catalog_nodes"):
-        return
-    if not matrix.is_matrix_owner_runtime():
+    if not row or not row.get("catalog_nodes"):
         raise matrix.KnowledgeMatrixError(
-            "The Clone-owned knowledge catalog is not initialized; non-owner schema writes are blocked."
+            "The Clone-owned catalog schema is not initialized; runtime DDL is disabled."
         )
-    if os.environ.get("GREENCO_MATRIX_SCHEMA_BOOTSTRAP_ENABLED", "").strip().lower() != "true":
-        raise matrix.KnowledgeMatrixError("Knowledge catalog schema bootstrap is disabled; use an approved migration.")
-    matrix.require_matrix_writer()
-    with database.connection() as conn:
-        for sql in DDL:
-            conn.execute(sql)
-        for key, title in matrix.TOPICS:
-            row = conn.execute(
-                "SELECT node_id::text AS node_id FROM knowledge_catalog_nodes "
-                "WHERE parent_id IS NULL AND slug=%s AND node_type='domain' LIMIT 1",
-                (key,),
-            ).fetchone()
-            if not row:
-                row = conn.execute(
-                    "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status) "
-                    "VALUES(%s::uuid,NULL,'domain',%s,%s,%s,'active') RETURNING node_id::text AS node_id",
-                    (str(uuid.uuid4()), key, title, title),
-                ).fetchone()
-            # Seed aliases with the stable topic key and human title.
-            for alias in (key.replace("_", " "), title):
-                normalized = _slug(alias)
-                conn.execute(
-                    "INSERT INTO knowledge_catalog_aliases(alias_id,node_id,alias,normalized_alias) "
-                    "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
-                    (str(uuid.uuid4()), row["node_id"], alias, normalized),
-                )
-            # Add a practical starter taxonomy under every domain. Stable slugs make this idempotent.
-            for category_title in SEED_CATEGORIES.get(key, ()):
-                category_slug = _slug(category_title)
-                category = conn.execute(
-                    "SELECT node_id::text AS node_id FROM knowledge_catalog_nodes "
-                    "WHERE parent_id=%s::uuid AND slug=%s LIMIT 1",
-                    (row["node_id"], category_slug),
-                ).fetchone()
-                if not category:
-                    category = conn.execute(
-                        "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status,created_by) "
-                        "VALUES(%s::uuid,%s::uuid,'category',%s,%s,%s,'active','taxonomy_seed') "
-                        "RETURNING node_id::text AS node_id",
-                        (str(uuid.uuid4()), row["node_id"], category_slug, category_title, category_title),
-                    ).fetchone()
-                conn.execute(
-                    "INSERT INTO knowledge_catalog_aliases(alias_id,node_id,alias,normalized_alias) "
-                    "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
-                    (str(uuid.uuid4()), category["node_id"], category_title, category_slug),
-                )
-                # Seed a small, domain-specific second layer under each category.
-                # These are active starter nodes; future AI-discovered additions remain proposed.
-                for subcategory_title in SEED_SUBCATEGORY_PAIRS.get(key, ()):
-                    subcategory_slug = _slug(subcategory_title)
-                    subcategory = conn.execute(
-                        "SELECT node_id::text AS node_id FROM knowledge_catalog_nodes "
-                        "WHERE parent_id=%s::uuid AND slug=%s LIMIT 1",
-                        (category["node_id"], subcategory_slug),
-                    ).fetchone()
-                    if not subcategory:
-                        subcategory = conn.execute(
-                            "INSERT INTO knowledge_catalog_nodes(node_id,parent_id,node_type,slug,title,description,status,created_by) "
-                            "VALUES(%s::uuid,%s::uuid,'subcategory',%s,%s,%s,'active','taxonomy_seed') "
-                            "RETURNING node_id::text AS node_id",
-                            (str(uuid.uuid4()), category["node_id"], subcategory_slug,
-                             subcategory_title, subcategory_title),
-                        ).fetchone()
-                    conn.execute(
-                        "INSERT INTO knowledge_catalog_aliases(alias_id,node_id,alias,normalized_alias) "
-                        "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
-                        (str(uuid.uuid4()), subcategory["node_id"], subcategory_title, subcategory_slug),
-                    )
+
 
 def category_suggestions(text: str, *, limit: int = 3) -> list[dict]:
     if not isinstance(text, str) or len(text) > 20000:
@@ -258,7 +187,7 @@ def create_category(title: str, *, parent_slug: str | None = None, description: 
     if not isinstance(description, str) or len(description) > 4000:
         raise ValueError("Description is too long.")
     ensure_schema()
-    with database.connection() as conn:
+    with database.matrix_writer_connection() as conn:
         parent = None
         if parent_slug:
             parent = conn.execute(
@@ -310,7 +239,7 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
     except (ValueError, TypeError, AttributeError):
         raise ValueError("A valid approved work-order UUID is required.")
     ensure_schema()
-    with database.connection() as conn:
+    with database.matrix_writer_connection() as conn:
         approval = conn.execute(
             "SELECT approval_id FROM concierge_work_order_approval_audit "
             "WHERE work_order_id=%s::uuid AND approved_by=%s AND action='approved' LIMIT 1",
@@ -351,7 +280,7 @@ def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
     import greenco_knowledge_matrix as matrix
     matrix.require_matrix_reader()
     ensure_schema()
-    with database.connection() as conn:
+    with database.matrix_reader_connection() as conn:
         rows = conn.execute(
             "SELECT node_id::text AS node_id,parent_id::text AS parent_id,node_type,slug,title,description,status "
             "FROM knowledge_catalog_nodes WHERE status <> 'retired' "
@@ -377,7 +306,7 @@ def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int
         return []
     limit = max(1, min(int(limit), 25))
     ensure_schema()
-    with database.connection() as conn:
+    with database.matrix_reader_connection() as conn:
         rows = conn.execute(
             "SELECT n.node_id::text AS node_id,n.parent_id::text AS parent_id,n.node_type,n.slug,n.title,n.description,"
             "p.slug AS parent_slug FROM knowledge_catalog_nodes n "
@@ -410,7 +339,7 @@ def classify_document(document_id: str, text: str, *, requested_by: str = "catal
     matrix.require_matrix_writer()
     suggestions = category_suggestions(_classification_sample(text))
     ensure_schema()
-    with database.connection() as conn:
+    with database.matrix_writer_connection() as conn:
         doc = conn.execute("SELECT document_id::text AS document_id FROM knowledge_documents WHERE document_id=%s::uuid",
                            (document_id,)).fetchone()
         if not doc:
@@ -445,7 +374,7 @@ def scan_files() -> dict:
         if root.exists():
             candidates.extend(p for p in root.rglob("*") if p.is_file())
     candidates = sorted(candidates)[:MAX_SCAN_FILES]
-    with database.connection() as conn:
+    with database.matrix_writer_connection() as conn:
         for path in candidates:
             rel = path.relative_to(ROOT).as_posix()
             seen.add(rel)
@@ -518,7 +447,7 @@ def maintenance_report(*, limit: int = 100) -> dict:
     matrix.require_matrix_reader()
     ensure_schema()
     limit = max(1, min(int(limit), 500))
-    with database.connection() as conn:
+    with database.matrix_reader_connection() as conn:
         counts = {
             "files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry").fetchone()["n"],
             "missing_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='missing'").fetchone()["n"],
@@ -541,7 +470,7 @@ def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = N
     import greenco_knowledge_matrix as matrix
     matrix.require_matrix_reader()
     ensure_schema()
-    with database.connection() as conn:
+    with database.matrix_reader_connection() as conn:
         rows = conn.execute(
             """SELECT c.chunk_id::text AS chunk_id,d.document_id::text AS document_id,d.title,
                       c.chunk_text,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,
