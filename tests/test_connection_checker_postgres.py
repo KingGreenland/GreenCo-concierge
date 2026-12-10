@@ -122,7 +122,7 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         with patch.dict(os.environ, env, clear=False), \
              patch.object(fetch, "require_malware_scanner", return_value={"ready": True}), \
              patch.object(fetch, "fetch_to_librarian_staging", side_effect=stage), \
-             patch.object(fetch, "clamd_scanner", return_value=lambda data: True):
+             patch.object(fetch, "clamd_scanner", return_value=True):
             result = librarian.run_bounded_batch(
                 objective="Verify Librarian-to-Matrix registration on disposable PostgreSQL",
                 candidates=[{
