@@ -1,8 +1,9 @@
 """One-time bootstrap for the isolated GreenCo evolution-test service.
 
-This is intentionally gated by both the exact Render service ID and an explicit
-environment switch. It initializes additive knowledge tables and indexes only the
-repository's reviewed internal Markdown library. It never downloads external URLs.
+This is intentionally gated by the exact Clone service ID, explicit owner switch,
+and separately verified Matrix reader/writer roles. It verifies pre-provisioned
+schemas and indexes only reviewed repository knowledge. Runtime DDL is disabled;
+it never downloads external URLs.
 """
 import json
 import os
@@ -331,7 +332,7 @@ def run_if_enabled() -> dict | None:
     tree = catalog.catalog_tree()
     report = {
         "service": "greenco-concierge-evolution-test",
-        "schema_initialized": True,
+        "schema_verified": True,
         "indexing": indexed,
         "matrix": status,
         "catalog": maintenance,
@@ -358,7 +359,7 @@ def run_if_enabled() -> dict | None:
     # available through the authenticated admin report endpoint, not stdout.
     compact = {
         "service": report["service"],
-        "schema_initialized": report["schema_initialized"],
+        "schema_verified": report["schema_verified"],
         "indexing": {
             "documents_added": indexed.get("documents_added", 0),
             "chunks_added": indexed.get("chunks_added", 0),
