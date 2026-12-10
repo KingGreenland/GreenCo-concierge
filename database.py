@@ -71,6 +71,99 @@ def protected_diagnostics_enabled() -> bool:
         and os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() == "true"
     )
 
+MATRIX_READ_TABLES = frozenset({
+    ("public", "knowledge_sources"),
+    ("public", "knowledge_documents"),
+    ("public", "knowledge_chunks"),
+    ("public", "knowledge_jurisdictions"),
+})
+
+
+def matrix_read_only_url() -> str:
+    """Return only the dedicated least-privilege Matrix reader URL."""
+    return os.environ.get("GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL", "").strip()
+
+
+def matrix_read_only_enabled() -> bool:
+    """Require Clone owner approval, both Matrix gates, and a separate reader URL."""
+    url = matrix_read_only_url()
+    return (
+        protected_diagnostics_enabled()
+        and os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
+        and bool(expected_clone_database_name())
+        and bool(expected_clone_database_host())
+        and bool(url)
+        and database_url_host_matches(url)
+    )
+
+
+@contextmanager
+def matrix_read_only_connection():
+    """Open Matrix-only SELECT access through a dedicated, privilege-checked DB role.
+
+    The normal DATABASE_URL is deliberately never used here. The role must be
+    non-privileged, own no application objects, have SELECT on exactly the four
+    retrieval tables, and have no write privileges or schema CREATE permission.
+    """
+    if not matrix_read_only_enabled():
+        raise RuntimeError("Dedicated Clone Matrix read-only connection is not configured.")
+    url = matrix_read_only_url()
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000",
+    ) as conn:
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            if not database_identity_matches(conn):
+                raise RuntimeError("Matrix reader is connected to an unexpected database identity.")
+            role = conn.execute("""
+                SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+                FROM pg_roles WHERE rolname = current_user
+            """).fetchone()
+            if not role or any(bool(role.get(key)) for key in (
+                "rolsuper", "rolcreatedb", "rolcreaterole", "rolreplication", "rolbypassrls"
+            )):
+                raise RuntimeError("Matrix reader role has prohibited PostgreSQL role privileges.")
+            rows = conn.execute("""
+                SELECT n.nspname AS schema_name, c.relname AS object_name,
+                       c.relkind AS object_kind,
+                       (c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)) AS is_owner,
+                       has_table_privilege(current_user, c.oid, 'SELECT') AS can_select,
+                       (has_table_privilege(current_user, c.oid, 'INSERT')
+                        OR has_table_privilege(current_user, c.oid, 'UPDATE')
+                        OR has_table_privilege(current_user, c.oid, 'DELETE')
+                        OR has_table_privilege(current_user, c.oid, 'TRUNCATE')
+                        OR has_table_privilege(current_user, c.oid, 'REFERENCES')
+                        OR has_table_privilege(current_user, c.oid, 'TRIGGER')) AS can_write
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE c.relkind IN ('r','p','v','m','f')
+                  AND n.nspname NOT IN ('pg_catalog','information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+            """).fetchall()
+            schemas = conn.execute("""
+                SELECT n.nspname AS schema_name,
+                       has_schema_privilege(current_user, n.oid, 'CREATE') AS can_create
+                FROM pg_namespace n
+                WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+            """).fetchall()
+            visible = {
+                (row["schema_name"], row["object_name"])
+                for row in rows if row.get("can_select")
+            }
+            owned = [row for row in rows if row.get("is_owner")]
+            writable = [row for row in rows if row.get("can_write")]
+            extra = visible - MATRIX_READ_TABLES
+            missing = MATRIX_READ_TABLES - visible
+            schema_create = [row["schema_name"] for row in schemas if row.get("can_create")]
+            if owned or writable or extra or missing or schema_create:
+                raise RuntimeError("Matrix reader privileges do not match the strict read-only table allowlist.")
+            yield conn
+
 
 SCHEMA_STATEMENTS = (
     """
