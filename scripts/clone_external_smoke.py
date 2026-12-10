@@ -26,6 +26,31 @@ def get(path: str) -> tuple[int, bytes]:
         return exc.code, exc.read(100_000)
 
 
+def post_json(path: str, payload: dict) -> tuple[int, bytes]:
+    request = urllib.request.Request(
+        BASE_URL + path,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "User-Agent": "GreenCo-Clone-External-Tester/1.0",
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=35) as response:
+            return response.status, response.read(100_000)
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read(100_000)
+
+
+def parse_json_body(body: bytes):
+    try:
+        return json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+        return None
+
+
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise AssertionError(message)
@@ -147,13 +172,30 @@ def main() -> int:
     protected_route_results = {}
     for route in sensitive_routes:
         route_status, route_body = get(route)
-        require(sensitive_route_is_blocked(route, route_status, route_body),
+        require(sensitive_route_is_blocked(route, route_status, parse_json_body(route_body)),
                 f"Unauthenticated sensitive route {route} must be blocked without data; received HTTP {route_status}")
         protected_route_results[route] = {
             "status": route_status,
             "result": "generic_unavailable" if route_status == 503 else "blocked_or_not_found",
         }
     checks.append("all_sensitive_data_routes_unauthenticated_blocked")
+
+    unauthenticated_posts = (
+        ("/api/clone-interface/command", {"message": "unauthenticated smoke probe"}),
+        ("/api/admin/coordination/assign", {}),
+        ("/api/admin/federation/peers", {}),
+        ("/api/admin/agent/evolution/proposals", {}),
+        ("/api/member/artifacts", {}),
+        ("/api/member/tasks", {}),
+        ("/api/member/projects", {}),
+    )
+    protected_post_results = {}
+    for route, payload in unauthenticated_posts:
+        route_status, _ = post_json(route, payload)
+        require(route_status in (401, 403, 404),
+                f"Unauthenticated POST to sensitive route {route} must be blocked; received HTTP {route_status}")
+        protected_post_results[route] = route_status
+    checks.append("unauthenticated_sensitive_post_routes_blocked")
 
     checker_route_status, _ = get("/api/admin/connection-checker")
     require(checker_route_status in (401, 403, 404),
@@ -175,6 +217,7 @@ def main() -> int:
         "database_ping_policy": "suppressed_for_clone_until_database_isolation_is_attested",
         "connection_checker_route_status": checker_route_status,
         "sensitive_route_statuses": protected_route_results,
+        "sensitive_post_route_statuses": protected_post_results,
         **gate,
         "gate_activated": False,
         "passed": bool(gate["gate_prerequisites_passed"] or gate["blocked_fail_closed"]),
