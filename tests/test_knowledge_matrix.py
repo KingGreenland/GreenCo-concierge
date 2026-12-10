@@ -250,8 +250,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
                     "knowledge_sources": True,
                     "knowledge_documents": True,
                     "knowledge_chunks": True,
-                    "knowledge_research_tasks": True,
-                    "knowledge_test_cases": True,
+                    "knowledge_jurisdictions": True,
                 }
         class Connection:
             def execute(self, sql):
