@@ -37,5 +37,25 @@ class CloneExternalSmokeTests(unittest.TestCase):
                 self.assertEqual(report["gate_state"], "failed_security_or_route_check")
 
 
+    def test_member_service_503_is_safe_only_for_exact_generic_error_body(self):
+        from scripts.clone_external_smoke import sensitive_route_is_blocked
+        self.assertTrue(sensitive_route_is_blocked(
+            "/api/member/identity", 503,
+            {"error": "Your identity records are temporarily unavailable"},
+        ))
+        self.assertFalse(sensitive_route_is_blocked(
+            "/api/member/identity", 503,
+            {"error": "Database failure", "identity": {"email": "private@example.invalid"}},
+        ))
+        self.assertFalse(sensitive_route_is_blocked(
+            "/api/member/identity", 503,
+            {"error": "Your identity records are temporarily unavailable", "member": "unexpected"},
+        ))
+        self.assertFalse(sensitive_route_is_blocked(
+            "/api/member/identity", 200,
+            {"identity": {"email": "private@example.invalid"}},
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
