@@ -513,7 +513,7 @@ def open_section(slug: str, *, limit: int = 50) -> dict:
         "document_count": len(documents),
         "documents": [dict(row) for row in documents],
         "access_scope": "active_section_and_active_descendants",
-        "evidence_policy": "approved sources and active documents only",
+        "evidence_policy": "approved sources, active documents, and approved_storage/public_domain/internal rights only",
     }
 
 
@@ -756,6 +756,7 @@ def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = N
                JOIN knowledge_documents d ON d.document_id=c.document_id
                JOIN knowledge_sources s ON s.source_id=d.source_id
                WHERE d.document_status='active' AND s.review_status='approved'
+                 AND s.license_status IN ('approved_storage','public_domain','internal')
                  AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english',%s)
                  AND (%s::text IS NULL OR s.jurisdiction_code IS NULL OR s.jurisdiction_code IN ('GLOBAL',%s))
                  AND (%s::text IS NULL OR EXISTS (
