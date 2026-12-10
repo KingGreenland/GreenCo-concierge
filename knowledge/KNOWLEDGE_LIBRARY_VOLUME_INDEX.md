@@ -10,6 +10,7 @@
 | Volume | File | Main capability taught | Intended readers |
 |---|---|---|---|
 | K-001 | `english-language-foundation.md` | English grammar, spelling, sentence construction, comprehension, writing | All agents |
+| K-001 / K-002 / K-005 | `english-language-volume-1.md` | Expanded English reading, grammar, writing, punctuation, vocabulary, usage, and communication | All Clone agents |
 | K-001 / K-002 | `english-vocabulary-starter-glossary.md` | Original plain-English definitions, examples, and usage distinctions | All agents |
 | K-002 / K-005 | `english-slang-and-idiom-starter-guide.md` | Context-labeled US English idioms and informal expressions | Conversation, Librarian, all agents |
 | K-004 / K-013 | `software-web-program-building-foundations.md` | Software and website architecture, APIs, databases, testing, security, release | Program Creator, Coding, Integration, all agents |
