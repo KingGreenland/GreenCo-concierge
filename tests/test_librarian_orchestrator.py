@@ -5,6 +5,24 @@ import librarian_orchestrator as librarian
 
 
 class LibrarianOrchestratorTests(unittest.TestCase):
+    def test_librarian_and_science_worker_are_separate_registered_roles(self):
+        from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, draw_point_for
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+        matrix_topics = {key for key, _title in librarian.matrix.TOPICS}
+        self.assertEqual(set(AGENT_DRAW_POINTS), set(SERVICE_TESTER_PROFILES))
+        librarian_profile = AGENT_DRAW_POINTS["greenco-filing-system-clone"]
+        scientist_profile = AGENT_DRAW_POINTS["greenco-knowledge-research-worker"]
+        self.assertEqual(librarian_profile["name"], "GreenCo Clone Librarian")
+        self.assertEqual(set(librarian_profile["topics"]), matrix_topics)
+        self.assertEqual(scientist_profile["name"], "GreenCo Science Research Worker")
+        self.assertIn("physics", scientist_profile["topics"])
+        self.assertIn("critical_thinking", scientist_profile["topics"])
+        self.assertNotIn("records_cataloging", scientist_profile["topics"])
+        self.assertNotIn("database_information", scientist_profile["topics"])
+        self.assertNotIn("software_engineering", scientist_profile["topics"])
+        self.assertNotIn("writing_communication", scientist_profile["topics"])
+        self.assertEqual(draw_point_for("greenco-filing-system-clone")["name"], "GreenCo Clone Librarian")
+
     def test_subjects_are_normalized_and_deduplicated(self):
         self.assertEqual(
             librarian.normalize_subjects([" Language ", "language", "Conversation"]),
@@ -34,6 +52,9 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertFalse(item["requires_approval"])
         self.assertEqual(item["payload"]["operation"], "orchestrate_request")
         self.assertIn("filing_catalog_index", item["required_capabilities"])
+        self.assertIn("knowledge_section_management", item["required_capabilities"])
+        self.assertIn("knowledge_duplicate_review", item["required_capabilities"])
+        self.assertIn("knowledge_agent_access", item["required_capabilities"])
 
     @patch.object(librarian, "get_agent_knowledge")
     @patch.object(librarian, "submit_request")

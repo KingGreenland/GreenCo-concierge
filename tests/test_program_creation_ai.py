@@ -41,6 +41,9 @@ class ProgramCreationAITests(unittest.TestCase):
         self.assertEqual(plan.status, "draft_for_review")
         self.assertFalse(plan.execution_enabled)
         self.assertFalse(plan.deployment_enabled)
+        self.assertIsNotNone(plan.project_blueprint)
+        self.assertEqual(plan.project_blueprint["status"], "draft_for_review")
+        self.assertFalse(plan.project_blueprint["execution_enabled"])
         self.assertIn(
             "Privacy and data-classification review before real data is used",
             plan.required_approvals,

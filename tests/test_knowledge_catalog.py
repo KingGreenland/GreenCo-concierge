@@ -1,11 +1,73 @@
 import unittest
 from unittest.mock import patch
 
+import database
 import greenco_knowledge_catalog as catalog
 import greenco_knowledge_matrix as matrix
 
 
 class KnowledgeCatalogTests(unittest.TestCase):
+    def test_read_only_database_allowlist_covers_librarian_catalog_tables_only(self):
+        expected = {
+            ("public", "knowledge_sources"),
+            ("public", "knowledge_documents"),
+            ("public", "knowledge_chunks"),
+            ("public", "knowledge_jurisdictions"),
+            ("public", "knowledge_catalog_nodes"),
+            ("public", "knowledge_catalog_aliases"),
+            ("public", "knowledge_catalog_document_links"),
+            ("public", "knowledge_file_registry"),
+            ("public", "knowledge_maintenance_events"),
+        }
+        self.assertEqual(database.MATRIX_READ_TABLES, frozenset(expected))
+
+    def test_verify_catalog_schema_checks_all_allowlisted_tables_read_only(self):
+        statements = []
+        class Cursor:
+            def __init__(self, row):
+                self.row = row
+            def fetchone(self):
+                return self.row
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                return Cursor({"relation": args[0]})
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(matrix, "require_clone_owner"), patch.object(
+            database, "matrix_read_only_enabled", return_value=True
+        ), patch.object(database, "matrix_read_only_connection", side_effect=connection):
+            result = catalog.verify_catalog_schema()
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["read_only"])
+        self.assertEqual(set(result["checked_tables"]), {name for schema, name in database.MATRIX_READ_TABLES})
+        self.assertEqual(len(statements), len(database.MATRIX_READ_TABLES))
+
+    def test_catalog_tree_reads_through_read_only_connection(self):
+        class Cursor:
+            def fetchall(self):
+                return [
+                    {"node_id": "root", "parent_id": None, "node_type": "domain",
+                     "slug": "physics", "title": "Physics", "description": "Physics", "status": "active"},
+                    {"node_id": "child", "parent_id": "root", "node_type": "category",
+                     "slug": "mechanics", "title": "Mechanics", "description": "Mechanics", "status": "active"},
+                ]
+        class Connection:
+            def execute(self, sql, args=None):
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            database, "matrix_read_only_connection", side_effect=connection
+        ):
+            tree = catalog.catalog_tree()
+        self.assertEqual(tree[0]["slug"], "physics")
+        self.assertEqual(tree[0]["children"][0]["slug"], "mechanics")
+
     def test_category_engine_returns_explainable_ranked_suggestions(self):
         results = catalog.category_suggestions(
             "Configure PostgreSQL database indexes and network DNS security"
@@ -20,6 +82,131 @@ class KnowledgeCatalogTests(unittest.TestCase):
         self.assertTrue(all(len(categories) >= 3 for categories in catalog.SEED_CATEGORIES.values()))
         self.assertEqual(set(catalog.SEED_SUBCATEGORY_PAIRS), {key for key, _ in matrix.TOPICS})
         self.assertTrue(all(len(pair) >= 2 for pair in catalog.SEED_SUBCATEGORY_PAIRS.values()))
+
+    def test_science_taxonomy_has_topic_rules_for_core_disciplines(self):
+        cases = {
+            "physics": "theoretical physics quantum mechanics thermodynamics",
+            "astronomy_astrophysics": "astronomy astrophysics cosmology stellar evolution",
+            "space_planetary_science": "planetary science orbital mechanics space weather",
+            "chemistry": "organic chemistry spectroscopy chemical reactions",
+            "biology_life_sciences": "cell biology evolution microbiology",
+            "genetics_genomics": "genetics genomics DNA RNA bioinformatics",
+            "scientific_programming": "scientific programming numerical simulation",
+            "critical_thinking": "critical thinking falsifiability competing hypotheses",
+        }
+        for expected, text in cases.items():
+            with self.subTest(expected=expected):
+                self.assertTrue(any(item["category"] == expected for item in catalog.category_suggestions(text)))
+
+    def test_open_section_returns_only_approved_active_linked_documents(self):
+        section = {
+            "node_id": "section-1", "parent_id": None, "node_type": "domain",
+            "slug": "physics", "title": "Physics", "description": "Physics",
+            "status": "active",
+        }
+        document = {
+            "document_id": "doc-1", "title": "Physics foundations",
+            "source_url": "greenco://clone/library/knowledge/developer/physics.md",
+            "publisher": "GreenCo Global", "authority_level": "primary",
+            "review_status": "approved", "license_status": "internal",
+            "language_code": "en", "content_sha256": "a" * 64,
+            "content_chars": 1200, "excerpt": "Newtonian mechanics and physical models",
+        }
+
+        class Cursor:
+            def __init__(self, row=None, rows=None):
+                self.row = row
+                self.rows = rows or []
+            def fetchone(self):
+                return self.row
+            def fetchall(self):
+                return self.rows
+
+        statements = []
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append(sql)
+                if "FROM knowledge_catalog_nodes WHERE slug=%s" in sql:
+                    return Cursor(row=section)
+                if "WITH RECURSIVE section_tree" in sql:
+                    return Cursor(rows=[document])
+                raise AssertionError("Unexpected SQL while opening a section")
+
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            catalog.database, "matrix_read_only_connection", side_effect=connection
+        ):
+            result = catalog.open_section("Physics")
+        self.assertTrue(result["opened"])
+        self.assertEqual(result["section"]["slug"], "physics")
+        self.assertEqual(result["document_count"], 1)
+        self.assertEqual(result["documents"][0]["source_url"], document["source_url"])
+        self.assertTrue(any("license_status IN ('approved_storage','public_domain','internal')" in sql for sql in statements))
+
+    def test_catalog_search_excludes_link_only_and_restricted_source_content(self):
+        statements = []
+        class Cursor:
+            def fetchall(self):
+                return []
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append(sql)
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            catalog.database, "matrix_read_only_connection", side_effect=connection
+        ):
+            self.assertEqual(catalog.search_catalog("knowledge retrieval"), [])
+        self.assertTrue(any(
+            "license_status IN ('approved_storage','public_domain','internal')" in sql
+            for sql in statements
+        ))
+
+    def test_exact_duplicate_detection_requires_matching_hash_size_and_bytes(self):
+        digest = __import__("hashlib").sha256(b"same content").hexdigest()
+        records = [
+            {"file_id": "a", "relative_path": "knowledge/a.md", "sha256": digest, "size_bytes": 12},
+            {"file_id": "b", "relative_path": "knowledge/b.md", "sha256": digest, "size_bytes": 12},
+            {"file_id": "c", "relative_path": "knowledge/c.md", "sha256": digest, "size_bytes": 12},
+        ]
+        contents = {
+            "knowledge/a.md": b"same content",
+            "knowledge/b.md": b"same content",
+            "knowledge/c.md": b"other content",
+        }
+        result = catalog._compare_exact_duplicate_files(records, contents.__getitem__)
+        self.assertEqual(len(result["duplicate_pairs"]), 1)
+        self.assertEqual(result["duplicate_pairs"][0]["file_id"], "b")
+        self.assertEqual(result["duplicate_pairs"][0]["duplicate_of"], "a")
+        self.assertEqual(result["hash_mismatches"], ["knowledge/c.md"])
+        self.assertEqual(result["unreadable"], [])
+        self.assertEqual(set(contents), {item["relative_path"] for item in records})
+
+    def test_open_section_rejects_unknown_or_invalid_section(self):
+        with self.assertRaisesRegex(ValueError, "valid section slug"):
+            catalog.open_section("")
+        class Cursor:
+            def fetchone(self):
+                return None
+        class Connection:
+            def execute(self, sql, args=None):
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            catalog.database, "matrix_read_only_connection", side_effect=connection
+        ):
+            with self.assertRaisesRegex(ValueError, "not found"):
+                catalog.open_section("missing-section")
 
     def test_knowledge_catalog_terms_have_a_records_category(self):
         results = catalog.category_suggestions("knowledge catalog metadata and retention")
@@ -62,6 +249,14 @@ class KnowledgeCatalogTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(result["completion_kind"], "knowledge_catalog_category_suggestions")
         self.assertTrue(result["result"])
+
+    def test_worker_routes_open_section(self):
+        job = {"work_order_id": "catalog-open-section-test", "payload": {"operation": "open_section", "slug": "physics"}}
+        with patch.object(catalog, "open_section", return_value={"opened": True, "document_count": 2}):
+            result = matrix.build_worker_adapter()(job)
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "knowledge_catalog_open_section")
+        self.assertTrue(result["result"]["opened"])
 
     def test_worker_routes_subcategory_discovery(self):
         job = {"work_order_id": "catalog-subcategory-test", "payload": {"operation": "find_subcategories", "query": "network"}}

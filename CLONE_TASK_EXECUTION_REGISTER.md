@@ -1538,3 +1538,87 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Additional database isolation warning (2026-12-10):** Render's read-only key inventories show a direct `DATABASE_URL` key on both the Clone and Master services. Secret values were not read, and this does not prove the URLs are the same; it does mean database separation is unverified and must not be assumed. No DB connection/query/write/migration is authorized until resource identity and backup/restore isolation are proven.
+
+
+## 2026-12-10 — Genetics knowledge foundation and accuracy/simulation layer
+
+**Scope:** isolated Clone feature branch `feat/clone-sitewide-capability-coverage`; no Master, Render, Matrix, public endpoint, or external data activity.
+
+- [x] Add Genetics/Genomics knowledge-domain reference volume and website capability coverage.
+- [x] Add genetics/genomics starter retrieval language to the existing Knowledge Research Worker; specialist role definitions remain proposals, not an additional active AI identity.
+- [x] Add `greenco_knowledge_accuracy_simulator.py`: evidence-structure checks, source metadata/date/review validation, conflict disclosure, unknown/abstention handling, high-impact human-review flags, and side-by-side option comparison.
+- [x] Add deterministic synthetic scenario tests and an accuracy/simulation operating guide.
+- [x] Register new files in the Clone runtime manifest.
+- [ ] Run CI against the latest branch head and remediate any failures.
+- [ ] Verify Genetics knowledge retrieval through the Librarian/Clone PostgreSQL read path using isolated runtime evidence.
+- [ ] Populate Matrix only after Clone-vs-Master database identity, read/write boundaries, and backup/restore are independently verified.
+- [ ] Verify whether a spare AI exists in the actual Clone registry before assigning it; no availability claim is made.
+
+**Important limits:** deterministic checks evaluate evidence completeness and process behavior, not scientific truth. No model-level answer evaluation or real-world simulation has been run. Genetics clinical, human-subject, gene-editing, biosafety, and wet-lab work remain subject to qualified human review and applicable approvals. Current Matrix connection and database isolation gates remain closed.
+
+
+**Regression correction:** the first post-change CI run exposed five failures: four were caused by registering a proposed Genetics specialist as if it were a live AI identity, and one was a stale knowledge-volume count. The specialist identity was removed; genetics queries now route through the existing Knowledge Research Worker. The subsequent run confirmed the four identity/catalog failures are resolved; one remaining stale path-count assertion was isolated and corrected. Latest regression rerun pending.
+
+
+## 2026-12-10 — Expand Knowledge Research Worker into general Scientist
+
+- [x] Preserve the existing registered AI identity; no fictitious second AI created.
+- [x] Expand its knowledge draw point across mathematics, physics, theoretical physics, astronomy/astrophysics, space and planetary science, chemistry, biology, genetics/genomics, neuroscience, medicine/health science, earth and climate science, oceanography, ecology, computer science, engineering/applied science, materials, agriculture/food, social/behavioral sciences, statistics, and interdisciplinary research.
+- [x] Add explicit critical-thinking protocol: competing hypotheses, falsifiability, alternative explanations, confounders, dimensional checks, uncertainty, independent evidence, and reproducibility.
+- [x] Add theoretical research, scientific programming, and simulation curriculum as knowledge volume K-023.
+- [x] Add retrieval-profile regression checks and runtime manifest registration.
+- [ ] Run latest CI against the final branch head and remediate failures.
+- [ ] Verify actual Librarian ingestion and retrieval for K-022 and K-023 through the isolated Clone database.
+- [ ] Verify live worker execution and answer quality against held-out, expert-reviewed science test packs.
+- [ ] Keep high-impact work behind qualified human review and explicit execution approvals.
+
+**Boundary:** this is one broad science/research worker profile. It is not a claim that the AI holds scientific credentials, that every discipline is already deeply populated, or that Matrix is currently ingested. No Master changes, merge, deployment, Render connection, Matrix write, external action, or spend.
+
+
+## 2026-12-10 — Science volume and Librarian section operations
+
+**Scope:** isolated Clone branch `feat/clone-sitewide-capability-coverage`. No Master or production access.
+
+- [x] Reconcile Science Worker draw-point topics with the Matrix topic registry.
+- [x] Add scientific domain roots to the Matrix topic registry: mathematics, physics, astronomy/astrophysics, space/planetary science, chemistry, biology, genetics/genomics, neuroscience, health sciences, earth/climate sciences, oceanography, ecology, computer science, engineering, materials, agriculture/food, social/behavioral sciences, interdisciplinary research, scientific programming, statistics, research methods, and critical thinking.
+- [x] Add Librarian classification rules and seeded category/subcategory sections for every Matrix topic.
+- [x] Add `open_section` to return approved, active documents linked to the selected section and its active descendants, including canonical source links and provenance metadata.
+- [x] Route `open_section` through the Clone Matrix worker operation allowlist.
+- [x] Add tests for scientific taxonomy coverage, section opening, unknown-section rejection, and worker routing.
+- [x] Document section lifecycle and operational acceptance gates in `docs/LIBRARIAN_SECTION_OPERATIONS.md`.
+- [x] Confirm the full regression workflow passes at source commit `2882372da1fcf8d8f5ba468a39c195cf1bf437fd`: 1,700 tests passed, 40 skipped; workflow run `48482408542`.
+- [x] Confirm CodeQL completes successfully at source commit `2882372da1fcf8d8f5ba468a39c195cf1bf437fd`; workflow run `48482408535` concluded success.
+- [ ] Run Clone-only local library indexing and verify K-022/K-023 read-after-write retrieval.
+- [ ] Verify each active agent's section read access and negative tests for unauthorized write/retire/admin actions.
+- [ ] Verify database resource identity separation and backup/restore before any Matrix write.
+
+**Section behavior:** seeded science sections are active when the Librarian schema is initialized. New sections created through the catalog remain proposals until owner-approved work-order evidence exists. "Delete" is implemented as non-destructive retirement only; physical deletion is intentionally not exposed, preserving source and audit history.
+
+**Current boundary:** topic registry, taxonomy, section-open code, worker routing, tests, and documentation are committed. This does not prove the live Matrix has been initialized or populated. The existing database identity warning blocks all Matrix writes; no Render connection, Matrix write, gate opening, Master change, merge, deployment, external action, or spending occurred.
+
+
+## 2026-12-10 — Corrected Librarian / Scientist separation and complete library operations
+
+**Correction to prior scope:** the Librarian is an independent Clone service, not a function of the Scientist. The existing stable Librarian identity is `greenco-filing-system-clone`; the independent science identity is `greenco-knowledge-research-worker`. No new AI identity was created.
+
+- [x] Rename the Librarian's display/registration name to **GreenCo Clone Librarian**, preserving its stable service ID.
+- [x] Expand the Librarian's knowledge draw point to cover every Matrix topic, with whole-library taxonomy, indexing, source governance, section management, duplicate review, maintenance, and agent-access queries.
+- [x] Narrow the Science Research Worker's draw profile to science, mathematics, scientific methods, critical thinking, and scientific programming; remove catalog administration and general Librarian responsibilities.
+- [x] Update the Librarian's self-report and work-order capability contract to include section management, provenance, duplicate review, and agent access.
+- [x] Add a dedicated catalog-schema verification check that uses the least-privilege Matrix reader.
+- [x] Route catalog tree browsing, section opening, subcategory discovery, maintenance reporting, and catalog search through the read-only Matrix connection; no schema DDL or database audit write is performed by those read operations.
+- [x] Restrict section opening and full-text catalog search to active documents, approved sources, and rights-cleared storage states (`approved_storage`, `public_domain`, `internal`).
+- [x] Strengthen duplicate review: a hash only nominates candidates; byte length and byte-for-byte comparison must confirm an exact duplicate. Hash mismatches and unreadable files are flagged; no source file is deleted or merged.
+- [x] Add regression coverage for independent role separation, complete Librarian topic coverage, source-rights filters, and exact duplicate confirmation.
+- [x] Add `docs/CLONE_LIBRARIAN_OPERATING_MODEL.md` as the authoritative operating model.
+- [ ] Verify the dedicated read-only database role has SELECT permission on every required Matrix and catalog table.
+- [x] Full regression workflow passed at source commit `4754bf688f9b369ad328cc1dbca77d4e58993f69`: 1,707 tests passed, 40 skipped; workflow run `48484033724`.
+- [x] CodeQL security analysis passed at the same source commit; workflow run `48484033734`; SARIF artifact `greenco-codeql-sarif` preserved for review.
+- [ ] Verify Clone-vs-Master database resource separation and backup/restore before any live database writes.
+- [ ] Run Clone-only library indexing; verify all indexed volumes, section placement, and read-after-write retrieval.
+- [ ] Verify every active Clone agent can read authorized sections and is denied unauthorized write, retire, source-approval, and administration actions.
+
+**Live state:** code-level separation and read paths are committed to the isolated Clone branch. No live Matrix write, external source acquisition, Render environment change, Master change, merge, deployment, or spend occurred. The database identity warning remains a hard gate for writes; runtime access is not claimed until the read-only role and Clone resource identity are independently verified.
+
+
+**Latest verification note (2026-12-10):** all 13 registered Clone service identities have draw points and pass the shared-retrieval path unit test using a mocked read-only Matrix search. This proves roster/profile routing, not live database access. Latest regression and CodeQL both pass at `4754bf688f9b369ad328cc1dbca77d4e58993f69`. This register update is documentation-only. Live read-only role grants, Clone database identity, ingestion, and per-agent runtime retrieval remain open.

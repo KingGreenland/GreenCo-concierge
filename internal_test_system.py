@@ -1,7 +1,7 @@
 """"Offline, side-effect-free foundation for GreenCo's internal test system."""
 from pathlib import Path
 
-SYSTEM_VERSION = "greenco-internal-test-system/0.4.2"
+SYSTEM_VERSION = "greenco-internal-test-system/0.4.4"
 
 COMPONENTS = (
     {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -13,10 +13,12 @@ COMPONENTS = (
     {"id":"coordinator_and_work_orders","module":"coordinator_work_orders.py","domain":"orchestration","dependencies":["coordinator_governance.py","greenco_clone_control.py","concierge_evolution_coordinator.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"ai_registry_and_workforce","module":"greenco_ai_registry.py","domain":"ai_governance","dependencies":["ai_workforce.py","greenco_ai_self_reporting.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"clone_control_and_concierge_ai","module":"greenco_clone_control.py","domain":"orchestration","dependencies":["greenco_conversation_ai.py","coordinator_work_orders.py","concierge_evolution_coordinator.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
-    {"id":"program_creation_ai","module":"program_creation_ai.py","domain":"creation","dependencies":["model_gateway.py","fix_coding_ai.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"program_creation_ai","module":"program_creation_ai.py","domain":"creation","dependencies":["model_gateway.py","fix_coding_ai.py","greenco_project_execution_engine.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
+    {"id":"project_execution_engine","module":"greenco_project_execution_engine.py","domain":"orchestration","dependencies":["program_creation_ai.py","greenco_reasoning_core.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"evolver","module":"program_evolution_ai.py","domain":"evolution","dependencies":["evolver_training.py","evolution_governance.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"coder_and_repair_review","module":"fix_coding_ai.py","domain":"engineering","dependencies":["artifact_security.py","program_creation_ai.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"librarian_and_knowledge","module":"librarian_orchestrator.py","domain":"knowledge","dependencies":["greenco_knowledge_retrieval.py","greenco_librarian_admission.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
+    {"id":"knowledge_accuracy_simulator","module":"greenco_knowledge_accuracy_simulator.py","domain":"knowledge_quality","dependencies":[],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"logic_and_training","module":"greenco_logic_training.py","domain":"ai_quality","dependencies":["greenco_logic_system.py","greenco_training_engine.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"sandbox_gate","module":"sandbox_runner.py","domain":"execution_security","dependencies":[],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"recovery_and_incident_response","module":"greenco_recovery.py","domain":"resilience","dependencies":["concierge_recovery.py","critical_event_detection.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -132,6 +134,7 @@ SOURCE_DOMAIN_OVERRIDES = {
     "greenco_conversation_blend.py": "conversation",
     "greenco_language_intelligence.py": "language",
     "greenco_logic_system.py": "reasoning",
+    "greenco_project_execution_engine.py": "orchestration",
     "greenco_master_control.py": "master_boundary",
     "internal_test_simulator.py": "testing",
     "internal_test_system.py": "testing",

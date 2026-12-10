@@ -23,7 +23,30 @@ TOPICS=(
 ("accounting_ledger","Accounting, ledger and audit"),("writing_communication","Advanced writing and communication"),
 ("records_cataloging","Cataloging and records management"),("research_science","Research methods and scientific practice"),
 ("security_privacy","Security and privacy engineering"),("operations_reliability","Operations and reliability"),
-("customer_delivery","Customer delivery and service management"),("greenco_domain","GreenCo projects, robotics and manufacturing"))
+("customer_delivery","Customer delivery and service management"),("greenco_domain","GreenCo projects, robotics and manufacturing"),
+("mathematics_quantitative_reasoning","Mathematics and quantitative reasoning"),
+("physics","Physics and theoretical physics"),
+("astronomy_astrophysics","Astronomy and astrophysics"),
+("space_planetary_science","Space and planetary science"),
+("chemistry","Chemistry and chemical sciences"),
+("biology_life_sciences","Biology and life sciences"),
+("genetics_genomics","Genetics and genomics"),
+("neuroscience","Neuroscience"),
+("medicine_health_science","Medicine and health sciences"),
+("earth_geosciences","Earth and geosciences"),
+("climate_environmental_science","Climate and environmental science"),
+("oceanography","Oceanography"),
+("ecology","Ecology and conservation science"),
+("computer_science","Computer and information sciences"),
+("engineering_applied_science","Engineering and applied sciences"),
+("materials_science","Materials science"),
+("agriculture_food_science","Agriculture and food science"),
+("social_behavioral_science","Social and behavioral sciences"),
+("interdisciplinary_research","Interdisciplinary research"),
+("scientific_programming","Scientific programming and simulation"),
+("statistics","Statistics and data analysis"),
+("research_methods","Research methods and study design"),
+("critical_thinking","Critical thinking and scientific reasoning"))
 JURISDICTIONS=(("GLOBAL","Global / cross-border","global"),("US","United States","country"),("EU","European Union","regional"))
 _SCHEMA_KEY=741092814
 _SCHEMA_READY=None
@@ -608,7 +631,7 @@ def matrix_status():
     return {
         "version": VERSION, "database_schema": "initialized", **out,
         "system_id": "greenco-filing-system-clone",
-        "system_name": "GreenCo Clone Filing and Knowledge System",
+        "system_name": "GreenCo Clone Librarian",
         "owner": "clone_concierge", "master_connected": False,
     }
 
@@ -626,13 +649,13 @@ def self_report():
         evidence="Authoritative Matrix backend with Clone-only runtime guard; catalog and Librarian orchestration are dependent modules.",
         registration={
             "ai_id": "greenco-filing-system-clone",
-            "name": "GreenCo Clone Filing and Knowledge System",
-            "role": "Clone-owned filing, catalog, knowledge storage, retrieval, and records authority",
-            "working_as": "Owns the authoritative Clone knowledge records; catalog and research orchestration are subordinate modules.",
+            "name": "GreenCo Clone Librarian",
+            "role": "Independent Clone Librarian responsible for the complete knowledge library and authorized agent access",
+            "working_as": "Maintains all knowledge domains, sections, source records, ingestion, retrieval, classification, exact-duplicate review, and governed access for all authorized Clone agents.",
             "domain": "knowledge",
             "version": VERSION,
             "module_ref": "greenco_knowledge_matrix.py",
-            "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks"],
+            "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access"],
         },
     )
 
@@ -658,7 +681,7 @@ def build_worker_adapter():
             return {"verified":True,"completion_kind":"research_task_registered","task":task,"evidence_ref":"knowledge-task:"+task["task_id"]}
         if op=="matrix_status":
             return {"verified":True,"completion_kind":"knowledge_matrix_status","result":matrix_status(),"evidence_ref":"knowledge-status:"+job["work_order_id"]}
-        if op in {"catalog_tree","create_category","find_subcategories","retire_category","classify_document","scan_files","maintenance_report","catalog_search","category_suggestions"}:
+        if op in {"catalog_tree","create_category","find_subcategories","retire_category","classify_document","scan_files","maintenance_report","catalog_search","category_suggestions","open_section"}:
             import greenco_knowledge_catalog
             return greenco_knowledge_catalog.handle_operation(job)
         raise KnowledgeMatrixError("Unsupported knowledge operation.")
