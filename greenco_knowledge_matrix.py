@@ -51,6 +51,66 @@ def require_matrix_writer() -> None:
         )
 
 
+def require_matrix_reader() -> dict:
+    """Verify the active PostgreSQL role is genuinely read-only before Matrix data access.
+
+    This is a bounded metadata-only SELECT. It refuses superusers, role/database
+    creators, schema creators, and any effective table or sequence write grants.
+    """
+    if not database.database_url():
+        raise KnowledgeMatrixError("DATABASE_URL is not configured")
+    with database.connection() as c:
+        row = c.execute(
+            """SELECT current_user AS role_name,
+                      COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user), TRUE) AS is_superuser,
+                      COALESCE((SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_database,
+                      COALESCE((SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_roles,
+                      EXISTS (
+                        SELECT 1 FROM pg_namespace n
+                        WHERE n.nspname NOT LIKE 'pg_%'
+                          AND n.nspname <> 'information_schema'
+                          AND has_schema_privilege(current_user, n.oid, 'CREATE')
+                      ) AS can_create_schema,
+                      EXISTS (
+                        SELECT 1 FROM pg_class t
+                        JOIN pg_namespace n ON n.oid=t.relnamespace
+                        WHERE n.nspname NOT LIKE 'pg_%'
+                          AND n.nspname <> 'information_schema'
+                          AND t.relkind IN ('r','p','v','m','f')
+                          AND (
+                            has_table_privilege(current_user,t.oid,'INSERT')
+                            OR has_table_privilege(current_user,t.oid,'UPDATE')
+                            OR has_table_privilege(current_user,t.oid,'DELETE')
+                            OR has_table_privilege(current_user,t.oid,'TRUNCATE')
+                            OR has_table_privilege(current_user,t.oid,'REFERENCES')
+                            OR has_table_privilege(current_user,t.oid,'TRIGGER')
+                          )
+                      ) AS can_write_objects,
+                      EXISTS (
+                        SELECT 1 FROM pg_class s
+                        JOIN pg_namespace n ON n.oid=s.relnamespace
+                        WHERE n.nspname NOT LIKE 'pg_%'
+                          AND n.nspname <> 'information_schema'
+                          AND s.relkind='S'
+                          AND (
+                            has_sequence_privilege(current_user,s.oid,'USAGE')
+                            OR has_sequence_privilege(current_user,s.oid,'UPDATE')
+                          )
+                      ) AS can_write_sequences"""
+        ).fetchone()
+    if not row:
+        raise KnowledgeMatrixError("Matrix reader role could not be verified")
+    unsafe = any(row.get(key) is True for key in (
+        "is_superuser", "can_create_database", "can_create_roles",
+        "can_create_schema", "can_write_objects", "can_write_sequences",
+    ))
+    if unsafe:
+        raise KnowledgeMatrixError(
+            "Matrix access blocked: the active database role is not least-privilege read-only"
+        )
+    return {"verified": True, "role_name": row.get("role_name"), "read_only": True}
+
+
 
 def _text(value, field, maximum, required=True):
     if value is None and not required: return None
@@ -92,20 +152,22 @@ def ensure_schema():
     url=database.database_url()
     if not url: raise RuntimeError("DATABASE_URL is not configured")
     if _SCHEMA_READY==url: return
+    # Always inspect schema presence using SELECT only before considering bootstrap.
+    # Existing schemas are readable without granting runtime DDL authority.
+    with database.connection() as c:
+        row = c.execute(
+            "SELECT to_regclass('public.knowledge_sources') AS sources, "
+            "to_regclass('public.knowledge_documents') AS documents, "
+            "to_regclass('public.knowledge_chunks') AS chunks, "
+            "to_regclass('public.knowledge_research_tasks') AS research_tasks"
+        ).fetchone()
+    if row and all(row.get(key) for key in ("sources", "documents", "chunks", "research_tasks")):
+        _SCHEMA_READY=url
+        return
     if not is_matrix_owner_runtime():
-        # Non-owner services may read an already-created Matrix, but must never
-        # bootstrap DDL, taxonomy seeds, ownership metadata, or indexes.
-        with database.connection() as c:
-            row = c.execute(
-                "SELECT to_regclass('public.knowledge_sources') AS sources, "
-                "to_regclass('public.knowledge_documents') AS documents, "
-                "to_regclass('public.knowledge_chunks') AS chunks, "
-                "to_regclass('public.knowledge_research_tasks') AS research_tasks"
-            ).fetchone()
-        if row and all(row.get(key) for key in ("sources", "documents", "chunks", "research_tasks")):
-            _SCHEMA_READY=url
-            return
         raise KnowledgeMatrixError("The Clone-owned Matrix schema is not initialized; non-owner schema writes are blocked.")
+    if os.environ.get("GREENCO_MATRIX_SCHEMA_BOOTSTRAP_ENABLED", "").strip().lower() != "true":
+        raise KnowledgeMatrixError("Matrix schema bootstrap is disabled; explicit owner approval is required.")
     require_matrix_writer()
     database.initialize_once()
     with database.connection() as c:
@@ -255,6 +317,7 @@ def index_local_library():
     return out
 
 def search(query,*,limit=5,jurisdiction_code=None):
+    require_matrix_reader()
     query=_text(query,"query",2000); terms=sorted(set(_tokens(query)))
     if not terms: return []
     if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=20: raise KnowledgeMatrixError("limit must be between 1 and 20.")
@@ -340,6 +403,7 @@ RESEARCH_TASK_STATUSES = {"queued", "researching", "awaiting_review", "completed
 
 def list_research_tasks(*, status=None, limit=50):
     """Return a bounded founder/admin view of the research queue."""
+    require_matrix_reader()
     if status is not None:
         status = _text(status, "status", 24)
         if status not in RESEARCH_TASK_STATUSES:
@@ -368,9 +432,8 @@ def list_research_tasks(*, status=None, limit=50):
 
 
 def matrix_ownership_status():
-    """Read ownership metadata without creating schema or changing Matrix state."""
-    if not database.database_url():
-        raise KnowledgeMatrixError("DATABASE_URL is not configured")
+    """Read ownership metadata only after the active role passes the read-only gate."""
+    require_matrix_reader()
     with database.connection() as c:
         table = c.execute(
             "SELECT to_regclass('public.knowledge_matrix_ownership') AS ownership_table"
@@ -395,6 +458,7 @@ def matrix_ownership_status():
 
 
 def matrix_status():
+    require_matrix_reader()
     ensure_schema()
     with database.connection() as c:
         out={k:c.execute("SELECT COUNT(*) AS n FROM "+t).fetchone()["n"] for t,k in (("knowledge_sources","sources"),("knowledge_documents","documents"),("knowledge_chunks","chunks"),("knowledge_research_tasks","research_tasks"),("knowledge_test_cases","test_cases"))}
