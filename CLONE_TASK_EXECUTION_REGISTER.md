@@ -1535,3 +1535,6 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [ ] Run live Render Librarian open/acquire/scan/Matrix-register/close test and verify gate closure.
 
 **Current disposition:** internal regression and disposable PostgreSQL acceptance PASS; outbound HTTPS from CI PASS; Render Clone deploy LIVE; independent outside liveness/auth checks PASS; overall outside gate readiness FAIL-CLOSED because ClamAV is unavailable and Clone DB isolation is unverified. No live gate activation, live DB migration, environment change, paid action, or Master action occurred. Full evidence: `docs/LIBRARIAN_CONNECTION_CHECKER_ACCEPTANCE_2026-12-10.md`.
+
+
+**Additional database isolation warning (2026-12-10):** Render's read-only key inventories show a direct `DATABASE_URL` key on both the Clone and Master services. Secret values were not read, and this does not prove the URLs are the same; it does mean database separation is unverified and must not be assumed. No DB connection/query/write/migration is authorized until resource identity and backup/restore isolation are proven.
