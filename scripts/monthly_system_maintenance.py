@@ -38,7 +38,7 @@ def build_test_environment(base_env: dict[str, str], *, database_enabled: bool) 
     env.pop("RENDER_SERVICE_NAME", None)
     if not database_enabled:
         for key in (
-            "DATABASE_URL", "RENDER_SERVICE_ID", "GREENCO_CLONE_DB_ISOLATED",
+            "DATABASE_URL", "RENDER_SERVICE_ID", "COMPLAINT_DATA_ENCRYPTION_KEY", "GREENCO_CLONE_DB_ISOLATED",
             "GREENCO_CLONE_DATABASE_NAME", "GREENCO_CLONE_DATABASE_HOST",
             "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED",
         ):
