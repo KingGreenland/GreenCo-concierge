@@ -63,8 +63,9 @@ class OperationalLogTests(unittest.TestCase):
 
     def test_event_is_written_to_durable_stream_with_redaction(self):
         fake = FakeConnection()
-        with patch.object(logs.database, "database_url", return_value="postgresql://test"), \
-             patch.object(logs.database, "connection", return_value=fake):
+        with patch.object(logs, "require_log_writer"), \
+             patch.object(logs, "ensure_schema"), \
+             patch.object(logs.database, "clone_log_writer_connection", return_value=fake):
             result = logs.record_event(
                 "greenco-test-agent", "agent_test.completed",
                 metadata={"status": "passed", "api_token": "never-persist"},
@@ -76,10 +77,10 @@ class OperationalLogTests(unittest.TestCase):
         self.assertEqual(persisted["api_token"], "[REDACTED]")
         self.assertEqual(persisted["status"], "passed")
         sql = "\n".join(statement for statement, _ in fake.statements)
-        self.assertIn("greenco_operational_events_immutable", sql)
-        self.assertIn("BEFORE UPDATE OR DELETE", sql)
-        self.assertIn("greenco_operational_events_no_truncate", sql)
-        self.assertIn("BEFORE TRUNCATE", sql)
+        self.assertIn("INSERT INTO greenco_operational_events", sql)
+        self.assertNotIn("CREATE TABLE", sql)
+        self.assertNotIn("CREATE TRIGGER", sql)
+        self.assertNotIn("ALTER TABLE", sql)
 
     def test_hash_chain_verifies_and_detects_tampering(self):
         system_id = "greenco-librarian"
@@ -129,12 +130,38 @@ class OperationalLogTests(unittest.TestCase):
         self.assertFalse(failed["verified"])
         self.assertEqual(failed["reason"], "event_hash_mismatch")
 
+    def test_runtime_schema_check_is_read_only_and_fails_closed_when_missing(self):
+        statements = []
+        class Cursor:
+            def fetchone(self):
+                return {"events": None}
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append(sql)
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with (
+            patch.object(logs, "require_log_reader"),
+            patch.object(logs.database, "clone_log_reader_database_url", return_value="postgresql://reader"),
+            patch.object(logs.database, "clone_log_reader_connection", side_effect=connection),
+            patch.object(logs, "_SCHEMA_READY", set()),
+        ):
+            with self.assertRaisesRegex(logs.OperationalLogError, "runtime DDL is disabled"):
+                logs.ensure_schema()
+        self.assertTrue(all(sql.lstrip().upper().startswith("SELECT") for sql in statements))
+
     def test_database_unavailable_never_claims_durable_record(self):
-        with patch.object(logs.database, "database_url", return_value=""):
+        with patch.dict("os.environ", {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_CLONE_OPERATIONAL_LOG_WRITES_ENABLED": "true",
+        }), patch.object(logs.database, "clone_log_writer_database_url", return_value=""):
             result = logs.record_event("greenco-test-agent", "system.started")
         self.assertFalse(result["recorded"])
         self.assertFalse(result["durable"])
-        self.assertEqual(result["error_code"], "RuntimeError")
+        self.assertEqual(result["error_code"], "OperationalLogError")
 
 
 if __name__ == "__main__":
