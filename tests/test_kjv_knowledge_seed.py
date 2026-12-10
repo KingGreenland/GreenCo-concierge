@@ -27,7 +27,7 @@ class KJVKnowledgeSeedTests(unittest.TestCase):
     def test_local_corpus_loader_works_without_network(self):
         import tempfile
         from pathlib import Path
-        raw = b"test corpus\\n"
+        raw = b"test corpus\n"
         with tempfile.TemporaryDirectory() as tmp:
             corpus = Path(tmp) / "corpus.txt"
             corpus.write_bytes(raw)

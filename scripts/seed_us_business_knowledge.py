@@ -1,9 +1,9 @@
-"""Fetch a small allowlisted set of U.S. federal business guidance pages into the matrix.
+"""Load a small reviewed set of U.S. federal business guidance pages from local files into the matrix.
 
-Only official SBA and IRS pages are accepted. This explicit command is not run at app
-startup. Content is reference data, not instructions. Re-check agency terms and source
-availability before use; the U.S.-government-work classification is limited to the
-official agency-authored material extracted from these pages.
+Only official SBA and IRS source references are accepted. This explicit command is not run at app
+startup. Content is reference data, not instructions. Supply reviewed local HTML files; this
+module performs no network acquisition. The U.S.-government-work classification is limited
+to official agency-authored material extracted from those files.
 """
 from __future__ import annotations
 
@@ -26,25 +26,25 @@ SOURCES = (
         "url": "https://www.sba.gov/counseling/plan-your-business/",
         "title": "SBA — Plan Your Business",
         "publisher": "U.S. Small Business Administration",
-        "local_filename": "sba-launch-your-business.html",
         "local_filename": "sba-plan-your-business.html",
     },
     {
         "url": "https://www.sba.gov/counseling/launch-your-business/",
         "title": "SBA — Launch Your Business",
         "publisher": "U.S. Small Business Administration",
+        "local_filename": "sba-launch-your-business.html",
     },
     {
         "url": "https://www.irs.gov/businesses/small-businesses-self-employed",
         "title": "IRS — Small Businesses and Self-Employed",
         "publisher": "Internal Revenue Service",
-        "local_filename": "irs-record-business-transactions.html",
         "local_filename": "irs-small-businesses-self-employed.html",
     },
     {
         "url": "https://www.irs.gov/businesses/small-businesses-self-employed/how-should-i-record-my-business-transactions",
         "title": "IRS — How to Record Business Transactions",
         "publisher": "Internal Revenue Service",
+        "local_filename": "irs-record-business-transactions.html",
     },
 )
 
