@@ -117,6 +117,34 @@ class DatabaseAccessGateTests(unittest.TestCase):
                     self.fail("wrong database host must be rejected before connecting")
             connector.assert_not_called()
 
+
+    def test_database_url_must_match_exact_clone_database_name_and_port(self):
+        env = {
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_PORT": "5432",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            self.assertTrue(database.database_url_host_matches(
+                "postgresql://reader:pass@clone-db.synthetic.invalid:5432/greenco_clone_matrix"
+            ))
+            self.assertFalse(database.database_url_host_matches(
+                "postgresql://reader:pass@clone-db.synthetic.invalid:5433/greenco_clone_matrix"
+            ))
+            self.assertFalse(database.database_url_host_matches(
+                "postgresql://reader:pass@clone-db.synthetic.invalid:5432/master_database"
+            ))
+
+    def test_invalid_owner_database_port_closes_database_gate(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+            "GREENCO_CLONE_DATABASE_PORT": "70000",
+        }, clear=True):
+            self.assertFalse(database.database_writes_enabled())
+
     def test_database_host_allowlist_rejects_non_postgresql_url_schemes(self):
         with patch.dict(os.environ, {
             "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",

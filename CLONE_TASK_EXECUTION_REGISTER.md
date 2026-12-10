@@ -1778,3 +1778,11 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Fix:** encrypted output files are now created with mode `0600` from the first open. `pg_dump`/`pg_restore` receive a minimal environment containing only required PostgreSQL credentials, TLS settings, and basic runtime variables; the database URL and backup encryption key are excluded.
 - **Tests:** assert restrictive file mode and that child environments exclude the backup key and URL while preserving required password/TLS settings.
 - **Runbook:** marked the historical free-tier export procedure as non-authorizing and not proof of Clone database identity.
+
+
+### 2026-12-10 — Exact PostgreSQL database target includes port and database path
+
+- **Finding:** the normal Clone DB gate checked the configured hostname before connecting and verified `current_database()` after connecting, but did not reject a mismatched port or database path before opening the socket.
+- **Fix:** the pre-connect target check now requires the exact owner-configured hostname, database name, and port (`GREENCO_CLONE_DATABASE_PORT`, default PostgreSQL port 5432). Both the normal Clone connection and dedicated Matrix reader URL use this exact-target check; invalid configured ports fail closed.
+- **Tests:** added wrong-port, wrong-database-path, and invalid-owner-port rejection cases. Existing post-connect `current_database()` verification and Matrix read-only role/table/privilege checks remain.
+- **Safety:** no live DB connection or migration was performed.

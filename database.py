@@ -31,17 +31,36 @@ def expected_clone_database_host() -> str:
     return value
 
 
+def expected_clone_database_port() -> int | None:
+    """Return the exact owner-configured Clone PostgreSQL port (5432 by default)."""
+    raw = os.environ.get("GREENCO_CLONE_DATABASE_PORT", "5432").strip()
+    try:
+        port = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return port if 1 <= port <= 65535 else None
+
+
 def database_url_host_matches(url: str) -> bool:
-    """Check the configured URL host before opening any connection."""
-    expected = expected_clone_database_host()
+    """Check exact Clone host, port, and database path before opening any connection."""
+    expected_host = expected_clone_database_host()
+    expected_name = expected_clone_database_name()
+    expected_port = expected_clone_database_port()
     try:
         parsed = urlsplit(url)
         if parsed.scheme.lower() not in {"postgres", "postgresql"}:
             return False
-        actual = parsed.hostname
+        actual_host = parsed.hostname
+        actual_port = parsed.port or 5432
+        actual_name = parsed.path.lstrip("/")
     except (TypeError, ValueError):
         return False
-    return bool(expected and actual and actual.lower().rstrip(".") == expected)
+    return bool(
+        expected_host and expected_name and expected_port
+        and actual_host and actual_host.lower().rstrip(".") == expected_host
+        and actual_port == expected_port
+        and actual_name == expected_name
+    )
 
 
 def database_identity_matches(conn) -> bool:
@@ -61,6 +80,7 @@ def database_writes_enabled() -> bool:
         and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
         and bool(expected_clone_database_name())
         and bool(expected_clone_database_host())
+        and expected_clone_database_port() is not None
     )
 
 
