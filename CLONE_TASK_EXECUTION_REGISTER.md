@@ -1612,10 +1612,13 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [x] Add regression coverage for independent role separation, complete Librarian topic coverage, source-rights filters, and exact duplicate confirmation.
 - [x] Add `docs/CLONE_LIBRARIAN_OPERATING_MODEL.md` as the authoritative operating model.
 - [ ] Verify the dedicated read-only database role has SELECT permission on every required Matrix and catalog table.
-- [x] Full regression workflow passed at source commit `4623928b31dd560e21ab58e9ae687af0eb4343d5`: 1,706 tests passed, 40 skipped; workflow run `48483808100`.
-- [ ] CodeQL workflow is running at the same source commit; run `48483808315`.
+- [x] Full regression workflow passed at source commit `4754bf688f9b369ad328cc1dbca77d4e58993f69`: 1,707 tests passed, 40 skipped; workflow run `48484033724`.
+- [x] CodeQL security analysis passed at the same source commit; workflow run `48484033734`; SARIF artifact `greenco-codeql-sarif` preserved for review.
 - [ ] Verify Clone-vs-Master database resource separation and backup/restore before any live database writes.
 - [ ] Run Clone-only library indexing; verify all indexed volumes, section placement, and read-after-write retrieval.
 - [ ] Verify every active Clone agent can read authorized sections and is denied unauthorized write, retire, source-approval, and administration actions.
 
 **Live state:** code-level separation and read paths are committed to the isolated Clone branch. No live Matrix write, external source acquisition, Render environment change, Master change, merge, deployment, or spend occurred. The database identity warning remains a hard gate for writes; runtime access is not claimed until the read-only role and Clone resource identity are independently verified.
+
+
+**Latest verification note (2026-12-10):** all 13 registered Clone service identities have draw points and pass the shared-retrieval path unit test using a mocked read-only Matrix search. This proves roster/profile routing, not live database access. Latest regression and CodeQL both pass at `4754bf688f9b369ad328cc1dbca77d4e58993f69`. This register update is documentation-only. Live read-only role grants, Clone database identity, ingestion, and per-agent runtime retrieval remain open.
