@@ -18,6 +18,7 @@
 | K-011 / K-014 | `data-apis-and-integration-foundations.md` | Data models, databases, API contracts, queues, ingestion, retrieval and integration | Librarian, Coding, Integration, Creator |
 | K-011 / K-020 / K-021 | `agent-coordination-and-autonomous-work-safety.md` | Agent roles, work orders, bounded autonomy, approvals, logs and recovery | All agents; Clone Control enforcement |
 | K-001 / K-002 / K-005 | `vocabulary-writing-and-communication-foundations.md` | Vocabulary, register, writing, editing, translation and communication | All agents |
+| K-001 / K-017 | `matrix-language-intelligence-and-adaptation-service.md` | Shared human, programming, markup, data and domain-language package lifecycle, conformance, rollout and rollback | Librarian, all agents |
 | K-008 / K-009 | `mathematics-and-quantitative-reasoning-foundations.md` | Arithmetic, algebra, units, statistics, probability and calculation checks | Reasoning, Engineering, Finance, all agents |
 | K-009 / K-010 / K-016 | `research-and-evidence-evaluation-foundations.md` | Source quality, corroboration, scientific method, provenance and uncertainty | Librarian, Research, Reasoning, all agents |
 | K-022 | `genetics-and-genomics-knowledge-base.md` | Genetics, genomics, inheritance, sequencing concepts, bioinformatics, privacy and responsible research | Science Research Worker, Librarian, all agents |
