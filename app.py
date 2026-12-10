@@ -5,14 +5,24 @@ if (__name__ == "__main__"
         and _clone_bootstrap_os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10"
         and _clone_bootstrap_os.environ.get("GREENCO_CLONE_PROXY_CHILD") != "1"):
     import http.client as _clone_http_client
+    import json as _clone_json
     import subprocess as _clone_subprocess
     import sys as _clone_sys
+    import time as _clone_time
     from http.server import BaseHTTPRequestHandler as _CloneBaseHandler, ThreadingHTTPServer as _CloneHTTPServer
 
     class _CloneProxyHandler(_CloneBaseHandler):
         protocol_version = "HTTP/1.1"
 
         def _forward(self):
+            _audit_started = _clone_time.time()
+            _audit_status = 502
+            _audit_bytes = 0
+            _audit_path = self.path.split("?", 1)[0][:2048]
+            _audit_peer = str(self.client_address[0])[:128]
+            _audit_forwarded = str(self.headers.get("X-Forwarded-For", ""))[:512]
+            _audit_agent = str(self.headers.get("User-Agent", ""))[:512]
+            _audit_error = None
             try:
                 length = int(self.headers.get("Content-Length", "0") or "0")
                 if length < 0 or length > 16_000_000:
@@ -30,6 +40,8 @@ if (__name__ == "__main__"
                 connection.request(self.command, self.path, body=body, headers=headers)
                 response = connection.getresponse()
                 payload = response.read()
+                _audit_status = response.status
+                _audit_bytes = len(payload)
                 self.send_response(response.status, response.reason)
                 for key, value in response.getheaders():
                     if key.lower() not in {
@@ -42,8 +54,10 @@ if (__name__ == "__main__"
                 if self.command != "HEAD" and payload:
                     self.wfile.write(payload)
                 connection.close()
-            except Exception:
+            except Exception as exc:
+                _audit_error = type(exc).__name__
                 payload = b'{"error":"Clone runtime is starting or temporarily unavailable","runtime_ready":false}'
+                _audit_bytes = len(payload)
                 try:
                     self.send_response(503)
                     self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -54,6 +68,22 @@ if (__name__ == "__main__"
                         self.wfile.write(payload)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
+            finally:
+                # Never log query strings, bodies, cookies, authorization headers, or credentials.
+                _audit_record = {
+                    "event": "clone_external_http_request",
+                    "timestamp_unix": _clone_time.time(),
+                    "peer_ip": _audit_peer,
+                    "forwarded_for_unverified": _audit_forwarded,
+                    "method": self.command,
+                    "path": _audit_path,
+                    "status": _audit_status,
+                    "response_bytes": _audit_bytes,
+                    "duration_ms": round((_clone_time.time() - _audit_started) * 1000, 2),
+                    "user_agent": _audit_agent,
+                    "error_type": _audit_error,
+                }
+                print("GREENCO_EXTERNAL_ACCESS " + _clone_json.dumps(_audit_record, separators=(",", ":")), flush=True)
 
         do_GET = _forward
         do_HEAD = _forward
