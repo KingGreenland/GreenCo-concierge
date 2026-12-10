@@ -141,6 +141,7 @@ SEED_SUBCATEGORY_PAIRS = {
     "database_information": ("Data modeling, SQL, and transactions", "Indexes, retrieval, performance, and recovery"),
     "business_administration": ("Strategy, governance, and organization", "Finance, procurement, operations, and delivery"),
     "law_compliance": ("Jurisdiction, rights, and regulatory duties", "Contracts, filings, compliance, and legal review"),
+    "ethics_morality": ("Moral principles, ethical frameworks, and source traditions", "Contextual interpretation, stewardship, and human review"),
     "intellectual_property": ("Invention, authorship, ownership, and clearance", "Patent filing, licensing, and commercialization"),
     "product_engineering": ("Requirements, design, materials, and prototyping", "Manufacturing, robotics, quality, and lifecycle"),
     "safety_quality_environment": ("Hazard identification, safeguards, and training", "Permits, monitoring, audits, and corrective action"),
