@@ -1558,3 +1558,18 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Regression correction:** the first post-change CI run exposed five failures: four were caused by registering a proposed Genetics specialist as if it were a live AI identity, and one was a stale knowledge-volume count. The specialist identity was removed; genetics queries now route through the existing Knowledge Research Worker. The subsequent run confirmed the four identity/catalog failures are resolved; one remaining stale path-count assertion was isolated and corrected. Latest regression rerun pending.
+
+
+## 2026-12-10 — Expand Knowledge Research Worker into general Scientist
+
+- [x] Preserve the existing registered AI identity; no fictitious second AI created.
+- [x] Expand its knowledge draw point across mathematics, physics, theoretical physics, astronomy/astrophysics, space and planetary science, chemistry, biology, genetics/genomics, neuroscience, medicine/health science, earth and climate science, oceanography, ecology, computer science, engineering/applied science, materials, agriculture/food, social/behavioral sciences, statistics, and interdisciplinary research.
+- [x] Add explicit critical-thinking protocol: competing hypotheses, falsifiability, alternative explanations, confounders, dimensional checks, uncertainty, independent evidence, and reproducibility.
+- [x] Add theoretical research, scientific programming, and simulation curriculum as knowledge volume K-023.
+- [x] Add retrieval-profile regression checks and runtime manifest registration.
+- [ ] Run latest CI against the final branch head and remediate failures.
+- [ ] Verify actual Librarian ingestion and retrieval for K-022 and K-023 through the isolated Clone database.
+- [ ] Verify live worker execution and answer quality against held-out, expert-reviewed science test packs.
+- [ ] Keep high-impact work behind qualified human review and explicit execution approvals.
+
+**Boundary:** this is one broad science/research worker profile. It is not a claim that the AI holds scientific credentials, that every discipline is already deeply populated, or that Matrix is currently ingested. No Master changes, merge, deployment, Render connection, Matrix write, external action, or spend.
