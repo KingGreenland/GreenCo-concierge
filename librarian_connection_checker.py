@@ -110,6 +110,8 @@ def _extract_text(body: bytes, content_type: str) -> str:
 
 def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: str = "greenco-librarian") -> dict:
     """Open, acquire, scan, register pending link-only candidates, seal and close."""
+    if os.getenv("GREENCO_CONNECTION_CHECKER_KILL_SWITCH", "").strip().lower() == "true":
+        raise LibrarianCheckerError("connection_checker_emergency_disabled")
     objective = objective.strip() if isinstance(objective, str) else ""
     requested_by = requested_by.strip() if isinstance(requested_by, str) else ""
     if not objective or len(objective) > 500:
