@@ -81,7 +81,8 @@ def require_matrix_writer() -> None:
                             'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
                             'knowledge_catalog_document_links','knowledge_file_registry',
                             'knowledge_access_audit','knowledge_maintenance_events',
-                            'knowledge_claims','knowledge_claim_evidence','knowledge_reviews'))
+                            'knowledge_claims','knowledge_claim_evidence','knowledge_reviews',
+                            'knowledge_language_registry','knowledge_language_audit'))
                           AND t.relkind IN ('r','p','v','m','f')
                           AND has_table_privilege(current_user,t.oid,'SELECT')
                       ) AS can_read_outside_matrix,
@@ -97,12 +98,13 @@ def require_matrix_writer() -> None:
                               'knowledge_source_topics','knowledge_research_tasks','knowledge_ingestion_runs',
                               'knowledge_catalog_nodes','knowledge_catalog_aliases',
                               'knowledge_catalog_document_links','knowledge_file_registry',
-                              'knowledge_access_audit','knowledge_maintenance_events'
+                              'knowledge_access_audit','knowledge_maintenance_events',
+                              'knowledge_language_registry','knowledge_language_audit'
                             ) OR n.nspname <> 'public') AND (
                               has_table_privilege(current_user,t.oid,'INSERT')
                               OR has_table_privilege(current_user,t.oid,'UPDATE')
                             ))
-                            OR (t.relname IN ('knowledge_access_audit','knowledge_maintenance_events')
+                            OR (t.relname IN ('knowledge_access_audit','knowledge_maintenance_events','knowledge_language_audit')
                                 AND has_table_privilege(current_user,t.oid,'UPDATE'))
                             OR (t.relname='knowledge_matrix_ownership'
                                 AND has_table_privilege(current_user,t.oid,'INSERT'))
@@ -174,7 +176,8 @@ def require_matrix_reader() -> dict:
                             'knowledge_ingestion_runs','knowledge_test_cases','knowledge_access_audit',
                             'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
                             'knowledge_catalog_document_links','knowledge_file_registry','knowledge_maintenance_events',
-                            'knowledge_claims','knowledge_claim_evidence','knowledge_reviews'))
+                            'knowledge_claims','knowledge_claim_evidence','knowledge_reviews',
+                            'knowledge_language_registry','knowledge_language_audit'))
                           AND t.relkind IN ('r','p','v','m','f')
                           AND has_table_privilege(current_user,t.oid,'SELECT')
                       ) AS can_read_outside_matrix,
