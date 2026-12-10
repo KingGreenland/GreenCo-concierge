@@ -112,3 +112,13 @@ Previously reviewed source showed a knowledge catalog, source/rights filters, ex
 ## Implementation checkpoint — 2026-12-10
 
 The Clone integration candidate now includes `customer_asset_rights.py` (restored from the dedicated lifecycle/rights feature branch) alongside the updated database connection boundary and Librarian admission integration. The rights service remains a source candidate only: its exact-head regression, CodeQL, disposable-PostgreSQL, tenant-isolation and adversarial authorization acceptance must pass before merge. No managed database schema has been applied and no customer records have been created or migrated.
+
+
+## Exact-head acceptance record — 2026-12-10
+
+Candidate branch `fix/clone-archive-rights-acceptance-2026-12-10`, source commit `a24e624f10cdd05bc0c619bc8bf1f4951e770bcd`:
+- Full regression/security workflow: passed.
+- Disposable PostgreSQL acceptance workflow: passed.
+- External hosted smoke workflow: skipped by the existing gate; no hosted behavior is claimed.
+- CodeQL: pending a completed run.
+- Managed database migration, Matrix write, runtime deployment and customer-data operation: not performed.
