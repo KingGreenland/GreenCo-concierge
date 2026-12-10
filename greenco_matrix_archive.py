@@ -6,7 +6,9 @@ All database writes are guarded by the existing Clone identity/isolation gate.
 """
 from __future__ import annotations
 
+import json
 import os
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Callable
@@ -20,19 +22,26 @@ MAX_BATCH_BYTES = 100 * 1024 * 1024
 MAX_MEMBER_BYTES = 20 * 1024 * 1024
 
 CANDIDATE_SQL = """
-SELECT f.relative_path, f.file_name, f.size_bytes, f.sha256,
-       d.document_id::text AS document_id, s.source_id::text AS source_id,
-       d.content_sha256 AS version_id, d.document_status
-FROM knowledge_file_registry f
-JOIN knowledge_documents d ON d.document_id=f.document_id
+SELECT d.document_id::text AS document_id, s.source_id::text AS source_id,
+       d.content_sha256 AS version_id, d.title, d.document_status,
+       COALESCE(octet_length(d.content_text),0)
+         + COALESCE(SUM(octet_length(c.chunk_text)),0) AS size_bytes
+FROM knowledge_documents d
 JOIN knowledge_sources s ON s.source_id=d.source_id
-WHERE f.file_status='indexed'
-  AND f.size_bytes > 0 AND f.size_bytes <= %s
-  AND d.document_status IN ('active','superseded')
+LEFT JOIN knowledge_chunks c ON c.document_id=d.document_id
+WHERE d.document_status IN ('active','superseded')
   AND s.review_status='approved'
   AND s.license_status IN ('approved_storage','public_domain','internal')
-  AND f.relative_path LIKE 'knowledge/%%'
-ORDER BY f.size_bytes DESC, f.relative_path
+  AND NOT EXISTS (
+      SELECT 1 FROM knowledge_archive_members m
+      JOIN knowledge_archives a ON a.archive_id=m.archive_id
+      WHERE m.document_id=d.document_id AND m.version_id=d.content_sha256
+        AND a.archive_status IN ('verified','active','restore_tested')
+  )
+GROUP BY d.document_id,s.source_id,d.content_sha256,d.title,d.document_status,d.content_text
+HAVING COALESCE(octet_length(d.content_text),0)
+         + COALESCE(SUM(octet_length(c.chunk_text)),0) <= %s
+ORDER BY size_bytes DESC,d.document_id
 LIMIT %s
 """
 
@@ -93,7 +102,7 @@ def preview_archive_candidates(*, limit: int = 100) -> dict:
     import greenco_knowledge_matrix as matrix
     matrix.require_clone_owner()
     with database.matrix_archive_read_only_connection() as conn:
-        rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES, limit)).fetchall()
+        rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES - 1024 * 1024, limit)).fetchall()
         totals = conn.execute(
             """SELECT COUNT(*) AS indexed_files, COALESCE(SUM(size_bytes),0) AS indexed_bytes
                FROM knowledge_file_registry WHERE file_status='indexed'"""
@@ -115,9 +124,9 @@ def preview_archive_candidates(*, limit: int = 100) -> dict:
         "archived_uncompressed_bytes": int(archive_totals["archived_uncompressed_bytes"]),
         "archived_encrypted_bytes": int(archive_totals["archived_encrypted_bytes"]),
         "candidates": [
-            {"relative_path": row["relative_path"], "document_id": row["document_id"],
+            {"title": row["title"], "document_id": row["document_id"],
              "source_id": row["source_id"], "version_id": row["version_id"],
-             "size_bytes": int(row["size_bytes"]), "sha256": row["sha256"]}
+             "estimated_database_bytes": int(row["size_bytes"])}
             for row in selected
         ],
         "source_files_preserved": True,
@@ -172,20 +181,43 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
             if not isinstance(key_ref, str) or not key_ref.strip():
                 raise ValueError("Managed key reference is required.")
             descriptors = []
-            for row in selected:
-                source = (ROOT / row["relative_path"]).resolve(strict=True)
-                source.relative_to(ROOT)
-                descriptors.append({
-                    "path": row["relative_path"],
-                    "document_id": row["document_id"],
-                    "version_id": row["version_id"],
-                    "source_id": row["source_id"],
-                    "retention_class": "knowledge",
-                })
-            packed = pack_archive(
-                source_root=ROOT, members=descriptors, output_path=archive_path,
-                key=key, key_ref=key_ref, archive_id=archive_id,
-            )
+            with tempfile.TemporaryDirectory(prefix="greenco-matrix-archive-stage-") as stage_name:
+                stage_root = Path(stage_name)
+                for row in selected:
+                    document = conn.execute(
+                        """SELECT document_id::text AS document_id,source_id::text AS source_id,
+                                  title,language_code,content_sha256,content_chars,document_status,
+                                  content_text,metadata
+                           FROM knowledge_documents WHERE document_id=%s::uuid""",
+                        (row["document_id"],),
+                    ).fetchone()
+                    chunks = conn.execute(
+                        """SELECT chunk_id::text AS chunk_id,chunk_index,chunk_text,token_count,content_sha256
+                           FROM knowledge_chunks WHERE document_id=%s::uuid ORDER BY chunk_index""",
+                        (row["document_id"],),
+                    ).fetchall()
+                    if not document:
+                        raise RuntimeError("Matrix document disappeared during archive staging.")
+                    package = {
+                        "package_format": "greenco-matrix-document",
+                        "package_version": 1,
+                        "document": dict(document),
+                        "chunks": [dict(chunk) for chunk in chunks],
+                    }
+                    member_path = "documents/" + row["document_id"] + "/" + row["version_id"] + ".json"
+                    output = stage_root.joinpath(*Path(member_path).parts)
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    output.write_text(json.dumps(package, ensure_ascii=False, sort_keys=True,
+                                                 separators=(",", ":")), encoding="utf-8")
+                    descriptors.append({
+                        "path": member_path, "document_id": row["document_id"],
+                        "version_id": row["version_id"], "source_id": row["source_id"],
+                        "retention_class": "knowledge",
+                    })
+                packed = pack_archive(
+                    source_root=stage_root, members=descriptors, output_path=archive_path,
+                    key=key, key_ref=key_ref, archive_id=archive_id,
+                )
             published = True
             # Re-open the published envelope and verify every member before catalog registration.
             for item in packed["manifest"]["members"]:
@@ -288,6 +320,12 @@ def storage_report() -> dict:
                       COUNT(*) FILTER (WHERE file_status='duplicate') AS duplicate_count
                FROM knowledge_file_registry"""
         ).fetchone()
+        matrix_data = conn.execute(
+            """SELECT COUNT(*) AS document_count,
+                      COALESCE(SUM(octet_length(d.content_text)),0) AS document_text_bytes,
+                      (SELECT COALESCE(SUM(octet_length(c.chunk_text)),0) FROM knowledge_chunks c) AS chunk_text_bytes
+               FROM knowledge_documents d"""
+        ).fetchone()
         archives = conn.execute(
             """SELECT COUNT(*) AS archive_count,
                       COALESCE(SUM(uncompressed_bytes),0) AS archived_uncompressed_bytes,
@@ -297,10 +335,15 @@ def storage_report() -> dict:
     return {
         "read_only": True, "file_count": int(files["file_count"]),
         "file_bytes": int(files["file_bytes"]), "duplicate_count": int(files["duplicate_count"]),
+        "matrix_document_count": int(matrix_data["document_count"]),
+        "matrix_document_text_bytes": int(matrix_data["document_text_bytes"]),
+        "matrix_chunk_text_bytes": int(matrix_data["chunk_text_bytes"]),
+        "matrix_text_bytes": int(matrix_data["document_text_bytes"]) + int(matrix_data["chunk_text_bytes"]),
         "archive_count": int(archives["archive_count"]),
         "archived_uncompressed_bytes": int(archives["archived_uncompressed_bytes"]),
         "archived_encrypted_bytes": int(archives["archived_encrypted_bytes"]),
-        "source_files_deleted": False,
+        "source_files_deleted": False, "matrix_rows_compacted": False,
+        "storage_reclamation_status": "not_yet_enabled; archive copies are retained alongside live Matrix text",
     }
 
 
