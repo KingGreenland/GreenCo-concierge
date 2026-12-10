@@ -271,6 +271,12 @@ def run_contract_suite() -> dict:
            not rejected_missing_evidence and evidence_job["status"] == "processing",
            "A verified flag without a completion kind and evidence reference cannot close a task.")
 
+    from greenco_knowledge_accuracy_simulator import run_scenario_suite as run_knowledge_accuracy_suite
+    accuracy_report = run_knowledge_accuracy_suite()
+    record("knowledge.accuracy_and_simulation_scenarios", accuracy_report["status"] == "passed",
+           "Synthetic evidence-quality, uncertainty, and high-impact review scenarios: "
+           + str(accuracy_report["summary"]))
+
     failed = sum(item["status"] == "failed" for item in tests)
     return {
         "suite": "synthetic_contracts_and_integration_simulation",
