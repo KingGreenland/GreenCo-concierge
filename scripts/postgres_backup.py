@@ -1,16 +1,31 @@
 """Encrypted, non-destructive PostgreSQL backup and restore helper for GreenCo.
 
-Backup:
-  DATABASE_URL=... BACKUP_ENCRYPTION_KEY=<urlsafe-base64-32-byte-key> \
-    python scripts/postgres_backup.py backup --output /secure/path/greenco.gcbak
+Backup requires Clone service identity, isolated database attestation, exact
+owner-verified source host/name/port, and a separate operation approval:
+  RENDER_SERVICE_ID=srv-dc9j8jou01pc73a9sa10
+  GREENCO_CLONE_DB_ISOLATED=true
+  GREENCO_CLONE_BACKUP_OWNER_APPROVED=true
+  GREENCO_CLONE_DATABASE_HOST=<verified-host>
+  GREENCO_CLONE_DATABASE_NAME=<verified-database>
+  GREENCO_CLONE_DATABASE_PORT=5432
+  DATABASE_URL=<matching-Clone-URL>
+  BACKUP_ENCRYPTION_KEY=<urlsafe-base64-32-byte-key>
+  python scripts/postgres_backup.py backup --output /secure/path/greenco.gcbak
 
-Restore to a fresh non-production database:
-  RESTORE_DATABASE_URL=... RESTORE_TARGET_LABEL=non-production \
-  RESTORE_TARGET_CONFIRMATION=NON_PRODUCTION_RESTORE_TARGET \
-  BACKUP_ENCRYPTION_KEY=... python scripts/postgres_backup.py restore --input /secure/path/greenco.gcbak
+Restore additionally requires a separate, owner-verified non-production target:
+  GREENCO_CLONE_RESTORE_OWNER_APPROVED=true
+  GREENCO_CLONE_RESTORE_TARGET_HOST=<verified-target-host>
+  GREENCO_CLONE_RESTORE_TARGET_NAME=<verified-target-database>
+  GREENCO_CLONE_RESTORE_TARGET_PORT=5432
+  RESTORE_DATABASE_URL=<matching-target-URL>
+  RESTORE_TARGET_LABEL=non-production
+  RESTORE_TARGET_CONFIRMATION=NON_PRODUCTION_RESTORE_TARGET
+  python scripts/postgres_backup.py restore --input /secure/path/greenco.gcbak
 
-The script never opens database firewall rules, never overwrites an existing backup,
-and never uses pg_restore --clean. The target database must be separate and empty.
+The helper never opens database firewall rules, never overwrites an existing
+backup, and never uses pg_restore --clean. The target must be separate and
+non-production. These environment settings are gates, not proof of runtime
+isolation; verify the exact target independently before owner approval.
 """
 from __future__ import annotations
 
@@ -29,6 +44,7 @@ from urllib.parse import unquote, urlsplit
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
 MAGIC = b"GCBK1"
 NONCE_BYTES = 12
 TAG_BYTES = 16
@@ -60,7 +76,7 @@ def _database_parts(url: str) -> dict:
         if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname or not parsed.path.strip("/"):
             raise ValueError
         return {
-            "host": parsed.hostname,
+            "host": (parsed.hostname or "").lower().rstrip("."),
             "port": str(parsed.port or 5432),
             "user": unquote(parsed.username or ""),
             "password": unquote(parsed.password or ""),
@@ -70,11 +86,59 @@ def _database_parts(url: str) -> dict:
         raise BackupError("A valid PostgreSQL connection URL is required.") from None
 
 
+
+def _require_clone_runtime(owner_gate: str) -> None:
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
+        raise BackupError("PostgreSQL backup/restore is restricted to the isolated Clone service.")
+    if os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() != "true":
+        raise BackupError("Clone database isolation must be explicitly verified before backup/restore.")
+    if os.environ.get(owner_gate, "").strip().lower() != "true":
+        raise BackupError("Separate owner approval for this Clone backup/restore operation is required.")
+
+
+def _expected_database(prefix: str) -> dict:
+    host = os.environ.get(prefix + "_HOST", "").strip().lower().rstrip(".")
+    name = os.environ.get(prefix + "_NAME", "").strip()
+    port_raw = os.environ.get(prefix + "_PORT", "").strip()
+    if (not host or not name or not port_raw
+            or not all(part and part[0].isalnum() and part[-1].isalnum()
+                       and all(ch.isalnum() or ch in ".-" for ch in part)
+                       for part in host.split("."))
+            or not all(ch.isalnum() or ch in "_.-" for ch in name)):
+        raise BackupError("Owner-verified Clone database host, name and port are required.")
+    try:
+        port = int(port_raw)
+    except ValueError:
+        raise BackupError("Owner-verified Clone database port is invalid.") from None
+    if not 1 <= port <= 65535:
+        raise BackupError("Owner-verified Clone database port is invalid.")
+    return {"host": host, "database": name, "port": str(port)}
+
+
+def _require_exact_database(url: str, prefix: str) -> dict:
+    parts = _database_parts(url)
+    expected = _expected_database(prefix)
+    if any(parts[key] != expected[key] for key in ("host", "database", "port")):
+        raise BackupError("Database URL does not match the owner-verified Clone database target.")
+    return parts
+
 def _pg_env(parts: dict) -> dict:
-    env = os.environ.copy()
-    env["PGPASSWORD"] = parts["password"]
-    env["PGSSLMODE"] = os.environ.get("PGSSLMODE", "require")
-    env["PGCONNECT_TIMEOUT"] = "10"
+    # Pass only PostgreSQL connection settings to pg_dump/pg_restore. In
+    # particular, never leak DATABASE_URL or BACKUP_ENCRYPTION_KEY to child tools.
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "PGPASSWORD": parts["password"],
+        "PGSSLMODE": "verify-full",
+        "PGCONNECT_TIMEOUT": "10",
+    }
+    for key in (
+        "HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL",
+        "PGSSLROOTCERT", "PGSSLCERT", "PGSSLKEY", "PGSSLCRL", "PGSSLCRLDIR",
+        "PGAPPNAME",
+    ):
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
     return env
 
 
@@ -112,7 +176,8 @@ def _verify_archive(path: Path) -> None:
 def _encrypt(plaintext: Path, destination: Path, key: bytes) -> None:
     nonce = os.urandom(NONCE_BYTES)
     encryptor = Cipher(algorithms.AES(key), modes.GCM(nonce)).encryptor()
-    with plaintext.open("rb") as source, destination.open("xb") as target:
+    fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with plaintext.open("rb") as source, os.fdopen(fd, "wb") as target:
         target.write(MAGIC + nonce)
         while chunk := source.read(CHUNK_BYTES):
             target.write(encryptor.update(chunk))
@@ -148,9 +213,11 @@ def _decrypt(source_path: Path, plaintext_path: Path, key: bytes) -> None:
 
 
 def backup(output: Path) -> dict:
+    _require_clone_runtime("GREENCO_CLONE_BACKUP_OWNER_APPROVED")
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         raise BackupError("DATABASE_URL is not configured.")
+    parts = _require_exact_database(url, "GREENCO_CLONE_DATABASE")
     key = _key()
     output = output.expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -159,7 +226,9 @@ def backup(output: Path) -> dict:
     with tempfile.TemporaryDirectory(prefix="greenco-pg-backup-") as temp:
         root = Path(temp)
         archive = root / "database.dump"
-        parts = _run_pg_dump(url, archive)
+        dumped_parts = _run_pg_dump(url, archive)
+        if dumped_parts != parts:
+            raise BackupError("Backup source identity changed during the operation.")
         _verify_archive(archive)
         archive_size = archive.stat().st_size
         digest = hashlib.sha256()
@@ -170,6 +239,9 @@ def backup(output: Path) -> dict:
             "format": "greenco-postgres-custom",
             "version": 1,
             "source_database": parts["database"],
+            "source_host": parts["host"],
+            "source_port": parts["port"],
+            "source_service_id": CLONE_SERVICE_ID,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "archive_size": archive_size,
             "archive_sha256": digest.hexdigest(),
@@ -193,19 +265,24 @@ def backup(output: Path) -> dict:
 
 
 def restore(source_path: Path) -> dict:
+    _require_clone_runtime("GREENCO_CLONE_RESTORE_OWNER_APPROVED")
     url = os.environ.get("RESTORE_DATABASE_URL", "").strip()
     if not url:
-        raise BackupError("RESTORE_DATABASE_URL must point to a separate non-production database.")
+        raise BackupError("RESTORE_DATABASE_URL must point to a separate non-production Clone database.")
+    target_parts = _require_exact_database(url, "GREENCO_CLONE_RESTORE_TARGET")
     if os.environ.get("RESTORE_TARGET_LABEL", "").strip().lower() != "non-production":
         raise BackupError("Set RESTORE_TARGET_LABEL=non-production after verifying the target.")
     if os.environ.get("RESTORE_TARGET_CONFIRMATION", "") != RESTORE_CONFIRMATION:
         raise BackupError("Explicit non-production restore confirmation is required.")
     key = _key()
-    target_parts = _database_parts(url)
+    source_expected = _expected_database("GREENCO_CLONE_DATABASE")
     source_url = os.environ.get("DATABASE_URL", "").strip()
     if source_url:
-        source_parts = _database_parts(source_url)
-        if (source_parts["host"], source_parts["database"]) == (target_parts["host"], target_parts["database"]):
+        source_parts = _require_exact_database(source_url, "GREENCO_CLONE_DATABASE")
+    else:
+        source_parts = source_expected
+    if (source_parts["host"], source_parts["database"], source_parts["port"]) == (
+            target_parts["host"], target_parts["database"], target_parts["port"]):
             raise BackupError("Refusing to restore over the configured source database.")
     with tempfile.TemporaryDirectory(prefix="greenco-pg-restore-") as temp:
         root = Path(temp)
@@ -225,6 +302,11 @@ def restore(source_path: Path) -> dict:
                 raise BackupError("Backup manifest is invalid.") from None
             if manifest.get("format") != "greenco-postgres-custom" or manifest.get("version") != 1:
                 raise BackupError("Backup format version is not supported.")
+            if (manifest.get("source_service_id") != CLONE_SERVICE_ID
+                    or manifest.get("source_host") != source_expected["host"]
+                    or manifest.get("source_port") != source_expected["port"]
+                    or manifest.get("source_database") != source_expected["database"]):
+                raise BackupError("Backup archive is not attested as originating from the owner-approved Clone database.")
             with archive.open("xb") as target:
                 shutil.copyfileobj(payload, target, length=CHUNK_BYTES)
         if target_parts["database"] == manifest.get("source_database"):
