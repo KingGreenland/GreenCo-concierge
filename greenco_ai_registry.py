@@ -18,6 +18,17 @@ def _database():
     import database
     return database
 
+
+def _require_clone_registry_write_ready(*, verify_connection=True):
+    database = _database()
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != database.CLONE_SERVICE_ID:
+        return
+    if not database.database_writes_enabled():
+        raise AIRegistryError("clone_database_write_gate_closed")
+    if verify_connection and not database.ping():
+        raise AIRegistryError("clone_database_connection_not_verified")
+
+
 VERSION = "greenco-ai-registry/0.1.0"
 AVAILABILITY_STATES = {"unknown", "available", "busy", "offline", "degraded", "restricted"}
 OPERATIONAL_STATES = {"unknown", "active", "idle", "busy", "offline", "degraded", "restricted"}
@@ -32,6 +43,11 @@ class AIRegistryError(ValueError):
 
 def safe_error_code(exc):
     """Classify registry failures without logging connection strings or secret-bearing messages."""
+    if isinstance(exc, AIRegistryError) and str(exc) in {
+        "clone_database_write_gate_closed",
+        "clone_database_connection_not_verified",
+    }:
+        return str(exc)
     if isinstance(exc, RuntimeError) and str(exc) == "DATABASE_URL is not configured":
         return "database_url_missing"
     if type(exc).__module__.startswith("psycopg"):
@@ -93,6 +109,7 @@ _SCHEMA_ADVISORY_KEY = 741092813
 
 
 def ensure_schema():
+    _require_clone_registry_write_ready(verify_connection=False)
     """Create/migrate the AI register once per database URL in this process.
 
     A transaction-scoped advisory lock also serializes first-time DDL across
@@ -164,6 +181,7 @@ def ensure_schema():
 
 
 def register_ai(item):
+    _require_clone_registry_write_ready()
     """Register a newly created AI; repeated IDs update details without duplicating creation."""
     if not isinstance(item, dict):
         raise AIRegistryError("AI registration must be an object.")
@@ -214,6 +232,7 @@ def register_ai(item):
 
 
 def update_availability(ai_id, availability, note=None):
+    _require_clone_registry_write_ready()
     """Change availability and append an audit event; never starts or stops an AI."""
     ai_id = _scope_ai_id(ai_id)
     availability = _availability(availability)
@@ -341,6 +360,7 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
 
 
 def report_self_status(ai_id, report):
+    _require_clone_registry_write_ready()
     """Persist a component's own bounded lifecycle/status report and audit event."""
     ai_id = _scope_ai_id(ai_id)
     if not isinstance(report, dict):
