@@ -133,46 +133,51 @@ class LibrarianOrchestratorTests(unittest.TestCase):
 
 
 
-    @patch.object(librarian.matrix, "get_source_by_canonical_url", return_value=None)
-    @patch.object(librarian.matrix, "register_source")
-    @patch("scripts.seed_us_business_knowledge.fetch_page")
-    def test_research_candidate_registers_pending_link_only_without_ingestion(self, fetch_page, register, lookup):
-        source = {"source_id": "candidate-1", "review_status": "pending", "license_status": "link_only"}
-        register.return_value = source
-        fetch_page.return_value = ("Official guidance text. " * 30, "www.sba.gov")
+    @patch("librarian_connection_checker.run_bounded_batch")
+    def test_research_candidate_uses_checker_and_keeps_rights_review_pending(self, run_batch):
+        run_batch.return_value = {
+            "verified": True,
+            "session": {"status": "closed"},
+            "evidence_ref": "connection-checker-session:session-1",
+            "results": [{
+                "status": "registered_pending_review",
+                "source_id": "candidate-1",
+                "review_status": "pending",
+                "quarantine_id": "quarantine-1",
+            }],
+        }
         url = "https://www.sba.gov/counseling/plan-your-business/"
         result = librarian.research_candidate(url=url)
-        self.assertEqual(result["status"], "awaiting_review")
+        self.assertEqual(result["status"], "registered_pending_review")
         self.assertFalse(result["auto_ingested"])
         self.assertFalse(result["auto_approved"])
-        self.assertEqual(result["review_status"], "pending")
-        kwargs = register.call_args.kwargs
-        self.assertEqual(kwargs["review_status"], "pending")
-        self.assertEqual(kwargs["license_status"], "link_only")
-        self.assertEqual(kwargs["authority_level"], "official_guidance")
+        self.assertTrue(result["rights_review_required"])
+        self.assertTrue(result["gate_closed"])
+        candidate = run_batch.call_args.kwargs["candidates"][0]
+        self.assertEqual(candidate["license_status"], "link_only")
+        self.assertIn("manifest allowlist", candidate["source_provenance"])
 
     def test_research_candidate_rejects_unlisted_external_urls(self):
         with self.assertRaises(librarian.LibrarianRequestError):
             librarian.research_candidate(url="https://example.com/guide")
-    @patch.object(librarian.matrix, "get_source_by_canonical_url")
-    @patch("scripts.seed_us_business_knowledge.fetch_page")
-    def test_research_candidate_uses_clone_database_before_external_fetch(self, fetch_page, lookup):
-        lookup.return_value = {
-            "source_id": "stored-source",
-            "document_id": "stored-document",
-            "title": "Existing SBA guidance",
-            "review_status": "approved",
-            "license_status": "internal",
-            "content_text": "Already stored in the Clone database.",
+
+    @patch("librarian_connection_checker.run_bounded_batch")
+    def test_research_candidate_does_not_fetch_existing_matrix_source_again(self, run_batch):
+        run_batch.return_value = {
+            "verified": True, "session": None, "gate_opened": False,
+            "results": [{
+                "status": "already_in_matrix", "source_id": "stored-source",
+                "review_status": "approved", "license_status": "internal",
+                "document_id": "stored-document",
+            }],
         }
         result = librarian.research_candidate(
             url="https://www.sba.gov/counseling/plan-your-business/"
         )
-        self.assertEqual(result["status"], "already_in_clone_library")
+        self.assertEqual(result["status"], "already_in_matrix")
         self.assertEqual(result["source_id"], "stored-source")
-        self.assertFalse(result["external_fetch_performed"])
-        fetch_page.assert_not_called()
-        lookup.assert_called_once()
+        self.assertFalse(result["gate_closed"])
+        run_batch.assert_called_once()
 
     @patch.object(librarian.coordinator_work_orders, "enqueue_work_order")
     def test_submit_research_candidate_queues_only_manifest_url(self, enqueue):
@@ -189,7 +194,7 @@ class LibrarianOrchestratorTests(unittest.TestCase):
     @patch.object(librarian, "research_candidate")
     def test_worker_research_candidate_returns_review_only_evidence(self, research):
         research.return_value = {
-            "status": "awaiting_review", "source_id": "candidate-2",
+            "status": "registered_pending_review", "source_id": "candidate-2",
             "auto_ingested": False, "auto_approved": False,
         }
         adapter = librarian.build_worker_adapter()
