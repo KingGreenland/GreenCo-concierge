@@ -52,6 +52,7 @@ def service_capabilities() -> dict:
             "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
+            "runtime_route_database_worker_mapping",
             "program_source_inventory",
             "allowlisted_program_source_read",
             "static_project_review",
@@ -143,6 +144,26 @@ def assess_source_inventory(agent_id: str, repository_root) -> dict:
     return {"requester": requester, "assessment": report, "access": "read_only"}
 
 
+def runtime_surface_map(agent_id: str, repository_root) -> dict:
+    """Map literal routes, SQL table definitions, and worker entrypoints without execution."""
+    requester = _requester(agent_id)
+    root = Path(repository_root).resolve()
+    if root != _TRUSTED_REPOSITORY_ROOT:
+        raise AgentTestAccessError("Runtime surface mapping is restricted to the Concierge repository root.")
+    import internal_runtime_surface_inventory as surface_inventory
+    report = surface_inventory.discover_runtime_surface_inventory(root)
+    report["requester"] = requester
+    report["access"] = "read_only_static_analysis"
+    _record_agent_event(requester, "internal_test.runtime_surface_map_read", {
+        "inventory_status": report.get("inventory_status"),
+        "coverage_status": report.get("coverage_status"),
+        "route_count": report.get("counts", {}).get("routes"),
+        "table_count": report.get("counts", {}).get("database_tables"),
+        "worker_count": report.get("counts", {}).get("worker_surfaces"),
+    })
+    return report
+
+
 def read_safety_invariants(agent_id: str, repository_root) -> dict:
     """Return the shared system's declared non-mutation invariants."""
     report = assess_source_inventory(agent_id, repository_root)
@@ -228,6 +249,9 @@ class AgentTestAccess:
 
     def read_safety_invariants(self, repository_root) -> dict:
         return read_safety_invariants(self.agent_id, repository_root)
+
+    def runtime_surface_map(self, repository_root) -> dict:
+        return runtime_surface_map(self.agent_id, repository_root)
 
     def run_offline_suite(self, repository_root) -> dict:
         return run_shared_offline_suite(self.agent_id, repository_root)
