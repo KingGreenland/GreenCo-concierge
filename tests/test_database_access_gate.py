@@ -165,5 +165,81 @@ class DatabaseAccessGateTests(unittest.TestCase):
         connect.assert_not_called()
 
 
+    def test_matrix_reader_is_select_only_and_rejects_access_to_other_tables(self):
+        from contextlib import nullcontext
+
+        class Cursor:
+            def __init__(self, one=None, many=None):
+                self.one, self.many = one, many
+            def fetchone(self):
+                return self.one
+            def fetchall(self):
+                return self.many or []
+
+        class FakeConnection:
+            def __init__(self, extra_table=False):
+                self.extra_table = extra_table
+                self.statements = []
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def transaction(self):
+                return nullcontext()
+            def execute(self, sql):
+                self.statements.append(sql)
+                if "current_database()" in sql:
+                    return Cursor({"database_name": "greenco_clone_matrix"})
+                if "FROM pg_roles" in sql:
+                    return Cursor({"rolsuper": False, "rolcreatedb": False,
+                                   "rolcreaterole": False, "rolreplication": False,
+                                   "rolbypassrls": False})
+                if "FROM pg_class" in sql:
+                    rows = [
+                        {"schema_name": "public", "object_name": table,
+                         "object_kind": "r", "is_owner": False,
+                         "can_select": True, "can_write": False}
+                        for table in ("knowledge_sources", "knowledge_documents",
+                                      "knowledge_chunks", "knowledge_jurisdictions")
+                    ]
+                    if self.extra_table:
+                        rows.append({"schema_name": "public", "object_name": "member_accounts",
+                                     "object_kind": "r", "is_owner": False,
+                                     "can_select": True, "can_write": False})
+                    return Cursor(many=rows)
+                if "FROM pg_namespace" in sql:
+                    return Cursor(many=[{"schema_name": "public", "can_create": False}])
+                return Cursor()
+
+        env = {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED": "true",
+            "GREENCO_CLONE_MATRIX_ENABLED": "true",
+            "GREENCO_CLONE_MATRIX_ISOLATED": "true",
+            "GREENCO_CLONE_DB_ISOLATED": "false",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+            "GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL":
+                "postgresql://reader:pass@clone-db.synthetic.invalid/greenco_clone_matrix",
+        }
+        fake = FakeConnection()
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            database.psycopg, "connect", return_value=fake
+        ) as connect:
+            with database.matrix_read_only_connection() as conn:
+                self.assertIs(conn, fake)
+            self.assertFalse(database.database_writes_enabled())
+        self.assertIn("default_transaction_read_only=on", connect.call_args.kwargs["options"])
+        self.assertTrue(any("has_table_privilege" in sql for sql in fake.statements))
+
+        extra = FakeConnection(extra_table=True)
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            database.psycopg, "connect", return_value=extra
+        ):
+            with self.assertRaisesRegex(RuntimeError, "strict read-only table allowlist"):
+                with database.matrix_read_only_connection():
+                    self.fail("reader with access to member records must be rejected")
+
+
 if __name__ == "__main__":
     unittest.main()
