@@ -773,3 +773,19 @@ Source changes committed on PR #162:
 - Added regression tests for reader/writer grants, role escalation, schema bootstrap deferral, and catalog read blocking.
 
 Static source-presence checks passed for these edits. Exact-head CI, Python compile, full regression, browser smoke, and live Matrix acceptance have NOT run. No Render deploy, database query beyond prior protected metadata/permission diagnostic, DB grant change, Matrix mutation, or Master/production change was performed.
+
+
+## 2026-12-10 — expanded Clone-only safety implementation on PR #162 (source committed; CI pending)
+
+PR #162 head `a4e1425eb66d536a64dd74219333c5279b11501d` is unmergeable against base SHA `4009065f004503c7d48378057c1e27c969363c2d`; active Librarian base is `b464c85552d29489666b38f79a9b1f0e6b32f652`. No exact-head Actions runs were returned for either pull_request or push.
+
+Implemented in source:
+- Dedicated Matrix reader/writer URLs, no fallback to `DATABASE_URL`; reader is read-only and role/privilege verified; writer is Clone-only, explicitly enabled, exact-role checked, limited to Matrix objects, and append-only for audit records.
+- Matrix/catalog schema checks are SELECT-only. Runtime DDL and HTTP ownership transfer are disabled.
+- Separate operational-log reader/writer URLs; no runtime DDL; reader read-only; writer append-only on the event table; log IDs restricted to the eleven Clone-owned agents.
+- Separate read-only approval-audit URL for taxonomy retirement. Matrix writer does not access coordinator approval tables.
+- Local Markdown fallback covers the English volume and language guides while Matrix is unavailable; operations logs and development ledgers are excluded; no DB, external provider, gap queue or memory writes.
+- Knowledge routing, draw points, and Librarian requests reject Master/Coordinator identities and accept only the eleven Clone agents.
+- English Language Volume 1, provenance manifest, operations log, and acceptance test are now in the writing/language branch. The 36-profile catalog remains draft-only (29 human, 3 programming, 3 markup, 1 data). Durable registry and agent installation acknowledgements remain open.
+
+Added regression tests for these changes, but no exact-head CI was available. Python compilation, full regression, browser smoke, live Matrix retrieval, durable operational logging, and physical-device speech remain unverified. No credentials/grants, schema, indexes, deployments, external provider requests, or paid resources were created.
