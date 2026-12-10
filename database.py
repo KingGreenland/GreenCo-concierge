@@ -137,10 +137,12 @@ def matrix_read_only_connection():
                         OR has_table_privilege(current_user, c.oid, 'DELETE')
                         OR has_table_privilege(current_user, c.oid, 'TRUNCATE')
                         OR has_table_privilege(current_user, c.oid, 'REFERENCES')
-                        OR has_table_privilege(current_user, c.oid, 'TRIGGER')) AS can_write
+                        OR has_table_privilege(current_user, c.oid, 'TRIGGER')
+                        OR (c.relkind = 'S' AND (has_sequence_privilege(current_user, c.oid, 'USAGE')
+                            OR has_sequence_privilege(current_user, c.oid, 'UPDATE')))) AS can_write
                 FROM pg_class c
                 JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE c.relkind IN ('r','p','v','m','f')
+                WHERE c.relkind IN ('r','p','v','m','f','S')
                   AND n.nspname NOT IN ('pg_catalog','information_schema')
                   AND n.nspname NOT LIKE 'pg_toast%'
             """).fetchall()
