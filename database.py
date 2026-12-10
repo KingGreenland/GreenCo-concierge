@@ -114,8 +114,11 @@ def matrix_archive_read_only_url() -> str:
 
 
 def matrix_archive_read_only_enabled() -> bool:
-    """Require the separate archive reader and the same Clone isolation gates."""
-    return _matrix_reader_gates(matrix_archive_read_only_url())
+    """Require a distinct archive reader URL and the same Clone isolation gates."""
+    archive_url = matrix_archive_read_only_url()
+    core_url = matrix_read_only_url()
+    return bool(core_url and archive_url and archive_url != core_url
+                and _matrix_reader_gates(archive_url))
 
 
 @contextmanager
