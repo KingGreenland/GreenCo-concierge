@@ -61,6 +61,10 @@ class CloneDatabaseOnlyRetrievalTests(unittest.TestCase):
         point = draws.draw_point_for("greenco-knowledge-research-worker")
         self.assertIn("research_science", point["topics"])
         self.assertTrue(any("genetics" in query for query in point["starter_queries"]))
+        self.assertIn("physics", point["topics"])
+        self.assertIn("astronomy_astrophysics", point["topics"])
+        self.assertIn("critical_thinking", point["topics"])
+        self.assertTrue(any("falsifiability" in query for query in point["starter_queries"]))
 
     def test_unregistered_master_identity_has_no_knowledge_draw(self):
         with self.assertRaises(draws.UnknownAgentDrawPoint):
