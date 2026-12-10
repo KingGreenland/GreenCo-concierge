@@ -36,7 +36,7 @@ class EnglishLanguageVolumeTests(unittest.TestCase):
         manifest = MANIFEST.read_text(encoding="utf-8")
         self.assertIn("status: staged_not_live_indexed", manifest)
         self.assertIn("staged_branch: integration/english-language-volume-1-clone-current-base-2026-12-10", manifest)
-        self.assertIn("active_pr: pending_new_pull_request", manifest)
+        self.assertIn("active_pr: 188", manifest)
         self.assertIn("artifact_sha256: pending_matrix_catalog_hash", manifest)
 
 
