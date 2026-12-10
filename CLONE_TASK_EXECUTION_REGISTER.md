@@ -1701,3 +1701,22 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [x] Keep existing Matrix document/chunk rows intact; archive creation is a verified compressed copy, not yet storage reclamation.
 - [x] Make archive metrics optional in the general maintenance report so the original nine-table catalog reader remains usable if the separate archive reader is not configured.
 - [ ] Design and test a separate cold-data compaction/hydration phase before claiming database space savings. It must preserve searchable retrieval, source rights, hashes, rollback, and last-known-good versions; no automatic deletion or blanking of live chunk text.
+
+
+### Exact-head verification — Matrix/Librarian archive source foundation
+
+- [x] Correct the Clone portable runtime manifest to include the new archive modules, tests and architecture documents.
+- [x] Resolve the regression failures found during implementation: missing transitive-import manifest entries and two incorrect archive candidate/batch test expectations.
+- [x] Exact-head Python compile and full regression passed at `6453cbdc86e67ae4c70b6e5aa83f38b09b2040ee`: 1,721 tests passed, 40 skipped. PR run `48488774492`; push run `48488767890`.
+- [x] Exact-head CodeQL completed successfully at the same SHA: run `48488774469`; SARIF artifact `greenco-codeql-sarif` ID `16374330553` preserved for owner review. Successful analysis is not represented as proof of zero findings.
+- [x] Keep PR #183 open as draft; it is not merged. Head branch remains `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`; base remains the Clone feature branch `feat/clone-sitewide-capability-coverage`.
+- [ ] Review the preserved SARIF findings and remediate any actionable findings before merge consideration.
+- [ ] Provide a real managed key-provider adapter; no provider or key bytes are configured in this source-only work.
+- [ ] Configure and verify persistent archive/restore storage paths outside the source tree.
+- [ ] Verify Clone database identity and grants; apply Matrix archive schema only after those gates pass.
+- [ ] Verify exact archive reader SELECT on 11 tables (existing nine Matrix tables plus two archive tables) and no other privileges.
+- [ ] Run disposable PostgreSQL integration and fault-injection tests; no live Matrix database test was performed.
+- [ ] Measure actual Clone Matrix storage and access patterns. The current report measures text/file/archive bytes when the gated reader is available; no live measurements have been collected.
+- [ ] Design and test a separate cold-data compaction/hydration phase before claiming database storage reclamation. Current archive creation preserves all live document/chunk rows and is a verified copy only.
+
+**Verified source state:** archive engine, Matrix registry DDL, archive lifecycle service, Librarian worker operations, storage metrics, unit tests, and bundle manifest are committed on the isolated Clone branch. **Not verified:** managed key access, persistent storage mounts, DB migration/grants, live data volume, transparent hydration after compaction, or actual reclaimed database space. Master and production remain untouched; no merge, deployment, Render change, external acquisition, destructive cleanup or spend occurred.
