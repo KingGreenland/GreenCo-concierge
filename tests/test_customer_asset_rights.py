@@ -1,6 +1,8 @@
 import inspect
+import re
 import unittest
 
+import database
 import customer_asset_rights as rights
 
 
@@ -51,6 +53,14 @@ class CustomerAssetRightsPolicyTests(unittest.TestCase):
         self.assertIn("customer_asset_export_receipts_append_only", ddl)
         self.assertIn("customer_asset_rights_evidence_reviews_append_only", ddl)
         self.assertIn("JOIN LATERAL", ddl + inspect.getsource(rights.authorize_asset_action))
+
+    def test_schema_and_reader_allowlist_match_exactly(self):
+        ddl = "\\n".join(rights._SCHEMA)
+        names = set(re.findall(r"CREATE TABLE IF NOT EXISTS ([a-z_]+)", ddl))
+        allowed = {name for schema, name in database.MATRIX_ASSET_RIGHTS_READ_TABLES}
+        self.assertEqual(names, allowed)
+        self.assertEqual(len(allowed), 11)
+        self.assertTrue(database.MATRIX_ASSET_RIGHTS_READ_TABLES.isdisjoint(database.MATRIX_READ_TABLES))
 
     def test_schema_is_not_applied_implicitly(self):
         self.assertFalse(any("apply_schema()" in statement for statement in rights._SCHEMA))
