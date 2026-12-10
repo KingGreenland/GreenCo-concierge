@@ -1620,3 +1620,42 @@ The following owner-controlled utilities have been added to the current Clone ca
 - Registered the new static test components and source/test assets in the portable Clone manifest. The backup utility remains excluded from the downloadable runtime bundle.
 
 Acceptance on this branch is pending exact-head regression, CodeQL, bundle-integrity tests, and disposable PostgreSQL tests. No live backup, restore, KJV indexing, generated-code execution, Render deployment, Matrix write, Master access, network change, or paid service activation occurred.
+
+
+## 2026-12-10 — post-deployment clone operational acceptance checkpoint
+
+**Scope:** Clone service only. Master/public Concierge remains excluded and suspended.
+**Service:** `srv-dc9j8jou01pc73a9sa10`
+**Branch:** `fix/librarian-retrieval-observability-and-gap-gating`
+**Deployed source:** `f8cf0818e5e1b204eaf2891e73844a537a69e22d`
+**Render deployment:** `dep-dcdcmot9el5s73edv6b0` — live at 2026-12-10T15:56:02Z.
+
+### Verified on the deployed Clone revision
+
+- Site acceptance: **16/16 checks passed**.
+- Independent AI tester profiles: **13/13 ready**, each with 3 passing tests; 39 individual agent checks passed.
+- Offline internal suite: **16/16 tests passed**, including 10 synthetic simulations; 146 source modules discovered and parsed, zero unclassified.
+- Recovery drill: passed; recovery state reported ready.
+- Operational logs: 12 expected Clone streams found; 12 hash chains verified; no missing streams, chain failures, or queued reports; Master streams excluded.
+- Clone interface smoke: widget, status, authentication, command, Clone identity, and Master-isolation checks passed. Health endpoint returned 200 in local Clone smoke checks.
+- Exact branch CI before deployment: security/regression workflow passed, component auto-connect passed, disposable PostgreSQL acceptance passed. The disposable PostgreSQL workflow exercised coordinator, AI registry, librarian registration lifecycle, per-worker notes, and Matrix PostgreSQL acceptance. External Clone smoke and KJV knowledge acceptance were skipped.
+- No database writes, Matrix changes, external network access, or project-code execution occurred during the internal acceptance run.
+
+### Operational blockers — do not mark complete
+
+1. **Durable AI registry / operating logs:** registry persistence remains gated by `clone_database_write_gate_closed`. AI presence and activity-log writes are deferred; the 13 profiles are test-ready, not 13 independently running durable worker processes.
+2. **Coordinator / helping-hand dispatch:** Clone coordinator worker remains disabled. Work-order scope audit returns `AIRegistryError`; no live queue claim, lead/helper assignment, handoff, completion writeback, or autonomous job activation has been demonstrated on the running Clone.
+3. **Matrix / Librarian retrieval:** current Evolver-to-Librarian diagnostic failed at `librarian_postgres` with `postgres_not_verified`; zero results, no fallback. Matrix reader is disabled/not configured. Protected read-only diagnostics connected successfully but reported `current_database_role_unprivileged=false`, `matrix_reader_role_safe=false`, and 71 extra SELECT-visible objects beyond the approved four knowledge tables. This is an access-scope failure, not an acceptable read-only Matrix role.
+4. **No unsafe workaround:** Render's direct PostgreSQL query tool cannot reach the database because its external IP allowlist is empty. Keep that allowlist empty. Do not enable broad DB writes, grant broad SELECT, or widen the network allowlist to force progress. A separate least-privilege Matrix reader credential/role and independently attested Clone-owned operational persistence are prerequisites.
+5. **Owner authentication:** runtime audit still reports owner OAuth/session authentication not configured. Do not invent credentials or expose secrets in chat.
+6. **Execution boundary:** project execution engine currently builds review-only blueprints; agent communication helpers are stateless/non-persistent. No autonomous source-code execution, self-modification, self-approval, or deployment is enabled. The 100-case program-execution campaign remains unrun pending a verified isolated execution boundary.
+
+### Next ordered actions
+
+A. Establish a dedicated Clone-owned operational persistence target or independently attest that the existing database is exclusively Clone-owned; verify exact service/database identity and backup/restore before enabling writes.
+B. Provision a separate Matrix reader role/credential with SELECT only on the four approved knowledge tables; verify no ownership, schema CREATE, write, or extra-table privileges. Configure its private connection only after that test passes.
+C. Re-run the Clone-side Evolver/Librarian retrieval probes across all 13 profiles and 22 indexed volumes; verify citations, provenance, and denial of unauthorized writes.
+D. Only after A–C pass, enable the Clone-specific worker and Program Evolution flags. Run harmless synthetic end-to-end orders through intake, idempotent seed, atomic claim, dependency check, helper handoff, lease/heartbeat, retry/dead-letter, independent verification, and evidence readback.
+E. Re-run site acceptance and recovery tests; record exact commit, deployment, run IDs, logs, and rollback evidence. Keep all Master routes and external smoke tests disabled.
+
+**Checkpoint disposition:** Clone deployment and read-only/synthetic acceptance are verified. Full operational workforce, durable registry, Matrix/Librarian retrieval, and autonomous handoff remain **BLOCKED / NOT COMPLETE** by the access and execution gates above. This checkpoint does not authorize Master access, public release, paid resources, or network allowlist changes.
