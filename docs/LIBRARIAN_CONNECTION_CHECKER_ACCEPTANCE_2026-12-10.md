@@ -48,13 +48,14 @@
 
 ## Outside-test status
 
-The independent outside smoke previously reached the currently deployed Render Clone, but that deployed revision predates this branch:
-- The existing deployed revision returned HTTP 404 for `/api/admin/connection-checker`.
-- Its status response was degraded (HTTP 503).
-- ClamAV was not configured/reachable.
-- The new code has not yet been deployed to Render, so no claim is made that the new route or runtime gate passed an outside test.
+- Fast-forwarded the current Clone feature branch to commit `70d7a9b86a6e516640787340bc7bca8b987e031a` (52 commits ahead of its previous head; 0 behind).
+- Deployed that commit to isolated Clone service `srv-dc9j8jou01pc73a9sa10`; deploy `dep-dccv4gjm8hqs73c2q9ug` reached **live** at 2026-12-10 00:30:35Z.
+- New instance startup logs show five loopback health requests passed, all 12 Clone operational-log chains verified, and Master-directed worker/shared auto-connect remained disabled.
+- Read-only DB diagnostics remain blocked by the existing Clone database isolation gate; no live DB query/write/migration was attempted.
+- The new Connection Checker route is now deployed. Independent outside smoke is being triggered against this revision; results will be recorded separately.
+- ClamAV is still not configured/reachable. A route/authentication pass will not be misreported as gate readiness.
 
-The branch now includes an outside smoke workflow. After the current-base branch is fast-forwarded and the isolated Clone deploy is live, rerun it against the Clone URL. A missing scanner or missing database-isolation attestation must remain a failed gate prerequisite, not be waived.
+A missing scanner or missing database-isolation attestation remains a failed gate prerequisite, not a waiver.
 
 ## Live prerequisites still blocking gate activation
 
