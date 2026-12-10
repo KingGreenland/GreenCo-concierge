@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
+      - 'feat/**'
 jobs:
   postgres-acceptance:
     runs-on: ubuntu-latest
