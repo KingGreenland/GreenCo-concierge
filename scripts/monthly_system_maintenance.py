@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -12,10 +13,27 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+def summarize_test_output(stdout: str, stderr: str) -> dict:
+    """Retain every failed test identifier even when verbose output is truncated."""
+    combined = (stdout or "") + "\\n" + (stderr or "")
+    lines = combined.splitlines()
+    failures = [
+        line.strip()[:500] for line in lines
+        if re.match(r"^(FAIL|ERROR):\\s", line.strip())
+    ]
+    ran = next((line.strip() for line in reversed(lines)
+                if re.match(r"^Ran \\d+ tests? in ", line.strip())), None)
+    summary = next((line.strip() for line in reversed(lines)
+                    if re.match(r"^(OK|FAILED)\\b", line.strip())), None)
+    return {"failed_test_cases": failures, "ran_summary": ran, "result_summary": summary}
+
+
 def run(command):
     result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+    summary = summarize_test_output(result.stdout, result.stderr)
     return {"command": command, "returncode": result.returncode,
-            "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
+            "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:],
+            **summary}
 
 
 def main():
