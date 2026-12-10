@@ -12,8 +12,6 @@ import os
 import re
 from datetime import datetime, timezone
 
-import psycopg
-from psycopg.rows import dict_row
 from cryptography.fernet import Fernet, InvalidToken
 import artifact_security
 import email_validation
@@ -147,10 +145,12 @@ def _migrate_legacy_plaintext(conn):
 
 
 def _db():
-    url = os.environ.get("DATABASE_URL", "").strip()
-    if not url:
-        raise RuntimeError("DATABASE_URL is not configured")
-    return psycopg.connect(url, row_factory=dict_row, connect_timeout=5)
+    # Complaint reporting can contain highly sensitive personal and financial records.
+    # Never bypass the Clone's database identity/write gate with a direct psycopg URL.
+    import database
+    if not database.database_writes_enabled():
+        raise RuntimeError("Complaint reporting database access is disabled until Clone database isolation is verified.")
+    return database.connection()
 
 
 def initialize():
