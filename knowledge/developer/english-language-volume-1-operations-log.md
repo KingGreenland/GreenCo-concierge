@@ -31,4 +31,5 @@ This is the volume's append-only development and acceptance record. Add a new da
 - The original first-party English volume, provenance manifest, operations record, and staging test are being ported as isolated files onto a new branch based on the current Clone Librarian head.
 - Corrected a malformed hyphenated prefix example (`inter-`) discovered during review.
 - This remains staged source only. No database query, write, Matrix indexing, migration, deployment, or agent rollout occurred.
+- Current clean-port pull request: #188. Manifest and structural test now identify PR #188.
 - Required next checks: exact-head regression/security, manifest validation, volume content test, then owner-gated Clone-only Matrix catalog/retrieval acceptance.
