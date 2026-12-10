@@ -81,6 +81,10 @@ class MatrixArchivePostgresTests(unittest.TestCase):
             conn.execute("GRANT SELECT ON TABLE " + ",".join("public." + name for name in archive_tables) + " TO greenco_matrix_archive_reader")
 
     def test_matrix_archive_pack_retrieve_restore_and_storage_report(self):
+        # Prove the original nine-table reader still works independently from
+        # the separate eleven-table archive reader.
+        self.assertTrue(matrix.verify_schema(read_only=True)["ready"])
+        self.assertTrue(catalog.verify_catalog_schema()["ready"])
         source_key = "matrix-archive-ci-" + str(uuid.uuid4())
         source = matrix.register_source(
             canonical_url="greenco://clone/library/" + source_key + ".md",
