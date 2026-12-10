@@ -23,7 +23,7 @@ DOMAIN_RULES = {
     "web": ("website", "web site", "web page", "gui", "interface", "portal", "dashboard"),
     "manufacturing": ("factory", "manufactur", "production line", "assembly", "plant", "robotics", "recycling"),
     "engineering": ("engineering", "structural", "electrical", "mechanical", "civil", "chemical", "materials", "robotics", "industrial"),
-    "research": ("research", "experiment", "scientific", "study", "hypothesis", "laboratory"),
+    "research": ("research", "experiment", "scientific", "study", "hypothesis", "laboratory", "physics", "astronomy", "astrophysics", "space science", "cosmology", "chemistry", "biology", "ecology", "geology", "climatology", "oceanography", "neuroscience", "mathematics", "statistics", "theoretical", "simulation", "scientific computing"),
     "genetics": ("genetic", "genetics", "genomics", "genome", "bioinformatics", "dna", "rna", "chromosome", "gene expression", "variant analysis"),
     "commerce": ("marketplace", "storefront", "sell", "sales", "vendor", "supply chain", "inventory"),
 }
@@ -44,7 +44,7 @@ SPECIALIST_MAP = {
     "web": ["web_designer", "gui_programmer", "accessibility_reviewer", "qa_engineer"],
     "manufacturing": ["industrial_engineer", "manufacturing_engineer", "robotics_engineer", "supply_chain_specialist"],
     "engineering": ["discipline_engineer", "systems_engineer", "safety_reviewer"],
-    "research": ["research_analyst", "domain_scientist", "methods_reviewer"],
+    "research": ["research_analyst", "domain_scientist", "theoretical_scientist", "computational_scientist", "statistician", "research_methodologist", "methods_reviewer"],
     "genetics": ["geneticist", "molecular_biologist", "genomic_data_scientist", "bioinformatician", "genetic_counselor", "biosafety_ethics_reviewer"],
     "commerce": ["business_analyst", "procurement_specialist", "finance_reviewer"],
 }
