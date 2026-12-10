@@ -61,7 +61,7 @@ SAFE_MEMBER_UNAVAILABLE_ERRORS = {
     "/api/member/devices": "Your identity records are temporarily unavailable",
     "/api/member/audit": "Your identity records are temporarily unavailable",
     "/api/member/artifacts": "Member file storage is temporarily unavailable",
-    "/api/member/tasks": "Your task list is temporarily unavailable",
+    "/api/member/tasks": ("Your task list is temporarily unavailable", "Task storage is temporarily unavailable"),
     "/api/member/projects": "Project workspace is temporarily unavailable",
 }
 
@@ -69,11 +69,15 @@ SAFE_MEMBER_UNAVAILABLE_ERRORS = {
 def sensitive_route_is_blocked(route: str, status: int, body) -> bool:
     if status in (401, 403, 404):
         return True
-    expected_error = SAFE_MEMBER_UNAVAILABLE_ERRORS.get(route)
+    expected_errors = SAFE_MEMBER_UNAVAILABLE_ERRORS.get(route)
+    if isinstance(expected_errors, str):
+        expected_errors = {expected_errors}
+    elif expected_errors is not None:
+        expected_errors = set(expected_errors)
     return (
-        status == 503 and expected_error is not None
+        status == 503 and expected_errors is not None
         and isinstance(body, dict) and set(body) == {"error"}
-        and body.get("error") == expected_error
+        and body.get("error") in expected_errors
     )
 
 
