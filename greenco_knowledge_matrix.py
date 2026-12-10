@@ -92,8 +92,8 @@ def verify_schema():
     url=database.database_url()
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
-    required=("knowledge_sources","knowledge_documents","knowledge_chunks","knowledge_access_audit")
-    with database.connection() as c:
+    required=("knowledge_sources","knowledge_documents","knowledge_chunks","knowledge_jurisdictions")
+    with database.matrix_read_only_connection() as c:
         missing=[]
         for table in required:
             row=c.execute("SELECT to_regclass(%s) AS relation",(table,)).fetchone()
@@ -334,8 +334,8 @@ def search(query,*,limit=5,jurisdiction_code=None):
     query=_text(query,"query",2000); terms=sorted(set(_tokens(query)))
     if not terms: return []
     if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=20: raise KnowledgeMatrixError("limit must be between 1 and 20.")
-    ensure_schema()
-    with database.connection() as c:
+    verify_schema()
+    with database.matrix_read_only_connection() as c:
         rows=c.execute("""WITH RECURSIVE jurisdiction_scope(code,parent_code) AS (
     SELECT jurisdiction_code,parent_code FROM knowledge_jurisdictions WHERE jurisdiction_code=%s
     UNION ALL
@@ -573,16 +573,15 @@ def matrix_connection_check():
     require_clone_owner()
     required_tables = (
         "knowledge_sources", "knowledge_documents", "knowledge_chunks",
-        "knowledge_research_tasks", "knowledge_test_cases",
+        "knowledge_jurisdictions",
     )
-    with database.read_only_connection() as conn:
+    with database.matrix_read_only_connection() as conn:
         row = conn.execute("""
             SELECT
                 to_regclass('public.knowledge_sources') IS NOT NULL AS knowledge_sources,
                 to_regclass('public.knowledge_documents') IS NOT NULL AS knowledge_documents,
                 to_regclass('public.knowledge_chunks') IS NOT NULL AS knowledge_chunks,
-                to_regclass('public.knowledge_research_tasks') IS NOT NULL AS knowledge_research_tasks,
-                to_regclass('public.knowledge_test_cases') IS NOT NULL AS knowledge_test_cases
+                to_regclass('public.knowledge_jurisdictions') IS NOT NULL AS knowledge_jurisdictions
         """).fetchone()
     missing = [table for table in required_tables if not row.get(table, False)]
     return {
