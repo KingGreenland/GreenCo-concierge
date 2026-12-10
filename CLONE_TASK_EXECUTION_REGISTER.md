@@ -1566,3 +1566,10 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - A local inspection of the source-only ZIP showed that three registered Clone support components were absent from the package: infrastructure_manager.py, connectivity_boost.py, and greenco_recovery.py. They existed in the repository but were not listed in the portable manifest. Added all three to required_files.
 - The same bundle-only inventory test expected greenco_master_control.py to exist, although the Clone bundle intentionally excludes Master control. Updated the test to assert the master-boundary classification only when that file is present and otherwise verify the exclusion.
 - A full local test attempt against the extracted ZIP could not be treated as an acceptance run because the local container lacks the declared psycopg dependency; it also exposed the missing component files and the Master-exclusion assertion above. GitHub CI is the authoritative dependency-installed verification path. No live DB or external connection was attempted.
+## Complete component bundle and CI evidence — 2026-12-09
+
+- Added the three missing registered Clone components to the portable manifest: infrastructure_manager.py, connectivity_boost.py, and greenco_recovery.py. The source-inventory test now respects the intentional exclusion of greenco_master_control.py from Clone-only bundles.
+- Exact candidate head 8192d2a5e78fde5191a5b429ead1338cb0a7ee95 passed Python compilation, all 1,688 regression tests (0 failures, 40 skipped), portable source inventory verification, bundle creation, and artifact upload in GitHub Actions run 48458246592.
+- CodeQL passed on the same candidate head in run 48458246400.
+- Added an additional extracted-bundle smoke test to the regression workflow. It runs the internal test-system, manifest-verifier, and bundle-builder tests from the unpacked ZIP before upload. This additional gate is pending its first run.
+- The portable bundle remains source-only. Clean dependency installation and live Clone runtime acceptance remain pending; release_ready remains false.
