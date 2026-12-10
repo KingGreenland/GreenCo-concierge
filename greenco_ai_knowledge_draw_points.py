@@ -40,22 +40,6 @@ AGENT_DRAW_POINTS = {
                             "evidence synthesis contradictory sources confidence",
                             "taxonomy category metadata version freshness"],
     },
-    "greenco-coordination-ai": {
-        "name": "GreenCo Coordination AI",
-        "topics": ["ai_agent_engineering", "operations_reliability", "software_engineering",
-                   "business_administration", "customer_delivery"],
-        "starter_queries": ["multi agent coordination work orders dependencies",
-                            "conflict detection evidence arbitration escalation",
-                            "task scheduling status handoff completion criteria"],
-    },
-    "greenco-master-control": {
-        "name": "GreenCo Master Control",
-        "topics": ["security_privacy", "law_compliance", "operations_reliability",
-                   "system_administration", "accounting_ledger"],
-        "starter_queries": ["identity authentication authorization least privilege",
-                            "human approval audit trail change control rollback",
-                            "safety boundary incident response fail safe"],
-    },
     "greenco-program-evolution-ai": {
         "name": "GreenCo Program Evolution AI",
         "topics": ["operations_reliability", "software_engineering", "research_science",
