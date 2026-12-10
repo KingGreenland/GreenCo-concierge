@@ -35,6 +35,11 @@ jobs:
         run: python -m scripts.verify_clone_bundle
       - name: Build portable Clone source bundle
         run: python -m scripts.build_clone_bundle --output "$RUNNER_TEMP/greenco-clone-source-bundle.zip"
+      - name: Smoke-test extracted portable Clone bundle
+        run: |
+          python -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/greenco-clone-source-bundle.zip').extractall('$RUNNER_TEMP/greenco-clone-bundle-check')"
+          cd "$RUNNER_TEMP/greenco-clone-bundle-check"
+          python -m unittest tests.test_internal_test_system tests.test_clone_bundle_manifest tests.test_clone_bundle_builder -v
       - name: Upload portable Clone source bundle
         uses: actions/upload-artifact@v4
         with:
