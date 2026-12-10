@@ -1745,3 +1745,39 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 **Still open / no live claims:** actual managed KMS provider connection; persistent Clone archive/restore storage mounts; verified live Clone DB identity and exact grants; live read-only storage measurement; cold-data compaction plus transparent searchable hydration; recovery/rollback tests against a live isolated Clone database. Archive creation currently creates verified encrypted copies and preserves all live Matrix rows; it does not yet reclaim Matrix database space.
 
 **Safety boundary maintained:** no Master access, production/Render operation, live Matrix migration/write, deployment, merge, external acquisition, destructive cleanup, external message, paid action or spend.
+
+
+### Matrix and Librarian priority pass — 2026-12-10
+
+**Scope:** Clone work paused. All changes below are limited to Matrix/Librarian source, knowledge volumes, and their isolated tests on `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`. No Master or production changes.
+
+**Implemented in source:**
+- [x] Indexed 26 knowledge volumes in `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md` and included them in the portable Clone runtime manifest. This includes English foundations, vocabulary, slang/idioms, shared language-intelligence lifecycle guidance, and a KJV topical moral-reference index.
+- [x] Added the `ethics_morality` Matrix topic, category/subcategory seed records, and Librarian classification/draw-point coverage.
+- [x] Added a separate customer-asset rights schema with 11 tables for tenant identity/membership, authorities, created assets, party rights, versions, lineage, evidence, immutable evidence reviews, events, and export receipts.
+- [x] Added a distinct exact 11-table read-only customer-asset rights reader. The original nine-table knowledge reader and separate eleven-table archive reader remain unchanged.
+- [x] Added deny-by-default asset authorization. Creator, legal owner, joint owner, licensee, and account administrator remain distinct; account administration or asset creation does not establish legal ownership. Transfers require a separate approval path and are denied by the ordinary permission checker.
+- [x] Connected the Librarian admission layer to a fail-closed customer-index-rights gate. An explicit reviewed `index` scope is necessary, but still leads to human review; the gate never copies or publishes an asset.
+- [x] Added a read-only retention preview and Librarian worker operation. It reports old missing/duplicate/unsupported/quarantined files, flags legal holds and approved active records, and never authorizes or performs deletion.
+- [x] Registered the new Matrix/Librarian capabilities and dependencies in the AI registry and internal test system.
+
+**Verified at code head:** `6dc5b27733e9d08913c879579bacd69f455dd721`.
+- [x] Python compile and full regression: **1,742 passed, 41 skipped** (run `48494579482`; PR run `48494588269` also passed).
+- [x] Disposable PostgreSQL acceptance passed (run `48494579579`), including archive lifecycle, exact reader boundaries, customer tenant isolation, reviewed owner-only indexing permission, and non-destructive retention preview.
+- [x] CodeQL completed with **zero results** (run `48494588178`; preserved SARIF artifact `16376566366`).
+- [x] KJV topical reference index is present in the 26-volume library. The separate KJV full-text acceptance job was skipped; no full KJV corpus ingestion is claimed.
+
+**Still blocked / not live-verified:**
+- [ ] Live Matrix database remains behind the closed connection gate and empty external IP allowlist. No live schema migration, reader grant, or customer record write/read was attempted.
+- [ ] Apply the customer-asset rights schema and provision its distinct least-privilege reader only after Clone-private database identity and owner approval are verified.
+- [ ] Customer asset create/grant/revoke/transfer APIs and authenticated customer UI are not yet implemented. The current source provides schema, read authorization, and the Librarian index gate; it does not create customer rights records in the live Matrix.
+- [ ] The language-intelligence lifecycle service remains an in-memory prototype. The English/language volumes are indexed in source, but durable package registry, agent delivery/acknowledgement, and live per-agent retrieval are not verified.
+- [ ] No full Webster dictionary corpus, external slang corpus, multilingual translation provider, speech-to-text, or text-to-speech service has been ingested or connected.
+- [ ] KJV full text remains un-ingested; only the topical reference index is present.
+- [ ] Managed KMS/key-provider integration remains unconfigured and fail-closed. No fallback or source-controlled key is used.
+- [ ] Persistent archive/restore storage is not configured or verified. Archive tests use disposable storage; live storage measurements are unavailable.
+- [ ] Cold-data compaction, transparent hydration, and database-space reclamation are not implemented. Current archive behavior preserves original Matrix rows.
+- [ ] Retention is preview-only. No automatic cleanup, destructive deletion, or retention policy execution is enabled.
+- [ ] The Render PostgreSQL instance currently reports an expiry date of 2027-01-01; backup/renewal planning must precede that date.
+
+**Safety boundary:** No Master/production modifications, merge, deployment, live Matrix write, external acquisition, destructive cleanup, paid resource provisioning, or spending occurred. The tested source remains on the isolated Clone feature branch.
