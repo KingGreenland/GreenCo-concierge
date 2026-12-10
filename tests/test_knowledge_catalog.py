@@ -21,6 +21,53 @@ class KnowledgeCatalogTests(unittest.TestCase):
         }
         self.assertEqual(database.MATRIX_READ_TABLES, frozenset(expected))
 
+    def test_verify_catalog_schema_checks_all_allowlisted_tables_read_only(self):
+        statements = []
+        class Cursor:
+            def __init__(self, row):
+                self.row = row
+            def fetchone(self):
+                return self.row
+        class Connection:
+            def execute(self, sql, args=None):
+                statements.append((sql, args))
+                return Cursor({"relation": args[0]})
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(matrix, "require_clone_owner"), patch.object(
+            database, "matrix_read_only_enabled", return_value=True
+        ), patch.object(database, "matrix_read_only_connection", side_effect=connection):
+            result = catalog.verify_catalog_schema()
+        self.assertTrue(result["ready"])
+        self.assertTrue(result["read_only"])
+        self.assertEqual(set(result["checked_tables"]), {name for schema, name in database.MATRIX_READ_TABLES})
+        self.assertEqual(len(statements), len(database.MATRIX_READ_TABLES))
+
+    def test_catalog_tree_reads_through_read_only_connection(self):
+        class Cursor:
+            def fetchall(self):
+                return [
+                    {"node_id": "root", "parent_id": None, "node_type": "domain",
+                     "slug": "physics", "title": "Physics", "description": "Physics", "status": "active"},
+                    {"node_id": "child", "parent_id": "root", "node_type": "category",
+                     "slug": "mechanics", "title": "Mechanics", "description": "Mechanics", "status": "active"},
+                ]
+        class Connection:
+            def execute(self, sql, args=None):
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            database, "matrix_read_only_connection", side_effect=connection
+        ):
+            tree = catalog.catalog_tree()
+        self.assertEqual(tree[0]["slug"], "physics")
+        self.assertEqual(tree[0]["children"][0]["slug"], "mechanics")
+
     def test_category_engine_returns_explainable_ranked_suggestions(self):
         results = catalog.category_suggestions(
             "Configure PostgreSQL database indexes and network DNS security"
