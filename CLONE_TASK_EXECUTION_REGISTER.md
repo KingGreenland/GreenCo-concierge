@@ -1531,6 +1531,7 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [ ] Run independent outside smoke against that updated deployment.
 - [ ] Configure a private ClamAV endpoint and pass the live scanner self-test.
 - [ ] Independently attest Clone-vs-Master DB isolation and backup/restore; only then apply the Checker migration.
+- [ ] Route or disable the legacy KJV and U.S. business direct seed downloads; classify the other outbound service/API clients separately before claiming global egress control.
 - [ ] Run live Render Librarian open/acquire/scan/Matrix-register/close test and verify gate closure.
 
 **Current disposition:** internal regression and disposable PostgreSQL acceptance PASS; outbound HTTPS from CI PASS; Render Clone deploy LIVE; independent outside liveness/auth checks PASS; overall outside gate readiness FAIL-CLOSED because ClamAV is unavailable and Clone DB isolation is unverified. No live gate activation, live DB migration, environment change, paid action, or Master action occurred. Full evidence: `docs/LIBRARIAN_CONNECTION_CHECKER_ACCEPTANCE_2026-12-10.md`.
