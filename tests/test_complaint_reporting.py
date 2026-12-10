@@ -116,5 +116,13 @@ class ComplaintValidationTests(unittest.TestCase):
             })
 
 
+    def test_database_access_uses_clone_write_gate_and_never_direct_connects(self):
+        with patch("database.database_writes_enabled", return_value=False):
+            with patch("database.connection") as connection:
+                with self.assertRaisesRegex(RuntimeError, "disabled until Clone database isolation"):
+                    cr._db()
+                connection.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
