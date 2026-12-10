@@ -772,7 +772,7 @@ def preview_retention_candidates(*, older_than_days: int = 180, limit: int = 100
         if not isinstance(metadata, dict):
             metadata = {}
         retention_class = str(metadata.get("retention_class", "unclassified")).lower()
-        legal_hold = bool(metadata.get("legal_hold")) or retention_class in {"protected", "legal_hold"}
+        legal_hold = metadata.get("legal_hold") is True or retention_class in {"protected", "legal_hold"}
         active_approved = row.get("document_status") == "active" and row.get("review_status") == "approved"
         protected = legal_hold or active_approved
         candidates.append({
