@@ -218,6 +218,8 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
 
     elif recipient == "greenco-program-evolution-ai":
         program_evolution_ai = _loaded_module("program_evolution_ai")
+        _loaded_module("librarian_orchestrator")
+        _loaded_module("database")
         result = program_evolution_ai.run_connection_diagnostic()
         result_data = _plain_result(result)
         for key in ("writes_performed", "work_orders_created", "permissions_changed", "secrets_recorded"):
@@ -232,6 +234,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
 
     elif recipient == "greenco-clone-control":
         greenco_clone_control = _loaded_module("greenco_clone_control")
+        _loaded_module("greenco_reasoning_core")
         # An empty response intentionally prevents coordinate_chat from classifying
         # this as an approved program-build intent and submitting a work order.
         result = greenco_clone_control.coordinate_chat(
