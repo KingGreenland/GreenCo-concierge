@@ -113,6 +113,8 @@ def _normalize_evidence(evidence):
 
 def propose_advancement(*, ai_id, proposed_rank, evidence, period_start, period_end, proposed_by):
     ai_id = _text(ai_id, "ai_id", 80)
+    import greenco_ai_registry
+    ai_id = greenco_ai_registry._scope_ai_id(ai_id)
     proposed_by = _text(proposed_by, "proposed_by", 254)
     proposed_rank = _text(proposed_rank, "proposed_rank", 40)
     if proposed_rank not in INVESTMENT_ADVANCEMENT_RANKS:
@@ -215,6 +217,8 @@ def decide_review(*, review_id, decision, reviewed_by, note=None):
 
 def advancement_status(ai_id):
     ai_id=_text(ai_id,"ai_id",80)
+    import greenco_ai_registry
+    ai_id=greenco_ai_registry._scope_ai_id(ai_id)
     ensure_schema()
     with database.connection() as conn:
         state=conn.execute("SELECT ai_id,track,current_rank,updated_at FROM ai_advancement_state WHERE ai_id=%s",(ai_id,)).fetchone()
