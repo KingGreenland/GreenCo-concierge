@@ -83,9 +83,6 @@ MATRIX_READ_TABLES = frozenset({
     ("public", "knowledge_catalog_document_links"),
     ("public", "knowledge_file_registry"),
     ("public", "knowledge_maintenance_events"),
-    # Matrix archive registry and immutable member mapping
-    ("public", "knowledge_archives"),
-    ("public", "knowledge_archive_members"),
 })
 
 
@@ -109,7 +106,7 @@ def matrix_read_only_enabled() -> bool:
 
 
 @contextmanager
-def matrix_read_only_connection():
+def matrix_read_only_connection(*, allowed_tables=None):
     """Open Matrix-only SELECT access through a dedicated, privilege-checked DB role.
 
     The normal DATABASE_URL is deliberately never used here. The role must be
@@ -119,6 +116,7 @@ def matrix_read_only_connection():
     if not matrix_read_only_enabled():
         raise RuntimeError("Dedicated Clone Matrix read-only connection is not configured.")
     url = matrix_read_only_url()
+    expected_tables = MATRIX_READ_TABLES if allowed_tables is None else frozenset(allowed_tables)
     with psycopg.connect(
         url,
         row_factory=dict_row,
@@ -172,12 +170,25 @@ def matrix_read_only_connection():
             }
             owned = [row for row in rows if row.get("is_owner")]
             writable = [row for row in rows if row.get("can_write")]
-            extra = visible - MATRIX_READ_TABLES
-            missing = MATRIX_READ_TABLES - visible
+            extra = visible - expected_tables
+            missing = expected_tables - visible
             schema_create = [row["schema_name"] for row in schemas if row.get("can_create")]
             if owned or writable or extra or missing or schema_create:
                 raise RuntimeError("Matrix reader privileges do not match the strict read-only table allowlist.")
             yield conn
+
+
+MATRIX_ARCHIVE_READ_TABLES = MATRIX_READ_TABLES | frozenset({
+    ("public", "knowledge_archives"),
+    ("public", "knowledge_archive_members"),
+})
+
+
+@contextmanager
+def matrix_archive_read_only_connection():
+    """Open the archive reader with its own exact 11-table SELECT allowlist."""
+    with matrix_read_only_connection(allowed_tables=MATRIX_ARCHIVE_READ_TABLES) as conn:
+        yield conn
 
 
 SCHEMA_STATEMENTS = (
