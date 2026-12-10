@@ -99,6 +99,21 @@ def _tools():
         {"name": "run_clone_protected_diagnostics", "description": "Run only the owner-approved, clone-only diagnostics: two SELECT-only PostgreSQL checks, one TCP connect to the exact private DATABASE_URL host/port with no payload, and five loopback GET /health checks. No scans, writes, schema changes, or production access.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "message_clone_agent", "description": "Send a bounded plain-language message from the Clone Concierge to one allowlisted Clone specialist and return its correlated reply. Delivery is reported unavailable unless a callable adapter exists. Master routing is prohibited.", 
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "recipient": {"type": "string", "enum": [
+                 "greenco-conversation-ai", "greenco-reasoning-core", "greenco-knowledge-research-worker",
+                 "greenco-program-creation-ai", "greenco-program-evolution-ai", "greenco-fix-coding-ai",
+                 "greenco-filing-system-clone", "greenco-creator-agent", "greenco-video-evolution-ai",
+                 "greenco-integration-deployment-ai", "greenco-clone-control", "greenco-conversation-blend"
+             ]},
+             "message": {"type": "string", "minLength": 1, "maxLength": MAX_MESSAGE},
+             "conversation": {"type": "array", "maxItems": 8, "items": {"type": "object",
+                 "properties": {"role": {"type": "string", "enum": ["user", "assistant"]},
+                                "content": {"type": "string", "maxLength": 1200}},
+                 "required": ["role", "content"], "additionalProperties": False}}
+         }, "required": ["recipient", "message"], "additionalProperties": False}},
         {"name": "concierge_message", "description": "Send a bounded development request to the cloned GreenCo Concierge and return its response. This does not authorize spending, production deployment, or Master routing.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
@@ -214,6 +229,31 @@ def _call_tool(name, args):
         if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
             raise RuntimeError("Clone identity or isolation check failed")
         return _json_result(_request("/api/clone-interface/internal-testing/run-protected-diagnostics", "POST", {}))
+    if name == "message_clone_agent":
+        recipient = args.get("recipient")
+        message = args.get("message")
+        conversation = args.get("conversation", [])
+        if not isinstance(recipient, str) or not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
+            raise ValueError("recipient and a message of 1 to 1,200 characters are required")
+        if not isinstance(conversation, list) or len(conversation) > 8:
+            raise ValueError("conversation must contain at most 8 turns")
+        clean = []
+        for turn in conversation:
+            if not isinstance(turn, dict) or turn.get("role") not in ("user", "assistant"):
+                raise ValueError("Invalid conversation turn")
+            content = turn.get("content", "")
+            if not isinstance(content, str) or len(content) > 1200:
+                raise ValueError("Conversation content exceeds limit")
+            clean.append({"role": turn["role"], "content": content})
+        status = _request("/api/clone-interface/status")
+        if (status.get("concierge", {}).get("id") != CLONE_ID
+                or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID
+                or status.get("master_concierge_connected") is not False):
+            raise RuntimeError("Clone identity or isolation check failed")
+        result = _request("/api/clone-interface/agents/message", "POST", {
+            "recipient": recipient, "message": message, "conversation": clean
+        })
+        return _json_result(result)
     if name == "concierge_message":
         message = args.get("message")
         conversation = args.get("conversation", [])
