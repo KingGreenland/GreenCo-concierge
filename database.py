@@ -91,9 +91,7 @@ def matrix_read_only_url() -> str:
     return os.environ.get("GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL", "").strip()
 
 
-def matrix_read_only_enabled() -> bool:
-    """Require Clone owner approval, both Matrix gates, and a separate reader URL."""
-    url = matrix_read_only_url()
+def _matrix_reader_gates(url: str) -> bool:
     return (
         protected_diagnostics_enabled()
         and os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
@@ -105,18 +103,40 @@ def matrix_read_only_enabled() -> bool:
     )
 
 
-@contextmanager
-def matrix_read_only_connection(*, allowed_tables=None):
-    """Open Matrix-only SELECT access through a dedicated, privilege-checked DB role.
+def matrix_read_only_enabled() -> bool:
+    """Require the core Matrix reader URL and owner-approved Clone gates."""
+    return _matrix_reader_gates(matrix_read_only_url())
 
-    The normal DATABASE_URL is deliberately never used here. The role must be
-    non-privileged, own no application objects, have SELECT on exactly the nine
-    Matrix retrieval and catalog tables, and have no write privileges or schema CREATE permission.
+
+def matrix_archive_read_only_url() -> str:
+    """Return the separate archive-reader URL; it has a distinct exact grant set."""
+    return os.environ.get("GREENCO_CLONE_MATRIX_ARCHIVE_READONLY_DATABASE_URL", "").strip()
+
+
+def matrix_archive_read_only_enabled() -> bool:
+    """Require the separate archive reader and the same Clone isolation gates."""
+    return _matrix_reader_gates(matrix_archive_read_only_url())
+
+
+@contextmanager
+def matrix_read_only_connection(*, allowed_tables=None, archive_reader=False):
+    """Open a dedicated read-only role with an exact table allowlist.
+
+    The core reader is restricted to nine retrieval/catalog tables. The archive
+    reader uses a separate URL and role restricted to those nine plus two archive
+    registry tables. Neither role may own objects, write, or create in schemas.
     """
-    if not matrix_read_only_enabled():
-        raise RuntimeError("Dedicated Clone Matrix read-only connection is not configured.")
-    url = matrix_read_only_url()
-    expected_tables = MATRIX_READ_TABLES if allowed_tables is None else frozenset(allowed_tables)
+    if archive_reader:
+        if not matrix_archive_read_only_enabled():
+            raise RuntimeError("Dedicated Clone Matrix archive reader is not configured.")
+        url = matrix_archive_read_only_url()
+        default_tables = MATRIX_ARCHIVE_READ_TABLES
+    else:
+        if not matrix_read_only_enabled():
+            raise RuntimeError("Dedicated Clone Matrix read-only connection is not configured.")
+        url = matrix_read_only_url()
+        default_tables = MATRIX_READ_TABLES
+    expected_tables = default_tables if allowed_tables is None else frozenset(allowed_tables)
     with psycopg.connect(
         url,
         row_factory=dict_row,
@@ -187,7 +207,7 @@ MATRIX_ARCHIVE_READ_TABLES = MATRIX_READ_TABLES | frozenset({
 @contextmanager
 def matrix_archive_read_only_connection():
     """Open the archive reader with its own exact 11-table SELECT allowlist."""
-    with matrix_read_only_connection(allowed_tables=MATRIX_ARCHIVE_READ_TABLES) as conn:
+    with matrix_read_only_connection(archive_reader=True) as conn:
         yield conn
 
 
