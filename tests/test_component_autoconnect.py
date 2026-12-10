@@ -9,9 +9,12 @@ class FakeConnection:
     def __init__(self):
         self.closed = False
         self.queries = []
+        self.commits = 0
     def execute(self, sql, params=None):
         self.queries.append((sql, params))
         return True
+    def commit(self):
+        self.commits += 1
     def close(self):
         self.closed = True
     def __enter__(self):
@@ -130,6 +133,7 @@ class AutoConnectTests(unittest.TestCase):
         self.assertEqual(len(indexes), 1)
         self.assertEqual(len(lock_positions), 1)
         self.assertLess(lock_positions[0], table_positions[0])
+        self.assertEqual(conn.commits, 1)
         self.assertTrue(any("10000ms" in statement for statement in sql))
 
 
