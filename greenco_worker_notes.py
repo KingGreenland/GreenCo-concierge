@@ -85,6 +85,8 @@ def record_note(*, work_order_id, worker_id, event_type, domain, summary,
         evidence_ref=evidence_ref, details=details,
     )
     import greenco_ai_registry
+    if note["specialist_ai_id"]:
+        note["specialist_ai_id"] = greenco_ai_registry._scope_ai_id(note["specialist_ai_id"])
     greenco_ai_registry.ensure_schema()
     import coordinator_work_orders
     coordinator_work_orders.initialize()
@@ -127,6 +129,9 @@ def list_notes(*, specialist_ai_id=None, work_order_id=None, limit=50, service_s
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise WorkerNoteError("limit must be between 1 and 100")
     specialist = _text(specialist_ai_id, "specialist_ai_id", 80, False)
+    if specialist:
+        import greenco_ai_registry
+        specialist = greenco_ai_registry._scope_ai_id(specialist)
     scope = _text(service_scope, "service_scope", 40, False)
     work_id = None
     if work_order_id is not None:
