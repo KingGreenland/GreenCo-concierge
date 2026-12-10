@@ -271,9 +271,13 @@ def generate_program_source(payload: dict[str, Any], *, opener=None) -> dict:
             "title": str(item.get("title", "Reference"))[:180],
             "source_id": str(item.get("source_id", ""))[:180],
             "excerpt": str(item.get("excerpt", ""))[:1200],
+            "license_status": item.get("license_status"),
+            "review_status": item.get("review_status"),
         }
         for item in shared_knowledge.get("results", [])[:5]
         if isinstance(item, dict) and item.get("excerpt")
+        and item.get("license_status") == "public_domain"
+        and item.get("review_status") == "approved"
     ]
 
     generated = model_gateway.generate_source({
