@@ -25,6 +25,14 @@ class ProjectExecutionEngineTests(unittest.TestCase):
         self.assertFalse(plan["deployment_enabled"])
         self.assertTrue(any(task["task_id"] == "SPECIAL-SAFETY" for task in plan["tasks"]))
 
+    def test_safety_reviews_are_blocking_dependencies_before_implementation(self):
+        plan = build_project_blueprint({
+            "objective": "Build a factory with robotics and structural engineering."
+        })
+        by_id = {task["task_id"]: task for task in plan["tasks"]}
+        self.assertIn("SPECIAL-SAFETY", by_id["P05"]["depends_on"])
+        self.assertIn("SPECIAL-HUMAN-REVIEW", by_id["P02"]["depends_on"])
+
     def test_website_brief_includes_web_and_software_specialists(self):
         plan = build_project_blueprint({
             "objective": "Create a website and GUI application with an API and database."
