@@ -190,11 +190,7 @@ class DatabaseAccessGateTests(unittest.TestCase):
                 self.statements.append(sql)
                 if "current_database()" in sql:
                     return Cursor({"database_name": "greenco_clone_matrix"})
-                if "FROM pg_roles" in sql:
-                    return Cursor({"rolsuper": False, "rolcreatedb": False,
-                                   "rolcreaterole": False, "rolreplication": False,
-                                   "rolbypassrls": False})
-                if "FROM pg_class" in sql:
+                if "FROM pg_class c" in sql:
                     rows = [
                         {"schema_name": "public", "object_name": table,
                          "object_kind": "r", "is_owner": False,
@@ -207,6 +203,10 @@ class DatabaseAccessGateTests(unittest.TestCase):
                                      "object_kind": "r", "is_owner": False,
                                      "can_select": True, "can_write": False})
                     return Cursor(many=rows)
+                if "FROM pg_roles" in sql:
+                    return Cursor({"rolsuper": False, "rolcreatedb": False,
+                                   "rolcreaterole": False, "rolreplication": False,
+                                   "rolbypassrls": False})
                 if "FROM pg_namespace" in sql:
                     return Cursor(many=[{"schema_name": "public", "can_create": False}])
                 return Cursor()
