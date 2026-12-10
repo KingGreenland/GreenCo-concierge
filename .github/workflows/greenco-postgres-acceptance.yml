@@ -8,6 +8,8 @@ on:
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
+      - 'integration/**'
+      - 'fix/**'
 jobs:
   postgres-acceptance:
     runs-on: ubuntu-latest
