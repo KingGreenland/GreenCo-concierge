@@ -47,7 +47,7 @@ class CloneWorkbenchRosterTests(unittest.TestCase):
                 self.assertTrue(english["content"].strip())
                 index = Path("knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").read_text(encoding="utf-8")
                 volumes = re.findall(r"^\|\s*K-[^|]*\|\s*`([^`]+)`\s*\|", index, flags=re.MULTILINE)
-                self.assertEqual(len(volumes), 26)
+                self.assertEqual(len(volumes), 27)
                 for volume in volumes:
                     with self.subTest(agent_id=agent_id, volume=volume):
                         source = facade.read_program_source("knowledge/developer/" + volume)
