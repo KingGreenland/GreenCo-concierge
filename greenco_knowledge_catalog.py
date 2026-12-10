@@ -440,6 +440,63 @@ def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
         (parent["children"] if parent else roots).append(node)
     return roots
 
+def open_section(slug: str, *, limit: int = 50) -> dict:
+    """Open an active catalog section and return its approved, linked knowledge records."""
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    if not isinstance(slug, str) or not slug.strip() or len(slug) > 120:
+        raise ValueError("A valid section slug is required.")
+    try:
+        limit = int(limit)
+    except (TypeError, ValueError):
+        raise ValueError("Section result limit must be an integer.") from None
+    if isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise ValueError("Section result limit must be from 1 to 100.")
+    ensure_schema()
+    normalized = _slug(slug)
+    with database.connection() as conn:
+        section = conn.execute(
+            "SELECT node_id::text AS node_id,parent_id::text AS parent_id,node_type,slug,title,description,status "
+            "FROM knowledge_catalog_nodes WHERE slug=%s AND status='active' LIMIT 1",
+            (normalized,),
+        ).fetchone()
+        if not section:
+            raise ValueError("Active knowledge section was not found.")
+        documents = conn.execute(
+            """WITH RECURSIVE section_tree AS (
+                   SELECT node_id FROM knowledge_catalog_nodes WHERE node_id=%s::uuid
+                   UNION ALL
+                   SELECT child.node_id FROM knowledge_catalog_nodes child
+                   JOIN section_tree parent ON child.parent_id=parent.node_id
+                   WHERE child.status='active'
+               )
+               SELECT DISTINCT d.document_id::text AS document_id,d.title,
+                      s.canonical_url AS source_url,s.publisher,s.authority_level,
+                      s.review_status,s.license_status,d.language_code,
+                      d.content_sha256,d.content_chars,
+                      LEFT(COALESCE(d.content_text,''),700) AS excerpt
+               FROM section_tree tree
+               JOIN knowledge_catalog_document_links link ON link.node_id=tree.node_id
+               JOIN knowledge_documents d ON d.document_id=link.document_id
+               JOIN knowledge_sources s ON s.source_id=d.source_id
+               WHERE d.document_status='active' AND s.review_status='approved'
+               ORDER BY d.title LIMIT %s""",
+            (section["node_id"], limit),
+        ).fetchall()
+        _event(conn, "section_opened", section["node_id"], {
+            "slug": normalized, "document_count": len(documents),
+            "actor": "clone_librarian", "descendant_sections_included": True,
+        })
+    return {
+        "section": dict(section),
+        "opened": True,
+        "document_count": len(documents),
+        "documents": [dict(row) for row in documents],
+        "access_scope": "active_section_and_active_descendants",
+        "evidence_policy": "approved sources and active documents only",
+    }
+
+
 def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int = 10) -> list[dict]:
     """Find existing category/subcategory nodes by title, slug, description or aliases."""
     if not isinstance(query, str) or not query.strip() or len(query) > 1000:
@@ -651,6 +708,8 @@ def handle_operation(job: dict) -> dict:
                                  approve=bool(payload.get("approve", False)),
                                  approved_by=payload.get("approved_by"),
                                  approval_ref=ref)
+    elif op == "open_section":
+        result = open_section(payload.get("slug", ""), limit=payload.get("limit", 50))
     elif op == "find_subcategories":
         result = find_subcategories(payload.get("query", ""), parent_slug=payload.get("parent_slug"),
                                     limit=payload.get("limit", 10))
