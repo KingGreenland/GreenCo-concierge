@@ -160,6 +160,47 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         self.assertEqual(source["license_status"], "link_only")
         self.assertEqual(document_count, 0)
 
+    def test_real_outbound_https_fetch_registers_link_only_source_and_closes_gate(self):
+        raw_url = database.database_url()
+        parsed = urlparse(raw_url)
+        env = {
+            "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": parsed.path.lstrip("/"),
+            "GREENCO_CLONE_DATABASE_HOST": parsed.hostname,
+            "GREENCO_CLONE_DATABASE_SERVICE_ID": "ci-disposable-postgres",
+        }
+        source_url = "https://example.org/greenco-checker-" + str(uuid.uuid4())
+        with patch.dict(os.environ, env, clear=False), \
+             patch.object(fetch, "require_malware_scanner", return_value={"ready": True}), \
+             patch.object(fetch, "clamd_scanner", return_value=True):
+            result = librarian.run_bounded_batch(
+                objective="Verify real outbound HTTPS through Librarian-controlled gate",
+                candidates=[{
+                    "url": source_url,
+                    "title": "IANA Example Domain",
+                    "publisher": "Internet Assigned Numbers Authority",
+                    "authority_level": "primary",
+                    "source_type": "documentation_fixture",
+                    "license_status": "link_only",
+                    "source_provenance": "IANA example domain reserved for documentation; link-only CI test fixture",
+                    "version_label": str(uuid.uuid4()),
+                }],
+            )
+        self.assertTrue(result["verified"], result)
+        self.assertEqual(result["registered_count"], 1)
+        self.assertEqual(result["session"]["status"], "closed")
+        self.assertEqual(result["session"]["transfers"][0]["status"], "registered")
+        self.assertEqual(result["results"][0]["review_status"], "pending")
+        self.assertTrue(result["results"][0]["quarantine_id"])
+        with database.connection() as conn:
+            row = conn.execute(
+                "SELECT review_status,byte_count FROM connection_checker_quarantine WHERE quarantine_id=%s",
+                (result["results"][0]["quarantine_id"],),
+            ).fetchone()
+        self.assertEqual(row["review_status"], "approved")
+        self.assertGreater(row["byte_count"], 0)
+
     def test_runtime_schema_creation_remains_disabled(self):
         with self.assertRaisesRegex(checker.CheckerError, "Runtime schema creation is disabled"):
             checker.initialize()
