@@ -443,10 +443,13 @@ SCHEMA_STATEMENTS = (
         filename VARCHAR(180) NOT NULL,
         source_text TEXT NOT NULL,
         source_sha256 CHAR(64) NOT NULL,
+        data_sensitivity VARCHAR(24) NOT NULL DEFAULT 'unknown'
+            CHECK (data_sensitivity IN ('public','internal','confidential','regulated','unknown')),
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '30 days'
     )
     """,
+    "ALTER TABLE program_artifacts ADD COLUMN IF NOT EXISTS data_sensitivity VARCHAR(24) NOT NULL DEFAULT 'unknown' CHECK (data_sensitivity IN ('public','internal','confidential','regulated','unknown'))",
     "CREATE INDEX IF NOT EXISTS program_artifacts_owner_created_idx ON program_artifacts (owner_email, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS program_artifacts_expiry_idx ON program_artifacts (expires_at)",
     """
@@ -1737,6 +1740,9 @@ def create_program_artifact(data):
     required = ("artifact_id", "owner_email", "title", "language", "filename", "source_text", "source_sha256")
     if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
         raise ValueError("Program artifact fields are incomplete")
+    sensitivity = data.get("data_sensitivity", "unknown")
+    if not isinstance(sensitivity, str) or sensitivity not in {"public", "internal", "confidential", "regulated", "unknown"}:
+        raise ValueError("Program artifact data_sensitivity is invalid")
     encoded = data["source_text"].encode("utf-8")
     if len(encoded) > 100_000:
         raise ValueError("Program artifact exceeds the storage limit")
@@ -1748,11 +1754,12 @@ def create_program_artifact(data):
         return conn.execute(
             """
             INSERT INTO program_artifacts (
-                artifact_id, owner_email, title, language, filename, source_text, source_sha256
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-            RETURNING artifact_id, title, language, filename, source_sha256, created_at, expires_at
+                artifact_id, owner_email, title, language, filename, source_text, source_sha256,
+                data_sensitivity
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING artifact_id, title, language, filename, source_sha256, data_sensitivity, created_at, expires_at
             """,
-            tuple(data[key] for key in required),
+            tuple(data[key] for key in required) + (sensitivity,),
         ).fetchone()
 
 
@@ -1762,7 +1769,7 @@ def get_program_artifact(artifact_id, owner_email):
         return conn.execute(
             """
             SELECT artifact_id, owner_email, title, language, filename,
-                   source_text, source_sha256, created_at, expires_at
+                   source_text, source_sha256, data_sensitivity, created_at, expires_at
             FROM program_artifacts
             WHERE artifact_id = %s AND owner_email = %s AND expires_at > NOW()
             """,
