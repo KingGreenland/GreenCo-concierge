@@ -55,6 +55,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_greenco_worker_notes.py' -v
       - name: Verify Librarian indexing and English retrieval for every Clone agent
         run: python -m unittest discover -s tests -p 'test_librarian_adapter_postgres.py' -v
+      - name: Verify durable Clone agent test-evidence ledger
+        run: python -m unittest discover -s tests -p 'test_internal_test_result_ledger_postgres.py' -v
       - name: Run member program-income attribution PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_member_commercial_postgres.py' -v
 
