@@ -128,12 +128,8 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
 
     root = _archive_root()
     archive_id = str(uuid.uuid4())
-    key, key_ref = key_provider()
-    if not isinstance(key, bytes) or len(key) != 32:
-        raise ValueError("Managed key provider did not return a valid AES-256 key.")
-    if not isinstance(key_ref, str) or not key_ref.strip():
-        raise ValueError("Managed key reference is required.")
-
+    key = b""
+    key_ref = ""
     archive_path = root / (archive_id + ".gca")
     published = False
     try:
@@ -150,6 +146,11 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
                                        max_members=limit, max_bytes=MAX_BATCH_BYTES)
             if not selected:
                 raise RuntimeError("No approved, indexed archive candidates are available.")
+            key, key_ref = key_provider()
+            if not isinstance(key, bytes) or len(key) != 32:
+                raise ValueError("Managed key provider did not return a valid AES-256 key.")
+            if not isinstance(key_ref, str) or not key_ref.strip():
+                raise ValueError("Managed key reference is required.")
             descriptors = []
             for row in selected:
                 source = (ROOT / row["relative_path"]).resolve(strict=True)
@@ -166,6 +167,13 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
                 key=key, key_ref=key_ref, archive_id=archive_id,
             )
             published = True
+            # Re-open the published envelope and verify every member before catalog registration.
+            for item in packed["manifest"]["members"]:
+                verified_bytes = read_archive_member(
+                    archive_path=archive_path, member_path=item["path"], key=key
+                )
+                if len(verified_bytes) != item["size"] or __import__("hashlib").sha256(verified_bytes).hexdigest() != item["sha256"]:
+                    raise RuntimeError("Published archive member failed post-pack verification.")
             conn.execute(
                 """INSERT INTO knowledge_archives
                    (archive_id, archive_path, archive_sha256, compression_format,
