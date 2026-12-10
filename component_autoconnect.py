@@ -189,7 +189,21 @@ DATABASE_RECONNECT = DatabaseReconnectController()
 
 @contextmanager
 def database_connection(url):
-    """Open a managed connection; caller owns and closes the returned connection."""
+    """Open a managed connection; Clone access is gated at this lowest-level connector."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
+        import database
+        configured_url = os.environ.get("DATABASE_URL", "").strip()
+        parsed = urlparse(url or "")
+        expected_host = database.expected_clone_database_host()
+        expected_name = database.expected_clone_database_name()
+        if not database.database_writes_enabled():
+            raise RuntimeError("Clone database writes are disabled until database isolation is verified.")
+        if not configured_url or url != configured_url:
+            raise RuntimeError("Clone database connector refused an unconfigured database URL.")
+        if not expected_host or parsed.hostname != expected_host:
+            raise RuntimeError("Clone database connector refused a host identity mismatch.")
+        if not expected_name or (parsed.path or "").lstrip("/") != expected_name:
+            raise RuntimeError("Clone database connector refused a database name mismatch.")
     conn = DATABASE_RECONNECT.connect(url)
     with conn:
         yield conn
