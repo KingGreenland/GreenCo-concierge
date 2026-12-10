@@ -15,6 +15,7 @@ import database
 import greenco_knowledge_catalog as catalog
 import greenco_knowledge_matrix as matrix
 import greenco_matrix_archive as archive
+import customer_asset_rights as asset_rights
 
 
 class MatrixArchivePostgresTests(unittest.TestCase):
@@ -29,11 +30,15 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         port = parsed.port or 5432
         core_reader_password = secrets.token_urlsafe(24)
         archive_reader_password = secrets.token_urlsafe(24)
+        asset_reader_password = secrets.token_urlsafe(24)
         cls.core_reader_url = (
             f"postgresql://greenco_matrix_reader:{core_reader_password}@{host}:{port}/{db_name}"
         )
         cls.archive_reader_url = (
             f"postgresql://greenco_matrix_archive_reader:{archive_reader_password}@{host}:{port}/{db_name}"
+        )
+        cls.asset_reader_url = (
+            f"postgresql://greenco_asset_rights_reader:{asset_reader_password}@{host}:{port}/{db_name}"
         )
         cls.archive_dir = tempfile.TemporaryDirectory(prefix="greenco-matrix-archive-ci-")
         cls.restore_dir = tempfile.TemporaryDirectory(prefix="greenco-matrix-restore-ci-")
@@ -49,6 +54,9 @@ class MatrixArchivePostgresTests(unittest.TestCase):
             "GREENCO_CLONE_MATRIX_ISOLATED": "true",
             "GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL": cls.core_reader_url,
             "GREENCO_CLONE_MATRIX_ARCHIVE_READONLY_DATABASE_URL": cls.archive_reader_url,
+            "GREENCO_CLONE_ASSET_RIGHTS_READONLY_DATABASE_URL": cls.asset_reader_url,
+            "GREENCO_CLONE_ASSET_RIGHTS_MATRIX_ENABLED": "true",
+            "GREENCO_CLONE_ASSET_RIGHTS_MATRIX_ISOLATED": "true",
             "GREENCO_CLONE_ARCHIVE_ROOT": cls.archive_dir.name,
             "GREENCO_CLONE_RESTORE_ROOT": cls.restore_dir.name,
         }
@@ -59,6 +67,7 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         matrix.ensure_schema()
         catalog.ensure_schema()
         coordinator_work_orders.initialize()
+        asset_rights.apply_schema()
 
         # These are two distinct, non-owner reader roles. The core role retains
         # its exact nine-table grant; the archive role gets only those nine plus
@@ -74,7 +83,11 @@ class MatrixArchivePostgresTests(unittest.TestCase):
                     CREATE ROLE greenco_matrix_archive_reader LOGIN
                       NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
                   END IF;
-                END $$;
+                  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='greenco_asset_rights_reader') THEN
+                    CREATE ROLE greenco_asset_rights_reader LOGIN
+                      NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+                  END IF;
+                END $;
             """)
             conn.execute(
                 sql.SQL("ALTER ROLE {} PASSWORD {}").format(
@@ -86,14 +99,100 @@ class MatrixArchivePostgresTests(unittest.TestCase):
                     sql.Identifier("greenco_matrix_archive_reader"), sql.Literal(archive_reader_password)
                 )
             )
+            conn.execute(
+                sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                    sql.Identifier("greenco_asset_rights_reader"), sql.Literal(asset_reader_password)
+                )
+            )
             conn.execute("GRANT CONNECT ON DATABASE " + db_name + " TO greenco_matrix_reader")
             conn.execute("GRANT CONNECT ON DATABASE " + db_name + " TO greenco_matrix_archive_reader")
+            conn.execute("GRANT CONNECT ON DATABASE " + db_name + " TO greenco_asset_rights_reader")
             conn.execute("GRANT USAGE ON SCHEMA public TO greenco_matrix_reader")
             conn.execute("GRANT USAGE ON SCHEMA public TO greenco_matrix_archive_reader")
+            conn.execute("GRANT USAGE ON SCHEMA public TO greenco_asset_rights_reader")
             core_tables = sorted(table for schema, table in database.MATRIX_READ_TABLES if schema == "public")
             archive_tables = sorted(table for schema, table in database.MATRIX_ARCHIVE_READ_TABLES if schema == "public")
+            asset_tables = sorted(table for schema, table in database.MATRIX_ASSET_RIGHTS_READ_TABLES if schema == "public")
             conn.execute("GRANT SELECT ON TABLE " + ",".join("public." + name for name in core_tables) + " TO greenco_matrix_reader")
             conn.execute("GRANT SELECT ON TABLE " + ",".join("public." + name for name in archive_tables) + " TO greenco_matrix_archive_reader")
+            conn.execute("GRANT SELECT ON TABLE " + ",".join("public." + name for name in asset_tables) + " TO greenco_asset_rights_reader")
+
+    def test_customer_asset_rights_tenant_isolation_and_reader_boundary(self):
+        tenant_a, tenant_b = str(uuid.uuid4()), str(uuid.uuid4())
+        asset_id, evidence_id = str(uuid.uuid4()), str(uuid.uuid4())
+        creator = "asset-creator-a"
+        with database.connection() as conn:
+            for tenant_id, label, principal in (
+                (tenant_a, "Tenant A", creator),
+                (tenant_b, "Tenant B", "tenant-b-user"),
+            ):
+                conn.execute(
+                    """INSERT INTO customer_asset_identities
+                       (tenant_id,identity_kind,display_label) VALUES (%s::uuid,'organization',%s)""",
+                    (tenant_id, label),
+                )
+                conn.execute(
+                    """INSERT INTO customer_asset_memberships
+                       (tenant_id,principal_ref,membership_role,granted_by)
+                       VALUES (%s::uuid,%s,'member','ci-owner')""",
+                    (tenant_id, principal),
+                )
+            conn.execute(
+                """INSERT INTO customer_created_assets
+                   (asset_id,tenant_id,asset_type,title,created_by)
+                   VALUES (%s::uuid,%s::uuid,'software','Tenant A asset',%s)""",
+                (asset_id, tenant_a, creator),
+            )
+            conn.execute(
+                """INSERT INTO customer_asset_rights_evidence
+                   (evidence_id,tenant_id,evidence_type,evidence_ref,created_by)
+                   VALUES (%s::uuid,%s::uuid,'creator_declaration','ci://evidence/creator-a','ci-owner')""",
+                (evidence_id, tenant_a),
+            )
+            conn.execute(
+                """INSERT INTO customer_asset_rights_evidence_reviews
+                   (review_id,tenant_id,evidence_id,reviewer_ref,review_status,review_note)
+                   VALUES (%s::uuid,%s::uuid,%s::uuid,'independent-reviewer','verified','Disposable CI fixture')""",
+                (str(uuid.uuid4()), tenant_a, evidence_id),
+            )
+            conn.execute(
+                """INSERT INTO customer_asset_party_rights
+                   (right_id,tenant_id,asset_id,party_ref,right_role,scopes,evidence_id,created_by)
+                   VALUES (%s::uuid,%s::uuid,%s::uuid,%s,'creator',ARRAY['read','edit']::text[],%s::uuid,'ci-owner')""",
+                (str(uuid.uuid4()), tenant_a, asset_id, creator, evidence_id),
+            )
+
+        self.assertTrue(database.matrix_asset_rights_read_only_enabled())
+        with database.matrix_asset_rights_read_only_connection() as conn:
+            visible = {
+                (row["schema_name"], row["object_name"])
+                for row in conn.execute(
+                    """SELECT n.nspname AS schema_name,c.relname AS object_name
+                       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                       WHERE c.relkind IN ('r','p','v','m','f','S')
+                         AND n.nspname='public'
+                         AND has_table_privilege(current_user,c.oid,'SELECT')"""
+                ).fetchall()
+            }
+        self.assertEqual(visible, database.MATRIX_ASSET_RIGHTS_READ_TABLES)
+
+        principal_a = asset_rights.AssetPrincipal(principal_ref=creator, tenant_id=tenant_a)
+        self.assertTrue(asset_rights.authorize_asset_action(
+            principal=principal_a, asset_id=asset_id, action="read"
+        )["allowed"])
+        self.assertTrue(asset_rights.authorize_asset_action(
+            principal=principal_a, asset_id=asset_id, action="edit"
+        )["allowed"])
+        self.assertFalse(asset_rights.authorize_asset_action(
+            principal=principal_a, asset_id=asset_id, action="manage_rights"
+        )["allowed"])
+        principal_b = asset_rights.AssetPrincipal(principal_ref="tenant-b-user", tenant_id=tenant_b)
+        self.assertFalse(asset_rights.authorize_asset_action(
+            principal=principal_b, asset_id=asset_id, action="read"
+        )["allowed"])
+        self.assertFalse(asset_rights.authorize_asset_action(
+            principal=principal_a, asset_id=asset_id, action="transfer"
+        )["allowed"])
 
     def test_matrix_archive_pack_retrieve_restore_and_storage_report(self):
         # Prove the original nine-table reader still works independently from
