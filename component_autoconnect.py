@@ -87,6 +87,10 @@ class DatabaseReconnectController:
                             CREATE INDEX IF NOT EXISTS greenco_network_connection_log_time_idx
                             ON greenco_network_connection_log(service_id, component, occurred_at DESC)
                         """)
+                        # Commit the one-time schema transaction before marking
+                        # it ready; otherwise a caller rollback could undo DDL
+                        # while this worker incorrectly caches the ready flag.
+                        conn.commit()
                         self._history_schema_ready = True
             for event in events:
                 conn.execute("""
