@@ -181,7 +181,8 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         names = {path.name for path in paths}
         self.assertIn("english-language-foundation.md", names)
         self.assertIn("vocabulary-writing-and-communication-foundations.md", names)
-        self.assertGreaterEqual(len(paths), 10)\n        self.assertIn("english-language-volume-1.md", names)
+        self.assertGreaterEqual(len(paths), 10)
+        self.assertIn("english-language-volume-1.md", names)
 
     def test_public_volume_manifest_validation_is_offline_and_complete(self):
         with patch.object(matrix.database, "connection") as connection:
