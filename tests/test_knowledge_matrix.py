@@ -311,6 +311,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         reader.assert_called_once()
         writable.assert_not_called()
         self.assertTrue(all(sql.startswith("SELECT") or sql.startswith("WITH") for sql in fake.statements))
+        self.assertTrue(any("LICENSE_STATUS IN ('APPROVED_STORAGE','PUBLIC_DOMAIN','INTERNAL')" in sql for sql in fake.statements))
 
 
 if __name__=="__main__": unittest.main()
