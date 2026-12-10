@@ -38,7 +38,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_MATRIX_ENABLED": "true",
             "GREENCO_CLONE_MATRIX_ISOLATED": "true",
-        }), patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
+        }), patch("database.matrix_read_only_enabled", return_value=True), patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
             result = blend.enrich(
                 message="Find the network administration reference",
                 conversation=[],
@@ -97,7 +97,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_MATRIX_ENABLED": "true",
             "GREENCO_CLONE_MATRIX_ISOLATED": "true",
-        }), patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
+        }), patch("database.matrix_read_only_enabled", return_value=True), patch("greenco_knowledge_client.retrieve_for_agent", return_value=retrieval) as draw:
             result = blend.enrich(
                 message="Please research and explain the legal requirements for this complex business workflow",
                 conversation=[],
@@ -115,7 +115,7 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
             "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "GREENCO_CLONE_MATRIX_ENABLED": "true",
             "GREENCO_CLONE_MATRIX_ISOLATED": "true",
-        }), patch("greenco_knowledge_client.retrieve_for_agent", side_effect=RuntimeError("unavailable")):
+        }), patch("database.matrix_read_only_enabled", return_value=True), patch("greenco_knowledge_client.retrieve_for_agent", side_effect=RuntimeError("unavailable")):
             result = blend.enrich(
                 message="Find the developer guide for this project",
                 conversation=[],
