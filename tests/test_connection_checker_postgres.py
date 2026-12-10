@@ -104,6 +104,7 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
         source_title = "CI Librarian Lifecycle " + str(uuid.uuid4())
 
         def stage(session_id, transfer_id, actor):
+            checker.update_transfer(session_id, transfer_id, actor, "start")
             with database.connection() as conn:
                 conn.execute(
                     """INSERT INTO connection_checker_quarantine
