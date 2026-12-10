@@ -479,13 +479,20 @@ def run_clone_site_acceptance():
     }
     report = CLONE_SITE_ACCEPTANCE_TESTER.run(context)
     report["agent_tester_suite"] = {key: agent_suite[key] for key in ("status", "tester_count", "passed", "failed", "network_accessed", "database_writes_performed", "results")}
+    failed_checks = [
+        {"check_id": row.get("check_id"), "status": row.get("status"), "detail": row.get("detail")}
+        for row in report.get("results", [])
+        if row.get("status") != "passed"
+    ]
     print("GREENCO_CLONE_SITE_ACCEPTANCE: " + json.dumps({
         "accepted": report.get("accepted"), "summary": report.get("summary"),
+        "failed_checks": failed_checks,
         "agent_tester_suite": report["agent_tester_suite"],
     }, sort_keys=True), flush=True)
     operational_log.record_event(
         "greenco-clone-site-acceptance", "site_acceptance.completed",
-        metadata={"accepted": report.get("accepted"), "summary": report.get("summary")},
+        metadata={"accepted": report.get("accepted"), "summary": report.get("summary"),
+                  "failed_checks": failed_checks},
     )
     return report
 
@@ -6144,6 +6151,7 @@ def start_internal_test_audit_background():
             "tester_initialization": initialized.get("status"),
             "tester_count": len(tester_reports),
             "tester_ready_count": sum(1 for row in tester_reports if row["state"] == "ready"),
+            "not_ready_testers": [row["ai_id"] for row in tester_reports if row["state"] != "ready"],
             "tester_failures": [row for row in tester_reports if row["failed"]],
             "offline_suite_status": offline_suite.get("status"),
             "offline_suite_summary": offline_suite.get("summary"),
