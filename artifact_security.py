@@ -1,20 +1,4 @@
-"def scanner_self_test() -> dict[str, Any]:
-    """Require a live private ClamAV daemon that detects the harmless EICAR test pattern."""
-    status = scanner_status()
-    if status.get("status") != "healthy":
-        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
-    try:
-        result = scan_with_clamd(EICAR_TEST_BYTES)
-    except MalwareDetected:
-        return {"ready": True, "reason": "eicar_signature_detected", "scanner": status}
-    except ScannerUnavailable:
-        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
-    if result == "clean":
-        return {"ready": False, "reason": "eicar_signature_not_detected", "scanner": status}
-    return {"ready": False, "reason": "unexpected_scanner_result", "scanner": status}
-
-
-""Fail-closed malware scanning and artifact integrity checks for GreenCo.
+"""Fail-closed malware scanning and artifact integrity checks for GreenCo.
 
 This module is not an antivirus engine itself. It validates upload metadata and
 streams bytes to a separately managed ClamAV daemon. If the scanner is missing,
@@ -103,7 +87,7 @@ def _validate_declared_type(data: bytes, media_type: str) -> None:
             raise ArtifactSecurityError("Email evidence must contain message headers.")
 
 
-EICAR_TEST_BYTES = b"X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+EICAR_TEST_BYTES = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 
 
 def _resolve_private_scanner_ip(host: str, port: int) -> str:
@@ -213,7 +197,7 @@ def scanner_status() -> dict[str, Any]:
             conn.sendall(b"zPING" + bytes([0]))
             reply = conn.recv(128).decode("ascii", "replace").strip("\x00\r\n ")
         reachable = reply.endswith("PONG")
-    except (OSError, ValueError):
+    except (OSError, ValueError, ScannerUnavailable):
         reachable = False
     return {
         "engine": "ClamAV daemon (INSTREAM)",
@@ -223,3 +207,19 @@ def scanner_status() -> dict[str, Any]:
         "fail_closed": True,
         "uploads_allowed_without_scan": False,
     }
+
+
+def scanner_self_test() -> dict[str, Any]:
+    """Require a live private ClamAV daemon that detects the harmless EICAR test pattern."""
+    status = scanner_status()
+    if status.get("status") != "healthy":
+        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
+    try:
+        result = scan_with_clamd(EICAR_TEST_BYTES)
+    except MalwareDetected:
+        return {"ready": True, "reason": "eicar_signature_detected", "scanner": status}
+    except ScannerUnavailable:
+        return {"ready": False, "reason": "scanner_unavailable", "scanner": status}
+    if result == "clean":
+        return {"ready": False, "reason": "eicar_signature_not_detected", "scanner": status}
+    return {"ready": False, "reason": "unexpected_scanner_result", "scanner": status}
