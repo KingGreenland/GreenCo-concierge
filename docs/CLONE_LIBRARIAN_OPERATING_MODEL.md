@@ -57,7 +57,7 @@ Example worker payloads:
 
 ## Agent access model
 
-- All authorized Clone agents use the shared Matrix retrieval API and the dedicated read-only database role.
+- All authorized Clone agents use the shared Matrix retrieval API and the dedicated read-only database role. Its exact SELECT allowlist is the four core tables plus `knowledge_catalog_nodes`, `knowledge_catalog_aliases`, `knowledge_catalog_document_links`, `knowledge_file_registry`, and `knowledge_maintenance_events`; no other application tables, write grants, ownership, or schema-create privileges are permitted.
 - The Librarian's broad draw point covers every Matrix topic; specialist agents retain their own narrower task-oriented draw points.
 - Agent-authored additions are proposals with provenance and review status; they are not silently published or executed.
 - Read access does not grant section creation, retirement, source approval, permission administration, database writes, or external acquisition.
