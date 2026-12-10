@@ -85,14 +85,21 @@ def _chunk_text(content, chunk_chars=CHUNK_CHARS, overlap=CHUNK_OVERLAP):
         start=max(start+1,end-overlap)
     return chunks
 
-def verify_schema():
-    """Read-only Matrix schema check; never creates tables or runs migrations."""
+def verify_schema(*, read_only=True):
+    """Check Matrix tables without DDL; default to the dedicated reader role."""
     require_clone_owner()
-    url=database.matrix_read_only_url()
-    if not url:
-        raise RuntimeError("Dedicated Matrix read-only database URL is not configured")
     required=("knowledge_sources","knowledge_documents","knowledge_chunks","knowledge_jurisdictions")
-    with database.matrix_read_only_connection() as c:
+    if read_only:
+        if not database.matrix_read_only_url():
+            raise RuntimeError("Dedicated Matrix read-only database URL is not configured")
+        opener = database.matrix_read_only_connection
+        access_mode = "dedicated_matrix_read_only"
+    else:
+        if not database.database_writes_enabled():
+            raise RuntimeError("Writable Matrix verification requires verified Clone database isolation.")
+        opener = database.connection
+        access_mode = "verified_clone_database"
+    with opener() as c:
         missing=[]
         for table in required:
             row=c.execute("SELECT to_regclass(%s) AS relation",(table,)).fetchone()
@@ -100,7 +107,7 @@ def verify_schema():
                 missing.append(table)
     if missing:
         raise KnowledgeMatrixError("Knowledge Matrix schema is incomplete: "+",".join(missing))
-    return {"ready":True,"checked_tables":list(required),"schema_creation":"not_performed","access_mode":"dedicated_matrix_read_only"}
+    return {"ready":True,"checked_tables":list(required),"schema_creation":"not_performed","access_mode":access_mode}
 
 
 def ensure_schema():
