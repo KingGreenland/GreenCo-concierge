@@ -37,20 +37,40 @@ LIMIT %s
 """
 
 
-def _archive_root() -> Path:
-    configured = os.environ.get("GREENCO_CLONE_ARCHIVE_ROOT", "").strip()
+def _configured_external_root(env_name: str) -> Path:
+    configured = os.environ.get(env_name, "").strip()
     if not configured:
-        raise RuntimeError("Clone archive storage root is not configured.")
+        raise RuntimeError(env_name + " is not configured.")
     root = Path(configured)
     if not root.is_absolute():
-        raise RuntimeError("Clone archive storage root must be an absolute persistent-storage path.")
+        raise RuntimeError(env_name + " must be an absolute persistent-storage path.")
     root.mkdir(parents=True, exist_ok=True)
     resolved = root.resolve(strict=True)
     try:
         resolved.relative_to(ROOT)
     except ValueError:
         return resolved
-    raise RuntimeError("Archive storage must be outside the application source tree.")
+    raise RuntimeError("Persistent archive/restore storage must be outside the application source tree.")
+
+
+def _archive_root() -> Path:
+    return _configured_external_root("GREENCO_CLONE_ARCHIVE_ROOT")
+
+
+def _restore_root() -> Path:
+    return _configured_external_root("GREENCO_CLONE_RESTORE_ROOT")
+
+
+def _validated_archive_path(stored_path: str) -> Path:
+    root = _archive_root()
+    path = Path(stored_path).resolve(strict=True)
+    try:
+        path.relative_to(root)
+    except ValueError:
+        raise RuntimeError("Matrix archive path is outside the configured archive storage root.") from None
+    if not path.is_file() or path.is_symlink():
+        raise RuntimeError("Matrix archive path is not a regular file.")
+    return path
 
 
 def _select_bounded(rows: list[dict], *, max_members: int, max_bytes: int) -> list[dict]:
@@ -178,9 +198,9 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
                 """INSERT INTO knowledge_archives
                    (archive_id, archive_path, archive_sha256, compression_format,
                     encryption_format, key_ref, archive_status, member_count,
-                    uncompressed_bytes, encrypted_bytes, created_by, approval_ref)
+                    uncompressed_bytes, encrypted_bytes, created_by, approval_ref, verified_at)
                    VALUES (%s::uuid,%s,%s,'ZIP_DEFLATED','AES-256-GCM',%s,
-                           'verified',%s,%s,%s,%s,%s::uuid)""",
+                           'verified',%s,%s,%s,%s,%s::uuid,NOW())""",
                 (archive_id, str(archive_path), packed["archive_sha256"], key_ref,
                  packed["member_count"], packed["uncompressed_bytes"],
                  packed["encrypted_bytes"], approved_by.strip(), approval_ref),
@@ -248,11 +268,12 @@ def retrieve_member(*, archive_id: str, member_path: str,
         raise PermissionError("Archive member is not available through the active Matrix catalog.")
     if row["document_status"] not in {"active", "superseded"} or row["review_status"] != "approved" or row["license_status"] not in {"approved_storage", "public_domain", "internal"}:
         raise PermissionError("Matrix source or rights policy does not permit this retrieval.")
+    archive_path = _validated_archive_path(row["archive_path"])
     key = key_provider(row["key_ref"])
     if not isinstance(key, bytes) or len(key) != 32:
         raise RuntimeError("Managed key provider returned an invalid key.")
     try:
-        return read_archive_member(archive_path=row["archive_path"], member_path=member_path, key=key)
+        return read_archive_member(archive_path=archive_path, member_path=member_path, key=key)
     finally:
         key = b""
 
@@ -280,4 +301,65 @@ def storage_report() -> dict:
         "archived_uncompressed_bytes": int(archives["archived_uncompressed_bytes"]),
         "archived_encrypted_bytes": int(archives["archived_encrypted_bytes"]),
         "source_files_deleted": False,
+    }
+
+
+def restore_archive_to_new_directory(*, archive_id: str, approved_by: str,
+                                     approval_ref: str,
+                                     key_provider: Callable[[str], bytes]) -> dict:
+    """Owner-approved integrity restore to a fresh, non-overwriting directory."""
+    import json
+    import uuid as uuid_module
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    try:
+        archive_id = str(uuid_module.UUID(archive_id))
+        approval_ref = str(uuid_module.UUID(approval_ref))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Valid archive and approval UUIDs are required.") from None
+    if not isinstance(approved_by, str) or not approved_by.strip() or len(approved_by) > 160:
+        raise ValueError("approved_by is required.")
+    with database.connection() as conn:
+        approval = conn.execute(
+            """SELECT approval_id FROM concierge_work_order_approval_audit
+               WHERE work_order_id=%s::uuid AND approved_by=%s AND action='approved' LIMIT 1""",
+            (approval_ref, approved_by.strip()),
+        ).fetchone()
+        if not approval:
+            raise PermissionError("Archive restore requires a matching owner-approved work order.")
+        row = conn.execute(
+            """SELECT archive_path,key_ref,archive_status FROM knowledge_archives
+               WHERE archive_id=%s::uuid""", (archive_id,)
+        ).fetchone()
+        if not row or row["archive_status"] not in {"verified", "active", "restore_tested"}:
+            raise PermissionError("Archive is not eligible for restore.")
+    archive_path = _validated_archive_path(row["archive_path"])
+    key = key_provider(row["key_ref"])
+    if not isinstance(key, bytes) or len(key) != 32:
+        raise RuntimeError("Managed key provider returned an invalid key.")
+    destination = _restore_root() / (archive_id + "-" + str(uuid_module.uuid4()))
+    try:
+        restored = unpack_archive(archive_path=archive_path, destination=destination, key=key)
+    finally:
+        key = b""
+    with database.connection() as conn:
+        conn.execute(
+            "UPDATE knowledge_archives SET archive_status='restore_tested',verified_at=NOW() WHERE archive_id=%s::uuid",
+            (archive_id,),
+        )
+        conn.execute(
+            """INSERT INTO knowledge_maintenance_events(event_type,severity,object_ref,details)
+               VALUES('knowledge_archive_restore_tested','info',%s,%s::jsonb)""",
+            (archive_id, json.dumps({
+                "destination": str(destination), "member_count": restored["member_count"],
+                "total_uncompressed_bytes": restored["total_uncompressed_bytes"],
+                "verified": restored["verified"], "approval_ref": approval_ref,
+                "source_files_preserved": True,
+            })),
+        )
+    return {
+        "verified": restored["verified"], "archive_id": archive_id,
+        "restore_directory": str(destination), "member_count": restored["member_count"],
+        "total_uncompressed_bytes": restored["total_uncompressed_bytes"],
+        "source_files_preserved": True,
     }
