@@ -85,7 +85,7 @@ Common word-form patterns:
 - Change consonant + `y` to `-ies` in many nouns: category/categories.
 - Add `-ed` for many past-tense verbs: verify/verified.
 - Add `-ing` for many progressive forms: write/writing.
-- Use prefixes such as `un-`, `re-`, `pre-`, and `inter- to form related words, while checking the established spelling.
+- Use prefixes such as `un-`, `re-`, `pre-`, and `inter-) to form related words, while checking the established spelling.
 - Do not assume every word follows a regular pattern; consult an approved dictionary for irregular forms.
 
 ## 7. Core vocabulary
