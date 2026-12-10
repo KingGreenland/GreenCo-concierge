@@ -99,6 +99,21 @@ def _tools():
         {"name": "run_clone_protected_diagnostics", "description": "Run only the owner-approved, clone-only diagnostics: two SELECT-only PostgreSQL checks, one TCP connect to the exact private DATABASE_URL host/port with no payload, and five loopback GET /health checks. No scans, writes, schema changes, or production access.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "message_clone_agent", "description": "Send a bounded plain-language message from the Clone Concierge to one allowlisted Clone specialist and return its correlated reply. Delivery is reported unavailable unless a callable adapter exists. Master routing is prohibited.", 
+         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+         "inputSchema": {"type": "object", "properties": {
+             "recipient": {"type": "string", "enum": [
+                 "greenco-conversation-ai", "greenco-reasoning-core", "greenco-knowledge-research-worker",
+                 "greenco-program-creation-ai", "greenco-program-evolution-ai", "greenco-fix-coding-ai",
+                 "greenco-filing-system-clone", "greenco-creator-agent", "greenco-video-evolution-ai",
+                 "greenco-integration-deployment-ai", "greenco-clone-control", "greenco-conversation-blend"
+             ]},
+             "message": {"type": "string", "minLength": 1, "maxLength": MAX_MESSAGE},
+             "conversation": {"type": "array", "maxItems": 8, "items": {"type": "object",
+                 "properties": {"role": {"type": "string", "enum": ["user", "assistant"]},
+                                "content": {"type": "string", "maxLength": 1200}},
+                 "required": ["role", "content"], "additionalProperties": False}}
+         }, "required": ["recipient", "message"], "additionalProperties": False}},
         {"name": "concierge_message", "description": "Send a bounded development request to the cloned GreenCo Concierge and return its response. This does not authorize spending, production deployment, or Master routing.",
          "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
          "inputSchema": {"type": "object", "properties": {
