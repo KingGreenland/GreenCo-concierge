@@ -27,6 +27,7 @@ class MonthlyMaintenanceOutputTests(unittest.TestCase):
     def test_pure_unit_environment_cannot_reach_database_or_matrix(self):
         env = build_test_environment({
             "PATH": "/usr/bin", "DATABASE_URL": "postgresql://local",
+            "COMPLAINT_DATA_ENCRYPTION_KEY": "test-only-key",
             "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
             "RENDER_SERVICE_NAME": "clone-test",
             "GREENCO_CLONE_DB_ISOLATED": "true",
@@ -36,7 +37,8 @@ class MonthlyMaintenanceOutputTests(unittest.TestCase):
         }, database_enabled=False)
         self.assertEqual(env["PATH"], "/usr/bin")
         for key in ("DATABASE_URL", "RENDER_SERVICE_ID", "RENDER_SERVICE_NAME",
-                    "GREENCO_CLONE_DB_ISOLATED", "GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL"):
+                    "COMPLAINT_DATA_ENCRYPTION_KEY", "GREENCO_CLONE_DB_ISOLATED",
+                    "GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL"):
             self.assertNotIn(key, env)
 
     def test_postgres_environment_keeps_ephemeral_identity_and_strips_matrix(self):
