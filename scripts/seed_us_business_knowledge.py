@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:
 import greenco_knowledge_matrix as matrix
 
 MAX_PAGE_BYTES = 2_000_000
+ALLOWED_HOSTS = {"www.sba.gov", "www.irs.gov"}
 SOURCES = (
     {
         "url": "https://www.sba.gov/counseling/plan-your-business/",

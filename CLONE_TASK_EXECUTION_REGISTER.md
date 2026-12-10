@@ -1634,3 +1634,11 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Tests added/updated:** verify the former network-fetch functions are absent, valid local-file loading succeeds without invoking `urllib.request.urlopen`, and local path traversal is rejected. Existing parser, fingerprint, extraction, and rights tests remain.
 - **Safety:** no external download was performed; no Matrix/database write, Render deployment, worker activation, generated-code execution, Master/main modification, or spending occurred.
 - **Verification state:** implementation committed to the Clone feature branch; exact-head regression, disposable PostgreSQL, and CodeQL runs are required before closure. Local corpus population and live Connection Checker acquisition remain separately gated by owner approval and scanner/database isolation prerequisites.
+
+
+### 2026-12-10 — Follow-up regression repair and static egress guard
+
+- Exact-head run on candidate `19867caf00c3db09bf6108c30827d960a67cc87d` exposed four regression errors: `librarian_orchestrator` imports the business seed module's `ALLOWED_HOSTS` constant as the official-source allowlist. Removing that metadata constant broke the Checker candidate-validation path even though direct fetching had been removed.
+- Restored `ALLOWED_HOSTS` as a host-policy constant only; the business seed module still has no network fetch function or network library import. Removed the KJV script's `urllib.parse` dependency as well; book URL fragments are now encoded using the known-safe space replacement for canonical book names.
+- Added a repository audit regression test that statically scans both legacy seeders and fails if either imports a network library or contains an outbound network sink. This guards the actual security requirement rather than only checking that a named helper is absent.
+- Disposable PostgreSQL acceptance passed on the prior candidate (run `48463868921`); the regression workflow failed with 4 errors / 1,694 tests because of the missing allowlist constant. CodeQL was still running at the checkpoint. The repaired candidate must receive fresh exact-head regression, PostgreSQL, and CodeQL verification before closure.

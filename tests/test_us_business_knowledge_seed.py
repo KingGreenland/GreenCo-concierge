@@ -38,6 +38,7 @@ class BusinessKnowledgeSeedTests(unittest.TestCase):
                 seed.load_local_page({"local_filename": "../outside.html"}, root)
 
     def test_seed_manifest_has_safe_local_filenames(self):
+        self.assertEqual(seed.ALLOWED_HOSTS, {"www.sba.gov", "www.irs.gov"})
         self.assertEqual(len(seed.SOURCES), 4)
         self.assertTrue(all(item["url"].startswith(("https://www.sba.gov/", "https://www.irs.gov/")) for item in seed.SOURCES))
         self.assertTrue(all(Path(item["local_filename"]).name == item["local_filename"] for item in seed.SOURCES))

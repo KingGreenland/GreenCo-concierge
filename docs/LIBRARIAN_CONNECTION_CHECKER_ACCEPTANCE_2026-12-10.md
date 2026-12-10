@@ -116,3 +116,14 @@ These are not all Librarian research calls, but the two seed scripts are knowled
 **Live gate activation: BLOCKED by scanner and Clone database-isolation prerequisites.**
 
 The gate was opened and automatically closed in the disposable CI PostgreSQL test. The Render Clone gate was not opened.
+
+
+## Update — legacy seed acquisition paths disabled on Clone branch
+
+The prior report's statement that the KJV and U.S. business seed scripts still contain direct fetch functions is superseded for the current Clone integration branch. On candidate `19867caf00c3db09bf6108c30827d960a67cc87d`, both scripts were changed to accept local files only; their direct download functions and network imports were removed. The U.S. business source-host allowlist remains as policy metadata for Librarian URL validation, not as a fetch implementation.
+
+The first exact-head regression run found four compatibility errors because `librarian_orchestrator` imports that allowlist constant from the business seed module. The constant has been restored without restoring any network capability. A static egress regression test is being added to scan both seeders for network imports and outbound sinks.
+
+Other outbound integrations remain distinct from Librarian knowledge acquisition and are not claimed to be intercepted by the Librarian gate: Frankfurter FX reference-rate lookup (currency codes only; no user records), OpenAI model gateway (explicit per-request provider-processing and cost approvals; public/non-sensitive data only; `store=false`), and fixed-host Clone interface/service transports. The static source inventory is not a network firewall and does not prove runtime traffic. These integrations remain subject to their own authorization, data-minimization, fixed-destination, and runtime verification controls. Global outbound-egress enforcement is **not established**.
+
+The corrected candidate is pending fresh exact-head CI. No external source was fetched by the seeders; no Render deploy, live Matrix write, Master change, generated-code execution, or spending occurred.

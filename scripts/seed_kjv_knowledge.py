@@ -10,7 +10,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -85,7 +84,7 @@ def seed(corpus_path: str | Path | None = None) -> dict:
     documents = []
     source_ids = []
     for book, verses in books.items():
-        book_url = SOURCE_URL + "#book=" + quote(book, safe="")
+        book_url = SOURCE_URL + "#book=" + book.replace(" ", "%20")
         source = matrix.register_source(
             canonical_url=book_url,
             title=f"King James Bible — {book}",

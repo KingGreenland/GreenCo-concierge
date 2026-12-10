@@ -42,6 +42,18 @@ API_KEY = os.environ.get("VENDOR_API_KEY")
         self.assertEqual(result["status"], "parse_error")
         self.assertFalse(result["outbound_calls"])
 
+    def test_legacy_knowledge_seeders_have_no_network_imports_or_sinks(self):
+        root = Path(__file__).resolve().parents[1]
+        for relative in (
+            "scripts/seed_kjv_knowledge.py",
+            "scripts/seed_us_business_knowledge.py",
+        ):
+            with self.subTest(path=relative):
+                result = audit.scan_source_text((root / relative).read_text(encoding="utf-8"), relative)
+                self.assertEqual(result["status"], "scanned")
+                self.assertEqual(result["network_imports"], [])
+                self.assertEqual(result["outbound_calls"], [])
+
     def test_repository_scan_never_claims_runtime_observation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
