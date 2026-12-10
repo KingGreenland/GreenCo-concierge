@@ -346,21 +346,24 @@ def _register_clone_site_acceptance_checks():
             return {"passed": not not_ready, "detail": "All independent testers are ready." if not not_ready else "Agents not ready: " + ",".join(not_ready[:20])}
 
         def check_workbench_access(context):
-            # Match the actual program-workbench capability contract. Keep write,
-            # execution, network, database, and deployment authority unavailable.
-            required = {
+            required_workbench = {
+                "bounded_source_inventory",
                 "allowlisted_source_read",
                 "static_project_review",
                 "hash_pinned_change_proposals",
-                "portable_bundle_integrity_verification",
+                "unified_diff_generation",
             }
+            required_service = {"portable_bundle_integrity_verification"}
             missing = []
             for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
                 try:
                     caps = facade.program_workbench_capabilities()
-                    available = set(caps.get("available", []))
-                    unavailable = set(caps.get("not_available", []))
-                    if not required.issubset(available) or "repository_write" not in unavailable:
+                    service_caps = facade.service_capabilities()
+                    if (
+                        not required_workbench.issubset(set(caps.get("available", [])))
+                        or "repository_write" not in caps.get("not_available", [])
+                        or not required_service.issubset(set(service_caps.get("capabilities", [])))
+                    ):
                         missing.append(ai_id)
                 except Exception:
                     missing.append(ai_id)
@@ -1082,13 +1085,13 @@ def run_clone_interface_smoke_test():
 
     port = int(os.environ.get("PORT", "10000"))
     base = "http://127.0.0.1:%s/api/clone-interface/command" % port
-    token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
     payload = json.dumps({
         "message": "hello",
         "conversation": [],
         "current_path": "/",
     }).encode("utf-8")
     try:
+        token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
         if not token:
             raise RuntimeError("clone interface token is not configured")
         status_request = urllib.request.Request(
@@ -1096,6 +1099,7 @@ def run_clone_interface_smoke_test():
             headers={
                 "Accept": "application/json",
                 "Authorization": "Bearer " + token,
+                "X-Forwarded-Proto": "https",
             },
         )
         with urllib.request.urlopen(status_request, timeout=8) as response:
@@ -6147,16 +6151,12 @@ def start_internal_test_audit_background():
         return
     try:
         initialized = _initialize_clone_agent_testers()
-        greenco_system_maintenance.synchronize_registered_testers()
-        tester_reports = []
-        for ai_id, tester in CLONE_AGENT_TESTERS.items():
-            report = tester.run(synchronize=False)
-            tester_reports.append({
-                "ai_id": ai_id,
-                "state": report.get("state"),
-                "passed": report.get("passed", 0),
-                "failed": report.get("failed", 0),
-            })
+        tester_batch = greenco_agent_tester.run_tester_batch(
+            CLONE_AGENT_TESTERS,
+            {"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip()},
+            synchronize=True,
+        )
+        tester_reports = tester_batch["results"]
         assessment = internal_test_system.build_system_assessment(ROOT)
         offline_suite = internal_test_system.run_offline_suite(ROOT)
         recovery = internal_recovery_controller.build_recovery_snapshot(
