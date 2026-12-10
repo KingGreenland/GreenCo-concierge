@@ -473,6 +473,50 @@ class KnowledgeCatalogTests(unittest.TestCase):
                     approval_ref="00000000-0000-4000-8000-000000000001",
                 )
 
+    def test_retention_preview_is_read_only_and_never_authorizes_deletion(self):
+        from contextlib import contextmanager
+        statements = []
+        class Cursor:
+            def fetchall(self):
+                return [
+                    {"file_id": "f1", "relative_path": "knowledge/duplicate.md",
+                     "file_status": "duplicate", "sha256": "a" * 64, "size_bytes": 120,
+                     "last_seen_at": "2026-01-01T00:00:00+00:00",
+                     "metadata": {"retention_class": "transient"},
+                     "document_status": None, "review_status": None},
+                    {"file_id": "f2", "relative_path": "knowledge/held.md",
+                     "file_status": "quarantined", "sha256": "b" * 64, "size_bytes": 200,
+                     "last_seen_at": "2025-01-01T00:00:00+00:00",
+                     "metadata": {"legal_hold": True},
+                     "document_status": None, "review_status": None},
+                ]
+        class Connection:
+            def execute(self, statement, args=None):
+                statements.append((statement, args))
+                return Cursor()
+        @contextmanager
+        def reader():
+            yield Connection()
+        with patch.object(catalog, "verify_catalog_schema"), patch.object(
+            catalog.database, "matrix_read_only_connection", side_effect=reader
+        ):
+            result = catalog.preview_retention_candidates(older_than_days=90, limit=10)
+        self.assertEqual(result["mode"], "read_only_dry_run")
+        self.assertEqual(result["candidate_count"], 2)
+        self.assertEqual(result["candidates"][0]["classification"], "human_review_required")
+        self.assertEqual(result["candidates"][1]["classification"], "protected_hold")
+        self.assertTrue(all(item["safe_to_delete"] is False for item in result["candidates"]))
+        self.assertFalse(result["deletion_authorized"])
+        self.assertFalse(result["deletion_performed"])
+        self.assertTrue(statements[0][0].lstrip().startswith("SELECT"))
+        self.assertEqual(statements[0][1], (90, 10))
+
+    def test_retention_preview_rejects_invalid_limits(self):
+        with self.assertRaises(ValueError):
+            catalog.preview_retention_candidates(older_than_days=True)
+        with self.assertRaises(ValueError):
+            catalog.preview_retention_candidates(limit=0)
+
     def test_maintenance_is_explicitly_non_destructive(self):
         self.assertIn("never deletes", catalog.__doc__.lower())
 
