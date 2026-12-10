@@ -24,6 +24,22 @@ class KJVKnowledgeSeedTests(unittest.TestCase):
         with self.assertRaises(seed.KJVSeedError):
             seed.parse_kjv_text("Genesis 1:1\tIn the beginning.", expected_books=66, expected_verses=31102)
 
+    def test_local_corpus_loader_works_without_network(self):
+        import tempfile
+        from pathlib import Path
+        raw = b"test corpus\\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = Path(tmp) / "corpus.txt"
+            corpus.write_bytes(raw)
+            with patch.object(seed, "EXPECTED_GIT_BLOB_SHA1", seed.git_blob_sha1(raw)):
+                with patch("urllib.request.urlopen", side_effect=AssertionError("network access forbidden")):
+                    loaded, fingerprint = seed.load_local_corpus(corpus)
+        self.assertEqual(loaded, raw)
+        self.assertEqual(fingerprint, seed.git_blob_sha1(raw))
+
+    def test_download_entrypoint_is_removed(self):
+        self.assertFalse(hasattr(seed, "download_corpus"))
+
     @patch.dict("os.environ", {"GREENCO_KJV_LICENSE_JURISDICTION": "GB"})
     def test_seed_refuses_non_us_rights_scope(self):
         with self.assertRaises(seed.KJVSeedError):
