@@ -148,3 +148,15 @@ All of these remain subject to the Clone-only, no-Master, no-public-testing, no-
 - Final router adapter code now resolves each target agent and the Evolver/Clone Control dependencies only from already-loaded `sys.modules` entries. It refuses with `agent_module_not_loaded` instead of importing a module on demand, avoiding self-registration, activity tracking, or worker-start side effects during message dispatch.
 - Re-ran AST parsing and the mocked suite after this guard: 15/15 passed, zero failures/errors.
 - Current integration code head before this documentation update: `4e4ab04fb30c01c3c73ec59b3c03c81de5862b9f`.
+
+
+## Exact combined-head CI results — 2026-12-10 23:40 UTC
+
+Verified for PR #212 head `0feaa20574a34ac38cedafaf1ff6cafbe13f7d39` before this documentation-only update:
+- Regression workflow run `48674350651`: passed. `python -m compileall -q .` and full unittest discovery completed; 1,794 tests ran, 41 skipped, zero failures/errors. The 15 Clone router adapter tests were present in this run and passed.
+- Disposable PostgreSQL workflow run `48674350664`: passed. 30 acceptance tests passed across coordinator governance/work orders, AI registry, advancement reviews, Connection Checker lifecycle, worker notes, durable test-evidence ledger, and member commercial attribution. The KJV-specific job was skipped by its push/feature-branch-only condition; it is not counted as passed.
+- CodeQL workflow run `48674350706`: passed. Python analysis completed and SARIF was uploaded. This records successful analysis execution, not a reviewed zero-alert claim; alert triage remains separate.
+- These runs establish combined-head source CI and disposable-DB behavior only. They do not establish a live Clone HTTP/MCP round-trip, live English-volume retrieval, isolated production database identity/role, durable live Matrix read-after-write, or operational-log chain integrity.
+- No Render deployment was triggered. Render Clone remains on `fix/librarian-retrieval-observability-and-gap-gating`, auto-deploy off, latest live commit `c02e95d7d8da2429406bedcd7bfac2ef639725f7`.
+- The English volume remains staged, not live indexed; Webster and slang sources are not yet ingested.
+- Current PR #212 state at time of this entry: open, draft, unmerged, mergeable; exact-head CI passed. Release remains blocked by live ingress/database/Matrix/logging acceptance, not by these source CI checks.
