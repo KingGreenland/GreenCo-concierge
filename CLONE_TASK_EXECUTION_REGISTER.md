@@ -1545,7 +1545,7 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 **Scope:** isolated Clone feature branch `feat/clone-sitewide-capability-coverage`; no Master, Render, Matrix, public endpoint, or external data activity.
 
 - [x] Add Genetics/Genomics knowledge-domain reference volume and website capability coverage.
-- [x] Add a dedicated Genetics/Genomics reviewer knowledge draw point with research, privacy, provenance, and safety starter queries. This registers a retrieval identity only; it does not prove a staffed or active specialist agent exists.
+- [x] Add genetics/genomics starter retrieval language to the existing Knowledge Research Worker; specialist role definitions remain proposals, not an additional active AI identity.
 - [x] Add `greenco_knowledge_accuracy_simulator.py`: evidence-structure checks, source metadata/date/review validation, conflict disclosure, unknown/abstention handling, high-impact human-review flags, and side-by-side option comparison.
 - [x] Add deterministic synthetic scenario tests and an accuracy/simulation operating guide.
 - [x] Register new files in the Clone runtime manifest.
