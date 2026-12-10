@@ -2,6 +2,7 @@ import unittest
 
 from greenco_language_intelligence import (
     InMemoryLanguageRepository, LanguageService, LanguageServiceError,
+    register_builtin_language_catalog,
 )
 
 # Provenance fixtures use explicit references; production validation remains strict.
@@ -32,6 +33,18 @@ class LanguageServiceTests(unittest.TestCase):
                       "rights_review_passed": True},
         )
 
+
+
+    def test_builtin_catalog_loads_as_drafts_without_rollout(self):
+        repo = InMemoryLanguageRepository()
+        service = LanguageService(repo)
+        result = register_builtin_language_catalog(service)
+        self.assertEqual(result["packages_seen"], 36)
+        self.assertEqual(result["released"], 0)
+        self.assertEqual(result["rollouts_started"], 0)
+        self.assertEqual(len(repo.packages), 36)
+        self.assertEqual(len(repo.rollouts), 0)
+        self.assertTrue(all(pkg.state == "draft" for pkg in repo.packages.values()))
 
     def test_semantic_version_is_required(self):
         with self.assertRaises(LanguageServiceError):
