@@ -16,7 +16,7 @@ from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowle
 MAX_SUBJECTS = 40
 MAX_SUBJECT_CHARS = 240
 MAX_OBJECTIVE_CHARS = 1800
-LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake"]
+LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake", "connection_checker_control", "bounded_external_research"]
 
 
 class LibrarianRequestError(ValueError):
@@ -119,11 +119,10 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
 
 
 def research_candidate(*, url: str, requested_by: str = "greenco-program-evolution-ai") -> dict:
-    """Fetch a bounded allowlisted official reference and register it for review only.
+    """Acquire one allowlisted source through the Librarian-owned Connection Checker.
 
-    The candidate is never auto-approved or ingested. Fetched text is returned as
-    bounded research context; the source record remains link_only/pending until a
-    human review and separate approved-ingestion workflow.
+    The bytes are quarantined and malware-scanned. The Matrix receives a link-only
+    candidate marked pending human rights review; no external page is auto-ingested.
     """
     from urllib.parse import urlparse
     from scripts import seed_us_business_knowledge as source_adapter
@@ -137,61 +136,38 @@ def research_candidate(*, url: str, requested_by: str = "greenco-program-evoluti
     if source_item is None:
         raise LibrarianRequestError("Only pre-reviewed URLs in the official-source manifest may be fetched.")
 
-    # The Clone database is always checked before making an outside request.
-    existing = matrix.get_source_by_canonical_url(url)
-    if existing:
-        stored_content = existing.get("content_text") or ""
-        return {
-            "status": "already_in_clone_library" if existing.get("review_status") == "approved"
-                      and existing.get("document_id") else "existing_source_requires_review",
-            "source_id": existing.get("source_id"),
-            "document_id": existing.get("document_id"),
-            "title": existing.get("document_title") or existing.get("title"),
-            "review_status": existing.get("review_status"),
-            "license_status": existing.get("license_status"),
-            "content_excerpt": stored_content[:6000],
-            "content_chars": len(stored_content),
-            "external_fetch_performed": False,
-            "source_of_truth": "clone_postgres_knowledge_matrix",
-        }
-
-    content, final_host = source_adapter.fetch_page(source_item)
-    source = matrix.register_source(
-        canonical_url=url,
-        title=source_item["title"],
-        publisher=source_item["publisher"],
-        source_type="official_guidance",
-        authority_level="official_guidance",
-        jurisdiction_code="US",
-        version_label="candidate-" + hashlib.sha256(content.encode("utf-8")).hexdigest()[:16],
-        license_status="link_only",
-        review_status="pending",
-        metadata={
-            "candidate_only": True,
-            "requested_by": requested_by,
-            "final_host": final_host,
-            "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
-            "content_chars": len(content),
-            "ingestion_allowed": False,
-            "research_text_not_instructions": True,
-        },
+    import librarian_connection_checker
+    result = librarian_connection_checker.run_bounded_batch(
+        objective="Official-source research candidate for Librarian review",
+        requested_by=requested_by,
+        candidates=[{
+            "url": url,
+            "title": source_item["title"],
+            "publisher": source_item["publisher"],
+            "source_type": "official_guidance",
+            "authority_level": "official_guidance",
+            "jurisdiction_code": "US",
+            "version_label": "candidate-" + hashlib.sha256(url.encode("utf-8")).hexdigest()[:16],
+            "license_status": "link_only",
+            "source_provenance": "pre-reviewed official-source manifest allowlist; full-text storage remains unauthorized pending rights review",
+        }],
     )
+    item = result["results"][0] if result.get("results") else {}
     return {
-        "status": "awaiting_review",
-        "source_id": source["source_id"],
+        "status": item.get("status", "failed"),
+        "source_id": item.get("source_id"),
         "title": source_item["title"],
         "publisher": source_item["publisher"],
         "canonical_url": url,
-        "final_host": final_host,
-        "authority_level": "official_guidance",
-        "review_status": source["review_status"],
-        "license_status": source["license_status"],
-        "content_excerpt": content[:6000],
-        "content_chars": len(content),
-        "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        "review_status": item.get("review_status", "pending"),
+        "license_status": "link_only",
+        "quarantine_id": item.get("quarantine_id"),
+        "gate_session": result.get("evidence_ref"),
+        "gate_closed": (result.get("session") or {}).get("status") == "closed",
         "auto_ingested": False,
         "auto_approved": False,
         "research_is_guidance_not_authority": True,
+        "rights_review_required": True,
     }
 
 
@@ -276,6 +252,14 @@ def build_worker_adapter():
         operation = payload.get("operation") if isinstance(payload, dict) else None
         if operation == "orchestrate_request":
             return plan_request(payload, work_order_id=job["work_order_id"])
+        if operation == "connection_checker_batch":
+            import librarian_connection_checker
+            result = librarian_connection_checker.run_bounded_batch(
+                objective=_clean(payload.get("objective"), "objective", 500),
+                candidates=payload.get("candidates"),
+                requested_by=_clean(payload.get("requested_by", "greenco-librarian"), "requested_by", 160),
+            )
+            return result
         if operation == "research_candidate":
             result = research_candidate(
                 url=_clean(payload.get("url"), "url", 2000),
