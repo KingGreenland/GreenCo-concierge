@@ -212,10 +212,21 @@ def review_proposal(proposal_id, decision):
     if _ensure_database():
         try:
             row = database.review_agent_evolution_proposal(proposal_id, decision)
+            if row is None:
+                existing = next(
+                    (item for item in database.list_agent_evolution_proposals()
+                     if str(item.get("proposal_id", item.get("id", ""))) == str(proposal_id)),
+                    None,
+                )
+                if existing and existing.get("blocked_areas"):
+                    raise EvolutionRequestError(
+                        "Protected-area changes cannot be approved through this workflow"
+                    )
+                return None
+        except EvolutionRequestError:
+            raise
         except Exception:
             raise EvolutionRequestError("The durable proposal review could not be saved.") from None
-        if row is None:
-            return None
         return _proposal_from_row(row)
     proposal = _proposals.get(str(proposal_id))
     if proposal is None:
