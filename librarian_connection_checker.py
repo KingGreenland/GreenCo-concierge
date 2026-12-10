@@ -29,6 +29,8 @@ class LibrarianCheckerError(RuntimeError):
 
 def verify_clone_database_isolation() -> dict:
     """Check explicit Clone-only attestation before making any DB connection."""
+    if os.getenv("RENDER_SERVICE_ID", "").strip() != database.CLONE_SERVICE_ID:
+        raise LibrarianCheckerError("clone_service_identity_mismatch")
     if os.getenv("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() != "true":
         raise LibrarianCheckerError("clone_database_isolation_not_attested")
     raw = database.database_url()
