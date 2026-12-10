@@ -676,3 +676,51 @@ Render confirmed these updates did not trigger a deployment. They do not change 
 - The translator currently has a reviewed knowledge/specification volume and passed agent retrieval coverage; a runtime translation provider/adapter is not yet active. Provider processing and usage-cost approval remain disabled. No model provider call was made.
 - The Cyber Operations Lab remains private and disabled pending its explicit authorization, isolation, egress-denial, audit, and independent-review release gates.
 - Outstanding blockers remain: least-privilege Matrix reader credentials (current DB role has write privileges on 75 objects); Google OAuth client/redirect/session secret for owner sign-in; coordinator and knowledge maintenance workers disabled; backup/restore drill not verified; ingress allowlist not tightened; external smoke/KJV source acceptance skipped.
+
+
+
+## 2026-12-10 — independent fresh audit after latest Clone deployment
+
+This entry supersedes any earlier blanket "green" interpretation where fresh live evidence conflicts. Scope remains the isolated Clone service only. No Master/main changes, secret reads, database writes, deployment, or spending were performed during this audit.
+
+### Fresh live evidence
+- Render Clone service `srv-dc9j8jou01pc73a9sa10` is live on `fix/librarian-retrieval-observability-and-gap-gating`; auto-deploy is off.
+- Latest observed deployment `dep-dcd339c0916s73b6gpeg` (commit `ca0608a9e22b355ec9364984e4420c058c2dabe5`) completed successfully at 2026-12-10T05:00:05Z. This proves build/deploy/startup, not full capability acceptance.
+- Fresh protected read-only diagnostic reported: database connection succeeded; five metadata/permission queries were performed; no DDL, writes, or Matrix changes were reported. However `current_database_role_unprivileged=false`, `matrix_reader_role_safe=false`, 75 objects were writable by the current role, and one schema-create privilege was detected. The dedicated least-privilege Matrix reader is therefore NOT verified. Stop all Matrix/database retrieval, indexing, migrations, writes, and further database diagnostics until a genuinely restricted Clone-only reader is provisioned and independently verified. Do not weaken the network allowlist or query Master data.
+- Fresh Evolver connection diagnostic failed at `librarian_postgres`: PostgreSQL retrieval was not confirmed, result_count=0, and no work orders, writes, or permission changes were made. Agent registry/self-registration and durable activity logging were deferred because the Clone database write gate is closed. Coordinator worker and knowledge research worker remain disabled.
+- Protected route smoke evidence included unauthenticated 401 responses and authenticated status 200; health and availability returned 200. This is route/auth smoke only, not agent or Matrix acceptance.
+
+### Exact-head CI reconciliation
+- Deployed commit `ca0608a9e22b355ec9364984e4420c058c2dabe5`: compile passed, but regression run `48476062252` failed two Conversation Blend assertions. Both failures were stale call-count expectations (expected one retrieval, observed two); total 1,676 tests, 2 failures, 40 skipped. Do not label this run green.
+- Disposable PostgreSQL acceptance `48476062278` passed; component auto-connect `48476062200` passed; external smoke `48476062269` and KJV acceptance were skipped. Disposable CI database success does not prove live Render database isolation.
+- The currently fetched Clone branch test file now expects the two intended calls (Concierge plus reasoning-core). Because the failing workflow checked out the older deployed commit, rerun regression on the exact current source head and record the resulting SHA/run before closure.
+- PR #182 site-wide capability/Project Execution Engine candidate: regression and CodeQL passed on head `97dac7f763352284153f0e95fba89a5b8d48c6e1`. It remains draft; the engine is a review-only planning/blueprint component, not a live dispatcher.
+- PR #183 Matrix/Librarian archive candidate: exact-head regression, CodeQL, and disposable PostgreSQL acceptance passed on head `b6e136af5b8a0dde228c9c990d520f5b6646977b`. This verifies the source archive package and isolated test path only. It does NOT verify a live managed key provider, persistent archive store, live Matrix integration, database grants, or customer asset-rights authorization service. Original Matrix records are not deleted; no live space reclamation is claimed.
+- PR #170 internal testing/evolution candidate: recorded regression, CodeQL, disposable PostgreSQL and portable-bundle acceptance evidence. Release remains false; clean install/live runtime acceptance and isolated generated-code execution gate remain open. Generated-program qualification remains 0/100 until a verified Clone-owned execution boundary exists.
+
+### Updated acceptance status
+- [x] Clone service is live and health endpoint responds.
+- [x] Clone auth smoke has unauthorized rejection and authenticated status evidence.
+- [x] Disposable CI PostgreSQL acceptance for the cited runs passed.
+- [x] Source-level archive/compression implementation has passing isolated CI evidence (PR #183).
+- [x] Source-level site-wide capability map and review-only project execution plan have passing regression/CodeQL evidence (PR #182).
+- [ ] Full regression for the exact current deployed/source head: OPEN until stale call-count failure is reconciled on the exact current SHA.
+- [ ] Live least-privilege Matrix read role: BLOCKED; current role is not unprivileged and has broad write grants.
+- [ ] Live Matrix retrieval, English-volume indexing/read-back, KJV ingestion, Librarian writes, and 11/13-agent durable registry/log acceptance: BLOCKED by database role/write gate. Local bundled reference tests are not live Matrix acceptance.
+- [ ] Durable language package storage, per-agent install acknowledgements, and live speech/device acceptance: NOT VERIFIED.
+- [ ] Customer-created asset ownership/rights authorization and tenant-isolation enforcement: ARCHITECTURE ONLY / NOT IMPLEMENTED.
+- [ ] Archive key management, persistent archive storage, live archive/restore and backup/restore drill: NOT VERIFIED.
+- [ ] Coordinator/Evolver/research workers, automatic dispatch, and live maintenance cycles: DEFERRED BY CONTROL.
+- [ ] Owner Google OAuth/session login: NOT ACTIVE; configuration prerequisites remain absent.
+- [ ] Generated program isolated execution qualification: 0/100; execution remains disabled.
+- [ ] Global outbound-egress policy, external smoke, KJV source/licensing acceptance, and external-provider acceptance: NOT VERIFIED / SKIPPED.
+
+### Next safe sequence
+1. Keep database writes, Matrix ingestion/retrieval, worker dispatch, provider calls, and all Master routes disabled.
+2. Establish a separate Clone-only least-privilege reader and prove its effective grants without querying or modifying Master data. If that cannot be done safely within the existing database setup, provision a genuinely separate Clone database only after explicit cost approval and verified backup/restore plan.
+3. Rerun exact-head regression and CodeQL after identifying the current branch SHA; reconcile any remaining test failures.
+4. Complete Librarian archive/key-provider and customer-rights authorization implementations in isolated branches; run tenant-isolation, tamper, restore, retention dry-run, and backup/restore acceptance in disposable test infrastructure.
+5. Only after the database identity/grant gate passes, perform small-batch Clone-only Matrix indexing with source counts, chunk counts, rights metadata, per-agent read-back and rollback evidence.
+6. Require each agent's live acknowledgement and competency evidence before marking its language/knowledge capability operational. Keep all other work open until evidence is recorded.
+
+**Disposition:** The Clone is live, and several isolated source/test packages are verified. The Clone is NOT fully operational or complete. The database permission boundary is the critical blocker; no action in this audit bypassed it.
