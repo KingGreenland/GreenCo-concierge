@@ -39,6 +39,8 @@ class CustomerAssetRightsPolicyTests(unittest.TestCase):
     def test_tenant_identity_is_not_a_right(self):
         source = inspect.getsource(rights.authorize_asset_action)
         self.assertIn("JOIN customer_asset_party_rights", source)
+        self.assertIn("customer_asset_rights_evidence_reviews", source)
+        self.assertIn("matrix_asset_rights_read_only_connection", source)
         self.assertIn("m.membership_status='active'", source)
 
     def test_schema_has_tenant_scoped_foreign_keys_and_append_only_audit(self):
@@ -47,7 +49,8 @@ class CustomerAssetRightsPolicyTests(unittest.TestCase):
         self.assertIn("ON DELETE RESTRICT", ddl)
         self.assertIn("customer_asset_rights_events_append_only", ddl)
         self.assertIn("customer_asset_export_receipts_append_only", ddl)
-        self.assertIn("customer_asset_rights_evidence_append_only", ddl)
+        self.assertIn("customer_asset_rights_evidence_reviews_append_only", ddl)
+        self.assertIn("JOIN LATERAL", ddl + inspect.getsource(rights.authorize_asset_action))
 
     def test_schema_is_not_applied_implicitly(self):
         self.assertFalse(any("apply_schema()" in statement for statement in rights._SCHEMA))
