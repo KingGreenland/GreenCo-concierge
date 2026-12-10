@@ -1508,3 +1508,29 @@ Current failure: operating-log audit at 01:15:43Z reports `ProgrammingError` / u
 Coordinator worker disabled; MCP actual client round-trip unverified; speech tests unverified; generated-code execution blocked; recovery state degraded and real backup/restore unverified; Render metrics returned empty series; research queue has 21 tasks, worker not deployed, external ingestion disabled, zero Matrix test cases. No queue dispatch, SQL query, secret read, deploy, restart, config/env change, public request, external fetch, Master action, or paid action occurred.
 
 Render tool capability limitation: connected Render MCP supports service/deploy/log/event/metric/env-key inspection and read-only DB query, but no arbitrary authenticated HTTP POST, SSH shell or service command runner; public URL inaccessible via available web fetch. Thus protected runtime endpoints could not be invoked in this session; report explicitly distinguishes existing logged startup evidence from fresh reruns. Queue remains IN PROGRESS; only listed evidence-backed smoke checks are passed.
+
+
+## 2026-12-10 — Librarian-controlled Connection Checker acceptance
+
+**Correction to earlier Connection Checker notes:** Founder clarified that the transfer-store `transferring -> registered` completion transition is an intentional design hinge and must remain. It is distinct from administrator gate control. The transition now requires bytes plus a durable Matrix registration reference and is exercised only after Librarian admission. Earlier notes that treated this transition itself as a defect are superseded.
+
+- [x] Preserve Clone-only scope; Master remains untouched.
+- [x] Rebase the test work onto the current deployed Clone feature branch. The older test branch was 431 commits behind and was not deployed.
+- [x] Wire the Librarian as the only normal gate opener; administrator control is emergency-close only.
+- [x] Add explicit Clone service identity and database-isolation attestation before database access.
+- [x] Add read-only Checker/Matrix schema verification; keep runtime schema creation disabled.
+- [x] Add bounded HTTPS acquisition, quarantine staging, scanner review, link-only Matrix registration pending rights review, and automatic batch sealing/closure.
+- [x] Preserve and test the intentional direct registration transition after durable Matrix registration.
+- [x] Add private-only ClamAV address resolution and EICAR scanner self-test; fail closed when unavailable.
+- [x] Full regression suite: 1,632 passed, 0 failed, 40 skipped.
+- [x] Disposable PostgreSQL acceptance: all workflow steps passed; Checker/Librarian lifecycle 5/5, including real outbound HTTPS from the GitHub-hosted runner.
+- [x] Confirm disposable CI gate opened and auto-closed; source remains link-only/pending rights review, not auto-ingested.
+- [x] Add independent outside smoke workflow for the current Clone service.
+- [ ] Fast-forward the Clone's configured feature branch to the tested current-base commit.
+- [ ] Deploy to the isolated Clone Render service only.
+- [ ] Run independent outside smoke against that updated deployment.
+- [ ] Configure a private ClamAV endpoint and pass the live scanner self-test.
+- [ ] Independently attest Clone-vs-Master DB isolation and backup/restore; only then apply the Checker migration.
+- [ ] Run live Render Librarian open/acquire/scan/Matrix-register/close test and verify gate closure.
+
+**Current disposition:** internal regression and disposable PostgreSQL acceptance PASS; outbound HTTPS from CI PASS; Render outside acceptance PENDING; live Render gate BLOCKED because ClamAV is not configured and Clone DB isolation is not attested. No Render deployment, restart, environment change, live DB access/migration, live gate activation, paid action, or Master action occurred in this checkpoint. Full evidence: `docs/LIBRARIAN_CONNECTION_CHECKER_ACCEPTANCE_2026-12-10.md`.
