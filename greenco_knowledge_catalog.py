@@ -298,11 +298,7 @@ def verify_catalog_schema() -> dict:
     matrix.require_clone_owner()
     if not database.matrix_read_only_enabled():
         raise RuntimeError("Dedicated Matrix read-only database URL is not configured.")
-    required = (
-        "knowledge_catalog_nodes", "knowledge_catalog_aliases",
-        "knowledge_catalog_document_links", "knowledge_file_registry",
-        "knowledge_maintenance_events",
-    )
+    required = tuple(table for schema, table in database.MATRIX_READ_TABLES if schema == "public")
     with database.matrix_read_only_connection() as conn:
         missing = []
         for table in required:
