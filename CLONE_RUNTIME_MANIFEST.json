@@ -245,6 +245,7 @@
     "tests/test_internal_test_access.py",
     "tests/test_internal_test_database.py",
     "tests/test_internal_test_result_ledger.py",
+    "tests/test_internal_test_result_ledger_postgres.py",
     "tests/test_internal_test_simulator.py",
     "tests/test_internal_test_system.py",
     "tests/test_knowledge_bootstrap.py",
