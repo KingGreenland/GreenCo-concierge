@@ -58,7 +58,8 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
 
         with (
             patch.object(matrix, "ensure_schema"),
-            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix, "require_matrix_writer"),
+            patch.object(matrix.database, "matrix_writer_connection", side_effect=connection),
         ):
             result = matrix.create_or_get_research_task(
                 "DNS: configure resolver", jurisdiction_code="US", requested_by="owner"
@@ -98,7 +99,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
 
         with (
             patch.object(matrix, "ensure_schema"),
-            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "matrix_writer_connection", side_effect=connection),
         ):
             result = matrix.create_or_get_research_task(
                 "DNS: configure resolver", jurisdiction_code="US", requested_by="owner"
@@ -136,7 +137,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         def fake_connection():
             yield Connection()
 
-        with patch.object(matrix, "ensure_schema"), patch.object(matrix.database, "connection", fake_connection):
+        with patch.object(matrix, "ensure_schema"), patch.object(matrix, "require_matrix_writer"), patch.object(matrix.database, "matrix_writer_connection", fake_connection):
             matrix.ingest_document(source_id, "first version", title="Guide")
             matrix.ingest_document(source_id, "second version", title="Guide")
 
@@ -179,8 +180,10 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         with patch.dict("os.environ", {
             "RENDER_SERVICE_ID": matrix.CLONE_MATRIX_OWNER_SERVICE_ID,
             "GREENCO_MATRIX_OWNER": "clone",
+            "GREENCO_MATRIX_WRITER_ENABLED": "false",
         }, clear=False):
-            matrix.require_matrix_writer()
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "writer is disabled"):
+                matrix.require_matrix_writer()
 
     def test_non_owner_schema_check_is_read_only(self):
         class Cursor:
@@ -198,44 +201,37 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
             patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
                                       "GREENCO_MATRIX_OWNER": "read_only"}),
             patch.object(matrix.database, "database_url", return_value="postgres://redacted"),
-            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "matrix_writer_connection", side_effect=connection),
             patch.object(matrix.database, "initialize_once") as initialize,
             patch.object(matrix, "_SCHEMA_READY", None),
         ):
             matrix.ensure_schema()
             initialize.assert_not_called()
 
-    def test_clone_schema_transfer_records_owner_and_audit(self):
+    def test_runtime_schema_bootstrap_and_ownership_transfer_are_disabled(self):
         statements = []
         class Cursor:
-            def __init__(self, row=None):
-                self.row = row
             def fetchone(self):
-                return self.row
+                return {"sources": None, "documents": None, "chunks": None, "research_tasks": None}
         class Connection:
             def execute(self, sql, args=None):
                 statements.append((sql, args))
-                if "SELECT owner_service_id,owner_id FROM knowledge_matrix_ownership" in sql:
-                    return Cursor({"owner_service_id": "srv-dc83l9tg1s2s738k9cfg",
-                                   "owner_id": "greenco-master-control"})
                 return Cursor()
         @contextmanager
         def connection():
             yield Connection()
         with (
-            patch.object(matrix.database, "database_url", return_value="postgres://redacted"),
-            patch.object(matrix.database, "initialize_once"),
-            patch.object(matrix.database, "connection", side_effect=connection),
+            patch.object(matrix.database, "matrix_reader_database_url", return_value="postgres://redacted"),
+            patch.object(matrix.database, "matrix_reader_connection", side_effect=connection),
+            patch.object(matrix.database, "matrix_writer_connection") as writer,
+            patch.object(matrix.database, "initialize_once") as initialize,
             patch.object(matrix, "_SCHEMA_READY", None),
         ):
-            matrix.ensure_schema()
-        self.assertTrue(any("CREATE TABLE IF NOT EXISTS knowledge_matrix_ownership" in sql for sql, _ in statements))
-        transfer = next((args for sql, args in statements if "INSERT INTO knowledge_matrix_ownership" in sql), None)
-        self.assertEqual(transfer, (matrix.CLONE_MATRIX_OWNER_SERVICE_ID, matrix.CLONE_MATRIX_OWNER_ID))
-        audit = next((args for sql, args in statements if "matrix_ownership_transferred" in sql), None)
-        self.assertIsNotNone(audit)
-        self.assertIn("srv-dc83l9tg1s2s738k9cfg", audit[1])
-        self.assertIn(matrix.CLONE_MATRIX_OWNER_SERVICE_ID, audit[1])
+            with self.assertRaisesRegex(matrix.KnowledgeMatrixError, "runtime DDL is disabled"):
+                matrix.ensure_schema()
+        writer.assert_not_called()
+        initialize.assert_not_called()
+        self.assertFalse(any("CREATE TABLE" in sql or "INSERT INTO" in sql for sql, _ in statements))
 
     def test_matrix_source_write_is_rejected_on_master_identity(self):
         with patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
