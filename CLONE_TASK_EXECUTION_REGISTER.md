@@ -1622,3 +1622,318 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Latest verification note (2026-12-10):** all 13 registered Clone service identities have draw points and pass the shared-retrieval path unit test using a mocked read-only Matrix search. This proves roster/profile routing, not live database access. Latest regression and CodeQL both pass at `4754bf688f9b369ad328cc1dbca77d4e58993f69`. This register update is documentation-only. Live read-only role grants, Clone database identity, ingestion, and per-agent runtime retrieval remain open.
+
+
+## 2026-12-10 — Librarian compression lifecycle and customer asset rights architecture
+
+**Scope:** isolated Clone architecture branch `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`. Master and production untouched.
+
+- [x] Define separate Librarian knowledge/file governance and Customer Identity, Ownership & Asset Rights domains.
+- [x] Specify AI information request workflow, approved-source lookup, deduplicated acquisition requests, Connection Checker boundary, quarantine, scanner fail-closed behavior, provenance, rights, completeness and quality review.
+- [x] Specify first-class compression service: bounded pack, encrypted archives, versioned manifests, per-member and archive SHA-256, safe on-demand member retrieval, isolated unpack, integrity verification, atomic restore and interrupted-operation recovery.
+- [x] Preserve latest-seen separately from last-approved versions; exact duplicate confirmation remains byte-for-byte and non-destructive.
+- [x] Specify retention classes, archive-before-delete, backup/restore evidence, approval-gated deletion, tombstones and protected audit history.
+- [x] Specify customer asset identity, ownership roles, rights evidence, version/fork/derivative lineage, tenant isolation and export receipts, separately from Librarian source custody.
+- [x] Add acceptance criteria for compression round trips, tamper detection, archive safety, tenant isolation, rights semantics and Clone-agent access.
+- [ ] Reconcile branch ancestry and overlapping Librarian/Connection Checker PRs before implementation; do not duplicate admission code.
+- [ ] Implement archive/pack/unpack and immutable version contracts with unit tests.
+- [ ] Implement separate customer asset/rights schema and authorization service with cross-tenant denial tests.
+- [ ] Implement retention dry-run and approval-gated cleanup.
+- [ ] Run exact-head regression, security analysis and disposable PostgreSQL integration tests.
+- [ ] Verify Clone-vs-Master database identity, least-privilege grants and backup/restore before any live Matrix migration or write.
+
+**Evidence:** specification `docs/CLONE_LIBRARIAN_SECURE_LIFECYCLE_AND_CUSTOMER_ASSET_RIGHTS.md` committed at `e35d051d42b710974350299fc24bf9b8d6fc9a0b`.
+
+**Status:** architecture documented; compression, archive service, customer rights schema and runtime enforcement are NOT yet implemented or tested. No Matrix access/write, Internet gate activation, deployment, Master change, destructive cleanup, paid action or external commitment occurred. Existing database identity warning remains a hard gate.
+
+## 2026-12-10 — Librarian compression implementation foundation
+
+**Scope:** isolated Clone branch `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`; draft PR #183 targets `feat/clone-sitewide-capability-coverage`.
+
+- [x] Add `greenco_librarian_archive.py` with AES-256-GCM authenticated encryption, injected key reference, ZIP_DEFLATED compression, bounded member/total/archive sizes, safe relative paths, symlink/special-file rejection, and a versioned manifest.
+- [x] Record archive ID, compression/encryption formats, key reference, UTC creation time, document/version/source IDs, retention class, member sizes and SHA-256 hashes.
+- [x] Add atomic no-overwrite archive publication, whole-archive authentication, on-demand member retrieval after full integrity verification, and staged restore that refuses to overwrite an existing destination.
+- [x] Add unit tests for round-trip fidelity, member retrieval, wrong-key/tamper rejection, duplicate paths, traversal, symlink input and no-overwrite restore.
+- [x] Add regression workflow triggers for `feat/**` branches so this feature branch is included in CI.
+- [ ] Exact-head regression workflow and CodeQL are running; results not yet verified.
+- [ ] Review archive code and remediate any CI/security findings before marking the module tested.
+- [ ] Wire pack/unpack to approved Librarian catalog records, Matrix archive manifests and managed key provider.
+- [ ] Implement customer identity/asset/rights schema and authorization service separately from Librarian knowledge tables.
+- [ ] Implement retention dry-run, archive/restore evidence and approval-gated deletion.
+- [ ] Verify Clone-vs-Master database identity, least-privilege grants and backup/restore before live Matrix migrations or writes.
+
+**Evidence:** architecture specification `docs/CLONE_LIBRARIAN_SECURE_LIFECYCLE_AND_CUSTOMER_ASSET_RIGHTS.md`; archive module `greenco_librarian_archive.py`; tests `tests/test_greenco_librarian_archive.py`; draft PR https://github.com/KingGreenland/GreenCo-concierge/pull/183.
+
+**Status:** compression code is committed but not yet CI-verified or runtime-integrated. It does not delete originals and cannot itself approve content. Customer rights is architecturally specified but not yet implemented. No live Matrix access/write, Render change, Master change, Internet gate activation, deployment, destructive cleanup, paid action or external commitment occurred.
+
+## 2026-12-10 — Shared Matrix and Librarian compression implementation
+
+**Scope:** isolated Clone feature branch only. Master, production, merge and deployment remain untouched.
+
+- [x] Commit shared Matrix/Librarian archive policy and explicitly distinguish active searchable catalog/database structures from cold immutable file volumes.
+- [x] Add Matrix archive registry and member mapping DDL to the Matrix schema; preserve source/document foreign keys with RESTRICT behavior and immutable version/hash references.
+- [x] Add a separate archive read-only connection allowlist (the existing nine-table Matrix reader remains unchanged); archive reads require SELECT on exactly those nine tables plus the two archive tables, with no write, ownership, elevated-role, or schema-create privileges.
+- [x] Add bounded archive candidate selection: only indexed local knowledge files with active/superseded documents, approved sources and storage-cleared rights; exclude duplicates, quarantine and unapproved sources.
+- [x] Add owner-approved archive creation, managed-key-provider interface, bounded ZIP/AES-GCM packaging, post-pack member verification, Matrix manifest/member registration and protected maintenance event.
+- [x] Add Matrix rights-checked on-demand retrieval and owner-approved restore into a new non-overwriting directory; originals are preserved and no delete/overwrite operation is exposed.
+- [x] Add read-only storage metrics and connect them to the Librarian maintenance report.
+- [x] Expose Librarian worker operations for archive preview, storage report, approved archive creation, member retrieval and restore testing.
+- [x] Add unit coverage for archive batch member/byte bounds.
+- [ ] Supply and verify the managed key-provider adapter; no key bytes may come from work-order payloads or source control.
+- [ ] Configure and verify persistent Clone archive and restore storage paths outside the application source tree.
+- [ ] Apply the Matrix schema only after Clone database identity/isolation gates pass; verify the archive reader's exact 11-table SELECT grants.
+- [ ] Run disposable PostgreSQL integration tests for archive registration, rights filtering, member retrieval, restore, rollback, retries and interruption recovery.
+- [ ] Run exact-head regression and CodeQL; review any failures before closing the source implementation task.
+- [ ] Measure actual Matrix/file-library bytes and access patterns; no live storage measurement is currently available.
+- [ ] Perform a Clone-only end-to-end archive/restore test after all gates pass. No live Matrix operation is claimed.
+
+**Current code boundary:** `greenco_librarian_archive.py` remains the common compression/encryption engine. `greenco_matrix_archive.py` owns Matrix archive lifecycle. `greenco_knowledge_matrix.py` declares archive tables. `database.py` keeps the original nine-table reader intact and defines a separate exact 11-table archive reader. `librarian_orchestrator.py` exposes the operations. This is committed source code, not proof of a migrated or running Matrix archive service.
+
+**Hard blockers:** managed key provider adapter absent; persistent archive/restore paths not configured or verified; Matrix schema migration and reader grants unverified; no live storage measurements; CI for the newest exact head pending. No Master changes, production changes, deployment, external data acquisition, destructive cleanup, paid action or spending occurred.
+
+
+### Implementation clarification — Matrix database payload archives
+
+- [x] Correct archive candidates to read the Matrix's actual approved document bodies and chunk text, not only local files mirrored in `knowledge_file_registry`.
+- [x] Package each immutable document version with its source/document IDs, language, metadata, content hash, and ordered chunk IDs/text/token counts/hashes.
+- [x] Exclude documents already represented by a verified/active archive for the same version.
+- [x] Report live Matrix document/chunk text bytes separately from file-registry bytes and archive bytes.
+- [x] Keep existing Matrix document/chunk rows intact; archive creation is a verified compressed copy, not yet storage reclamation.
+- [x] Make archive metrics optional in the general maintenance report so the original nine-table catalog reader remains usable if the separate archive reader is not configured.
+- [ ] Design and test a separate cold-data compaction/hydration phase before claiming database space savings. It must preserve searchable retrieval, source rights, hashes, rollback, and last-known-good versions; no automatic deletion or blanking of live chunk text.
+
+
+### Exact-head verification — Matrix/Librarian archive source foundation
+
+- [x] Correct the Clone portable runtime manifest to include the new archive modules, tests and architecture documents.
+- [x] Resolve the regression failures found during implementation: missing transitive-import manifest entries and two incorrect archive candidate/batch test expectations.
+- [x] Exact-head Python compile and full regression passed at `6453cbdc86e67ae4c70b6e5aa83f38b09b2040ee`: 1,721 tests passed, 40 skipped. PR run `48488774492`; push run `48488767890`.
+- [x] Exact-head CodeQL completed successfully at the same SHA: run `48488774469`; SARIF artifact `greenco-codeql-sarif` ID `16374330553` preserved for owner review. Successful analysis is not represented as proof of zero findings.
+- [x] Keep PR #183 open as draft; it is not merged. Head branch remains `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`; base remains the Clone feature branch `feat/clone-sitewide-capability-coverage`.
+- [ ] Review the preserved SARIF findings and remediate any actionable findings before merge consideration.
+- [ ] Provide a real managed key-provider adapter; no provider or key bytes are configured in this source-only work.
+- [ ] Configure and verify persistent archive/restore storage paths outside the source tree.
+- [ ] Verify Clone database identity and grants; apply Matrix archive schema only after those gates pass.
+- [ ] Verify exact archive reader SELECT on 11 tables (existing nine Matrix tables plus two archive tables) and no other privileges.
+- [ ] Run disposable PostgreSQL integration and fault-injection tests; no live Matrix database test was performed.
+- [ ] Measure actual Clone Matrix storage and access patterns. The current report measures text/file/archive bytes when the gated reader is available; no live measurements have been collected.
+- [ ] Design and test a separate cold-data compaction/hydration phase before claiming database storage reclamation. Current archive creation preserves all live document/chunk rows and is a verified copy only.
+
+**Verified source state:** archive engine, Matrix registry DDL, archive lifecycle service, Librarian worker operations, storage metrics, unit tests, and bundle manifest are committed on the isolated Clone branch. **Not verified:** managed key access, persistent storage mounts, DB migration/grants, live data volume, transparent hydration after compaction, or actual reclaimed database space. Master and production remain untouched; no merge, deployment, Render change, external acquisition, destructive cleanup or spend occurred.
+
+
+### Managed archive key-provider boundary
+
+- [x] Add `greenco_archive_key_provider.py` as a fail-closed adapter contract used by Librarian archive/restore operations.
+- [x] Add tests proving no key is returned and no fallback is used when a managed provider is absent.
+- [ ] Connect an approved managed KMS/secret-provider implementation and verify Clone service authorization, key rotation/version references, retrieval, and audit. The current adapter deliberately reports unconfigured and disables archive create/retrieve/restore through worker operations.
+
+
+### Final verification update — shared Matrix/Librarian archive foundation
+
+**Verified code head:** `b124ac9095fa126853a8a3f5a20ab1063cf73ab7` on `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`.
+
+- [x] Exact-head regression/compile: 1,724 tests passed, 41 skipped (run `48490519992`).
+- [x] Exact-head disposable PostgreSQL acceptance passed (run `48490519972`), including the Matrix archive integration test: create approved archive, retrieve the full document/chunks by immutable version, restore to a fresh directory, and confirm original live Matrix rows remain intact.
+- [x] Integration test proves the existing nine-table core reader and the separate eleven-table archive reader work with distinct dynamically credentialed roles/URLs.
+- [x] Exact-head CodeQL completed successfully (run `48490519968`); preserved SARIF artifact `16375245373` contains zero results.
+- [x] Register Matrix archive and archive-key management as explicit internal-test-system components.
+- [x] Add fail-closed `greenco_archive_key_provider.py` interface and tests; no fallback key, environment key, work-order key, or source-controlled key is accepted.
+- [x] Fix integration-test SQL parameter ordering and generated reader credentials; fix internal test inventory classification for the new archive/key modules.
+- [x] PR #183 remains draft and unmerged; branch remains isolated Clone feature branch.
+
+**Still open / no live claims:** actual managed KMS provider connection; persistent Clone archive/restore storage mounts; verified live Clone DB identity and exact grants; live read-only storage measurement; cold-data compaction plus transparent searchable hydration; recovery/rollback tests against a live isolated Clone database. Archive creation currently creates verified encrypted copies and preserves all live Matrix rows; it does not yet reclaim Matrix database space.
+
+**Safety boundary maintained:** no Master access, production/Render operation, live Matrix migration/write, deployment, merge, external acquisition, destructive cleanup, external message, paid action or spend.
+
+
+### Matrix and Librarian priority pass — 2026-12-10
+
+**Scope:** Clone work paused. All changes below are limited to Matrix/Librarian source, knowledge volumes, and their isolated tests on `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`. No Master or production changes.
+
+**Implemented in source:**
+- [x] Indexed 26 knowledge volumes in `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md` and included them in the portable Clone runtime manifest. This includes English foundations, vocabulary, slang/idioms, shared language-intelligence lifecycle guidance, and a KJV topical moral-reference index.
+- [x] Added the `ethics_morality` Matrix topic, category/subcategory seed records, and Librarian classification/draw-point coverage.
+- [x] Added a separate customer-asset rights schema with 11 tables for tenant identity/membership, authorities, created assets, party rights, versions, lineage, evidence, immutable evidence reviews, events, and export receipts.
+- [x] Added a distinct exact 11-table read-only customer-asset rights reader. The original nine-table knowledge reader and separate eleven-table archive reader remain unchanged.
+- [x] Added deny-by-default asset authorization. Creator, legal owner, joint owner, licensee, and account administrator remain distinct; account administration or asset creation does not establish legal ownership. Transfers require a separate approval path and are denied by the ordinary permission checker.
+- [x] Connected the Librarian admission layer to a fail-closed customer-index-rights gate. An explicit reviewed `index` scope is necessary, but still leads to human review; the gate never copies or publishes an asset.
+- [x] Added a read-only retention preview and Librarian worker operation. It reports old missing/duplicate/unsupported/quarantined files, flags legal holds and approved active records, and never authorizes or performs deletion.
+- [x] Registered the new Matrix/Librarian capabilities and dependencies in the AI registry and internal test system.
+
+**Verified at code head:** `6dc5b27733e9d08913c879579bacd69f455dd721`.
+- [x] Python compile and full regression: **1,742 passed, 41 skipped** (run `48494579482`; PR run `48494588269` also passed).
+- [x] Disposable PostgreSQL acceptance passed (run `48494579579`), including archive lifecycle, exact reader boundaries, customer tenant isolation, reviewed owner-only indexing permission, and non-destructive retention preview.
+- [x] CodeQL completed with **zero results** (run `48494588178`; preserved SARIF artifact `16376566366`).
+- [x] KJV topical reference index is present in the 26-volume library. The separate KJV full-text acceptance job was skipped; no full KJV corpus ingestion is claimed.
+
+**Still blocked / not live-verified:**
+- [ ] Live Matrix database remains behind the closed connection gate and empty external IP allowlist. No live schema migration, reader grant, or customer record write/read was attempted.
+- [ ] Apply the customer-asset rights schema and provision its distinct least-privilege reader only after Clone-private database identity and owner approval are verified.
+- [ ] Customer asset create/grant/revoke/transfer APIs and authenticated customer UI are not yet implemented. The current source provides schema, read authorization, and the Librarian index gate; it does not create customer rights records in the live Matrix.
+- [ ] The language-intelligence lifecycle service remains an in-memory prototype. The English/language volumes are indexed in source, but durable package registry, agent delivery/acknowledgement, and live per-agent retrieval are not verified.
+- [ ] No full Webster dictionary corpus, external slang corpus, multilingual translation provider, speech-to-text, or text-to-speech service has been ingested or connected.
+- [ ] KJV full text remains un-ingested; only the topical reference index is present.
+- [ ] Managed KMS/key-provider integration remains unconfigured and fail-closed. No fallback or source-controlled key is used.
+- [ ] Persistent archive/restore storage is not configured or verified. Archive tests use disposable storage; live storage measurements are unavailable.
+- [ ] Cold-data compaction, transparent hydration, and database-space reclamation are not implemented. Current archive behavior preserves original Matrix rows.
+- [ ] Retention is preview-only. No automatic cleanup, destructive deletion, or retention policy execution is enabled.
+- [ ] The Render PostgreSQL instance currently reports an expiry date of 2027-01-01; backup/renewal planning must precede that date.
+
+**Safety boundary:** No Master/production modifications, merge, deployment, live Matrix write, external acquisition, destructive cleanup, paid resource provisioning, or spending occurred. The tested source remains on the isolated Clone feature branch.
+
+
+
+## 2026-12-10 — Exact branch-head verification reconciliation
+
+**Scope:** isolated Clone branch `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`. Master, production, merges and deployments remain untouched.
+
+- [x] Reconciled the actual branch ref: head `4680f9cd2a14833b57aa131e1699ad991cedd0ff`; parent/source implementation head `6dc5b27733e9d08913c879579bacd69f455dd721`.
+- [x] Confirmed the latest head commit changes only `CLONE_TASK_EXECUTION_REGISTER.md`; it does not change executable source.
+- [x] Verified exact latest branch-head regression workflow `48494910290`: compile and full regression job completed successfully.
+- [x] Verified exact latest branch-head disposable PostgreSQL workflow `48494910332`: all seven PostgreSQL test steps completed successfully, including Matrix archive lifecycle acceptance.
+- [x] Classified the skipped `kjv-knowledge-acceptance` job. Its workflow condition is restricted to push events on `feature/**`; this Clone branch is `feat/**`, so the job is skipped by branch policy. The job downloads external KJV and U.S. business source material and ingests it into disposable PostgreSQL. Because external acquisition is still gated and no owner-approved source-acquisition window is recorded, this skip is **intentionally not overridden**. It is not a pass and full KJV/business-source ingestion remains open.
+- [x] Confirmed PR #183 remains open, draft, unmerged; base is `feat/clone-sitewide-capability-coverage`, head is this isolated branch.
+- [ ] Complete full KJV and external business-source ingestion only after the owner-controlled Connection Checker, rights/source review, quarantine/scanning and acquisition approval are accepted. Then run the KJV/business ingestion acceptance job on an explicitly authorized isolated CI path.
+- [ ] Review historical skipped tests in the older full regression campaign individually; current run summaries show 41 skipped tests but do not, by themselves, establish that every skip is obsolete, expected or resolved.
+- [ ] Continue Phase 1 prerequisites before any live Matrix migration/write: positively verify Clone database identity and negatively verify Master/cross-scope denial; inventory backups; perform a non-production restore and checksum verification.
+- [ ] Managed archive KMS adapter, persistent archive/restore storage, customer asset create/grant/revoke/transfer APIs and UI, durable language package registry and authenticated agent delivery remain open. No live Matrix access, migration, reader grant, customer record write, KMS access, persistent-storage test, Render operation, deployment, external acquisition, destructive cleanup, paid action or spending occurred.
+
+**Evidence:** branch ref `4680f9cd2a14833b57aa131e1699ad991cedd0ff`; regression run `48494910290`; disposable PostgreSQL run `48494910332`; skipped job condition in `.github/workflows/greenco-postgres-acceptance.yml`; draft PR #183.
+
+**Status:** source regression and disposable PostgreSQL acceptance are verified at the exact current branch head. The KJV job skip is explained and remains a gated open item. This does not close Phase 1 database identity/backup/restore, live Matrix, KMS, persistent archive, or durable agent-language tasks.
+
+
+## 2026-12-10 — Consolidated December 9–10 work audit and task-status reconciliation
+
+**Purpose:** reconcile yesterday's and last night's Clone work across branches, pull requests, source changes, CI and operational evidence. This is an append-only status snapshot; it does not promote draft work, alter Master, authorize Render, or claim live Matrix readiness.
+
+### Scope and repository disposition
+
+- Active audited work remains Clone-only. Master/public services were not modified by this audit.
+- Canonical Clone branch at audit time: `fix/librarian-retrieval-observability-and-gap-gating`, head `9b5ae329d3697047c8af958b535764eb38f9f1b1`.
+- Site-wide capability branch: `feat/clone-sitewide-capability-coverage`, head `97dac7f763352284153f0e95fba89a5b8d48c6e1`; PR #182 is open/draft and not merged.
+- Matrix/archive/customer-rights branch: `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`, head `6db883fac49c907bcfa3e64f90d30d96c2a3356b`; PR #183 is open/draft and not merged. It targets the site-wide Clone branch, not main.
+- A separate specialist/creative-knowledge branch, `feat/clone-specialist-creative-production-knowledge-2026-12-10`, head `c608dfb4b35cfdf754cf320c8b091fa7b44ed35a`, contains additional specialist curriculum and a documentation-only final update; it is not the head of PR #183.
+- PRs #171, #172, #173, #174, #175 and #180 were merged into the canonical Clone feature branch. PRs #176, #177, #178, #179 and #181 were closed without merge. PR #169 was also closed without merge. PRs #170, #182 and #183 remain open; #182/#183 are drafts. PR #167 and #168 remain separate drafts. PR #140 remains a separate open draft. PR #166 remains an open draft targeting `main`; it has NOT been merged, and must not be merged under the current Master/main exclusion.
+- Closed/merged PR state is not operational acceptance. Only the merged source changes are part of the canonical Clone branch; separate branch work remains isolated until reviewed and selectively integrated.
+
+### Work performed and verified
+
+1. **Clone runtime and status hardening**
+   - Source work included database identity preflight before registry heartbeat, authenticated HTTPS/bearer protection for detailed status, Evolver startup gating on verified database writes, smoke-test authentication correction, serialized tester sweeps, workbench access fixes, runtime acceptance/registry deferral, and a corrected public-availability smoke contract.
+   - PRs #171–175 and #180 merged into the canonical Clone branch.
+   - Prior deployed/log evidence included HTTP 200 health and bounded smoke checks; it is historical evidence only. The no-Render instruction supersedes earlier Render test-window permissions. No further Render operation is authorized or claimed here.
+   - The canonical task register still records live queue/worker/heartbeat/restart and full runtime acceptance as open.
+
+2. **Internal testing, evidence and evolution mapping**
+   - Static route/table/worker inventory, redacted evidence ledger, portable bundle/runtime manifest, fake-adapter contracts, tester access facade and a 100-case qualification catalog were added in source.
+   - The first regression found an audit-sink coupling failure; it was corrected and a targeted regression test added.
+   - A source-level 100-case Program Creation/Evolution qualification catalog exists, but actual generated-program execution remains **0/100** because there is no approved Clone-owned execution boundary. This is not a test pass.
+   - The System Monitor has source/CI hardening (Clone DB-write gate, one thread, bounded intervals/targets, explicit stop) but live heartbeat, durable metrics and operational recovery remain unverified.
+   - Older full regression campaigns reported 39–41 skips. These historical skips are not globally classified or closed merely by later successful runs.
+
+3. **English, science and Librarian knowledge**
+   - Source library includes English foundations, vocabulary and slang/idiom starter material; programming, web/interface, database, security, API, distributed-systems and engineering curricula; genetics/genomics and a broad science/critical-analysis volume; and the KJV topical reference index.
+   - The existing Knowledge Research Worker was expanded into a general Scientist draw profile; no fictitious additional AI identity was created.
+   - Matrix topic roots, Librarian classification, section-opening operation, rights/provenance filters, duplicate-candidate comparison and Librarian/Scientist role separation were added.
+   - Unit tests verify taxonomy, worker routing, section access, source filters and duplicate checks. Thirteen source agent identities have draw points and mocked shared-retrieval path coverage; this is not live per-agent Matrix retrieval.
+   - No full Webster dictionary corpus, full external slang corpus, translation provider, speech-to-text or text-to-speech provider is connected. KJV full text is not ingested; only the topical index exists. Language package lifecycle remains in-memory, not durable Matrix delivery/acknowledgement.
+
+4. **Specialist design/engineering and cyber-operations request**
+   - Added reference specifications for web design, GUI programming, software/systems engineering, mechanical/manufacturing, electrical/electronics/controls, civil/structural/environmental/chemical, and other engineering disciplines. These are seed capability curricula, not proof of registered specialist agents or professional engineering approval.
+   - Added secure web design/UI guidance, including accessibility, web application security, performance and release acceptance guidance.
+   - Added a private, hidden-from-public-navigation Cyber Operations Lab specification for authorized defensive security work only. It requires owner authentication, written target authorization, scoped work orders, isolated no-egress sandboxes, audit evidence and hard-stop conditions. It explicitly excludes credential theft, persistence, stealth, evasion, destructive activity and out-of-scope access.
+   - **Status:** specifications and knowledge files committed; no operational hacking/penetration-testing tool, live lab, sandbox boundary, specialist agent assignment, or public link/route is verified. The Lab remains disabled until its release gates pass.
+
+5. **Matrix compression/archive and storage**
+   - Added bounded ZIP_DEFLATED packaging with AES-256-GCM authenticated encryption, versioned manifests, key references, per-member hashes, safe paths, no-overwrite publication/restore, tamper rejection and on-demand member verification.
+   - Added Matrix archive registry/member mapping, a separate least-privilege archive reader (nine core Matrix tables plus two archive tables), candidate preview, rights-filtered archive creation, on-demand retrieval, restore to a new directory, storage reporting and Librarian worker operations.
+   - Corrected archive payloads to include actual approved Matrix document bodies and ordered chunks, not just local file mirrors. Original Matrix rows remain intact.
+   - Exact-head source verification recorded 1,724 regression tests passed and 41 skipped; disposable PostgreSQL acceptance passed for archive registration, document/chunk retrieval, restore to a fresh directory and preservation of original rows; CodeQL completed successfully with zero SARIF results at source SHA `b124ac9095fa126853a8a3f5a20ab1063cf73ab7`. Later documentation-only branch heads also passed regression and disposable PostgreSQL workflows.
+   - **Not complete:** no live Clone Matrix migration, persistent archive/restore mount, managed KMS provider, live storage measurement, cold-data compaction, transparent hydration or reclaimed database space. Compression/archive foundation is source- and disposable-DB-tested, not live operational storage reclamation.
+
+6. **Customer asset ownership and rights**
+   - Added a separate eleven-table customer identity/membership/authority/asset/party-rights/version/lineage/evidence/review/event/export-receipt schema and a distinct read-only reader boundary.
+   - Added deny-by-default authorization and a Librarian indexing rights gate requiring explicit reviewed `index` scope; indexing still requires human review and does not itself copy/publish material.
+   - Added a non-destructive retention preview that preserves protected legal holds and active approved records. It does not delete data.
+   - Disposable PostgreSQL tests cover tenant isolation, owner-only reviewed indexing and retention preview.
+   - **Not complete:** no live Matrix migration or reader grants; no customer create/grant/revoke/transfer APIs or authenticated customer UI; no live customer record read/write; no automatic retention cleanup/deletion.
+
+### Exact CI evidence and skip classification
+
+- Site-wide science/Librarian source: PR workflow run `48484033724` regression and `48484033734` CodeQL completed successfully at source SHA `4754bf688f9b369ad328cc1dbca77d4e58993f69`; earlier science taxonomy source run `48482408542` and CodeQL `48482408535` succeeded at `2882372da1fcf8d8f5ba468a39c195cf1bf437fd`.
+- Matrix/archive/customer-rights source: run `48490519992` regression, `48490519972` disposable PostgreSQL acceptance, and `48490519968` CodeQL succeeded at `b124ac9095fa126853a8a3f5a20ab1063cf73ab7`. The register records 1,724 passed / 41 skipped and zero SARIF results.
+- Specialist branch final documentation head `c608dfb4b35cfdf754cf320c8b091fa7b44ed35a`: regression `48491443997` and disposable PostgreSQL `48491444002` succeeded. The latest PR183 branch documentation head `6db883fac49c907bcfa3e64f90d30d96c2a3356b`: regression `48545821396` and disposable PostgreSQL `48545821338` succeeded.
+- The `kjv-knowledge-acceptance` job was skipped on the archive branch because its workflow condition only matches `feature/**`, while the active branch is `feat/**`. The job also performs external source acquisition; it was not force-run because the owner-controlled acquisition gate, source-rights review and quarantine/scanning approval remain unverified. This skip is explained, but full KJV/business-source ingestion remains open.
+- Historical 39–41 skipped tests in broader campaigns still require per-test classification from their exact workflow logs. A passing aggregate job does not automatically close every skip.
+
+### All task IDs — current completion classification
+
+These statuses supersede older source-only wording where newer evidence above is more specific. “Source/CI complete” never means live runtime complete.
+
+| Task | Status at this audit |
+|---|---|
+| CLONE-TASK-000 | OPEN — task-register queue seeding/readback not wired |
+| CLONE-TASK-001 | BLOCKED — Clone/Master queue/database isolation requires approved runtime proof |
+| CLONE-TASK-002 | OPEN — worker heartbeat, leases and recovery not runtime verified |
+| CLONE-TASK-003 | OPEN — adapters exist; end-to-end specialist execution not verified |
+| CLONE-TASK-004 | PARTIAL / OPEN — English foundation source committed; durable Matrix ingestion and read-after-write open |
+| CLONE-TASK-005 | PARTIAL / OPEN — glossary and slang/idiom starter content only; full dictionary corpus/rights/retrieval open |
+| CLONE-TASK-006 | OPEN — language-ID/translation provider and acceptance suite not complete |
+| CLONE-TASK-007 | OPEN — speech providers not connected or verified |
+| CLONE-TASK-008 | PARTIAL / OPEN — mocked retrieval and source permission gates exist; live per-agent access/write-denial evidence open |
+| CLONE-TASK-009 | IN PROGRESS — conversation/branch/PR reconciliation incomplete |
+| CLONE-TASK-010 | PARTIAL / OPEN — source regression/security CI passes on recorded SHAs; complete browser/runtime acceptance not satisfied |
+| CLONE-TASK-011 | OPEN — this audit is an owner report; persistent task-level report integration remains open |
+| CLONE-TASK-012 | PARTIAL — capability audit recorded; actual specialist parity remains open |
+| CLONE-TASK-013 | PARTIAL / OPEN — source tester profiles reconciled; live per-agent execution not verified |
+| CLONE-TASK-014 | PARTIAL / OPEN — routing source and fake-adapter contracts exist; live work-order completion/readback open |
+| CLONE-TASK-015 | BLOCKED — Clone worker remains disabled pending database/queue identity and owner-controlled opt-in |
+| CLONE-TASK-016 | OPEN — durable task-register queue seeding/restart test not complete |
+| CLONE-TASK-017 | PARTIAL / OPEN — common language and role profiles exist; executable per-agent parity not verified |
+| CLONE-TASK-018 | OPEN — architecture/source integration exists; live Matrix/queue/agent acknowledgement open |
+| CLONE-TASK-019 | PARTIAL / OPEN — catalogue and several knowledge domains implemented; full catalogue/runtime acceptance open |
+| CLONE-TASK-020 | PARTIAL / OPEN — 26 source knowledge volumes/index entries reported; live Matrix ingestion and per-agent retrieval open |
+| CLONE-TASK-021 | SOURCE/CI INTEGRATED; RUNTIME OPEN — roster planner and collaboration contracts tested; live queue/heartbeat evidence open |
+| CLONE-TASK-022 | SOURCE/CI INTEGRATED; RUNTIME OPEN — ten fake-adapter lifecycle contracts pass; live seed/claim/worker/evidence/restart proof open |
+| CLONE-TASK-023 | SOURCE INTEGRATED; RUNTIME OPEN — lead/helper planning and authenticated intake source exist; live multi-agent execution open |
+| CLONE-TASK-024 | IN PROGRESS — historical conversation extraction not exhaustive |
+| CLONE-TASK-025 | IN PROGRESS — branch/PR/task crosswalk exists; full evidence/skip/runtime/rollback reconciliation incomplete |
+| CLONE-TASK-026 | SOURCE/CI PARTIAL; LIVE GATE BLOCKED — bounded acquisition/quarantine/rights workflow tested in disposable CI; private scanner and live Clone DB/gate acceptance absent |
+| CLONE-TASK-027 | OPEN — global reconciliation and acceptance incomplete |
+| CLONE-TASK-028 | OPEN — website source exists; secure accounts/inbox/browser acceptance not complete |
+| CLONE-TASK-029 | OPEN — Stripe verification, sandbox checkout and revenue workflow not operationally verified |
+| CLONE-TASK-030 | OPEN — vendor/supply-chain data and workflows not complete |
+| CLONE-TASK-031 | OPEN — 12,000-acre campus remains a planning concept, not engineered/approved |
+| CLONE-TASK-032 | OPEN — 24-hour paper/synthetic finance run not verified |
+| CLONE-TASK-033 | OPEN — full video benchmark/render acceptance not complete |
+| CLONE-TASK-034 | OPEN — Greenmail and downloadable Concierge products not implemented/verified |
+| CLONE-TASK-035 | PARTIAL — compression/archive engine and Matrix archive lifecycle passed source plus disposable PostgreSQL tests; managed key, persistent storage, live Matrix and cold-data compaction/hydration remain open |
+| CLONE-TASK-036 | PARTIAL / OPEN — KJV topical index only; full text ingestion and access open |
+| CLONE-TASK-037 | OPEN — founder emergency hold/stop end-to-end enforcement not proven |
+| CLONE-TASK-038 | OPEN — Owner Console/authenticated browser workflow not accepted |
+| CLONE-TASK-039 | BLOCKED — 100-case program execution campaign remains 0/100 pending a proven Clone-owned non-Render sandbox |
+| CLONE-TASK-040 | SOURCE/CI COMPLETE; LIVE RUNTIME OPEN — monitor hardening tests pass; live heartbeat/metrics/recovery not verified |
+| CLONE-TASK-041 | OPEN — seven-step orchestration and live worker acceptance incomplete |
+| CLONE-TASK-042 | IN PROGRESS — branch names enumerated; full mirror/head/ancestry/PR integrity verification incomplete |
+| CLONE-TASK-043 | OPEN — GreenCo site/Ghost Space links and governed integration not verified |
+| CLONE-TASK-044 | PARTIAL / OPEN — coding workbench and engineering curricula exist; model-backed create/compile/test/implement pipeline not proven |
+| CLONE-TASK-045 | OPEN — governed operational evolution activation and measured before/after cases not verified |
+| CLONE-TASK-046 | PARTIAL / OPEN — Game Creator/platform and bidding foundations exist; playable builds and full release tests absent |
+| CLONE-TASK-047 | OPEN — human autonomy/neural-device safety architecture requires its own independent review and acceptance |
+
+### Explicit remaining blockers / no-go items
+
+- Clone-vs-Master database identity and negative cross-scope denial are not independently proven. The presence of a `DATABASE_URL` key on both services does not prove shared credentials, but prevents assuming separation. No secret values were read.
+- Backup integrity and non-production restore/checksum proof remain prerequisites before any live Matrix migration/write.
+- The Matrix connection gate remains closed. No live migration, reader grant, customer record read/write, archive write, or live storage measurement was attempted.
+- Managed KMS/key provider and persistent archive/restore mounts are absent; archive operations remain fail-closed in the worker.
+- No cold-data compaction/hydration or database-space reclamation is implemented.
+- Private ClamAV is not configured; external source ingestion remains blocked. KJV/business-source job remains skipped by branch condition and owner acquisition gate.
+- Language package delivery remains in-memory; full dictionary, translation and speech providers are absent.
+- Coordinator worker remains disabled; no live queue seed/claim/heartbeat/agent execution acceptance is claimed.
+- No approved Clone-owned non-Render code execution boundary exists; the 100-case campaign remains 0/100.
+- No Render operation, deployment, service configuration change, Master/main merge, public test, external acquisition, destructive cleanup, paid action or spending was performed under this audit.
+
+**Audit disposition:** source and disposable-CI work is materially advanced, especially the Clone status/runtime guards, knowledge/Librarian taxonomy, Matrix archive foundation, customer asset rights reader/index gate, and non-destructive retention preview. The complete system is **not operationally complete**. The 47 core task records (CLONE-TASK-000–046), plus the separately registered CLONE-TASK-047 safety item, now each have an explicit status classification in this audit; tasks with live or external prerequisites remain open/blocked rather than being marked done.

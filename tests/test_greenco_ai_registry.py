@@ -119,6 +119,20 @@ class GreenCoAIRegistryValidationTests(unittest.TestCase):
         self.assertEqual(len(registry.CORE_AI_COMPONENTS), 14)
         self.assertTrue(all(item["module_ref"] for item in registry.CORE_AI_COMPONENTS))
 
+    def test_librarian_registry_includes_matrix_archive_rights_and_retention_capabilities(self):
+        librarian = next(
+            item for item in registry.CORE_AI_COMPONENTS
+            if item["ai_id"] == "greenco-filing-system-clone"
+        )
+        for capability in (
+            "matrix_archive_storage", "matrix_archive_retrieval",
+            "matrix_storage_metrics", "customer_asset_rights_lookup",
+            "knowledge_retention_preview", "knowledge_duplicate_review",
+            "knowledge_source_provenance",
+        ):
+            with self.subTest(capability=capability):
+                self.assertIn(capability, librarian["capabilities"])
+
     def test_self_report_rejects_unknown_operational_state(self):
         with self.assertRaises(registry.AIRegistryError):
             registry.report_self_status("test-ai", {

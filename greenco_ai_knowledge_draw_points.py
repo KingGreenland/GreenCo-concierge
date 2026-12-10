@@ -87,7 +87,7 @@ AGENT_DRAW_POINTS = {
         "name": "GreenCo Clone Librarian",
         "topics": ["web_design", "software_engineering", "ai_agent_engineering",
                    "system_administration", "cloud_server_operations", "networking",
-                   "database_information", "business_administration", "law_compliance",
+                   "database_information", "business_administration", "law_compliance", "ethics_morality",
                    "intellectual_property", "product_engineering", "safety_quality_environment",
                    "accounting_ledger", "writing_communication", "records_cataloging",
                    "research_science", "security_privacy", "operations_reliability",

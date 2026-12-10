@@ -45,6 +45,7 @@ CATEGORY_RULES = {
     "database_information": ("database", "postgres", "sql", "schema", "index", "catalog", "data model"),
     "business_administration": ("business", "accounting", "finance", "operations", "management", "customer"),
     "law_compliance": ("law", "legal", "compliance", "regulation", "jurisdiction", "contract"),
+    "ethics_morality": ("ethics", "morality", "moral philosophy", "religious reference", "moral reasoning", "virtue ethics", "justice", "mercy", "stewardship"),
     "intellectual_property": ("patent", "copyright", "trademark", "licensing", "license", "intellectual property"),
     "security_privacy": ("security", "privacy", "authentication", "authorization", "encryption", "vulnerability"),
     "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication", "genetics", "genomics", "genome", "dna", "rna", "bioinformatics"),
@@ -92,6 +93,7 @@ SEED_CATEGORIES = {
     "database_information": ("PostgreSQL administration", "Schema and data modeling", "Indexes and query performance", "Migrations backup and recovery"),
     "business_administration": ("Business operations and management", "Finance and planning", "Customer and vendor administration", "Policies and organizational governance"),
     "law_compliance": ("United States and Pennsylvania law", "Contracts and commercial terms", "Privacy and regulatory compliance", "Employment safety and corporate governance"),
+    "ethics_morality": ("Moral philosophy and ethical frameworks", "Justice, fairness, and stewardship", "Religious and philosophical reference sources", "Interpretation, context, and ethical review"),
     "intellectual_property": ("Patent research and applications", "Copyright and trademarks", "Licensing and open source", "Ownership and commercialization"),
     "product_engineering": ("Product design and CAD", "Prototyping and validation", "Materials and manufacturing", "Robotics and automation"),
     "safety_quality_environment": ("Workplace health and safety", "Quality systems and inspection", "Environmental compliance", "Risk assessment and corrective action"),
@@ -139,6 +141,7 @@ SEED_SUBCATEGORY_PAIRS = {
     "database_information": ("Data modeling, SQL, and transactions", "Indexes, retrieval, performance, and recovery"),
     "business_administration": ("Strategy, governance, and organization", "Finance, procurement, operations, and delivery"),
     "law_compliance": ("Jurisdiction, rights, and regulatory duties", "Contracts, filings, compliance, and legal review"),
+    "ethics_morality": ("Moral principles, ethical frameworks, and source traditions", "Contextual interpretation, stewardship, and human review"),
     "intellectual_property": ("Invention, authorship, ownership, and clearance", "Patent filing, licensing, and commercialization"),
     "product_engineering": ("Requirements, design, materials, and prototyping", "Manufacturing, robotics, quality, and lifecycle"),
     "safety_quality_environment": ("Hazard identification, safeguards, and training", "Permits, monitoring, audits, and corrective action"),
@@ -733,8 +736,67 @@ def maintenance_report(*, limit: int = 100) -> dict:
         }
         events = conn.execute("SELECT event_type,severity,object_ref,details,created_at FROM knowledge_maintenance_events ORDER BY created_at DESC LIMIT %s",
                               (limit,)).fetchall()
-    return {"version": VERSION, "counts": counts, "recent_events": [dict(e) for e in events],
+    try:
+        from greenco_matrix_archive import storage_report
+        storage = storage_report()
+    except Exception as exc:
+        storage = {"available": False, "error_code": type(exc).__name__,
+                   "note": "Archive metrics are unavailable until the separate archive reader and schema gates pass."}
+    return {"version": VERSION, "counts": counts, "storage": storage,
+            "recent_events": [dict(e) for e in events],
             "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
+
+def preview_retention_candidates(*, older_than_days: int = 180, limit: int = 100) -> dict:
+    """Read-only retention dry run; never archives, deletes, moves, or mutates files."""
+    if isinstance(older_than_days, bool) or not isinstance(older_than_days, int) or not 1 <= older_than_days <= 3650:
+        raise ValueError("older_than_days must be an integer from 1 to 3650.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be an integer from 1 to 500.")
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
+        rows = conn.execute(
+            """SELECT f.file_id::text AS file_id, f.relative_path, f.file_status,
+                      f.sha256, f.size_bytes, f.last_seen_at, f.metadata,
+                      d.document_status, s.review_status
+               FROM knowledge_file_registry f
+               LEFT JOIN knowledge_documents d ON d.document_id=f.document_id
+               LEFT JOIN knowledge_sources s ON s.source_id=d.source_id
+               WHERE f.last_seen_at < NOW() - (%s * INTERVAL '1 day')
+                 AND f.file_status IN ('missing','duplicate','unsupported','quarantined')
+               ORDER BY f.last_seen_at ASC
+               LIMIT %s""",
+            (older_than_days, limit),
+        ).fetchall()
+    candidates = []
+    for row in rows:
+        metadata = row.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        retention_class = str(metadata.get("retention_class", "unclassified")).lower()
+        legal_hold = metadata.get("legal_hold") is True or retention_class in {"protected", "legal_hold"}
+        active_approved = row.get("document_status") == "active" and row.get("review_status") == "approved"
+        protected = legal_hold or active_approved
+        candidates.append({
+            "file_id": row["file_id"],
+            "relative_path": row["relative_path"],
+            "file_status": row["file_status"],
+            "sha256": row["sha256"],
+            "size_bytes": row["size_bytes"],
+            "last_seen_at": row["last_seen_at"].isoformat() if hasattr(row.get("last_seen_at"), "isoformat") else str(row.get("last_seen_at")),
+            "retention_class": retention_class,
+            "classification": "protected_hold" if protected else "human_review_required",
+            "safe_to_delete": False,
+            "recommended_action": "retain" if protected else "review_archive_restore_and_retention_policy",
+        })
+    return {
+        "mode": "read_only_dry_run",
+        "candidate_count": len(candidates),
+        "candidates": candidates,
+        "deletion_authorized": False,
+        "deletion_performed": False,
+        "automatic_deletion_enabled": False,
+    }
+
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:

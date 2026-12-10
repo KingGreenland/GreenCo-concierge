@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import librarian_orchestrator as librarian
+import greenco_knowledge_catalog as catalog
 
 
 class LibrarianOrchestratorTests(unittest.TestCase):
@@ -103,6 +104,25 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         result = librarian.draw_for_task("greenco-conversation-ai", "dialogue state management")
         self.assertEqual(result["knowledge_state"], "drawn")
         submit.assert_not_called()
+
+    def test_retention_preview_worker_operation_is_read_only(self):
+        expected = {
+            "mode": "read_only_dry_run", "candidate_count": 0, "candidates": [],
+            "deletion_authorized": False, "deletion_performed": False,
+            "automatic_deletion_enabled": False,
+        }
+        with patch.object(librarian.matrix, "require_clone_owner"), patch.object(
+            catalog, "preview_retention_candidates", return_value=expected
+        ) as preview:
+            adapter = librarian.build_worker_adapter()
+            result = adapter({
+                "work_order_id": "retention-preview-1",
+                "payload": {"operation": "retention_preview", "older_than_days": 90, "limit": 25},
+            })
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "knowledge_retention_dry_run")
+        self.assertFalse(result["result"]["deletion_performed"])
+        preview.assert_called_once_with(older_than_days=90, limit=25)
 
     def test_completion_draw_defaults_to_clone_identity(self):
         with patch.object(librarian, "complete_task_knowledge_check", return_value={"knowledge_check_passed": True}) as check:
