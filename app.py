@@ -6139,16 +6139,12 @@ def start_internal_test_audit_background():
         return
     try:
         initialized = _initialize_clone_agent_testers()
-        greenco_system_maintenance.synchronize_registered_testers()
-        tester_reports = []
-        for ai_id, tester in CLONE_AGENT_TESTERS.items():
-            report = tester.run(synchronize=False)
-            tester_reports.append({
-                "ai_id": ai_id,
-                "state": report.get("state"),
-                "passed": report.get("passed", 0),
-                "failed": report.get("failed", 0),
-            })
+        tester_batch = greenco_agent_tester.run_tester_batch(
+            CLONE_AGENT_TESTERS,
+            {"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip()},
+            synchronize=True,
+        )
+        tester_reports = tester_batch["results"]
         assessment = internal_test_system.build_system_assessment(ROOT)
         offline_suite = internal_test_system.run_offline_suite(ROOT)
         recovery = internal_recovery_controller.build_recovery_snapshot(
