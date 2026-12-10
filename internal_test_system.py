@@ -1,7 +1,7 @@
 """"Offline, side-effect-free foundation for GreenCo's internal test system."""
 from pathlib import Path
 
-SYSTEM_VERSION = "greenco-internal-test-system/0.4.5"
+SYSTEM_VERSION = "greenco-internal-test-system/0.4.6"
 
 COMPONENTS = (
     {"id":"clone_concierge","module":"app.py","domain":"concierge","dependencies":["owner_auth.py","database.py","concierge_ai_bridge.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
@@ -17,7 +17,7 @@ COMPONENTS = (
     {"id":"project_execution_engine","module":"greenco_project_execution_engine.py","domain":"orchestration","dependencies":["program_creation_ai.py","greenco_reasoning_core.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
     {"id":"evolver","module":"program_evolution_ai.py","domain":"evolution","dependencies":["evolver_training.py","evolution_governance.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"coder_and_repair_review","module":"fix_coding_ai.py","domain":"engineering","dependencies":["artifact_security.py","program_creation_ai.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":[]},
-    {"id":"librarian_and_knowledge","module":"librarian_orchestrator.py","domain":"knowledge","dependencies":["greenco_knowledge_retrieval.py","greenco_librarian_admission.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
+    {"id":"librarian_and_knowledge","module":"librarian_orchestrator.py","domain":"knowledge","dependencies":["greenco_knowledge_retrieval.py","greenco_librarian_admission.py","greenco_knowledge_catalog.py","customer_asset_rights.py","greenco_matrix_archive.py","database.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"matrix_archive_storage","module":"greenco_matrix_archive.py","domain":"data_archival","dependencies":["greenco_librarian_archive.py","greenco_archive_key_provider.py","greenco_knowledge_matrix.py","database.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"customer_asset_rights_matrix","module":"customer_asset_rights.py","domain":"customer_asset_rights","dependencies":["database.py","greenco_knowledge_matrix.py"],"safe_tests":["static","synthetic","integration_simulation"],"protected_tests":["protected_read_only"]},
     {"id":"archive_key_management","module":"greenco_archive_key_provider.py","domain":"security","dependencies":["greenco_matrix_archive.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
