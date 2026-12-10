@@ -493,3 +493,15 @@ Scope: read-only runtime/repository inspection of the isolated Clone service and
 - The latest live heartbeat failure and the 12/14 site acceptance result require diagnosis at the next safe Clone-only candidate. Do not suppress failed checks or weaken the database/Matrix gates to force green.
 
 **Disposition:** Clone service is DEPLOYED and listener-healthy; exact-SHA regression/disposable PostgreSQL/auto-connect CI passed. Site acceptance, internal-test audit, AI registry heartbeat, owner authentication, live Matrix least-privilege isolation, authenticated ChatGPT command gateway, external smoke, and KJV acceptance remain OPEN/BLOCKED. No production readiness claim.
+
+
+## 2026-12-09 — Clone registry heartbeat gate repair (source-only)
+
+- Traced the recurring Clone Concierge heartbeat error to a gate mismatch: Clone registry persistence was explicitly held because Clone database identity/write isolation was not verified, but startup still launched the durable registry heartbeat thread. Each pulse then attempted a database-backed heartbeat through the closed write gate and failed with a generic RuntimeError.
+- Updated `greenco_ai_registry.start_presence_heartbeat()` on the active Clone branch to return a structured deferred result and start no thread when the exact Clone service's database write gate is closed. Non-Clone behavior and Clone behavior with the verified write gate open are unchanged.
+- Added `tests/test_ai_registry_heartbeat_gate.py` with two regression cases: closed gate must not start a thread; open gate must start the heartbeat thread.
+- Source commit: `407d6ca6ad3048f353ecf2fe27f3a63daf5db155`. Regression test file commit: `acc131c389b20e96ec6cfbfa5f4f79e672ece60c`. Both changes are on `fix/librarian-retrieval-observability-and-gap-gating`; read-back verified.
+- Local Python AST parse of the new test file succeeded. GitHub Actions returned no workflow runs for the new commit, so the new tests are **not yet CI-verified**. The source change is **not deployed**; Render automatic deploy remains OFF. Do not claim live heartbeat behavior changed yet.
+- This repair removes a known futile retry loop without weakening the database gate or pretending the registry is live. Actual heartbeat persistence remains BLOCKED until Clone database identity and least-privilege write permissions are verified.
+
+**Status:** IMPLEMENTED (source-only); regression test ADDED; CI verification and runtime recheck OPEN.
