@@ -67,7 +67,7 @@ class OperationalLogTests(unittest.TestCase):
              patch.object(logs, "ensure_schema"), \
              patch.object(logs.database, "clone_log_writer_connection", return_value=fake):
             result = logs.record_event(
-                "greenco-test-agent", "agent_test.completed",
+                "greenco-librarian", "agent_test.completed",
                 metadata={"status": "passed", "api_token": "never-persist"},
             )
         self.assertTrue(result["recorded"])
