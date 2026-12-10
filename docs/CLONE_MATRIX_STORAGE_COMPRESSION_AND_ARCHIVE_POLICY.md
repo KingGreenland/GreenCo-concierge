@@ -42,7 +42,7 @@ The Matrix catalog must retain a searchable archive record and member mapping. A
 - Archive status: staged, verified, active, restore-tested, superseded, quarantined, or retired.
 - Links to the original Matrix catalog records and provenance.
 
-The Matrix catalog remains authoritative for search and authorization. An archive is not considered active or eligible for cleanup until its catalog mapping is committed and independently verified.
+The Matrix catalog remains authoritative for search and authorization. An archive is not considered active or eligible for cleanup until its catalog mapping is committed and independently verified. The archive service packages the actual Matrix document body and chunk payloads (plus their IDs, hashes and metadata), not merely the local file mirror. The original database text remains intact after archive creation; this stage provides verified compressed copies and recoverability, not yet database-space reclamation.
 
 ## Safe lifecycle
 
@@ -74,7 +74,7 @@ Do not archive a document solely because it is old, and do not delete a document
 - Add catalog APIs for archive listing, member lookup, archive-state transitions, and retrieval authorization.
 - Add a Matrix-owned archive worker that calls the shared archive engine; keep Librarian as the request/orchestration interface.
 - Add idempotency, bounded batch sizing, concurrency control, resumability, and failure recovery.
-- Add metrics and maintenance reports for bytes saved, archive health, restore tests, and backlog.
+- Add metrics and maintenance reports for live Matrix document/chunk bytes, file-registry bytes, archive bytes, archive health, restore tests, and backlog. Do not label copied bytes as reclaimed storage.
 - Test synthetic Matrix-to-archive-to-Matrix round trips, wrong-key/tamper rejection, partial failures, retries, interrupted publication, authorization denials, and rollback.
 - Prove Clone database identity and exact reader/writer grants before any live Matrix integration or write.
 
