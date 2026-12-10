@@ -51,8 +51,8 @@ A capability is complete only when its code is integrated on this branch, depend
 - PR #211 initial head passed all three workflows: Concierge security/regression, disposable PostgreSQL acceptance, and CodeQL. This validates that commit only; it does not validate the later commits listed below.
 - The integration branch initially contained pre-existing versions of language helper files. Their blob SHAs and lengths differed from the language feature branch; they were not treated as exact imports.
 - The canonical English Language Volume 1 markdown, YAML source manifest, operations log, and volume acceptance test have now been copied from feature/english-language-volume-integration-2026-12-08 into this integration branch in separate commits. The volume content is first-party GreenCo material; Webster 1913 remains metadata-only and has not been downloaded or ingested.
-- The integration branch currently contains the source volume and its acceptance test, but live Matrix indexing and retrieval remain blocked by the scanner and DB-isolation prerequisites below.
-- The language intelligence module and agent communication helper are NOT yet reconciled. Their source and integration versions differ; no wholesale overwrite has been made.
+- The integration branch now contains the source volume, corrected staging manifest, operations log, volume acceptance test, language intelligence module, and draft language catalog. Live Matrix indexing and retrieval remain blocked by the scanner and DB-isolation prerequisites below.
+- The complete language intelligence module has now been selectively restored from the language feature branch, together with its 81 KB reviewed draft catalog. The catalog loader is explicitly opt-in, stores in memory unless a durable repository is injected, does not release packages, and does not start agent rollouts. Existing integration communication helper v1.1.0 was retained because it is newer than the source branch helper; its 13-agent roster is covered by tests.
 - PR #211 is still a draft integration candidate. Re-run all workflows on its latest head before treating the new volume artifacts as CI-validated.
 
 ## Status
