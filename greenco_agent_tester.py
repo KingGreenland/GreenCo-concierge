@@ -259,16 +259,18 @@ def run_tester_batch(testers: dict[str, AgentTester], context: dict | None = Non
             })
         passed = sum(1 for row in results if row["accepted"])
         failed = len(results) - passed
-        return {
+        batch_result = {
             "status": "passed" if failed == 0 else "degraded",
             "tester_count": len(results),
             "passed": passed,
             "failed": failed,
             "results": results,
-            "synchronization": synchronization,
             "network_accessed": False,
             "database_writes_performed": False,
         }
+        if synchronization is not None:
+            batch_result["synchronization"] = synchronization
+        return batch_result
 
 def create_agent_tester(ai_id: str, profile: str | None = None) -> AgentTester:
     """Create a fresh tester instance; never returns a shared singleton."""
