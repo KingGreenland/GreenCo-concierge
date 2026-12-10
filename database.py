@@ -488,6 +488,27 @@ def matrix_writer_connection():
         yield conn
 
 
+def approval_audit_reader_database_url():
+    """Optional, separately scoped read-only approval-audit credential."""
+    return os.environ.get("GREENCO_APPROVAL_AUDIT_READER_DATABASE_URL", "").strip()
+
+
+@contextmanager
+def approval_audit_reader_connection():
+    url = approval_audit_reader_database_url()
+    if not url:
+        raise RuntimeError("GREENCO_APPROVAL_AUDIT_READER_DATABASE_URL is not configured")
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000",
+    ) as conn:
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            yield conn
+
+
 def ping():
     """Return whether PostgreSQL answers a minimal read-only health query."""
     try:
