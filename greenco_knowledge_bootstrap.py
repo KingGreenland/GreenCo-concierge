@@ -41,10 +41,9 @@ def start_maintenance_loop() -> bool:
         while True:
             time.sleep(interval)
             try:
-                import database
-                if not database.database_url() or not database.ping():
-                    print("GreenCo knowledge maintenance skipped: database unavailable", flush=True)
-                    continue
+                import greenco_knowledge_matrix as matrix
+                matrix.require_matrix_reader()
+                matrix.require_matrix_writer()
                 import greenco_knowledge_catalog
                 report = greenco_knowledge_catalog.scan_files()
                 print("GREENCO_KNOWLEDGE_MAINTENANCE " + json.dumps(report, sort_keys=True), flush=True)
@@ -120,7 +119,7 @@ def register_external_source_metadata(matrix=None) -> dict:
             out["errors"].append({"title": str(item.get("title", "unknown"))[:160],
                                   "error_code": type(exc).__name__})
     if topic_links:
-        with database.connection() as conn:
+        with database.matrix_writer_connection() as conn:
             for source_id, topic in topic_links:
                 result = conn.execute(
                     """INSERT INTO knowledge_source_topics(source_id,topic_key,confidence)
@@ -194,7 +193,7 @@ def register_subject_research_tasks(matrix=None) -> dict:
     out = {"tasks_seen": len(SUBJECT_RESEARCH_TASKS), "created": 0, "already_queued": 0, "status_counts": {}, "worker_status": "not_deployed", "errors": []}
     for topic, query, jurisdiction, priority in SUBJECT_RESEARCH_TASKS:
         try:
-            with database.connection() as conn:
+            with database.matrix_reader_connection() as conn:
                 existing = conn.execute(
                     "SELECT task_id::text AS task_id,status FROM knowledge_research_tasks "
                     "WHERE query_text=%s AND status IN ('queued','researching','awaiting_review') LIMIT 1",
@@ -267,7 +266,7 @@ def run_agent_drawpoint_smoke() -> dict:
 def catalog_diagnostics() -> dict:
     """Return titles/paths for uncategorized docs and names of pending categories/files."""
     import database
-    with database.connection() as conn:
+    with database.matrix_writer_connection() as conn:
         uncategorized = conn.execute(
             """SELECT d.document_id::text AS document_id,d.title,
                       d.metadata->>'repository_path' AS repository_path
@@ -297,13 +296,14 @@ def run_if_enabled() -> dict | None:
         return None
     if os.environ.get("GREENCO_KNOWLEDGE_BOOTSTRAP", "").strip().lower() != "true":
         return None
-    import database
-    if not database.database_url() or not database.ping():
-        raise RuntimeError("Knowledge bootstrap requires a reachable configured database.")
     import greenco_knowledge_matrix as matrix
     import greenco_knowledge_catalog as catalog
 
-    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=database_ready", flush=True)
+    # Require both separately provisioned credentials and verify their effective
+    # grants before any indexing, research queue, or catalog write can begin.
+    matrix.require_matrix_reader()
+    matrix.require_matrix_writer()
+    print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=dedicated_matrix_roles_verified", flush=True)
     matrix.ensure_schema()
     print("GREENCO_KNOWLEDGE_BOOTSTRAP stage=matrix_schema_ready", flush=True)
     catalog.ensure_schema()
