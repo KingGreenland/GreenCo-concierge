@@ -86,7 +86,7 @@ def evaluate_gate_readiness(data: dict, scanner: dict, checker_route_status: int
     blockers = []
     database_attested = data.get("database_connected") is True
     if not database_attested:
-        blockers.append("Clone database identity/isolation is not attested; database ping is intentionally suppressed")
+        blockers.append("Clone Matrix reader least-privilege and Master database separation are not attested; public database ping is intentionally suppressed")
     scanner_ready = scanner.get("configured") is True and scanner.get("reachable") is True
     if not scanner_ready:
         blockers.append("ClamAV scanner must be configured and reachable before gate activation")
