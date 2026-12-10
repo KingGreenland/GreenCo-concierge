@@ -1139,8 +1139,22 @@ def run_clone_interface_smoke_test():
         ):
             raise RuntimeError("public clone availability response is invalid")
 
+        status_url = "http://127.0.0.1:%s/api/clone-interface/status" % port
+        try:
+            urllib.request.urlopen(
+                urllib.request.Request(
+                    status_url,
+                    headers={"Accept": "application/json", "X-Forwarded-Proto": "https"},
+                ),
+                timeout=8,
+            )
+            raise RuntimeError("protected clone status unexpectedly allowed an anonymous request")
+        except urllib.error.HTTPError as exc:
+            if exc.code != 401:
+                raise RuntimeError("anonymous clone status returned HTTP %s" % exc.code)
+
         status_request = urllib.request.Request(
-            "http://127.0.0.1:%s/api/clone-interface/status" % port,
+            status_url,
             headers={
                 "Accept": "application/json",
                 "Authorization": "Bearer " + token,
@@ -1162,8 +1176,8 @@ def run_clone_interface_smoke_test():
         )
         with urllib.request.urlopen(widget_request, timeout=8) as response:
             widget_html = response.read(500000)
-        if b"/api/clone-interface/status" not in widget_html or b"/api/clone-interface/command" not in widget_html:
-            raise RuntimeError("clone widget page is missing its clone API wiring")
+        if b"/api/clone-interface/availability" not in widget_html or b"/api/clone-interface/command" not in widget_html:
+            raise RuntimeError("clone widget page is missing its public availability or command API wiring")
 
         unauthorized = urllib.request.Request(
             base, data=payload,
