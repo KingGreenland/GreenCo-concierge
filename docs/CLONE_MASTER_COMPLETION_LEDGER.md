@@ -448,3 +448,48 @@ The Render inspection interface exposed resource metadata but no backup inventor
 ## 2026-12-09 — Clone command gateway dependency reconciliation
 
 PR #148, referenced by issue #153 as the source of the Clone-only command gateway/client, currently appears **closed** in GitHub search. Its own description still says exact-head regression/compile CI and the authenticated live client round-trip are pending. The available search record does not expose a merge commit; closure is not treated as merge or acceptance. Issue #153 remains OPEN until the gateway/client is read from the active Clone branch and an authenticated end-to-end round-trip proves fixed Clone identity, allowlisted commands, and zero Master routing. No endpoint, credentials, service settings, or secrets were accessed or changed for this check.
+
+
+## 2026-12-09 — live Clone connection and acceptance recheck (23:09 ET / 2026-12-10 04:09 UTC)
+
+Scope: read-only runtime/repository inspection of the isolated Clone service and exact deployed commit. No Master/main/production access, no secrets read, no database writes, no allowlist changes, no deployment, no paid action.
+
+### Exact runtime identity
+- Render workspace: `tea-dc82m7mtlv9c73c8utug`.
+- Active Clone service: `srv-dc9j8jou01pc73a9sa10`, service name `feature/concierge-evolution-coordinator`, public slug `greenco-concierge-evolution-test`.
+- Configured source branch: `fix/librarian-retrieval-observability-and-gap-gating`; automatic deploy is OFF.
+- Latest observed deployment: `dep-dcd0t6s9v7es738i6ldg`, status `live`, deployed commit `63a782bdc07210426150104bfecf6767b147ecb1` (tester overlay applied locally without database-backed synchronization).
+- Render application logs show repeated `GET /health 200`. No Render error-level logs were returned for the sampled window. This proves listener health only, not full application readiness.
+- Clone startup log explicitly says Clone-only runtime mode, Master-directed worker/shared auto-connect held disabled. Clone interface smoke reported PASS for widget/status/auth/command/Clone identity/Master isolation. Master operating-log identities returned 403 and were excluded.
+
+### Exact deployed-commit CI
+- Security/regression workflow run `48456662159`: SUCCESS; compile step passed; `python -m unittest` ran 1,658 tests, 40 skipped, zero failures.
+- Disposable PostgreSQL acceptance run `48456661763`: SUCCESS; coordinator, AI registry, advancement classification, Librarian Connection Checker lifecycle, worker notes/Matrix PostgreSQL, and member-income attribution jobs passed. Separate KJV acceptance job was SKIPPED.
+- Component auto-connect run `48456661667`: SUCCESS.
+- External smoke workflow run `48456661723`: SKIPPED.
+- These are CI/disposable-database results on the deployed SHA, not proof of live external provider, Matrix, or authenticated ChatGPT command-gateway operation.
+
+### Live Clone acceptance defects
+- The 13 per-agent tester suite reported 13/13 testers accepted, 3 checks each, zero failures, no network access, and no database writes.
+- The site-level acceptance run reported 12/14 checks passed and `accepted=false`.
+- The separate internal-test audit reported offline suite PASS (16 tests; 10 simulation tests; zero failures), synthetic recovery drill PASS, source inventory valid (140/140 modules parsed), but only 12/13 testers ready; overall audit `passed=false`.
+- Runtime logs continue to report recurring AI presence heartbeat failures for `greenco-concierge-evolution-test` as `RuntimeError (registry_operation_failed)`. The current public-safe log does not disclose the underlying exception. Do not label the registry/heartbeat integrated or live-verified.
+- Clone operating-log audit reported 12/12 hash chains verified, no chain failures, and Master streams excluded. It also recorded one Clone filing-system identity missing before initialization; later stream inventory showed 12 expected streams and no missing streams. Recheck on the next exact candidate.
+- Owner-auth audit reported `configured=false`, zero authorized owners, and missing Google OAuth/session configuration. Owner sign-in is not live-verified.
+
+### Database and Matrix safety finding
+- Render lists only one PostgreSQL resource: `dpg-dc8464h5efls73a8u210-a`, `greenco_concierge_db`, Free PostgreSQL 18, expires 2027-01-01 16:10:58Z, external IP allowlist empty.
+- External Render SQL connector was blocked by the empty IP allowlist. The allowlist was preserved unchanged.
+- Clone-local data-flow diagnostic (reported in application logs) completed read-only checks and reported database connection OK, no DDL/DML, no Matrix changes, all 75 Matrix-owned objects present and SELECT-visible; however, the connected database role was not unprivileged, all 75 objects were writable by that role, and `matrix_reader_role_safe=false`.
+- A static source inventory identified 31 outbound integration surfaces and their environment-key names/host references. This is code-surface inventory, not evidence that records were transmitted externally. The offline suite reported no network access. Actual egress destinations/traffic remain unverified.
+- Existing issue #156 remains controlling: Master and Clone DATABASE_URL key names exist, but actual database identity and isolation are unproven. No secret values were read. Do not enable database writes, Matrix ingestion, or worker queue activity until separate Clone DB identity and least-privilege role are proven, and backup/restore is verified.
+
+### Open integration work
+- Issue #153: authenticated ChatGPT-to-Clone MCP command gateway round-trip not verified; direct host integration remains unavailable in this session.
+- Issue #158: reconcile internal testing modules without importing stale app/database snapshots; no DDL or scheduler activation.
+- Issue #165: unified Concierge–Matrix–Agent build order is source documentation only; no live queue insertion or agent acknowledgement has been verified.
+- Issue #120: broad read-only inventory remains distinct from implementation and is not to be treated as an execution task.
+- English language and developer knowledge files are source-readable through the workbench checks, but live Matrix read/write, persistence, and per-agent read-after-write remain blocked by database isolation.
+- The latest live heartbeat failure and the 12/14 site acceptance result require diagnosis at the next safe Clone-only candidate. Do not suppress failed checks or weaken the database/Matrix gates to force green.
+
+**Disposition:** Clone service is DEPLOYED and listener-healthy; exact-SHA regression/disposable PostgreSQL/auto-connect CI passed. Site acceptance, internal-test audit, AI registry heartbeat, owner authentication, live Matrix least-privilege isolation, authenticated ChatGPT command gateway, external smoke, and KJV acceptance remain OPEN/BLOCKED. No production readiness claim.
