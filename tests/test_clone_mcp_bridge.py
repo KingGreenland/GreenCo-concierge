@@ -31,6 +31,8 @@ class CloneMCPBridgeTests(unittest.TestCase):
             result = bridge._request("/api/clone-interface/status")
         self.assertEqual(result["status"], "connected")
         self.assertTrue(any(isinstance(item, bridge._RejectRedirects) for item in opener.handlers))
+        self.assertTrue(any(isinstance(item, bridge.ProxyHandler) and item.proxies == {} for item in opener.handlers))
+        self.assertTrue(any(isinstance(item, bridge.HTTPSHandler) for item in opener.handlers))
         self.assertEqual(opener.request.full_url, bridge.CLONE_BASE + "/api/clone-interface/status")
         self.assertEqual(opener.timeout, 18)
 

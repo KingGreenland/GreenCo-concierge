@@ -11,7 +11,7 @@ import os
 import re
 import ssl
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 MAX_PROMPT_CHARS = 12_000
 MAX_OUTPUT_CHARS = 100_000
@@ -148,7 +148,7 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         "Accept": "application/json",
         "User-Agent": "GreenCo-Concierge/1.0",
     })
-    client = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
+    client = opener or build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
     try:
         response = client.open(request, timeout=TIMEOUT_SECONDS)
         with response:
@@ -269,7 +269,7 @@ def generate_concierge_reply(payload: dict, *, coordination_package=None, opener
         "Accept": "application/json",
         "User-Agent": "GreenCo-Concierge/1.0",
     })
-    client = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
+    client = opener or build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
     try:
         response = client.open(request, timeout=TIMEOUT_SECONDS)
         with response:

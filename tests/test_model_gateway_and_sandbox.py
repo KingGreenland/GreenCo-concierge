@@ -145,6 +145,20 @@ class ModelGatewayTests(unittest.TestCase):
             with self.assertRaises(model_gateway.ModelNotConfigured):
                 model_gateway.generate_concierge_reply(self.concierge_payload())
 
+    def test_default_model_transport_disables_proxies_and_redirects(self):
+        captured = {}
+        opener = _Opener({"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": "safe output"}
+        ]}]})
+        def build(*handlers):
+            captured["handlers"] = handlers
+            return opener
+        with patch.object(model_gateway, "build_opener", side_effect=build):
+            model_gateway.generate_source(self.payload())
+        self.assertTrue(any(isinstance(h, model_gateway.ProxyHandler) and h.proxies == {} for h in captured["handlers"]))
+        self.assertTrue(any(isinstance(h, model_gateway._RejectRedirects) for h in captured["handlers"]))
+        self.assertTrue(any(isinstance(h, model_gateway.HTTPSHandler) for h in captured["handlers"]))
+
     def test_provider_status_never_exposes_secret(self):
         status = model_gateway.provider_status()
         self.assertTrue(status["configured"])

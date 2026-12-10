@@ -1666,3 +1666,12 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Tests:** updated transport fakes to avoid real network access; added destination mismatch and redirect rejection cases. No external request or worker dispatch was made.
 - **Limitations:** these are application-level client controls, not a runtime firewall. They do not prove DNS pinning, host ownership, Render egress restrictions, or the absence of other runtime egress paths. Browser automation remains disabled without an isolated driver that enforces a pre-request allowlist. Live external transports remain unapproved and untested.
 - **Verification:** fresh exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Disable ambient proxy routing on external provider clients
+
+- **Finding:** the OpenAI model gateway, fixed Clone interface client, and fixed-host Clone MCP bridge rejected redirects but still used urllib's default environment-proxy discovery. This was not a direct data leak by itself, but it allowed ambient proxy configuration to change the network path without an explicit application-level destination decision.
+- **Fix:** all three now construct HTTPS clients with `ProxyHandler({})`, TLS certificate verification, and their existing redirect-rejection handlers. The FX and video-worker clients already use the same no-proxy/redirect-rejecting pattern after the preceding correction.
+- **Tests:** model gateway verifies no-proxy HTTPS and redirect rejection; MCP bridge verifies the same handler policy. Video-worker tests patch the active opener factory, not the removed `urlopen` call.
+- **Limitations:** this does not block operating-system, service-mesh, DNS, or network-layer routing, and does not prove egress firewall policy. It removes environment-derived proxy routing from these application clients only.
+- **Verification:** exact-head CI required.
