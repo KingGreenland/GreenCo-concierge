@@ -161,6 +161,47 @@ class MatrixLanguageRepositoryTests(unittest.TestCase):
         with self.assertRaisesRegex(language.LanguageServiceError, "eleven Clone-owned"):
             service.register_agent("greenco-master-control", role="Master Control")
 
+    def test_authenticated_delivery_adapter_must_verify_receipt(self):
+        class Adapter:
+            def deliver(self, agent_id, package):
+                return {"receipt_id": "receipt-123", "agent_id": agent_id}
+
+            def verify_receipt(self, receipt, *, agent_id, language_id, version):
+                return (
+                    receipt.get("agent_id") == agent_id
+                    and receipt.get("receipt_id") == "receipt-123"
+                    and language_id == "en-us"
+                    and version == "1.0.0"
+                )
+
+        service = language.LanguageService(
+            language.InMemoryLanguageRepository(), delivery_adapter=Adapter()
+        )
+        service.register_agent("greenco-librarian", role="Librarian")
+        service.create_package(
+            language_id="en-us", version="1.0.0", kind="human",
+            display_name="English", specification={"locale": "en-US"},
+            examples=[{"input": "x", "expected": "y"}],
+            conformance_tests=[{"name": "plain_language", "expected": "pass"}],
+            provenance=["internal-guide"], rights_status="internal",
+        )
+        for state in ("research", "validation", "pending_approval"):
+            service.advance_state("en-us", "1.0.0", state)
+        service.advance_state(
+            "en-us", "1.0.0", "released",
+            evidence={
+                "conformance_passed": True,
+                "security_review_passed": True,
+                "rights_review_passed": True,
+            },
+        )
+        rollout = service.start_rollout("en-us", "1.0.0")
+        item = rollout["agents"]["greenco-librarian"]
+        self.assertTrue(rollout["delivery_adapter_configured"])
+        self.assertEqual(item["state"], "delivered")
+        self.assertEqual(item["delivery_status"], "delivered")
+        self.assertEqual(item["delivery_receipt_id"], "receipt-123")
+
     def test_rollout_does_not_claim_delivery_without_authenticated_adapter(self):
         service = language.LanguageService(language.InMemoryLanguageRepository())
         service.register_agent("greenco-librarian", role="Librarian")
