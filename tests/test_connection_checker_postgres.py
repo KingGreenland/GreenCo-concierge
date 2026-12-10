@@ -131,7 +131,7 @@ class ConnectionCheckerPostgresLifecycleTests(unittest.TestCase):
                 }],
             )
 
-        self.assertTrue(result["verified"])
+        self.assertTrue(result["verified"], result)
         self.assertEqual(result["registered_count"], 1)
         self.assertEqual(result["session"]["status"], "closed")
         self.assertEqual(result["session"]["transfers"][0]["status"], "registered")
