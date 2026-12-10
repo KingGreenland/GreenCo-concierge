@@ -1732,3 +1732,10 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Fix:** expanded the static inventory to identify HTTP client classes, subprocess process launchers, async connection APIs, common SDK imports, and shell launch sinks. This remains a source-level inventory, not a runtime firewall.
 - **Tests:** added synthetic fixtures for `http.client.HTTPSConnection`, `subprocess.run`, and `os.system` detection; existing secret-safe host-only reporting remains.
 - **Safety:** scanner parses source text only; no imports, sockets, processes, or network requests are executed.
+
+
+### 2026-12-10 — Full Clone outbound source-inventory regression
+
+- Added a repository-wide static inventory test that parses every non-test Python source file and asserts the known outbound-capable modules are present in the inventory: Connection Checker, peer connector, SMTP, FX, model gateway, Render sandbox, video worker, Clone interface, and MCP bridge.
+- The test asserts parsing is complete and the report does not claim runtime network, database, process, or secret observation.
+- This is static source coverage only; the separate runtime egress firewall/attestation gate remains open.

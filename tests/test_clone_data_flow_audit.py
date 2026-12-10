@@ -74,6 +74,23 @@ RenderAsync()
                 self.assertEqual(result["network_imports"], [])
                 self.assertEqual(result["outbound_calls"], [])
 
+
+    def test_full_clone_source_inventory_reports_known_outbound_surfaces(self):
+        root = Path(__file__).resolve().parents[1]
+        report = audit.scan_repository(root)
+        self.assertEqual(report["status"], "completed")
+        self.assertGreater(report["python_source_count"], 0)
+        self.assertGreater(report["outbound_surface_count"], 0)
+        paths = {item["path"] for item in report["outbound_surfaces"]}
+        expected = {
+            "connection_checker_fetch.py", "central_concierge_connector.py",
+            "email_service.py", "finance_data.py", "model_gateway.py",
+            "sandbox_runner.py", "video_worker_client.py",
+            "greenco_clone_interface_client.py", "greenco_clone_mcp_bridge.py",
+        }
+        self.assertTrue(expected.issubset(paths), sorted(expected - paths))
+        self.assertTrue(all(value is False for value in report["safety"].values()))
+
     def test_repository_scan_never_claims_runtime_observation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
