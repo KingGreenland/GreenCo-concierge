@@ -257,7 +257,7 @@ def matrix_asset_rights_read_only_enabled() -> bool:
 
 @contextmanager
 def matrix_asset_rights_read_only_connection():
-    """Open the separate exact 10-table customer-asset rights reader."""
+    """Open the separate exact 11-table customer-asset rights reader."""
     with matrix_read_only_connection(asset_rights_reader=True) as conn:
         yield conn
 
