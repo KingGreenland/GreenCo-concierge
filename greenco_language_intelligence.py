@@ -78,6 +78,13 @@ class LanguageRepository(Protocol):
     audit: list
 
 
+class AgentDeliveryAdapter(Protocol):
+    """Authenticated transport contract; implementations must verify signed receipts."""
+    def deliver(self, agent_id: str, package: dict) -> dict: ...
+    def verify_receipt(self, receipt: dict, *, agent_id: str,
+                       language_id: str, version: str) -> bool: ...
+
+
 class InMemoryLanguageRepository:
     """Test/local repository. Replace with a transactional PostgreSQL adapter in production."""
     def __init__(self):
@@ -217,8 +224,10 @@ class MatrixLanguageRepository:
 
 
 class LanguageService:
-    def __init__(self, repository: LanguageRepository):
+    def __init__(self, repository: LanguageRepository, *,
+                 delivery_adapter: AgentDeliveryAdapter | None = None):
         self.repo = repository
+        self.delivery_adapter = delivery_adapter
 
     def _audit(self, action: str, actor: str, ref: str, **details):
         self.repo.audit.append({"at": _now(), "action": action, "actor": actor,
@@ -338,15 +347,37 @@ class LanguageService:
         rollout_id = f"{language_id}@{version}"
         rollout = self.repo.rollouts.setdefault(rollout_id, {})
         for agent_id in targets:
-            rollout.setdefault(agent_id, {
+            item = rollout.setdefault(agent_id, {
                 "state": "registered",
                 "delivery_status": "not_dispatched",
                 "installed_version": None,
                 "competency_passed": None,
                 "updated_at": _now(),
             })
-        self._audit("rollout_prepared", actor, rollout_id, targets=targets,
-                    delivery_status="not_dispatched")
+            if self.delivery_adapter is not None and item.get("delivery_status") != "delivered":
+                try:
+                    receipt = self.delivery_adapter.deliver(agent_id, asdict(pkg))
+                    verified = (
+                        isinstance(receipt, dict)
+                        and self.delivery_adapter.verify_receipt(
+                            receipt, agent_id=agent_id, language_id=language_id, version=version
+                        ) is True
+                    )
+                except Exception:
+                    receipt, verified = {}, False
+                if verified:
+                    item.update(
+                        state="delivered", delivery_status="delivered",
+                        delivery_receipt_id=_required(receipt.get("receipt_id"), "delivery receipt id", 160),
+                        delivered_at=_now(), updated_at=_now(),
+                    )
+                else:
+                    item.update(state="failed", delivery_status="rejected", updated_at=_now())
+        self._audit(
+            "rollout_dispatched" if self.delivery_adapter is not None else "rollout_prepared",
+            actor, rollout_id, targets=targets,
+            delivery_status="verified" if self.delivery_adapter is not None else "not_dispatched",
+        )
         return self.rollout_status(language_id, version)
 
     def acknowledge(self, language_id: str, version: str, agent_id: str, *,
@@ -400,7 +431,7 @@ class LanguageService:
         return {"language_id": language_id, "version": version, "total_agents": total,
                 "ready_agents": ready, "pending_delivery_agents": pending_delivery,
                 "all_ready": total > 0 and ready == total,
-                "delivery_adapter_configured": False, "agents": entries}
+                "delivery_adapter_configured": self.delivery_adapter is not None, "agents": entries}
 
     def rollback(self, language_id: str, version: str, *, agent_id: str,
                  known_good_version: str, actor: str = "administrator") -> dict:
