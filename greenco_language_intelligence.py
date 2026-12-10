@@ -163,15 +163,21 @@ class MatrixLanguageRepository:
                 pkg = LanguagePackage(**payload)
                 if key != f"{pkg.language_id}@{pkg.version}":
                     raise LanguageServiceError("Matrix language package key does not match its payload.")
+                if pkg.content_hash != row.get("content_hash"):
+                    raise LanguageServiceError("Matrix language package content hash does not match its payload.")
                 packages[(pkg.language_id, pkg.version)] = pkg
             elif kind == "agent":
                 agent = Agent(**payload)
                 if agent.agent_id not in CLONE_AGENT_IDS or key != agent.agent_id:
                     raise LanguageServiceError("Matrix language registry contains an out-of-scope agent.")
+                if self._digest(payload) != row.get("content_hash"):
+                    raise LanguageServiceError("Matrix language agent profile hash does not match its payload.")
                 agents[agent.agent_id] = agent
             elif kind == "rollout":
                 if not isinstance(payload, dict) or any(x not in CLONE_AGENT_IDS for x in payload):
                     raise LanguageServiceError("Matrix language rollout contains an out-of-scope agent.")
+                if self._digest(payload) != row.get("content_hash"):
+                    raise LanguageServiceError("Matrix language rollout hash does not match its payload.")
                 rollouts[key] = payload
             else:
                 raise LanguageServiceError("Unknown Matrix language record type.")
