@@ -16,7 +16,7 @@ from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowle
 MAX_SUBJECTS = 40
 MAX_SUBJECT_CHARS = 240
 MAX_OBJECTIVE_CHARS = 1800
-LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake", "connection_checker_control", "bounded_external_research"]
+LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake", "connection_checker_control", "bounded_external_research", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access", "matrix_archive_storage", "matrix_archive_retrieval", "matrix_storage_metrics", "customer_asset_rights_lookup", "knowledge_retention_preview"]
 
 
 class LibrarianRequestError(ValueError):
@@ -271,6 +271,75 @@ def build_worker_adapter():
                 "completion_kind": "librarian_research_candidate",
                 "result": result,
                 "evidence_ref": result.get("gate_session") or ("librarian-research-candidate:" + job["work_order_id"]),
+            }
+        if operation == "retention_preview":
+            import greenco_knowledge_catalog as catalog
+            result = catalog.preview_retention_candidates(
+                older_than_days=payload.get("older_than_days", 180),
+                limit=payload.get("limit", 100),
+            )
+            return {
+                "verified": True, "completion_kind": "knowledge_retention_dry_run",
+                "result": result, "evidence_ref": "knowledge-retention-preview:" + job["work_order_id"],
+            }
+        if operation == "archive_preview":
+            import greenco_matrix_archive as archive
+            result = archive.preview_archive_candidates(
+                limit=payload.get("limit", 100), document_ids=payload.get("document_ids")
+            )
+            return {
+                "verified": True, "completion_kind": "matrix_archive_candidate_preview",
+                "result": result, "evidence_ref": "matrix-archive-preview:" + job["work_order_id"],
+            }
+        if operation == "archive_storage_report":
+            import greenco_matrix_archive as archive
+            result = archive.storage_report()
+            return {
+                "verified": True, "completion_kind": "matrix_archive_storage_report",
+                "result": result, "evidence_ref": "matrix-storage-report:" + job["work_order_id"],
+            }
+        if operation == "archive_approved_batch":
+            import greenco_matrix_archive as archive
+            # The runtime must provide a managed key adapter. Never read key bytes
+            # from a work-order payload, Matrix record, or source-control setting.
+            from greenco_archive_key_provider import get_archive_key
+            result = archive.create_approved_archive(
+                approved_by=_clean(payload.get("approved_by"), "approved_by", 160),
+                approval_ref=_clean(payload.get("approval_ref"), "approval_ref", 64),
+                key_provider=get_archive_key,
+                limit=payload.get("limit", 100),
+                document_ids=payload.get("document_ids"),
+            )
+            return {
+                "verified": True, "completion_kind": "matrix_archive_created",
+                "result": result, "evidence_ref": "matrix-archive:" + result["archive_id"],
+            }
+        if operation == "archive_retrieve_member":
+            import greenco_matrix_archive as archive
+            from greenco_archive_key_provider import get_archive_key
+            raw = archive.retrieve_member(
+                archive_id=_clean(payload.get("archive_id"), "archive_id", 64),
+                member_path=_clean(payload.get("member_path"), "member_path", 500),
+                key_provider=get_archive_key,
+            )
+            return {
+                "verified": True, "completion_kind": "matrix_archive_member_retrieved",
+                "result": {"byte_count": len(raw), "content_sha256": hashlib.sha256(raw).hexdigest()},
+                "evidence_ref": "matrix-archive-member:" + payload["archive_id"],
+            }
+        if operation == "archive_restore_test":
+            import greenco_matrix_archive as archive
+            from greenco_archive_key_provider import get_archive_key
+            result = archive.restore_archive_to_new_directory(
+                archive_id=_clean(payload.get("archive_id"), "archive_id", 64),
+                approved_by=_clean(payload.get("approved_by"), "approved_by", 160),
+                approval_ref=_clean(payload.get("approval_ref"), "approval_ref", 64),
+                key_provider=get_archive_key,
+            )
+            return {
+                "verified": bool(result.get("verified")),
+                "completion_kind": "matrix_archive_restore_test",
+                "result": result, "evidence_ref": "matrix-archive-restore:" + result["archive_id"],
             }
         if operation == "completion_draw":
             ai_id = _clean(payload.get("ai_id", "greenco-concierge-evolution-test"), "ai_id", 120)
