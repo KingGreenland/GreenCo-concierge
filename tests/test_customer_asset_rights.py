@@ -76,6 +76,7 @@ class CustomerAssetRightsPolicyTests(unittest.TestCase):
             "tests/test_customer_asset_rights.py",
             "tests/test_language_intelligence.py",
             "knowledge/developer/matrix-language-intelligence-and-adaptation-service.md",
+            "knowledge/developer/kjv-moral-reference-index.md",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, required)
