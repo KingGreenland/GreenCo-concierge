@@ -505,3 +505,14 @@ Scope: read-only runtime/repository inspection of the isolated Clone service and
 - This repair removes a known futile retry loop without weakening the database gate or pretending the registry is live. Actual heartbeat persistence remains BLOCKED until Clone database identity and least-privilege write permissions are verified.
 
 **Status:** IMPLEMENTED (source-only); regression test ADDED; CI verification and runtime recheck OPEN.
+
+
+## 2026-12-09 — Clone acceptance failure observability (source-only)
+
+- Added explicit failed-check IDs/status/details to the site-acceptance application log and hash-chained operational event metadata. The previous log retained only aggregate 12/14 counts, which hid the two failed checks.
+- Added a `not_ready_testers` identity list to the internal-test audit report. The prior audit showed 12/13 ready but did not identify the one non-ready tester.
+- Updated source commit: `20e79dbd572343caf7967a39e1ed479bf62ae776`; read-back verified on the active Clone branch.
+- GitHub Actions returned no workflow runs for this commit. This diagnostic change is not CI-verified and is not deployed. It does not change acceptance criteria or make a failing test pass.
+- These diagnostics are required before safely correcting the 12/14 site acceptance and 12/13 readiness failures. Do not infer which checks failed or weaken gates to force acceptance.
+
+**Status:** IMPLEMENTED (source-only); CI and runtime evidence OPEN.
