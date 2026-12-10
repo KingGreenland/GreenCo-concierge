@@ -74,11 +74,13 @@ def require_matrix_writer() -> None:
                       EXISTS (
                         SELECT 1 FROM pg_class t
                         JOIN pg_namespace n ON n.oid=t.relnamespace
-                        WHERE (n.nspname <> 'public' OR t.relname NOT IN ('knowledge_topics','knowledge_jurisdictions','knowledge_sources','knowledge_documents',
+                        WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema'
+                          AND (n.nspname <> 'public' OR t.relname NOT IN ('knowledge_topics','knowledge_jurisdictions','knowledge_sources','knowledge_documents',
                             'knowledge_chunks','knowledge_source_topics','knowledge_research_tasks',
                             'knowledge_ingestion_runs','knowledge_test_cases','knowledge_access_audit',
                             'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
-                            'knowledge_catalog_document_links','knowledge_file_registry','knowledge_maintenance_events',
+                            'knowledge_catalog_document_links','knowledge_file_registry',
+                              'knowledge_access_audit','knowledge_maintenance_events','knowledge_maintenance_events',
                             'knowledge_claims','knowledge_claim_evidence','knowledge_reviews'))
                           AND t.relkind IN ('r','p','v','m','f')
                           AND has_table_privilege(current_user,t.oid,'SELECT')
@@ -101,9 +103,8 @@ def require_matrix_writer() -> None:
                             ))
                             OR (t.relname IN ('knowledge_access_audit','knowledge_maintenance_events')
                                 AND has_table_privilege(current_user,t.oid,'UPDATE'))
-                            OR (t.relname IN ('knowledge_matrix_ownership','knowledge_access_audit','knowledge_maintenance_events')
-                                AND has_table_privilege(current_user,t.oid,'INSERT')
-                                AND t.relname='knowledge_matrix_ownership')
+                            OR (t.relname='knowledge_matrix_ownership'
+                                AND has_table_privilege(current_user,t.oid,'INSERT'))
                             OR has_table_privilege(current_user,t.oid,'DELETE')
                             OR has_table_privilege(current_user,t.oid,'TRUNCATE')
                             OR has_table_privilege(current_user,t.oid,'REFERENCES')
@@ -162,7 +163,8 @@ def require_matrix_reader() -> dict:
                       EXISTS (
                         SELECT 1 FROM pg_class t
                         JOIN pg_namespace n ON n.oid=t.relnamespace
-                        WHERE (n.nspname <> 'public' OR t.relname NOT IN ('knowledge_topics','knowledge_jurisdictions','knowledge_sources','knowledge_documents',
+                        WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema'
+                          AND (n.nspname <> 'public' OR t.relname NOT IN ('knowledge_topics','knowledge_jurisdictions','knowledge_sources','knowledge_documents',
                             'knowledge_chunks','knowledge_source_topics','knowledge_research_tasks',
                             'knowledge_ingestion_runs','knowledge_test_cases','knowledge_access_audit',
                             'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
