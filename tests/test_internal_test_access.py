@@ -53,6 +53,21 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertFalse(result["safety"]["matrix_changed"])
         self.assertFalse(result["execution_authorized"])
 
+    def test_agents_can_read_static_runtime_surface_map_without_side_effects(self):
+        root = Path(__file__).resolve().parents[1]
+        agent = access.create_agent_access("greenco-program-evolution-ai")
+        report = agent.runtime_surface_map(root)
+        self.assertEqual(report["requester"], agent.agent_id)
+        self.assertEqual(report["access"], "read_only_static_analysis")
+        self.assertEqual(report["inventory_status"], "complete")
+        self.assertGreater(report["counts"]["routes"], 0)
+        self.assertGreater(report["counts"]["database_tables"], 0)
+        self.assertGreater(report["counts"]["worker_surfaces"], 0)
+        self.assertFalse(report["safety"]["project_code_executed"])
+        self.assertFalse(report["safety"]["sql_executed"])
+        self.assertFalse(report["safety"]["network_accessed"])
+        self.assertFalse(report["safety"]["database_accessed"])
+
     def test_evolver_adapter_uses_shared_service_and_disclaims_live_verification(self):
         root = Path(__file__).resolve().parents[1]
         result = access.evolver_test_snapshot(root)
