@@ -43,6 +43,27 @@ class ProjectExecutionEngineTests(unittest.TestCase):
         self.assertIn("gui_programmer", plan["specialist_roles"])
         self.assertIn("programmer", plan["specialist_roles"])
 
+    def test_genetics_brief_routes_to_genomics_specialists_and_reviewers(self):
+        plan = build_project_blueprint({
+            "objective": "Create a genetics and genomics research program for DNA sequencing and bioinformatics."
+        })
+        self.assertIn("genetics", plan["project"]["domains"])
+        self.assertIn("geneticist", plan["specialist_roles"])
+        self.assertIn("bioinformatician", plan["specialist_roles"])
+        self.assertIn("genomic_data_scientist", plan["specialist_roles"])
+        self.assertFalse(plan["execution_enabled"])
+
+    def test_human_genetics_and_gene_editing_require_qualified_review(self):
+        for objective in (
+            "Study human genetic variation in a clinical research project.",
+            "Research CRISPR gene editing methods.",
+        ):
+            plan = build_project_blueprint({"objective": objective})
+            self.assertTrue(plan["risk_flags"]["qualified_review_required"])
+            by_id = {task["task_id"]: task for task in plan["tasks"]}
+            self.assertIn("SPECIAL-HUMAN-REVIEW", by_id["P02"]["depends_on"])
+            self.assertFalse(plan["execution_enabled"])
+
     def test_dependencies_are_valid_and_acyclic(self):
         plan = build_project_blueprint({"objective": "Research a new battery material."})
         validate_task_graph(plan["tasks"])
