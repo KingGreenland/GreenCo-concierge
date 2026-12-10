@@ -1612,7 +1612,8 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [x] Add regression coverage for independent role separation, complete Librarian topic coverage, source-rights filters, and exact duplicate confirmation.
 - [x] Add `docs/CLONE_LIBRARIAN_OPERATING_MODEL.md` as the authoritative operating model.
 - [ ] Verify the dedicated read-only database role has SELECT permission on every required Matrix and catalog table.
-- [ ] Run full regression and CodeQL on the newest branch head and remediate any failures.
+- [x] Full regression workflow passed at source commit `4623928b31dd560e21ab58e9ae687af0eb4343d5`: 1,706 tests passed, 40 skipped; workflow run `48483808100`.
+- [ ] CodeQL workflow is running at the same source commit; run `48483808315`.
 - [ ] Verify Clone-vs-Master database resource separation and backup/restore before any live database writes.
 - [ ] Run Clone-only library indexing; verify all indexed volumes, section placement, and read-after-write retrieval.
 - [ ] Verify every active Clone agent can read authorized sections and is denied unauthorized write, retire, source-approval, and administration actions.
