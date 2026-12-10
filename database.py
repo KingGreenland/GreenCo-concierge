@@ -72,10 +72,17 @@ def protected_diagnostics_enabled() -> bool:
     )
 
 MATRIX_READ_TABLES = frozenset({
+    # Core retrieval corpus
     ("public", "knowledge_sources"),
     ("public", "knowledge_documents"),
     ("public", "knowledge_chunks"),
     ("public", "knowledge_jurisdictions"),
+    # Read-only Librarian catalog and maintenance views
+    ("public", "knowledge_catalog_nodes"),
+    ("public", "knowledge_catalog_aliases"),
+    ("public", "knowledge_catalog_document_links"),
+    ("public", "knowledge_file_registry"),
+    ("public", "knowledge_maintenance_events"),
 })
 
 
