@@ -74,7 +74,7 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         # the two archive registry tables.
         with database.connection() as conn:
             conn.execute("""
-                DO $$ BEGIN
+                DO $roles$ BEGIN
                   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='greenco_matrix_reader') THEN
                     CREATE ROLE greenco_matrix_reader LOGIN
                       NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
@@ -87,7 +87,7 @@ class MatrixArchivePostgresTests(unittest.TestCase):
                     CREATE ROLE greenco_asset_rights_reader LOGIN
                       NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
                   END IF;
-                END $;
+                END $roles$;
             """)
             conn.execute(
                 sql.SQL("ALTER ROLE {} PASSWORD {}").format(
