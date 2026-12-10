@@ -448,6 +448,46 @@ def read_only_connection():
             yield conn
 
 
+def matrix_reader_database_url():
+    """Dedicated read-only Matrix credential; never fall back to DATABASE_URL."""
+    return os.environ.get("GREENCO_MATRIX_READER_DATABASE_URL", "").strip()
+
+
+def matrix_writer_database_url():
+    """Dedicated least-privilege Matrix writer credential; never fall back to DATABASE_URL."""
+    return os.environ.get("GREENCO_MATRIX_WRITER_DATABASE_URL", "").strip()
+
+
+@contextmanager
+def matrix_reader_connection():
+    url = matrix_reader_database_url()
+    if not url:
+        raise RuntimeError("GREENCO_MATRIX_READER_DATABASE_URL is not configured")
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000",
+    ) as conn:
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            yield conn
+
+
+@contextmanager
+def matrix_writer_connection():
+    url = matrix_writer_database_url()
+    if not url:
+        raise RuntimeError("GREENCO_MATRIX_WRITER_DATABASE_URL is not configured")
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c statement_timeout=5000 -c lock_timeout=1000",
+    ) as conn:
+        yield conn
+
+
 def ping():
     """Return whether PostgreSQL answers a minimal read-only health query."""
     try:
