@@ -792,3 +792,6 @@ Added regression tests for these changes, but no exact-head CI was available. Py
 
 
 Final head confirmation (2026-12-10): PR #162 current head is `1378285d139e72bddddeec53ad56a5ba36e6f7d3`; base remains stale at `4009065f004503c7d48378057c1e27c969363c2d`; mergeability false; no exact-head pull_request or push Actions runs returned. No deployment or database configuration changed.
+
+
+Language persistence subtask created: [Issue #187 — Persist Clone language packages and per-agent delivery acknowledgements in Matrix](https://github.com/KingGreenland/GreenCo-concierge/issues/187). It tracks the remaining in-memory registry, versioned package persistence, per-agent rollout, and acknowledgement work. The 36-profile catalog remains draft-only until those gates pass.
