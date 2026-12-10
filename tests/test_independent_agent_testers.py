@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from greenco_agent_tester import (
     BUSY, DEGRADED, OFFLINE, READY, AgentTester, AgentTesterError,
-    create_agent_tester, SERVICE_TESTER_PROFILES,
+    create_agent_tester, run_tester_batch, SERVICE_TESTER_PROFILES,
 )
 
 
@@ -143,6 +143,34 @@ class IndependentAgentTesterTests(unittest.TestCase):
             "greenco-knowledge-research-worker",
         }
         self.assertEqual(set(SERVICE_TESTER_PROFILES), expected)
+
+
+    def test_batch_runs_all_thirteen_independent_testers_without_external_or_database_work(self):
+        testers = {ai_id: create_agent_tester(ai_id) for ai_id in SERVICE_TESTER_PROFILES}
+        for ai_id, tester in testers.items():
+            tester.register_check("synthetic_component_probe", lambda context, expected=ai_id: context["ai_id"] == expected)
+        with patch("greenco_system_maintenance.synchronize_registered_testers") as synchronize:
+            report = run_tester_batch(testers, {"service_id": "clone-test"})
+        synchronize.assert_not_called()
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["tester_count"], 13)
+        self.assertEqual(report["passed"], 13)
+        self.assertEqual(report["failed"], 0)
+        self.assertFalse(report["network_accessed"])
+        self.assertFalse(report["database_writes_performed"])
+        self.assertTrue(all(tester.status()["history_count"] == 1 for tester in testers.values()))
+
+    def test_batch_marks_degraded_when_one_agent_check_fails(self):
+        testers = {
+            "agent-a": create_agent_tester("greenco-program-evolution-ai"),
+            "agent-b": create_agent_tester("greenco-filing-system-clone"),
+        }
+        testers["agent-a"].register_check("pass", lambda _context: True)
+        testers["agent-b"].register_check("fail", lambda _context: False)
+        report = run_tester_batch(testers)
+        self.assertEqual(report["status"], "degraded")
+        self.assertEqual(report["passed"], 1)
+        self.assertEqual(report["failed"], 1)
 
 
 if __name__ == "__main__":
