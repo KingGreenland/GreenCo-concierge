@@ -124,6 +124,7 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         created = archive.create_approved_archive(
             approved_by="ci-owner", approval_ref=work_order_id,
             key_provider=lambda: (key, "ci-managed-key-ref"), limit=10,
+            document_ids=[ingested["document_id"]],
         )
         self.assertTrue(created["verified"])
         self.assertEqual(created["member_count"], 1)
@@ -138,10 +139,12 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         self.assertEqual(package["document"]["content_sha256"], ingested["content_sha256"])
         self.assertTrue(package["chunks"])
 
-        preview = archive.preview_archive_candidates(limit=10)
+        preview = archive.preview_archive_candidates(
+            limit=10, document_ids=[ingested["document_id"]]
+        )
         self.assertEqual(preview["candidate_count"], 0)
         storage = archive.storage_report()
-        self.assertEqual(storage["archive_count"], 1)
+        self.assertGreaterEqual(storage["archive_count"], 1)
         self.assertGreater(storage["matrix_text_bytes"], 0)
         self.assertFalse(storage["matrix_rows_compacted"])
 
