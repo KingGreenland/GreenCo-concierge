@@ -32,28 +32,30 @@ class SelfImprovementTests(unittest.TestCase):
             })
 
     def test_proposal_requires_owner_review_and_never_deploys(self):
-        proposal = agent.propose_improvement({
+        with patch.object(agent, "_ensure_database", return_value=False):
+            proposal = agent.propose_improvement({
             "title": "Add a supported build adapter",
             "domain": "platform_adaptation",
             "rationale": "Repeated platform adaptation blockers",
             "proposed_change": "Create an adapter interface and conformance tests",
-        })
-        self.assertEqual(proposal["status"], "awaiting_owner_review")
-        approved = agent.review_proposal(proposal["id"], "approve_for_isolated_build")
-        self.assertTrue(approved["execution_authorized"])
-        self.assertFalse(approved["deployment_authorized"])
+            })
+            self.assertEqual(proposal["status"], "awaiting_owner_review")
+            approved = agent.review_proposal(proposal["id"], "approve_for_isolated_build")
+            self.assertTrue(approved["execution_authorized"])
+            self.assertFalse(approved["deployment_authorized"])
 
     def test_protected_controls_cannot_be_approved(self):
-        proposal = agent.propose_improvement({
+        with patch.object(agent, "_ensure_database", return_value=False):
+            proposal = agent.propose_improvement({
             "title": "Change payment permissions",
             "domain": "integrations",
             "rationale": "Test",
             "proposed_change": "Modify payment authorization",
             "protected_areas": ["payment_controls"],
-        })
-        self.assertEqual(proposal["status"], "blocked_for_security_review")
-        with self.assertRaises(agent.EvolutionRequestError):
-            agent.review_proposal(proposal["id"], "approve_for_isolated_build")
+            })
+            self.assertEqual(proposal["status"], "blocked_for_security_review")
+            with self.assertRaises(agent.EvolutionRequestError):
+                agent.review_proposal(proposal["id"], "approve_for_isolated_build")
 
 
     def test_persists_learning_signal_and_reads_durable_gap_report(self):
