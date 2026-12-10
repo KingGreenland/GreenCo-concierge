@@ -59,6 +59,12 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_internal_test_result_ledger_postgres.py' -v
       - name: Run member program-income attribution PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_member_commercial_postgres.py' -v
+      - name: Run encrypted complaint evidence PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_complaint_reporting_postgres.py' -v
+      - name: Run encrypted member artifact lifecycle PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_member_artifacts_postgres.py' -v
+      - name: Run member project lifecycle and tenant-isolation PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_member_projects_postgres.py' -v
 
   kjv-knowledge-acceptance:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
