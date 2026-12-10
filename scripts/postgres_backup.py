@@ -1,16 +1,31 @@
 """Encrypted, non-destructive PostgreSQL backup and restore helper for GreenCo.
 
-Backup:
-  DATABASE_URL=... BACKUP_ENCRYPTION_KEY=<urlsafe-base64-32-byte-key> \
-    python scripts/postgres_backup.py backup --output /secure/path/greenco.gcbak
+Backup requires Clone service identity, isolated database attestation, exact
+owner-verified source host/name/port, and a separate operation approval:
+  RENDER_SERVICE_ID=srv-dc9j8jou01pc73a9sa10
+  GREENCO_CLONE_DB_ISOLATED=true
+  GREENCO_CLONE_BACKUP_OWNER_APPROVED=true
+  GREENCO_CLONE_DATABASE_HOST=<verified-host>
+  GREENCO_CLONE_DATABASE_NAME=<verified-database>
+  GREENCO_CLONE_DATABASE_PORT=5432
+  DATABASE_URL=<matching-Clone-URL>
+  BACKUP_ENCRYPTION_KEY=<urlsafe-base64-32-byte-key>
+  python scripts/postgres_backup.py backup --output /secure/path/greenco.gcbak
 
-Restore to a fresh non-production database:
-  RESTORE_DATABASE_URL=... RESTORE_TARGET_LABEL=non-production \
-  RESTORE_TARGET_CONFIRMATION=NON_PRODUCTION_RESTORE_TARGET \
-  BACKUP_ENCRYPTION_KEY=... python scripts/postgres_backup.py restore --input /secure/path/greenco.gcbak
+Restore additionally requires a separate, owner-verified non-production target:
+  GREENCO_CLONE_RESTORE_OWNER_APPROVED=true
+  GREENCO_CLONE_RESTORE_TARGET_HOST=<verified-target-host>
+  GREENCO_CLONE_RESTORE_TARGET_NAME=<verified-target-database>
+  GREENCO_CLONE_RESTORE_TARGET_PORT=5432
+  RESTORE_DATABASE_URL=<matching-target-URL>
+  RESTORE_TARGET_LABEL=non-production
+  RESTORE_TARGET_CONFIRMATION=NON_PRODUCTION_RESTORE_TARGET
+  python scripts/postgres_backup.py restore --input /secure/path/greenco.gcbak
 
-The script never opens database firewall rules, never overwrites an existing backup,
-and never uses pg_restore --clean. The target database must be separate and empty.
+The helper never opens database firewall rules, never overwrites an existing
+backup, and never uses pg_restore --clean. The target must be separate and
+non-production. These environment settings are gates, not proof of runtime
+isolation; verify the exact target independently before owner approval.
 """
 from __future__ import annotations
 
