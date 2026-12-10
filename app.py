@@ -2864,6 +2864,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import librarian_connection_checker
                 librarian_connection_checker.verify_clone_database_isolation()
+                import connection_checker_store
+                import greenco_knowledge_matrix
+                connection_checker_store.verify_schema()
+                greenco_knowledge_matrix.verify_schema()
                 import librarian_orchestrator
                 result = librarian_orchestrator.submit_research_candidate(
                     url=payload.get("url"), requested_by=self.authenticated_email() or "administrator"
