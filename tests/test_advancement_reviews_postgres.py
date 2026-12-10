@@ -9,6 +9,12 @@ from advancement_classification import ADVANCEMENT_EVIDENCE_CRITERIA
 
 @unittest.skipUnless(database.database_url(), "requires disposable PostgreSQL")
 class AdvancementReviewsPostgresTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # This suite owns a disposable PostgreSQL instance; explicitly provision
+        # the registry schema before creating its isolated fixture agent.
+        greenco_ai_registry.ensure_schema()
+
     def setUp(self):
         self.ai_id = "advancement-test-" + uuid.uuid4().hex[:20]
         greenco_ai_registry.register_ai({
