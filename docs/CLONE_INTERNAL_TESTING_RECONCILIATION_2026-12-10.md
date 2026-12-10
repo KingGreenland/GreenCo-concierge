@@ -266,3 +266,6 @@ Correction:
 - Component auto-connect: **success**.
 - Manual Clone-only deployment `dep-dcd0frvavr4c73a4r620` is building the same commit; startup data-flow report and external sensitive-route smoke are pending deployment completion.
 - No database writes, new credentials, DB role creation, public DB allowlist changes, paid infrastructure, or Master changes occurred.
+
+
+- Post-deployment read-only external smoke requested against live Clone deployment `dep-dcd0frvavr4c73a4r620`, including unauthenticated checks across sensitive admin, Clone-interface, and member-data routes.
