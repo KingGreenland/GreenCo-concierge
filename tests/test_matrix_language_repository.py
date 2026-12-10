@@ -156,6 +156,16 @@ class MatrixLanguageRepositoryTests(unittest.TestCase):
         self.assertEqual(sum("INSERT INTO knowledge_language_audit" in q for q in sql), 1)
         self.assertFalse(any("CREATE TABLE" in q or "ALTER TABLE" in q for q in sql))
 
+    def test_clone_agent_roster_registers_exactly_the_eleven_clone_agents(self):
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        repository = language.InMemoryLanguageRepository()
+        repository.clone_only = True
+        service = language.LanguageService(repository)
+        result = language.register_clone_agent_roster(service)
+        self.assertEqual(result["registered_count"], 11)
+        self.assertEqual(set(repository.agents), set(CLONE_AGENT_IDS))
+        self.assertFalse(result["delivery_started"])
+
     def test_language_service_rejects_master_bound_agents(self):
         repository = language.InMemoryLanguageRepository()
         repository.clone_only = True
