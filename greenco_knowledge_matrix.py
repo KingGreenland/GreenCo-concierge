@@ -89,9 +89,9 @@ def verify_schema():
     """Read-only Matrix schema check; never creates tables or runs migrations."""
     require_clone_owner()
     global _SCHEMA_READY
-    url=database.database_url()
+    url=database.matrix_read_only_url()
     if not url:
-        raise RuntimeError("DATABASE_URL is not configured")
+        raise RuntimeError("Dedicated Matrix read-only database URL is not configured")
     required=("knowledge_sources","knowledge_documents","knowledge_chunks","knowledge_jurisdictions")
     with database.matrix_read_only_connection() as c:
         missing=[]
