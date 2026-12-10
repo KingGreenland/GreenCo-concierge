@@ -38,6 +38,15 @@ class KnowledgeAccuracySimulatorTests(unittest.TestCase):
         self.assertTrue(result["comparison_complete"])
         self.assertIsNone(result["recommended_option"])
 
+    def test_pending_source_is_not_treated_as_reviewed(self):
+        result = accuracy.evaluate_claim({"statement": "Pending evidence",
+            "claim_type": "source_reported", "sources": [{
+                "title": "Pending", "url": "https://example.org/pending",
+                "publisher": "Example", "evidence_type": "primary",
+                "publication_date": "2026-01-01", "review_status": "pending"}]})
+        self.assertEqual(result["status"], "needs_review")
+        self.assertIn("source_pending_review", result["issues"])
+
     def test_duplicate_option_names_rejected(self):
         with self.assertRaises(accuracy.EvaluationInputError):
             accuracy.compare_options([{"name": "A"}, {"name": "a"}])
