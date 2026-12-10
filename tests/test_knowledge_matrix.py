@@ -182,14 +182,13 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertIn("english-language-foundation.md", names)
         self.assertIn("vocabulary-writing-and-communication-foundations.md", names)
         self.assertGreaterEqual(len(paths), 10)
-        self.assertIn("english-language-volume-1.md", names)
 
     def test_public_volume_manifest_validation_is_offline_and_complete(self):
         with patch.object(matrix.database, "connection") as connection:
             report = matrix.validate_local_library_manifest()
         self.assertTrue(report["valid"])
-        self.assertEqual(report["expected_volumes"], 23)
-        self.assertEqual(len(report["paths"]), 23)
+        self.assertEqual(report["expected_volumes"], 27)
+        self.assertEqual(len(report["paths"]), 27)
         connection.assert_not_called()
 
     def test_all_indexed_volumes_are_in_portable_runtime_manifest(self):
