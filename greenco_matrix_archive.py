@@ -33,6 +33,7 @@ LEFT JOIN knowledge_chunks c ON c.document_id=d.document_id
 WHERE d.document_status IN ('active','superseded')
   AND s.review_status='approved'
   AND s.license_status IN ('approved_storage','public_domain','internal')
+  AND (%s::uuid[] IS NULL OR d.document_id=ANY(%s::uuid[]))
   AND NOT EXISTS (
       SELECT 1 FROM knowledge_archive_members m
       JOIN knowledge_archives a ON a.archive_id=m.archive_id
@@ -93,6 +94,22 @@ def _validated_archive_path(stored_path: str) -> Path:
     return path
 
 
+def _normalize_document_ids(document_ids: list[str] | None) -> list[str] | None:
+    if document_ids is None:
+        return None
+    if not isinstance(document_ids, list) or not 1 <= len(document_ids) <= MAX_BATCH_MEMBERS:
+        raise ValueError("document_ids must be a list of 1 to 100 document UUIDs.")
+    normalized = []
+    for value in document_ids:
+        try:
+            item = str(uuid.UUID(value))
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("document_ids must contain valid UUIDs.") from None
+        if item not in normalized:
+            normalized.append(item)
+    return normalized
+
+
 def _select_bounded(rows: list[dict], *, max_members: int, max_bytes: int) -> list[dict]:
     selected, total = [], 0
     for row in rows:
@@ -106,14 +123,18 @@ def _select_bounded(rows: list[dict], *, max_members: int, max_bytes: int) -> li
     return selected
 
 
-def preview_archive_candidates(*, limit: int = 100) -> dict:
+def preview_archive_candidates(*, limit: int = 100, document_ids: list[str] | None = None) -> dict:
     """Read-only preview; it does not create archives or change Matrix state."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_BATCH_MEMBERS:
         raise ValueError("limit must be from 1 to 100.")
+    document_ids = _normalize_document_ids(document_ids)
     import greenco_knowledge_matrix as matrix
     matrix.require_clone_owner()
     with database.matrix_archive_read_only_connection() as conn:
-        rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES - 1024 * 1024, limit)).fetchall()
+        rows = conn.execute(
+            CANDIDATE_SQL,
+            (MAX_MEMBER_BYTES - 1024 * 1024, document_ids, document_ids, limit),
+        ).fetchall()
         totals = conn.execute(
             """SELECT COUNT(*) AS indexed_files, COALESCE(SUM(size_bytes),0) AS indexed_bytes
                FROM knowledge_file_registry WHERE file_status='indexed'"""
@@ -147,7 +168,7 @@ def preview_archive_candidates(*, limit: int = 100) -> dict:
 
 def create_approved_archive(*, approved_by: str, approval_ref: str,
                             key_provider: Callable[[], tuple[bytes, str]],
-                            limit: int = 100) -> dict:
+                            limit: int = 100, document_ids: list[str] | None = None) -> dict:
     """Archive an owner-approved bounded batch; source files are never removed.
 
     key_provider must return (32-byte AES key, managed key reference). Key material
@@ -165,6 +186,7 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
         raise ValueError("limit must be from 1 to 100.")
     if not callable(key_provider):
         raise ValueError("A managed key provider is required.")
+    document_ids = _normalize_document_ids(document_ids)
 
     root = _archive_root()
     archive_id = str(uuid.uuid4())
@@ -181,7 +203,10 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
             ).fetchone()
             if not approval:
                 raise PermissionError("Archive creation requires a matching owner-approved work order.")
-            rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES - 1024 * 1024, limit)).fetchall()
+            rows = conn.execute(
+                CANDIDATE_SQL,
+                (MAX_MEMBER_BYTES - 1024 * 1024, document_ids, document_ids, limit),
+            ).fetchall()
             selected = _select_bounded([dict(row) for row in rows],
                                        max_members=limit, max_bytes=MAX_BATCH_BYTES)
             if not selected:
