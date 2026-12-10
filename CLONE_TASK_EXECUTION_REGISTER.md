@@ -1538,3 +1538,14 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Additional database isolation warning (2026-12-10):** Render's read-only key inventories show a direct `DATABASE_URL` key on both the Clone and Master services. Secret values were not read, and this does not prove the URLs are the same; it does mean database separation is unverified and must not be assumed. No DB connection/query/write/migration is authorized until resource identity and backup/restore isolation are proven.
+
+## Internal testing and evolution-mapping integration checkpoint — 2026-12-09
+
+- Added a static runtime-surface inventory for literal HTTP routes, SQL table definitions, and worker entrypoints, including references to test files. Static references are explicitly not treated as executed test evidence.
+- Added a bounded, redacted internal test-result ledger. It derives pass/fail counts from normalized result rows, hashes the compact evidence summary, and distinguishes durable PostgreSQL logging from local ephemeral logging. It never stores full private test details.
+- Added the 100-case Program Creation/Evolution qualification catalog and a fail-closed Gate 0 evidence validator. The campaign remains 0/100 end-to-end cases executed because a verified Clone-owned generated-code isolation boundary is not available.
+- Registered the new modules in the internal test catalog and portable runtime manifest; exposed the route/table/worker map through the shared agent test-access facade for the Evolver and other Clone agents.
+- The first exact-head regression run found one tester-overlay failure when the audit sink was unavailable. Fixed the coupling: an in-memory tester check registration now remains applied when audit persistence fails, and the tester status exposes the audit-sink state separately. Added a targeted regression test.
+- Exact-head regression verification on 78de183efea8d9c3a9ebf1f6a8072fd5acffaeeb: 1,688 tests passed; 0 failures; 40 skipped. Python compilation passed. CodeQL analysis was still running at this checkpoint and is not yet counted as passed.
+- PR #169 is open against the canonical Clone branch. It is not merged or deployed. The canonical Clone Render service auto-deploy remains off; no worker was activated, no Matrix/database write or migration occurred, no external acquisition was performed, no generated code was executed, and no Master/production resource was changed.
+- Remaining gates are unchanged: exact-head CodeQL result; clean portable bundle build/install/integrity test; current Clone-vs-Master database identity and backup/restore proof; live scanner configuration; runtime agent/Matrix/Coordinator/System Monitor acceptance; and verified sandbox Gate 0. Historical Render smoke checks are not substituted for these current tests.
