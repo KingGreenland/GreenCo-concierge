@@ -596,3 +596,41 @@ Render confirmed these updates did not trigger a deployment. They do not change 
 - External smoke and KJV acceptance remain skipped. The English foundation and lexicon guides are checked-in source material; live Matrix indexing/read-after-write is not verified.
 
 **Disposition:** Consolidated source is merged and per-PR checks pass. Final combined CI is pending. A safe Clone redeploy is required to apply the new code and closed gates. After that, internal runtime acceptance, exact failure diagnostics, and backup/restore remain to be completed. No production readiness claim.
+
+
+## Current verified checkpoint — 2026-12-09 ET / 2026-12-10 UTC
+
+### Active Clone runtime
+- Isolated Render service: `srv-dc9j8jou01pc73a9sa10` (`greenco-concierge-evolution-test`).
+- Latest deployed commit at checkpoint: `a75e22890a92ad9319b85fc1a55bb70d151733ae`; service auto-deploy remains OFF. No change was made to main/production.
+- Latest branch-only test addition after that deployment: `9cfad86883d6dc8640f9643471482eb5db5ccfaa`; this adds an explicit regression test for local English retrieval when the Matrix reader is unavailable. It is not needed for the currently deployed runtime.
+
+### Verified internal results
+- Site acceptance: **15/15 passed**, zero failed checks.
+- Agent tester suite: **13/13 agents ready**, three checks per agent, zero failures.
+- Internal audit: **passed**; 16/16 offline/synthetic tests, 10 simulation tests, 140/140 Python modules parsed, zero unclassified modules, recovery drill passed.
+- Clone interface smoke test: **passed** for public availability, protected status, authentication, command handling, Clone identity, and Master isolation.
+- Operating-log audit: **12/12 Clone streams verified**; no missing streams, no chain failures, and Master identifiers return 403.
+- Portable bundle integrity: passed. English and programming source volumes are included in the clone bundle.
+- Agent knowledge retrieval: passed for all 13 agents using the bounded local reference fallback. The English language foundation is discoverable with provenance.
+- Data-flow audit: completed. Five read-only database metadata/permission queries; no DDL, row writes, network calls, external provider calls, secret values read/logged, or project source execution during the audit.
+
+### Changes implemented on the active Clone branch
+- Corrected the site acceptance check to use the actual workbench capability schema; added regression coverage.
+- Serialized overlapping tester batches and added explicit registry write-gate deferral.
+- Added bounded public availability endpoint for the widget; detailed status remains bearer-token protected. Updated the widget to use the non-sensitive availability response.
+- Corrected the interface smoke test to simulate Render HTTPS proxy headers, verify anonymous status denial, verify authenticated status access, and check the widget's availability route.
+- Expanded the English foundation with original seed vocabulary and corrected section numbering.
+- Optimized local reference search and require a configured dedicated read-only Matrix reader before attempting PostgreSQL retrieval; otherwise agents use the local reference fallback.
+- Added per-check timing/status logs to site acceptance.
+
+### Remaining blockers — do not mark complete
+1. **Matrix/PostgreSQL permissions:** the configured database role still has write privilege on 75 objects. The dedicated Matrix read-only URL is not configured, and Matrix retrieval remains unverified. Database write gate remains false. No role changes or row writes were made.
+2. **Owner authentication:** no authorized owner account or owner OAuth/session credentials are configured. The command gateway smoke test passes with its Clone bearer token, but founder login/owner authorization is not complete.
+3. **Coordinator/work-order worker:** remains disabled; the work-order scope audit is unavailable while registry persistence is gated. Legacy/unscoped work is not claimed.
+4. **Knowledge maintenance/Evolver:** knowledge research worker remains feature-flag disabled. The local English fallback works; Matrix indexing/read-after-write does not yet.
+5. **Backup/restore:** no backup artifact or restore drill is verified. The only Render PostgreSQL resource is Free and expires 2027-01-01 16:10:58Z. No paid upgrade was made.
+6. **Network boundary:** Render service ingress still allows `0.0.0.0/0`; homepage and minimal availability response are public, while detailed status, operating logs, and command routes require authentication. Runtime tests show no outbound network/provider calls. Keep federation/model/provider gates false.
+7. **Additional source acceptance:** KJV seed/licensing acceptance and external provider smoke tests remain skipped. No external line testing was performed.
+
+**Disposition:** The isolated Clone runtime's current internal acceptance is green, including the 13-agent suite, English local retrieval, protected interface smoke test, operating logs, and recovery checks. This is not full production readiness: Matrix least-privilege access, owner authentication, worker enablement, backup/restore, and final external/licensing acceptance remain open. No production deployment or paid commitment is authorized.
