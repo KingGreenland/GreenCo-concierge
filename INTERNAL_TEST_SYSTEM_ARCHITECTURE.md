@@ -174,3 +174,10 @@ The test system must implement a **claim-to-evidence safety case**: each safety 
 - Life-critical classification tests: verify Class E actions are denied by this general-purpose platform and cannot be reclassified by an agent or user-supplied urgency text.
 
 These profiles are specifications until implemented and passing on an exact Clone candidate. The existing offline suite does not currently prove these controls.
+
+
+## 2026-12-09 — Internal testing coverage extension
+
+The isolated testing integration branch adds three offline/synthetic-only capabilities: `internal_runtime_surface_inventory.py` statically maps literal HTTP routes, SQL table definitions, and worker entrypoints to test-file references; `internal_test_result_ledger.py` records bounded, redacted result summaries with a content digest and explicitly distinguishes durable from ephemeral persistence; and `clone_qualification_campaign.py` catalogs 100 distinct program-creation/evolution cases while refusing to count mocked execution or accept cases without a verified Clone-owned isolation attestation and independent oracle evidence. The 100-case catalog remains 0/100 end-to-end executed until Gate 0 is independently proven. These modules do not open network connections, access the database directly, execute project code, start workers, or authorize generated-program execution. Their tests are static/synthetic only.
+
+This is an integration candidate, not a runtime-ready release. CI and clean-bundle validation must pass on the exact branch head. No deployment, worker activation, Matrix write, external acquisition, or generated-program execution is enabled by this extension.
