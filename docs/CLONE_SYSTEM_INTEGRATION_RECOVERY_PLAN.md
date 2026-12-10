@@ -47,5 +47,13 @@ A capability is complete only when its code is integrated on this branch, depend
 - Clone service ingress currently permits 0.0.0.0/0; do not describe it as private.
 - No connected authenticated action currently provides a direct user-to-Clone message round-trip from this assistant session.
 
+## Verified progress — 2026-12-10
+- PR #211 initial head passed all three workflows: Concierge security/regression, disposable PostgreSQL acceptance, and CodeQL. This validates that commit only; it does not validate the later commits listed below.
+- The integration branch initially contained pre-existing versions of language helper files. Their blob SHAs and lengths differed from the language feature branch; they were not treated as exact imports.
+- The canonical English Language Volume 1 markdown, YAML source manifest, operations log, and volume acceptance test have now been copied from feature/english-language-volume-integration-2026-12-08 into this integration branch in separate commits. The volume content is first-party GreenCo material; Webster 1913 remains metadata-only and has not been downloaded or ingested.
+- The integration branch currently contains the source volume and its acceptance test, but live Matrix indexing and retrieval remain blocked by the scanner and DB-isolation prerequisites below.
+- The language intelligence module and agent communication helper are NOT yet reconciled. Their source and integration versions differ; no wholesale overwrite has been made.
+- PR #211 is still a draft integration candidate. Re-run all workflows on its latest head before treating the new volume artifacts as CI-validated.
+
 ## Status
-Integration recovery branch created from deployed Clone base. This document is the initial audit/plan only; no feature branches have been merged and no runtime configuration has been changed.
+Integration recovery branch created from deployed Clone base. No feature branches have been merged and no runtime configuration has been changed. Four canonical English-volume artifacts have been selectively integrated; runtime indexing, retrieval, and agent-wide delivery remain unverified.
