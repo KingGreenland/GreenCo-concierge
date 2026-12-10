@@ -1768,3 +1768,87 @@ These are new unique tasks; they do not replace existing owner-authentication or
 ### Audit correction — tooling boundary disclosure
 
 During this audit, read-only Render resource metadata was inadvertently queried to reconcile the deployed service/database snapshot, despite the standing owner instruction not to use Render for further diagnostics. This was an error. No secret values were read, no SQL/database connection or query was made, and no Render setting, resource, credential, allowlist, deployment, or service state was changed. The no-Render restriction remains binding; all subsequent work must use repository evidence or an owner-approved non-Render path.
+
+
+## 2026-12-10 — historical PR closeout and repair checkpoint
+
+**Owner direction:** prioritize historical rectification, testing, verification and acceptance before new feature work. Preserve the Clone-only boundary and do not resume feature expansion until this foundation pass is reconciled.
+
+### Repository-wide historical inventory snapshot
+
+- Pull requests enumerated: **186**.
+- At the start of this checkpoint: 81 open, 105 closed (36 merged), 113 draft.
+- Two stale monthly-maintenance candidates have now been formally closed after source-level reconciliation: PR #195 and PR #192. Current snapshot therefore: **79 open, 107 closed (36 merged)**; draft count is 112.
+- 13 open PRs originally targeted the canonical Clone branch; after closing #195/#192, **11 remain open against the Clone branch**. Other open PRs target separate feature, integration, safety or main branches and must not be bulk-merged into the Clone.
+- The repository has many historical feature chains and duplicate verification branches. Closed PR does not mean the associated product is complete; only the specific superseded PR candidate was retired. Original branches and commit history remain preserved.
+- No Master/main merge, branch deletion, force-push or wholesale branch cleanup was performed.
+
+### Historical work actually reconciled and closed
+
+**PR #195 — closed as superseded.** The corrected monthly maintenance implementation is already present on the canonical Clone branch. The following file blob IDs match the corrected maintenance branch exactly:
+- `.github/workflows/monthly-system-maintenance.yml`: `e0b42cc5`
+- `docs/monthly-system-maintenance.md`: `c1504ccd`
+- `scripts/monthly_system_maintenance.py`: `fbc18c35`
+- `tests/test_monthly_system_maintenance.py`: `0d02bd79`
+- `self_improvement.py`: `61c6deca`
+- `database.py`: `354ae0c1`
+- `tests/test_database_access_gate.py`: `73e476bd`
+- `tests/test_librarian_adapter_postgres.py`: `e903db4a`
+- `requirements.txt`: `1a66a2ff`
+
+The corrected monthly implementation was merged through PR #200; its exact-head regression, monthly maintenance and CodeQL workflows all passed. PR #195's historical branch is preserved, and a closeout explanation was added to its discussion.
+
+**PR #192 — closed as superseded.** It is the earlier maintenance implementation, with older workflow/script/test versions than the corrected accepted Clone version. PR #200's corrected implementation supersedes it. The old branch remains preserved and a closeout explanation was added.
+
+### Two active repair candidates — not yet accepted
+
+**PR #201 — customer asset rights integration.**
+- Exact regression run at the previous head failed because the integration branch's manifest and tests referenced `customer_asset_rights.py`, but that module was absent from the PR head. The errors included `ModuleNotFoundError: customer_asset_rights` in both rights and Matrix archive test modules.
+- Restored the reviewed 16,815-character module from `feat/clone-librarian-lifecycle-asset-rights-2026-12-10` into the PR head branch `integration/sitewide-archive-current-base-2026-12-10b`.
+- Repair commit: `a1bc8028a39dfac77cae87858beedd9783cb4fb9`.
+- **Status: SOURCE REPAIR MADE; CI / CodeQL / disposable PostgreSQL acceptance still pending.** Do not merge until all three pass and the rest of the previous failures are cleared. No database schema was applied to any managed database.
+
+**PR #205 — provider safety and six-volume English retrieval.**
+- Previous exact-head regression failure was isolated to the knowledge-bootstrap test fixture. The fixture did not return a matching title for every one of the six distinct language retrieval queries; the read-after-write acceptance correctly failed closed with only two language volumes found for each agent.
+- Updated `tests/test_knowledge_bootstrap.py` so the fake Matrix adapter maps every language-volume query and every volume-retrieval query to its expected title.
+- Repair commit: `64b969496c415cc014074c4973dd5e014c28a4d4`.
+- Regression and CodeQL workflows were observed in progress after the repair. **Status: TEST FIXTURE REPAIRED; exact-head CI not yet accepted.** Do not merge until regression, CodeQL and disposable PostgreSQL pass and six-volume retrieval is independently verified in the disposable integration test.
+
+### Canonical Clone exact-head check
+
+- Canonical branch: `fix/librarian-retrieval-observability-and-gap-gating`.
+- Exact current branch head at this checkpoint: `734e67f8b19499a0748615013956525eb6672de9`.
+- Exact-head CI observed: Concierge regression/security **success**; disposable PostgreSQL acceptance **success**; component auto-connect **success**; external Clone smoke test **skipped**.
+- The skipped external smoke test is not a pass. No live hosted/browser runtime test is claimed.
+- The previously verified installed Clone deployment remains older than this branch head. No new installation/deployment was performed because the standing owner instruction prohibits Render use for development, testing, diagnostics, or deployment.
+
+### Remaining open Clone PR review set
+
+The following 11 PRs still target the canonical Clone branch and require individual diff/dependency/CI/security/task mapping before merge or retirement: #205, #201, #170, #168, #164, #163, #160, #159, #154, #142, plus any current open PR whose base has since been retargeted to the Clone branch. No bulk merge is authorized.
+
+Current known disposition:
+- #205: repair committed; exact-head CI pending.
+- #201: missing rights module restored; exact-head CI pending.
+- #170: earlier exact-head regression, CodeQL and disposable PostgreSQL passed, but its own release_ready=false / clean-install and runtime acceptance caveats remain. Needs exact diff-to-current and install-safety review.
+- #168: earlier regression and CodeQL passed, but branch remains draft and exact-current-base/runtime acceptance is not established.
+- #164: previous regression and browser smoke failed; CodeQL passed. Keep open until unique changes are reconciled and failures repaired or formally superseded.
+- #163: previous regression failed; CodeQL passed. Ledger persistence was explicitly not proven because the default path may be ephemeral.
+- #160: previous regression failed; CodeQL passed. Isolation source changes require current-base review; DB identity and runtime isolation remain unproven.
+- #159: previous regression failed; CodeQL passed. Documentation/control design is not runtime activation.
+- #154: previous regression failed; CodeQL passed. Authenticated MCP initialize/list/call and Concierge round-trip remain unverified.
+- #142: previous workflows were cancelled; unique tester ledger/scheduler/simulator/bootstrap modules must be selectively reconciled, not merged as an old app/database snapshot. No ledger DDL, scheduler activation, or bootstrap startup until isolation and disposable DB gates pass.
+
+### Historical task closure remains incomplete
+
+- CLONE-TASK-024: complete seven-day conversation transcript enumeration and request extraction remain open; recovered context is summarized, not a complete transcript export.
+- CLONE-TASK-025: complete all-PR changed-file/diff/review/workflow/task crosswalk, branch-content conflict/supersession map, and per-task exact-source/CI/security/runtime/rollback/approval proof remain open.
+- CLONE-TASK-027: the related Clone architecture/integration acceptance crosswalk remains open.
+- CLONE-TASK-042: branch ancestry, content, tags, mirror/backup and restore integrity remain open.
+- No historical feature is marked complete solely because a PR was closed, merged, or passed an earlier CI run.
+
+### Safety and installation boundary
+
+- No Render calls are to be made. The owner explicitly instructed no Render use for further development, testing, execution, diagnostics, deployment or infrastructure changes; this restriction is preserved.
+- No managed database or Matrix read/write/migration, no secret read/change, no worker activation, no egress/allowlist change, no paid provider, no spending, no Master/main action, and no production/customer data activity occurred.
+- Source repairs to #201 and #205 remain isolated on their PR branches until exact-head acceptance.
+- No source candidate has been installed on the hosted Clone during this checkpoint. The owner requested completed work be installed, but the standing no-Render restriction prevents that deployment route; keep installation as a blocked acceptance step rather than claiming completion.
