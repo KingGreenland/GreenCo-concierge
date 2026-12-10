@@ -745,6 +745,58 @@ def maintenance_report(*, limit: int = 100) -> dict:
             "recent_events": [dict(e) for e in events],
             "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
 
+def preview_retention_candidates(*, older_than_days: int = 180, limit: int = 100) -> dict:
+    """Read-only retention dry run; never archives, deletes, moves, or mutates files."""
+    if isinstance(older_than_days, bool) or not isinstance(older_than_days, int) or not 1 <= older_than_days <= 3650:
+        raise ValueError("older_than_days must be an integer from 1 to 3650.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be an integer from 1 to 500.")
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
+        rows = conn.execute(
+            """SELECT f.file_id::text AS file_id, f.relative_path, f.file_status,
+                      f.sha256, f.size_bytes, f.last_seen_at, f.metadata,
+                      d.document_status, s.review_status
+               FROM knowledge_file_registry f
+               LEFT JOIN knowledge_documents d ON d.document_id=f.document_id
+               LEFT JOIN knowledge_sources s ON s.source_id=d.source_id
+               WHERE f.last_seen_at < NOW() - (%s * INTERVAL '1 day')
+                 AND f.file_status IN ('missing','duplicate','unsupported','quarantined')
+               ORDER BY f.last_seen_at ASC
+               LIMIT %s""",
+            (older_than_days, limit),
+        ).fetchall()
+    candidates = []
+    for row in rows:
+        metadata = row.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        retention_class = str(metadata.get("retention_class", "unclassified")).lower()
+        legal_hold = bool(metadata.get("legal_hold")) or retention_class in {"protected", "legal_hold"}
+        active_approved = row.get("document_status") == "active" and row.get("review_status") == "approved"
+        protected = legal_hold or active_approved
+        candidates.append({
+            "file_id": row["file_id"],
+            "relative_path": row["relative_path"],
+            "file_status": row["file_status"],
+            "sha256": row["sha256"],
+            "size_bytes": row["size_bytes"],
+            "last_seen_at": row["last_seen_at"].isoformat() if hasattr(row.get("last_seen_at"), "isoformat") else str(row.get("last_seen_at")),
+            "retention_class": retention_class,
+            "classification": "protected_hold" if protected else "human_review_required",
+            "safe_to_delete": False,
+            "recommended_action": "retain" if protected else "review_archive_restore_and_retention_policy",
+        })
+    return {
+        "mode": "read_only_dry_run",
+        "candidate_count": len(candidates),
+        "candidates": candidates,
+        "deletion_authorized": False,
+        "deletion_performed": False,
+        "automatic_deletion_enabled": False,
+    }
+
+
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:
     if not isinstance(query, str) or not query.strip() or len(query) > 2000:
