@@ -39,6 +39,16 @@ class FederationWorkerError(ValueError):
     """Invalid worker configuration or queue data."""
 
 
+def clone_federation_egress_enabled() -> bool:
+    """Require a separate owner-approved switch before Clone sends peer messages."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != database.CLONE_SERVICE_ID:
+        return True
+    return (
+        os.environ.get("GREENCO_CLONE_FEDERATION_EGRESS_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() == "true"
+    )
+
+
 class SecretProvider:
     """Interface for resolving secrets at runtime without persisting them."""
 
@@ -458,6 +468,8 @@ def _connector_for(company_id: str, peer: dict, secret_provider: SecretProvider,
 
 def deliver_one(*, store=None, peer_provider=None, secret_provider=None,
                 connector_factory=CentralConciergeConnector, lease_seconds=DEFAULT_LEASE_SECONDS):
+    if not clone_federation_egress_enabled():
+        return {"claimed": False, "status": "clone_federation_egress_disabled"}
     store = store or PostgresQueueStore()
     peer_provider = peer_provider or DatabasePeerConfigProvider()
     secret_provider = secret_provider or EnvironmentSecretProvider()
@@ -486,6 +498,9 @@ def deliver_one(*, store=None, peer_provider=None, secret_provider=None,
 
 def poll_peer_replies(*, store=None, peer_provider=None, secret_provider=None,
                       connector_factory=CentralConciergeConnector, limit=50):
+    if not clone_federation_egress_enabled():
+        return {"peers": 0, "received": 0, "acknowledged": 0, "errors": 0,
+                "status": "clone_federation_egress_disabled"}
     store = store or PostgresQueueStore()
     peer_provider = peer_provider or DatabasePeerConfigProvider()
     secret_provider = secret_provider or EnvironmentSecretProvider()
