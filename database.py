@@ -509,6 +509,44 @@ def approval_audit_reader_connection():
             yield conn
 
 
+def clone_log_reader_database_url():
+    return os.environ.get("GREENCO_CLONE_LOG_READER_DATABASE_URL", "").strip()
+
+
+def clone_log_writer_database_url():
+    return os.environ.get("GREENCO_CLONE_LOG_WRITER_DATABASE_URL", "").strip()
+
+
+@contextmanager
+def clone_log_reader_connection():
+    url = clone_log_reader_database_url()
+    if not url:
+        raise RuntimeError("GREENCO_CLONE_LOG_READER_DATABASE_URL is not configured")
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c default_transaction_read_only=on -c statement_timeout=3000 -c lock_timeout=1000",
+    ) as conn:
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            yield conn
+
+
+@contextmanager
+def clone_log_writer_connection():
+    url = clone_log_writer_database_url()
+    if not url:
+        raise RuntimeError("GREENCO_CLONE_LOG_WRITER_DATABASE_URL is not configured")
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c statement_timeout=3000 -c lock_timeout=1000",
+    ) as conn:
+        yield conn
+
+
 def ping():
     """Return whether PostgreSQL answers a minimal read-only health query."""
     try:
