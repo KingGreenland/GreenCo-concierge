@@ -291,6 +291,29 @@ def ensure_schema():
                         (str(uuid.uuid4()), subcategory["node_id"], subcategory_title, subcategory_slug),
                     )
 
+
+def verify_catalog_schema() -> dict:
+    """Verify catalog tables through the dedicated read-only Clone Matrix role."""
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    if not database.matrix_read_only_enabled():
+        raise RuntimeError("Dedicated Matrix read-only database URL is not configured.")
+    required = (
+        "knowledge_catalog_nodes", "knowledge_catalog_aliases",
+        "knowledge_catalog_document_links", "knowledge_file_registry",
+        "knowledge_maintenance_events",
+    )
+    with database.matrix_read_only_connection() as conn:
+        missing = []
+        for table in required:
+            row = conn.execute("SELECT to_regclass(%s) AS relation", (table,)).fetchone()
+            if not row or row["relation"] is None:
+                missing.append(table)
+    if missing:
+        raise RuntimeError("Librarian catalog schema is incomplete: " + ",".join(missing))
+    return {"ready": True, "read_only": True, "checked_tables": list(required)}
+
+
 def category_suggestions(text: str, *, limit: int = 3) -> list[dict]:
     if not isinstance(text, str) or len(text) > 20000:
         return []
@@ -424,8 +447,8 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
                 "physical_delete": False, "approval_ref": approval_ref}
 
 def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
-    ensure_schema()
-    with database.connection() as conn:
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
         rows = conn.execute(
             "SELECT node_id::text AS node_id,parent_id::text AS parent_id,node_type,slug,title,description,status "
             "FROM knowledge_catalog_nodes WHERE status <> 'retired' "
@@ -506,8 +529,8 @@ def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int
     if not terms:
         return []
     limit = max(1, min(int(limit), 25))
-    ensure_schema()
-    with database.connection() as conn:
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
         rows = conn.execute(
             "SELECT n.node_id::text AS node_id,n.parent_id::text AS parent_id,n.node_type,n.slug,n.title,n.description,"
             "p.slug AS parent_slug FROM knowledge_catalog_nodes n "
@@ -726,8 +749,8 @@ def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = N
     if not isinstance(query, str) or not query.strip() or len(query) > 2000:
         return []
     limit = max(1, min(int(limit), 20))
-    ensure_schema()
-    with database.connection() as conn:
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
         rows = conn.execute(
             """SELECT c.chunk_id::text AS chunk_id,d.document_id::text AS document_id,d.title,
                       c.chunk_text,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,
