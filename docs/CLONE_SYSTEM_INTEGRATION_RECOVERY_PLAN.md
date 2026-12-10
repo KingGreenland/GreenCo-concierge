@@ -121,3 +121,15 @@ The following open PRs were inspected by head, changed-file list, and available 
 7. Keep #166, #125, #127 and older divergent branches as source records until a commit-level reconciliation proves which unique changes are still needed. Do not merge duplicate or superseded work merely to close the PR count.
 
 All of these remain subject to the Clone-only, no-Master, no-public-testing, no-spending and no-unapproved-deployment boundaries.
+
+
+## Specialist messaging expansion — 2026-12-10
+
+- Router version `greenco-clone-agent-router/1.1.0` adds six bounded synchronous adapters on the integration branch: read-only Filing System search, review-only Program Creation planning, static Fix Coding review, review-only Creator planning, Video Evolution production planning only, and Integration Deployment metadata-contract validation.
+- The existing Conversation AI, Reasoning Core and read-only Librarian search adapters remain.
+- Nine of twelve specialist recipient identities now have callable, non-executing adapters. The two side-effecting worker/coordination identities (Program Evolution and Clone Control) remain unavailable. Conversation Blend remains unavailable because its normal enrichment path can queue knowledge gaps when the Matrix gate is enabled. The Clone Concierge identity remains the fixed sender, not a specialist recipient.
+- The knowledge-research worker and filing-system adapters are explicitly read-only search facades; they do not start a background worker or claim to complete queued research tasks.
+- Program Creation and Creator adapters return review-only plans; Fix Coding performs static review without source mutation/execution; Video Evolution returns a plan with rendering/publishing disabled; Integration Deployment validates metadata contracts only.
+- Added regression tests for each new adapter, Clone identity and sender checks, Master/unknown recipient rejection, message/context bounds, and honest unavailable responses for side-effecting specialists.
+- Local Python AST parsing passed for the router and test file. A bounded mocked unit run passed 13/13 tests with zero failures/errors. This used stubbed agent modules and proves router contract behavior only; it is not the full repository CI, actual module integration, HTTP/MCP test, or live Clone round-trip.
+- Current integration code head before this documentation update: `4dd4606a7366bbaba4c7a330c9e981e215b09f70`. No exact-head GitHub Actions runs are available for PR #212; full regression, CodeQL and disposable PostgreSQL acceptance remain mandatory.
