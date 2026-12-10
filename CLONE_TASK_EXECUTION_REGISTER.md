@@ -1622,3 +1622,26 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Latest verification note (2026-12-10):** all 13 registered Clone service identities have draw points and pass the shared-retrieval path unit test using a mocked read-only Matrix search. This proves roster/profile routing, not live database access. Latest regression and CodeQL both pass at `4754bf688f9b369ad328cc1dbca77d4e58993f69`. This register update is documentation-only. Live read-only role grants, Clone database identity, ingestion, and per-agent runtime retrieval remain open.
+
+
+## 2026-12-10 — Librarian compression lifecycle and customer asset rights architecture
+
+**Scope:** isolated Clone architecture branch `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`. Master and production untouched.
+
+- [x] Define separate Librarian knowledge/file governance and Customer Identity, Ownership & Asset Rights domains.
+- [x] Specify AI information request workflow, approved-source lookup, deduplicated acquisition requests, Connection Checker boundary, quarantine, scanner fail-closed behavior, provenance, rights, completeness and quality review.
+- [x] Specify first-class compression service: bounded pack, encrypted archives, versioned manifests, per-member and archive SHA-256, safe on-demand member retrieval, isolated unpack, integrity verification, atomic restore and interrupted-operation recovery.
+- [x] Preserve latest-seen separately from last-approved versions; exact duplicate confirmation remains byte-for-byte and non-destructive.
+- [x] Specify retention classes, archive-before-delete, backup/restore evidence, approval-gated deletion, tombstones and protected audit history.
+- [x] Specify customer asset identity, ownership roles, rights evidence, version/fork/derivative lineage, tenant isolation and export receipts, separately from Librarian source custody.
+- [x] Add acceptance criteria for compression round trips, tamper detection, archive safety, tenant isolation, rights semantics and Clone-agent access.
+- [ ] Reconcile branch ancestry and overlapping Librarian/Connection Checker PRs before implementation; do not duplicate admission code.
+- [ ] Implement archive/pack/unpack and immutable version contracts with unit tests.
+- [ ] Implement separate customer asset/rights schema and authorization service with cross-tenant denial tests.
+- [ ] Implement retention dry-run and approval-gated cleanup.
+- [ ] Run exact-head regression, security analysis and disposable PostgreSQL integration tests.
+- [ ] Verify Clone-vs-Master database identity, least-privilege grants and backup/restore before any live Matrix migration or write.
+
+**Evidence:** specification `docs/CLONE_LIBRARIAN_SECURE_LIFECYCLE_AND_CUSTOMER_ASSET_RIGHTS.md` committed at `e35d051d42b710974350299fc24bf9b8d6fc9a0b`.
+
+**Status:** architecture documented; compression, archive service, customer rights schema and runtime enforcement are NOT yet implemented or tested. No Matrix access/write, Internet gate activation, deployment, Master change, destructive cleanup, paid action or external commitment occurred. Existing database identity warning remains a hard gate.
