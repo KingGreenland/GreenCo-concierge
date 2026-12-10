@@ -1,6 +1,8 @@
 import inspect
+import json
 import re
 import unittest
+from pathlib import Path
 
 import database
 import customer_asset_rights as rights
@@ -64,6 +66,19 @@ class CustomerAssetRightsPolicyTests(unittest.TestCase):
 
     def test_schema_is_not_applied_implicitly(self):
         self.assertFalse(any("apply_schema()" in statement for statement in rights._SCHEMA))
+
+    def test_rights_and_language_assets_are_in_portable_clone_manifest(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
+        required = set(manifest["required_files"])
+        for path in (
+            "customer_asset_rights.py",
+            "tests/test_customer_asset_rights.py",
+            "tests/test_language_intelligence.py",
+            "knowledge/developer/matrix-language-intelligence-and-adaptation-service.md",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, required)
 
 
 if __name__ == "__main__":
