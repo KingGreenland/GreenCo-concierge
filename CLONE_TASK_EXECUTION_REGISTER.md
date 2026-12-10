@@ -1720,3 +1720,10 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [ ] Design and test a separate cold-data compaction/hydration phase before claiming database storage reclamation. Current archive creation preserves all live document/chunk rows and is a verified copy only.
 
 **Verified source state:** archive engine, Matrix registry DDL, archive lifecycle service, Librarian worker operations, storage metrics, unit tests, and bundle manifest are committed on the isolated Clone branch. **Not verified:** managed key access, persistent storage mounts, DB migration/grants, live data volume, transparent hydration after compaction, or actual reclaimed database space. Master and production remain untouched; no merge, deployment, Render change, external acquisition, destructive cleanup or spend occurred.
+
+
+### Managed archive key-provider boundary
+
+- [x] Add `greenco_archive_key_provider.py` as a fail-closed adapter contract used by Librarian archive/restore operations.
+- [x] Add tests proving no key is returned and no fallback is used when a managed provider is absent.
+- [ ] Connect an approved managed KMS/secret-provider implementation and verify Clone service authorization, key rotation/version references, retrieval, and audit. The current adapter deliberately reports unconfigured and disables archive create/retrieve/restore through worker operations.
