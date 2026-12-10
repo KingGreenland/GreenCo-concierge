@@ -2,7 +2,7 @@
 Date: 2026-12-10
 Target: isolated Clone Concierge only
 Base: fix/librarian-retrieval-observability-and-gap-gating
-Integration branch: integration/clone-system-reconciliation-2026-12-10
+Integration branch: integration/clone-system-reconciliation-with-agent-messaging
 
 ## Safety boundaries
 - Do not modify main, Master, or production.
@@ -57,3 +57,34 @@ A capability is complete only when its code is integrated on this branch, depend
 
 ## Status
 Integration recovery branch created from deployed Clone base. No feature branches have been merged and no runtime configuration has been changed. Four canonical English-volume artifacts have been selectively integrated; runtime indexing, retrieval, and agent-wide delivery remain unverified.
+
+
+## Follow-up integration and live Clone audit — 2026-12-10 23:27 UTC
+
+### Selective integration
+- Created draft PR #212: https://github.com/KingGreenland/GreenCo-concierge/pull/212
+- Branch: `integration/clone-system-reconciliation-with-agent-messaging`
+- Base: `fix/librarian-retrieval-observability-and-gap-gating` at `c02e95d7d8da2429406bedcd7bfac2ef639725f7`.
+- Head at PR creation: `2adac95eae5d9656ba1bececeab4ec756ad93c51`.
+- Selectively integrated the six changed files from PR #210 onto the language branch from PR #211. PR #210 and PR #211 remain open and unchanged. The integration branch includes the language volume/catalog plus the Clone-only message router, endpoint, MCP bridge and tests.
+- PR #212 has 14 changed files, 2,484 additions and 14 deletions. Exact-head CI has not yet reported runs; do not treat source-branch CI as combined-head verification. PR remains draft, unmerged and undeployed.
+
+### Current Render Clone evidence
+- Clone service `srv-dc9j8jou01pc73a9sa10` is on `fix/librarian-retrieval-observability-and-gap-gating`, auto-deploy OFF, plan free, one instance, URL `https://greenco-concierge-evolution-test.onrender.com`. Latest observed live commit: `c02e95d7d8da2429406bedcd7bfac2ef639725f7`.
+- Render ingress allowlist is `0.0.0.0/0` (publicly reachable). Do not describe this service as private; no allowlist change was made.
+- Render workspace currently lists one Postgres database, `dpg-dc8464h5efls73a8u210-a`, named `greenco-concierge-db`, free plan, expires `2027-01-01T16:10:58Z`. No separate Clone database was verified.
+- Latest read-only data-flow diagnostic reports the expected database host/name match but `matrix_reader_enabled=false`, `matrix_reader_url_configured=false`, `matrix_reader_role_safe=false`, `current_database_role_unprivileged=false`, and `matrix_writable_object_count=75`. It reports no writes/DDL or Matrix mutation. This is not an acceptable least-privilege isolated Matrix reader configuration.
+- Evolver-to-Librarian diagnostic explicitly failed at `librarian_postgres`: `postgres_not_verified`, `matrix_access_not_verified`, and no retrieval result. No local fallback was used.
+- Startup logs show AI registry persistence and per-agent activity logging deferred because the Clone database write gate is closed; coordinator worker remains disabled; knowledge research worker is disabled by feature flag. These are safe deferrals, not operational completions.
+- Internal site acceptance reported 16/16 checks passed and 13/13 tester profiles ready, with no external network or DB writes. This is offline/static acceptance, not proof of live agent-to-agent messaging or durable data operations.
+- Operational-log audit reported 12/12 streams present and Master excluded, but only 11/12 chains verified; `greenco-concierge-evolution-test` is the chain failure. Audit overall `passed=false`. The API smoke confirmed unauthenticated access returns 401 and Master IDs return 403.
+- Five loopback health checks returned 200. A health response does not clear the DB, log-chain, ingress or agent-runtime blockers.
+
+### Updated next actions
+1. Obtain exact-head CI for PR #212; review all failures and skipped tests. Keep draft until clean.
+2. Resolve Clone service ingress exposure with a reviewed, owner-approved network policy before any outside use. Do not open public testing.
+3. Provision/identify a truly separate Clone Postgres resource and a least-privilege Matrix reader role. Do not reuse the listed shared database; no schema or credential change without approval.
+4. Repair the missing operational-log chain for `greenco-concierge-evolution-test`; rerun audit until 12/12 chains verify.
+5. Configure a verified scanner and explicit Matrix reader path; then run authenticated read-only Librarian retrieval against approved English-volume content.
+6. Run an authenticated Clone-only round-trip through each actual callable adapter. Keep the remaining specialists marked unavailable until their adapters are implemented and independently verified.
+7. Only after these pass, consider a deployment candidate. Auto-deploy remains off; no deployment is authorized by this audit.
