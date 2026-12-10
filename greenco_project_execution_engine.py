@@ -24,6 +24,7 @@ DOMAIN_RULES = {
     "manufacturing": ("factory", "manufactur", "production line", "assembly", "plant", "robotics", "recycling"),
     "engineering": ("engineering", "structural", "electrical", "mechanical", "civil", "chemical", "materials", "robotics", "industrial"),
     "research": ("research", "experiment", "scientific", "study", "hypothesis", "laboratory"),
+    "genetics": ("genetic", "genetics", "genomics", "genome", "bioinformatics", "dna", "rna", "chromosome", "gene expression", "variant analysis"),
     "commerce": ("marketplace", "storefront", "sell", "sales", "vendor", "supply chain", "inventory"),
 }
 
@@ -44,11 +45,12 @@ SPECIALIST_MAP = {
     "manufacturing": ["industrial_engineer", "manufacturing_engineer", "robotics_engineer", "supply_chain_specialist"],
     "engineering": ["discipline_engineer", "systems_engineer", "safety_reviewer"],
     "research": ["research_analyst", "domain_scientist", "methods_reviewer"],
+    "genetics": ["geneticist", "molecular_biologist", "genomic_data_scientist", "bioinformatician", "genetic_counselor", "biosafety_ethics_reviewer"],
     "commerce": ["business_analyst", "procurement_specialist", "finance_reviewer"],
 }
 
 HIGH_IMPACT_TERMS = (
-    "medical", "patient", "bridge", "building", "structural", "electrical",
+    "medical", "patient", "clinical", "human genetic", "human-subject", "gene therapy", "gene editing", "crispr", "bridge", "building", "structural", "electrical",
     "pressure vessel", "chemical", "hazardous", "aircraft", "vehicle",
     "environmental discharge", "life safety", "nuclear",
 )
