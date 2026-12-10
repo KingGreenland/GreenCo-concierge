@@ -523,7 +523,8 @@ def _initialize_clone_agent_testers():
                 CLONE_AGENT_TEST_ACCESS[ai_id] = internal_test_access_service.create_agent_access(ai_id)
 
             overlay_reports = greenco_system_maintenance.register_testers(
-                tuple(CLONE_AGENT_TESTERS.values())
+                tuple(CLONE_AGENT_TESTERS.values()),
+                synchronize=database.database_writes_enabled(),
             )
             overlay_pending = sorted(
                 row.get("ai_id") for row in overlay_reports if row.get("upgrade_pending")
@@ -819,7 +820,10 @@ def register_runtime_ai_status():
                 daemon=True,
             ).start()
         if is_test_deployment:
-            greenco_ai_registry.ensure_schema()
+            if database.database_writes_enabled():
+                greenco_ai_registry.ensure_schema()
+            else:
+                print("Clone AI registry persistence held; initializing in-memory test access only", flush=True)
             tester_init = _initialize_clone_agent_testers()
             print("Clone agent test-access initialization: " + json.dumps(tester_init, sort_keys=True), flush=True)
         else:
@@ -843,6 +847,9 @@ def register_runtime_ai_status():
                 continue
             try:
                 module = __import__(module_name)
+                if is_test_deployment and not database.database_writes_enabled():
+                    print("Clone AI presence deferred for %s: registry persistence is gated" % ai_id, flush=True)
+                    continue
                 module.self_report()
                 _registered_ai = greenco_ai_registry.get_ai(ai_id)
                 if _registered_ai:
