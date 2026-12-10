@@ -6,11 +6,12 @@ agent delivery adapter; this module does not claim network delivery or model tra
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 import hashlib
 import json
 import re
+import uuid
 from typing import Any, Protocol
 from pathlib import Path
 
@@ -85,6 +86,135 @@ class InMemoryLanguageRepository:
         self.audit = []
 
 
+class MatrixLanguageRepository:
+    """Durable Clone-only repository backed by pre-provisioned Matrix tables.
+
+    Runtime DDL is never performed. Construction verifies the dedicated reader and
+    table presence; mutations require the separate narrow writer credential.
+    """
+    def __init__(self, *, auto_persist: bool = True):
+        self.packages = {}
+        self.agents = {}
+        self.rollouts = {}
+        self.audit = []
+        self.auto_persist = auto_persist
+        self._persisted_audit_count = 0
+        self._verify_schema()
+        self.reload()
+
+    @staticmethod
+    def _payload(value: Any) -> dict:
+        if isinstance(value, str):
+            value = json.loads(value)
+        if not isinstance(value, dict):
+            raise LanguageServiceError("Matrix language record payload is malformed.")
+        return value
+
+    @staticmethod
+    def _digest(value: dict) -> str:
+        return hashlib.sha256(json.dumps(
+            value, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+
+    def _verify_schema(self) -> None:
+        import database
+        import greenco_knowledge_matrix as matrix
+        matrix.require_matrix_reader()
+        matrix.ensure_schema()
+        with database.matrix_reader_connection() as conn:
+            row = conn.execute(
+                "SELECT to_regclass('public.knowledge_language_registry') AS registry, "
+                "to_regclass('public.knowledge_language_audit') AS audit"
+            ).fetchone()
+        if not row or not row.get("registry") or not row.get("audit"):
+            raise LanguageServiceError(
+                "Durable language registry migration is not installed; runtime DDL is disabled."
+            )
+
+    def reload(self) -> None:
+        import database
+        import greenco_knowledge_matrix as matrix
+        matrix.require_matrix_reader()
+        packages, agents, rollouts, audit = {}, {}, {}, []
+        with database.matrix_reader_connection() as conn:
+            rows = conn.execute(
+                "SELECT record_type,record_key,payload,content_hash "
+                "FROM knowledge_language_registry ORDER BY record_type,record_key"
+            ).fetchall()
+            audit_rows = conn.execute(
+                "SELECT occurred_at,actor,action,record_ref,details "
+                "FROM knowledge_language_audit ORDER BY occurred_at,audit_id"
+            ).fetchall()
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        for row in rows:
+            payload = self._payload(row["payload"])
+            kind, key = row["record_type"], row["record_key"]
+            if kind == "package":
+                pkg = LanguagePackage(**payload)
+                if key != f"{pkg.language_id}@{pkg.version}":
+                    raise LanguageServiceError("Matrix language package key does not match its payload.")
+                packages[(pkg.language_id, pkg.version)] = pkg
+            elif kind == "agent":
+                agent = Agent(**payload)
+                if agent.agent_id not in CLONE_AGENT_IDS or key != agent.agent_id:
+                    raise LanguageServiceError("Matrix language registry contains an out-of-scope agent.")
+                agents[agent.agent_id] = agent
+            elif kind == "rollout":
+                if not isinstance(payload, dict) or any(x not in CLONE_AGENT_IDS for x in payload):
+                    raise LanguageServiceError("Matrix language rollout contains an out-of-scope agent.")
+                rollouts[key] = payload
+            else:
+                raise LanguageServiceError("Unknown Matrix language record type.")
+        for row in audit_rows:
+            details = row["details"]
+            if isinstance(details, str):
+                details = json.loads(details)
+            occurred = row["occurred_at"]
+            audit.append({
+                "at": occurred.isoformat() if hasattr(occurred, "isoformat") else str(occurred),
+                "action": row["action"], "actor": row["actor"],
+                "ref": row["record_ref"], "details": details or {},
+            })
+        self.packages, self.agents, self.rollouts, self.audit = packages, agents, rollouts, audit
+        self._persisted_audit_count = len(audit)
+
+    def persist(self) -> None:
+        import database
+        import greenco_knowledge_matrix as matrix
+        matrix.require_matrix_writer()
+        matrix.ensure_schema()
+        self._verify_schema()
+        records = []
+        for (language_id, version), pkg in self.packages.items():
+            payload = asdict(pkg)
+            records.append(("package", f"{language_id}@{version}", payload, pkg.content_hash))
+        for agent_id, agent in self.agents.items():
+            payload = asdict(agent)
+            records.append(("agent", agent_id, payload, self._digest(payload)))
+        for rollout_id, rollout in self.rollouts.items():
+            payload = rollout
+            records.append(("rollout", rollout_id, payload, self._digest(payload)))
+        with database.matrix_writer_connection() as conn:
+            for record_type, record_key, payload, content_hash in records:
+                conn.execute(
+                    """INSERT INTO knowledge_language_registry
+                         (record_type,record_key,payload,content_hash)
+                       VALUES (%s,%s,%s::jsonb,%s)
+                       ON CONFLICT (record_type,record_key) DO UPDATE
+                       SET payload=EXCLUDED.payload,content_hash=EXCLUDED.content_hash,updated_at=NOW()""",
+                    (record_type, record_key, json.dumps(payload, sort_keys=True, ensure_ascii=False), content_hash),
+                )
+            for event in self.audit[self._persisted_audit_count:]:
+                conn.execute(
+                    """INSERT INTO knowledge_language_audit
+                         (audit_id,actor,action,record_ref,details)
+                       VALUES (%s::uuid,%s,%s,%s,%s::jsonb)""",
+                    (str(uuid.uuid4()), event["actor"], event["action"], event["ref"],
+                     json.dumps(event["details"], sort_keys=True, ensure_ascii=False)),
+                )
+        self._persisted_audit_count = len(self.audit)
+
+
 class LanguageService:
     def __init__(self, repository: LanguageRepository):
         self.repo = repository
@@ -92,10 +222,30 @@ class LanguageService:
     def _audit(self, action: str, actor: str, ref: str, **details):
         self.repo.audit.append({"at": _now(), "action": action, "actor": actor,
                                 "ref": ref, "details": details})
+        persist = getattr(self.repo, "persist", None)
+        if callable(persist) and getattr(self.repo, "auto_persist", True):
+            try:
+                persist()
+            except Exception as exc:
+                reload_repo = getattr(self.repo, "reload", None)
+                if callable(reload_repo):
+                    try:
+                        reload_repo()
+                    except Exception:
+                        self.repo.packages.clear()
+                        self.repo.agents.clear()
+                        self.repo.rollouts.clear()
+                        self.repo.audit.clear()
+                raise LanguageServiceError(
+                    "Language registry change was not committed to Matrix."
+                ) from exc
 
     def register_agent(self, agent_id: str, *, role: str,
                        required_capabilities: list[str] | None = None) -> dict:
         agent_id = _safe_id(agent_id, "agent_id")
+        from greenco_agent_communication import CLONE_AGENT_IDS
+        if agent_id not in CLONE_AGENT_IDS:
+            raise LanguageServiceError("Only the eleven Clone-owned agents can be registered.")
         role = _required(role, "role", 120)
         caps = required_capabilities or []
         if not isinstance(caps, list) or any(not isinstance(x, str) or not x.strip() for x in caps):
