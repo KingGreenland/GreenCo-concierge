@@ -78,13 +78,13 @@ def require_matrix_writer() -> None:
                           AND n.nspname <> 'information_schema'
                           AND t.relkind IN ('r','p','v','m','f')
                           AND (
-                            (t.relname NOT IN (
+                            ((t.relname NOT IN (
                               'knowledge_topics','knowledge_jurisdictions','knowledge_sources',
                               'knowledge_documents','knowledge_chunks','knowledge_source_topics',
                               'knowledge_claims','knowledge_research_tasks',
                               'knowledge_ingestion_runs','knowledge_test_cases',
                               'knowledge_access_audit','knowledge_reviews','knowledge_claim_evidence'
-                            ) AND (
+                            ) OR n.nspname <> 'public') AND (
                               has_table_privilege(current_user,t.oid,'INSERT')
                               OR has_table_privilege(current_user,t.oid,'UPDATE')
                             ))
@@ -104,7 +104,7 @@ def require_matrix_writer() -> None:
                         WHERE n.nspname NOT LIKE 'pg_%'
                           AND n.nspname <> 'information_schema'
                           AND s.relkind='S'
-                          AND s.relname NOT IN ('knowledge_access_audit_audit_id_seq')
+                          AND (n.nspname <> 'public' OR s.relname NOT IN ('knowledge_access_audit_audit_id_seq'))
                           AND (
                             has_sequence_privilege(current_user,s.oid,'USAGE')
                             OR has_sequence_privilege(current_user,s.oid,'UPDATE')
