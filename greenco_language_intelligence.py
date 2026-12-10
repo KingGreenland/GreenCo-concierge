@@ -95,13 +95,13 @@ class InMemoryLanguageRepository:
 
 
 class MatrixLanguageRepository:
-    clone_only = True
-
     """Durable Clone-only repository backed by pre-provisioned Matrix tables.
 
     Runtime DDL is never performed. Construction verifies the dedicated reader and
     table presence; mutations require the separate narrow writer credential.
     """
+    clone_only = True
+
     def __init__(self, *, auto_persist: bool = True):
         self.packages = {}
         self.agents = {}
