@@ -1,9 +1,9 @@
-"""Fetch a small allowlisted set of U.S. federal business guidance pages into the matrix.
+"""Load a small reviewed set of U.S. federal business guidance pages from local files into the matrix.
 
-Only official SBA and IRS pages are accepted. This explicit command is not run at app
-startup. Content is reference data, not instructions. Re-check agency terms and source
-availability before use; the U.S.-government-work classification is limited to the
-official agency-authored material extracted from these pages.
+Only official SBA and IRS source references are accepted. This explicit command is not run at app
+startup. Content is reference data, not instructions. Supply reviewed local HTML files; this
+module performs no network acquisition. The U.S.-government-work classification is limited
+to official agency-authored material extracted from those files.
 """
 from __future__ import annotations
 
@@ -13,8 +13,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
-import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -29,21 +27,25 @@ SOURCES = (
         "url": "https://www.sba.gov/counseling/plan-your-business/",
         "title": "SBA — Plan Your Business",
         "publisher": "U.S. Small Business Administration",
+        "local_filename": "sba-plan-your-business.html",
     },
     {
         "url": "https://www.sba.gov/counseling/launch-your-business/",
         "title": "SBA — Launch Your Business",
         "publisher": "U.S. Small Business Administration",
+        "local_filename": "sba-launch-your-business.html",
     },
     {
         "url": "https://www.irs.gov/businesses/small-businesses-self-employed",
         "title": "IRS — Small Businesses and Self-Employed",
         "publisher": "Internal Revenue Service",
+        "local_filename": "irs-small-businesses-self-employed.html",
     },
     {
         "url": "https://www.irs.gov/businesses/small-businesses-self-employed/how-should-i-record-my-business-transactions",
         "title": "IRS — How to Record Business Transactions",
         "publisher": "Internal Revenue Service",
+        "local_filename": "irs-record-business-transactions.html",
     },
 )
 
@@ -98,40 +100,37 @@ def extract_visible_text(html: str) -> str:
     return result
 
 
-def fetch_page(source: dict) -> tuple[str, str]:
-    url = source["url"]
-    host = urlparse(url).hostname
-    if host not in ALLOWED_HOSTS:
-        raise BusinessSourceError("Source host is not allowlisted.")
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "GreenCo-Knowledge-Matrix/1.0", "Accept": "text/html"},
-    )
-    with urllib.request.urlopen(request, timeout=45) as response:
-        final_host = urlparse(response.geturl()).hostname
-        if final_host not in ALLOWED_HOSTS:
-            raise BusinessSourceError("Redirect left the official-source allowlist.")
-        content_type = response.headers.get("Content-Type", "")
-        if "text/html" not in content_type.lower():
-            raise BusinessSourceError("Expected an HTML source page.")
-        raw = response.read(MAX_PAGE_BYTES + 1)
-    if len(raw) > MAX_PAGE_BYTES:
-        raise BusinessSourceError("Source page exceeded the bounded download size.")
+def load_local_page(source: dict, corpus_dir: str | Path) -> tuple[str, str]:
+    """Load one reviewed agency page from a local corpus directory; never access the network."""
+    root = Path(corpus_dir).expanduser().resolve(strict=True)
+    if not root.is_dir():
+        raise BusinessSourceError("Local business corpus path must be a directory.")
+    filename = source.get("local_filename")
+    if not isinstance(filename, str) or not filename or Path(filename).name != filename:
+        raise BusinessSourceError("Source has no safe local corpus filename.")
+    path = (root / filename).resolve(strict=True)
+    if path.parent != root or not path.is_file():
+        raise BusinessSourceError("Local source file must be a regular file inside the corpus directory.")
+    if path.stat().st_size > MAX_PAGE_BYTES:
+        raise BusinessSourceError("Local source page exceeded the bounded input size.")
     try:
-        html = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        html = raw.decode("utf-8", errors="replace")
-    return extract_visible_text(html), final_host
+        html = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise BusinessSourceError("Local source page is not valid UTF-8.") from exc
+    return extract_visible_text(html), "local_file"
 
 
-def seed() -> dict:
+def seed(corpus_dir: str | Path | None = None) -> dict:
     if os.environ.get("GREENCO_BUSINESS_KNOWLEDGE_JURISDICTION", "").strip().upper() != "US":
         raise BusinessSourceError("Set GREENCO_BUSINESS_KNOWLEDGE_JURISDICTION=US for this federal-source pack.")
     if not matrix.database.database_url():
         raise BusinessSourceError("DATABASE_URL is required.")
+    if corpus_dir is None:
+        raise BusinessSourceError("Provide a local corpus directory; direct network downloads are disabled.")
     retrieved_at = datetime.now(timezone.utc).isoformat()
     ingested = []
     for item in SOURCES:
-        content, host = fetch_page(item)
+        content, acquisition_method = load_local_page(item, corpus_dir)
         if len(content) > matrix.MAX_DOCUMENT_CHARS:
             raise BusinessSourceError("Extracted source exceeds the knowledge-matrix document limit.")
         source = matrix.register_source(
@@ -140,7 +139,8 @@ def seed() -> dict:
             jurisdiction_code="US", version_label="current",
             license_status="public_domain", review_status="approved",
             metadata={
-                "retrieved_at": retrieved_at, "final_host": host,
+                "retrieved_at": retrieved_at, "acquisition_method": acquisition_method,
+                "local_filename": item["local_filename"],
                 "storage_basis": "official U.S. federal agency-authored material; verify before redistribution",
             },
         )
@@ -163,5 +163,9 @@ def seed() -> dict:
 
 
 if __name__ == "__main__":
+    import argparse
     import json
-    print(json.dumps(seed(), indent=2, default=str))
+    parser = argparse.ArgumentParser(description="Seed U.S. agency guidance from locally supplied HTML files.")
+    parser.add_argument("--corpus-dir", required=True, help="Directory containing the four reviewed local HTML files")
+    args = parser.parse_args()
+    print(json.dumps(seed(args.corpus_dir), indent=2, default=str))

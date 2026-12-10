@@ -38,7 +38,7 @@ class EmailServiceTests(unittest.TestCase):
 
     def test_smtp_status_requires_valid_host_port_and_auth_pair(self):
         with patch.dict(os.environ, {
-            "SMTP_HOST": "smtp.example.com", "SMTP_FROM": "greenco@example.com",
+            "SMTP_HOST": "smtp.example.com", "SMTP_ALLOWED_HOST": "smtp.example.com", "SMTP_FROM": "greenco@example.com",
             "SMTP_PORT": "587", "SMTP_USERNAME": "", "SMTP_PASSWORD": "",
         }, clear=False):
             self.assertTrue(email_service.provider_status()["smtp_delivery_configured"])
@@ -48,7 +48,7 @@ class EmailServiceTests(unittest.TestCase):
         }, clear=False):
             self.assertFalse(email_service.provider_status()["smtp_delivery_configured"])
         with patch.dict(os.environ, {
-            "SMTP_HOST": "smtp.example.com", "SMTP_FROM": "greenco@example.com",
+            "SMTP_HOST": "smtp.example.com", "SMTP_ALLOWED_HOST": "smtp.example.com", "SMTP_FROM": "greenco@example.com",
             "SMTP_PORT": "not-a-port", "SMTP_USERNAME": "user", "SMTP_PASSWORD": "",
         }, clear=False):
             self.assertFalse(email_service.provider_status()["smtp_delivery_configured"])
@@ -71,6 +71,7 @@ class EmailServiceTests(unittest.TestCase):
     def test_smtp_delivery_uses_starttls_and_configured_sender(self):
         env = {
             "SMTP_HOST": "smtp.example.com",
+            "SMTP_ALLOWED_HOST": "smtp.example.com",
             "SMTP_FROM": "greenco@example.com",
             "SMTP_PORT": "587",
             "SMTP_USERNAME": "greenco",
@@ -89,6 +90,24 @@ class EmailServiceTests(unittest.TestCase):
             smtp.login.assert_called_once_with("greenco", "not-a-real-secret")
             smtp.send_message.assert_called_once()
 
+
+    def test_smtp_delivery_rejects_host_outside_owner_allowlist(self):
+        env = {
+            "SMTP_HOST": "smtp-attacker.example",
+            "SMTP_ALLOWED_HOST": "smtp.example.com",
+            "SMTP_FROM": "greenco@example.com",
+            "SMTP_PORT": "587",
+        }
+        with patch.dict(os.environ, env, clear=False), \
+             patch.object(email_service.access_boundary, "authorize_access", return_value=True), \
+             patch.object(email_service.smtplib, "SMTP") as smtp_cls:
+            with self.assertRaisesRegex(RuntimeError, "owner-approved"):
+                email_service.send_via_smtp(
+                    "client@example.com", "Not sent", "No outbound delivery",
+                    member_id="member-1", access_grant_id="grant-1",
+                    member_confirmed=True, usage_cost_approved=True,
+                )
+            smtp_cls.assert_not_called()
 
     def test_smtp_delivery_requires_separate_cost_approval(self):
         with patch.object(email_service.access_boundary, "authorize_access", return_value=True), \

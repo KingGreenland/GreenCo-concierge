@@ -172,10 +172,15 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             database_url=lambda: "configured", ping=lambda: True, database_writes_enabled=lambda: True, matrix_read_only_enabled=lambda: True, connection=fake_connection
         )
         def fake_search(query, limit=5, jurisdiction_code=None):
-            from greenco_ai_knowledge_draw_points import LANGUAGE_FOUNDATION_QUERY, LANGUAGE_FOUNDATION_TITLES
-            if query == LANGUAGE_FOUNDATION_QUERY:
-                return [{"title": title.replace("-", " ")} for title in sorted(LANGUAGE_FOUNDATION_TITLES)]
-            expected = {query: title for title, query in bootstrap.VOLUME_RETRIEVAL_QUERIES}.get(query)
+            from greenco_ai_knowledge_draw_points import LANGUAGE_FOUNDATION_QUERIES
+            expected_titles = {
+                query_text: title
+                for title, query_text in (
+                    *LANGUAGE_FOUNDATION_QUERIES,
+                    *bootstrap.VOLUME_RETRIEVAL_QUERIES,
+                )
+            }
+            expected = expected_titles.get(query)
             if expected:
                 return [{"title": expected}]
             return [{"title": "test"}]
@@ -183,7 +188,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         fake_matrix = types.SimpleNamespace(
             TOPICS=topics,
             JURISDICTIONS=jurisdictions,
-            validate_local_library_manifest=lambda: {"valid": True, "expected_volumes": 22, "paths": ["knowledge/developer/english-language-foundation.md"]},
+            validate_local_library_manifest=lambda: {"valid": True, "expected_volumes": 23, "paths": ["knowledge/developer/english-language-foundation.md"]},
             ensure_schema=lambda: None,
             register_source=lambda **kwargs: {"source_id": str(uuid.uuid4())},
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
@@ -206,7 +211,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             with patch.dict(sys.modules, modules):
                 result = bootstrap.run_if_enabled()
         self.assertTrue(result["schema_initialized"])
-        self.assertEqual(result["volume_manifest"]["expected_volumes"], 22)
+        self.assertEqual(result["volume_manifest"]["expected_volumes"], 23)
 
         self.assertEqual(result["matrix"]["documents"], 2)
         self.assertEqual(result["catalog"]["counts"]["files"], 2)
@@ -224,8 +229,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
-        self.assertEqual(result["volume_retrieval_smoke"]["total"], 22)
-        self.assertEqual(result["volume_retrieval_smoke"]["passed"], 22)
+        self.assertEqual(result["volume_retrieval_smoke"]["total"], 23)
+        self.assertEqual(result["volume_retrieval_smoke"]["passed"], 23)
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, draw_point_for
         from greenco_agent_tester import SERVICE_TESTER_PROFILES
         expected_agents = set(SERVICE_TESTER_PROFILES)

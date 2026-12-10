@@ -9,15 +9,21 @@ import ast
 from pathlib import Path
 from urllib.parse import urlsplit
 
-EXCLUDED = {"tests", "test", "browser_acceptance", "__pycache__", ".git", ".venv", "venv", "site-packages"}
+EXCLUDED = {"tests", "test", "browser_acceptance", "browser_tests", "__pycache__", ".git", ".venv", "venv", "site-packages"}
 NETWORK_IMPORTS = {
     "urllib", "urllib.request", "requests", "httpx", "aiohttp", "socket",
     "smtplib", "ftplib", "boto3", "botocore", "psycopg", "redis", "google.auth.transport",
+    "http.client", "urllib3", "websockets", "websocket", "grpc", "paramiko",
+    "subprocess", "render", "openai", "stripe", "paypalrestsdk", "telnetlib",
 }
 SINK_NAMES = {
     "urlopen", "request", "get", "post", "put", "patch", "delete",
     "SMTP", "SMTP_SSL", "create_connection", "create_default_context",
-    "send_message", "sendmail", "connect",
+    "send_message", "sendmail", "connect", "build_opener", "urlretrieve",
+    "HTTPConnection", "HTTPSConnection", "run", "Popen", "call", "check_call",
+    "check_output", "system", "popen", "open_connection", "create_subprocess_exec",
+    "create_subprocess_shell", "PoolManager", "Session", "insecure_channel",
+    "secure_channel",
 }
 SECRET_ENV_SUFFIXES = ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "PRIVATE_KEY")
 ENV_MARKERS = ("os.environ", "os.getenv")
@@ -67,7 +73,11 @@ def scan_source_text(source: str, path: str = "<memory>") -> dict:
             leaf = name.rsplit(".", 1)[-1]
             if leaf in SINK_NAMES and (
                 name.startswith(("urllib.", "requests.", "httpx.", "aiohttp.",
-                                 "socket.", "smtplib.", "ftplib.", "boto3.", "psycopg.", "redis."))
+                                 "socket.", "smtplib.", "ftplib.", "boto3.", "psycopg.", "redis.",
+                                 "http.client.", "urllib3.", "websockets.", "websocket.",
+                                 "grpc.", "paramiko.", "subprocess.", "render.", "openai.",
+                                 "stripe.", "paypalrestsdk.", "telnetlib.", "asyncio."))
+                or name in {"os.system", "os.popen"}
                 or leaf in {"urlopen", "SMTP", "SMTP_SSL", "send_message", "sendmail"}
             ):
                 calls.append({"line": getattr(node, "lineno", None), "call": name})

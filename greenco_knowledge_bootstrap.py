@@ -264,6 +264,7 @@ VOLUME_RETRIEVAL_QUERIES = [
     ("compilers-runtimes-and-language-toolchains", "lexical analysis semantic analysis reproducible build"),
     ("mobile-desktop-and-embedded-software", "mobile lifecycle embedded watchdog safe updates"),
     ("ai-machine-learning-and-agent-systems", "retrieval augmented generation agent permissions"),
+    ("english-language-volume-1", "reading comprehension grammar spelling punctuation vocabulary technical vocabulary"),
 ]
 
 
@@ -316,7 +317,8 @@ def run_agent_drawpoint_smoke() -> dict:
             language_foundation = result.get("language_foundation", [])
             language_foundation_count = len(language_foundation) if isinstance(language_foundation, list) else 0
             language_available = result.get("language_foundation_available") is True
-            minimum_language_volumes = 1
+            from greenco_ai_knowledge_draw_points import LANGUAGE_FOUNDATION_TITLES
+            minimum_language_volumes = len(LANGUAGE_FOUNDATION_TITLES)
             agents.append({
                 "ai_id": ai_id,
                 "passed": count > 0 and language_available and language_foundation_count >= minimum_language_volumes,

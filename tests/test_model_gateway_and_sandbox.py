@@ -105,11 +105,15 @@ class ModelGatewayTests(unittest.TestCase):
             "Research the reported issue.",
             [{"role": "user", "content": "It began yesterday."}]
         )
+        package["data_sensitivity"] = "public"
+        package["external_processing_approved"] = True
+        payload = self.concierge_payload()
+        payload["coordination_package_processing_approved"] = True
         opener = _Opener({"status": "completed", "output": [{
             "type": "message", "content": [{"type": "output_text", "text": "I will assess the evidence."}]
         }]})
         result = model_gateway.generate_concierge_reply(
-            self.concierge_payload(), coordination_package=package, opener=opener
+            payload, coordination_package=package, opener=opener
         )
         body = json.loads(opener.request.data.decode("utf-8"))
         self.assertIn("COORDINATION AI HANDOFF", body["instructions"])
@@ -122,12 +126,16 @@ class ModelGatewayTests(unittest.TestCase):
             "kind": "greenco_clone_concierge_intelligence_package",
             "package_id": "clone-package-1",
             "evidence": "Clone-owned advisory evidence only.",
+            "data_sensitivity": "public",
+            "external_processing_approved": True,
         }
+        payload = self.concierge_payload()
+        payload["coordination_package_processing_approved"] = True
         opener = _Opener({"status": "completed", "output": [{
             "type": "message", "content": [{"type": "output_text", "text": "I will assess the evidence."}]
         }]})
         result = model_gateway.generate_concierge_reply(
-            self.concierge_payload(), coordination_package=package, opener=opener
+            payload, coordination_package=package, opener=opener
         )
         body = json.loads(opener.request.data.decode("utf-8"))
         self.assertIn("Clone Concierge retains final synthesis", body["instructions"])
@@ -144,6 +152,20 @@ class ModelGatewayTests(unittest.TestCase):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": "", "MODEL_USAGE_ENABLED": "false"}, clear=True):
             with self.assertRaises(model_gateway.ModelNotConfigured):
                 model_gateway.generate_concierge_reply(self.concierge_payload())
+
+    def test_default_model_transport_disables_proxies_and_redirects(self):
+        captured = {}
+        opener = _Opener({"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": "safe output"}
+        ]}]})
+        def build(*handlers):
+            captured["handlers"] = handlers
+            return opener
+        with patch.object(model_gateway, "build_opener", side_effect=build):
+            model_gateway.generate_source(self.payload())
+        self.assertTrue(any(isinstance(h, model_gateway.ProxyHandler) and h.proxies == {} for h in captured["handlers"]))
+        self.assertTrue(any(isinstance(h, model_gateway._RejectRedirects) for h in captured["handlers"]))
+        self.assertTrue(any(isinstance(h, model_gateway.HTTPSHandler) for h in captured["handlers"]))
 
     def test_provider_status_never_exposes_secret(self):
         status = model_gateway.provider_status()
@@ -165,6 +187,21 @@ class ModelGatewayTests(unittest.TestCase):
             with self.subTest(sensitivity=sensitivity):
                 with self.assertRaises(PermissionError):
                     model_gateway.generate_source(self.payload(data_sensitivity=sensitivity))
+
+
+    def test_generation_rejects_internal_or_unreviewed_knowledge_references(self):
+        for classification in (
+            {"license_status": "internal", "review_status": "approved"},
+            {"license_status": "public_domain", "review_status": "pending"},
+            {},
+        ):
+            with self.subTest(classification=classification):
+                payload = self.payload(reference_context=[{
+                    "title": "Sensitive excerpt", "source_id": "internal-source",
+                    "excerpt": "synthetic confidential text", **classification,
+                }])
+                with self.assertRaises(PermissionError):
+                    model_gateway.generate_source(payload)
 
     def test_generation_requires_provider_configuration(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}, clear=True):
@@ -252,6 +289,37 @@ class ModelGatewayTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             model_gateway.generate_concierge_reply(dict(base, model_usage_cost_approved=False))
 
+
+    def test_concierge_chat_blocks_internal_coordination_package_export(self):
+        payload = {
+            "message": "Summarize the work plan.", "data_sensitivity": "public",
+            "provider_processing_approved": True, "model_usage_cost_approved": True,
+        }
+        package = {
+            "kind": "greenco_clone_concierge_intelligence_package",
+            "package_id": "synthetic-package", "data_sensitivity": "internal",
+            "external_processing_approved": False,
+            "records": [{"text": "synthetic internal agent note"}],
+        }
+        with patch.object(model_gateway, "build_opener") as opener:
+            with self.assertRaises(PermissionError):
+                model_gateway.generate_concierge_reply(payload, coordination_package=package)
+        opener.assert_not_called()
+
+    def test_concierge_chat_requires_separate_approval_for_public_coordination_package(self):
+        payload = {
+            "message": "Summarize the public work plan.", "data_sensitivity": "public",
+            "provider_processing_approved": True, "model_usage_cost_approved": True,
+            "coordination_package_processing_approved": True,
+        }
+        package = {
+            "kind": "greenco_clone_concierge_intelligence_package",
+            "package_id": "synthetic-public-package", "data_sensitivity": "public",
+            "external_processing_approved": False,
+        }
+        with self.assertRaises(PermissionError):
+            model_gateway.generate_concierge_reply(payload, coordination_package=package)
+
     def test_concierge_chat_uses_non_stored_bounded_provider_request(self):
         payload = {
             "message": "Help me organize a safe test plan.",
@@ -290,6 +358,7 @@ class SandboxRunnerTests(unittest.TestCase):
             "RENDER_WORKSPACE_ID": "tea-test",
             "RENDER_SANDBOX_GROUP_ID": "sbxg-test",
             "PROGRAM_SANDBOX_ENABLED": "true",
+            "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true",
         }
         with patch.dict(os.environ, env, clear=True), \
              patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()), \
@@ -299,6 +368,25 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertTrue(status["enabled"])
         self.assertEqual(status["group_selection"], "explicit_configured_group")
         self.assertTrue(status["sandbox_group_configured"])
+
+
+    def test_render_sandbox_stays_disabled_without_separate_external_processing_approval(self):
+        env = {
+            "RENDER_API_KEY": "x" * 48,
+            "RENDER_WORKSPACE_ID": "tea-test",
+            "RENDER_SANDBOX_GROUP_ID": "sbxg-test",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+        }
+        with patch.dict(os.environ, env, clear=True), \
+             patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()), \
+             patch.object(sandbox_runner.metadata, "version", return_value="1.10.0"):
+            status = sandbox_runner.status()
+            self.assertTrue(status["configured"])
+            self.assertFalse(status["external_provider_processing_approved_by_owner"])
+            self.assertFalse(status["enabled"])
+            self.assertFalse(status["execution_enabled"])
+            with self.assertRaises(sandbox_runner.SandboxUnavailable):
+                sandbox_runner.execute_python("print('synthetic')")
 
     def test_source_size_is_checked_before_sandbox_creation(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
@@ -356,7 +444,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test", "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('hello')", on_created=lambda sandbox_id: calls.update(persisted=sandbox_id))
 
@@ -415,7 +503,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test", "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
                 sandbox_runner.execute_python("raise RuntimeError('fail')")
@@ -476,7 +564,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test", "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true"}, clear=False), patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('never run')", should_cancel=lambda: True)
 
         self.assertEqual(result["status"], "cancelled")

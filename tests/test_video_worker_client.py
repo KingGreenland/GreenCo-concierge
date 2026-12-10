@@ -20,6 +20,16 @@ class FakeResponse:
     def read(self, limit):
         return self.body[:limit]
 
+class FakeOpener:
+    def __init__(self, response):
+        self.response = response
+        self.request = None
+        self.timeout = None
+    def open(self, request, timeout):
+        self.request = request
+        self.timeout = timeout
+        return self.response
+
 
 class VideoWorkerClientTests(unittest.TestCase):
     def test_clone_worker_registers_bounded_video_domain_adapter(self):
@@ -42,6 +52,7 @@ class VideoWorkerClientTests(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {
             "GREENCO_VIDEO_WORKER_URL": "https://video-worker.example",
+            "GREENCO_VIDEO_WORKER_ALLOWED_HOST": "video-worker.example",
             "GREENCO_VIDEO_WORKER_SECRET": "x" * 48,
         })
         self.env.start()
@@ -70,14 +81,16 @@ class VideoWorkerClientTests(unittest.TestCase):
             "X-GreenCo-Response-Timestamp": timestamp,
             "X-GreenCo-Response-Signature": signature,
         })
+        opener = FakeOpener(response)
         with patch("video_worker_client.time.time", return_value=1893456000), \
-             patch("video_worker_client.urllib.request.urlopen", return_value=response) as open_url:
+             patch("video_worker_client.urllib.request.build_opener", return_value=opener):
             actual = client.dispatch_video_job(job)
         self.assertTrue(actual["verified"])
         self.assertEqual(actual["artifact_ref"], result["artifact_ref"])
-        request = open_url.call_args.args[0]
+        request = opener.request
         self.assertEqual(request.full_url, "https://video-worker.example/v1/render")
         self.assertTrue(any(key.lower() == "x-greenco-signature" for key in request.headers))
+        self.assertEqual(opener.timeout, 900)
 
     def test_connection_smoke_test_uses_only_bundled_synthetic_assets(self):
         expected = {"verified": True, "completion_kind": "isolated_video_render"}
@@ -91,7 +104,7 @@ class VideoWorkerClientTests(unittest.TestCase):
         self.assertTrue(all(scene["usage_rights_confirmed"] for scene in job["payload"]["scenes"]))
 
     def test_missing_connection_fails_closed(self):
-        with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": "", "GREENCO_VIDEO_WORKER_SECRET": ""}):
+        with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": "", "GREENCO_VIDEO_WORKER_ALLOWED_HOST": "", "GREENCO_VIDEO_WORKER_SECRET": ""}):
             with self.assertRaises(client.VideoWorkerError):
                 client.dispatch_video_job({
                     "work_order_id": "11111111-1111-4111-8111-111111111111",
@@ -106,6 +119,34 @@ class VideoWorkerClientTests(unittest.TestCase):
                     "payload": {"project_id": "p", "scenes": [{}]},
                 })
 
+    def test_worker_url_must_match_exact_approved_origin(self):
+        for url in (
+            "https://other.example",
+            "https://video-worker.example/other",
+            "https://user:pass@video-worker.example",
+            "https://video-worker.example:444",
+            "https://video-worker.example?token=bad",
+            "https://video-worker.example:invalid",
+            "https://127.0.0.1",
+            "https://video-worker.example.internal",
+        ):
+            with self.subTest(url=url), patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": url}):
+                with self.assertRaises(client.VideoWorkerError):
+                    client._worker_origin()
+
+    def test_worker_host_approval_is_mandatory(self):
+        with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_ALLOWED_HOST": ""}):
+            with self.assertRaises(client.VideoWorkerError):
+                client._worker_origin()
+
+    def test_worker_redirect_handler_refuses_redirects(self):
+        handler = client._RejectRedirects()
+        request = client.urllib.request.Request("https://video-worker.example/v1/render")
+        self.assertIsNone(handler.redirect_request(
+            request, None, 302, "Found", {"Location": "https://evil.example/collect"},
+            "https://evil.example/collect"
+        ))
+
     def test_unverified_quality_result_is_rejected(self):
         job = {
             "work_order_id": "11111111-1111-4111-8111-111111111111",
@@ -119,8 +160,9 @@ class VideoWorkerClientTests(unittest.TestCase):
             "X-GreenCo-Response-Timestamp": timestamp,
             "X-GreenCo-Response-Signature": client._signature("x" * 48, timestamp, body),
         })
+        opener = FakeOpener(response)
         with patch("video_worker_client.time.time", return_value=1893456000), \
-             patch("video_worker_client.urllib.request.urlopen", return_value=response):
+             patch("video_worker_client.urllib.request.build_opener", return_value=opener):
             with self.assertRaises(client.VideoWorkerError):
                 client.dispatch_video_job(job)
 
@@ -135,7 +177,7 @@ class VideoWorkerClientTests(unittest.TestCase):
                 "data_sensitivity": "private",
             },
         }
-        with patch("video_worker_client.urllib.request.urlopen") as open_url:
+        with patch("video_worker_client.urllib.request.build_opener") as open_url:
             with self.assertRaisesRegex(client.VideoWorkerError, "Only synthetic or explicitly public"):
                 client.dispatch_video_job(base)
             denied = dict(base)
@@ -167,7 +209,7 @@ class VideoWorkerClientTests(unittest.TestCase):
             [{"image_path": "scene.ppm", "duration_seconds": 2,
               "usage_rights_confirmed": False}],
         ]
-        with patch("video_worker_client.urllib.request.urlopen") as open_url:
+        with patch("video_worker_client.urllib.request.build_opener") as open_url:
             for scenes in unsafe_scenes:
                 job = dict(base, payload=dict(base["payload"], scenes=scenes))
                 with self.subTest(scenes=scenes), self.assertRaises(client.VideoWorkerError):

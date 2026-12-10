@@ -131,6 +131,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
             "english slang and idiom starter guide",
             "vocabulary writing and communication foundations",
             "matrix language intelligence and adaptation service",
+            "english language volume 1",
         ]
         language_rows = [
             {"title": title, "source": "knowledge/developer/" + title.replace(" ", "-") + ".md",
@@ -140,7 +141,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         ]
 
         def search(query, *args, **kwargs):
-            if query == draw.LANGUAGE_FOUNDATION_QUERY:
+            if query in {item[1] for item in draw.LANGUAGE_FOUNDATION_QUERIES}:
                 return language_rows
             return [{
                 "title": "Task-specific reference", "source": "knowledge/developer/software.md",
@@ -158,7 +159,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
                 with self.subTest(ai_id=ai_id):
                     result = draw.get_agent_knowledge(ai_id, "write a clear technical report")
                     self.assertTrue(result["language_foundation_available"])
-                    self.assertEqual(len(result["language_foundation"]), 5)
+                    self.assertEqual(len(result["language_foundation"]), 6)
                     self.assertEqual(result["language_foundation"][0]["title"], titles[0])
                     self.assertEqual(result["authority"], "reference_only")
 
