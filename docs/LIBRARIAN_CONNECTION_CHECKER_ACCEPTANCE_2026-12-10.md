@@ -1,0 +1,91 @@
+# Librarian Connection Checker acceptance report — 2026-12-10
+
+## Scope and safety boundary
+
+- Repository: `KingGreenland/GreenCo-concierge`
+- Test branch: `fix/clone-checker-librarian-livebase`
+- Branch base: current Clone deployment branch `fix/librarian-retrieval-observability-and-gap-gating`; comparison shows 52 commits ahead and 0 behind at the test checkpoint.
+- Target service: isolated Clone `srv-dc9j8jou01pc73a9sa10` only.
+- Master service `srv-dc83l9tg1s2s738k9cfg` was not modified.
+- No Render deployment, restart, environment change, live database query/write, migration, or live Connection Checker activation occurred in this test window.
+- No paid service or purchase was created.
+
+## Implemented in the current-base Clone branch
+
+1. Added the Librarian-owned bounded Connection Checker orchestration path.
+2. The Librarian is the only normal gate opener. The administrator API exposes status and emergency-close only.
+3. The Librarian checks exact Clone service identity and explicit database-isolation attestation before any database access.
+4. Checker and Matrix schemas are verified read-only before use. Runtime schema creation remains disabled.
+5. External HTTPS bytes are fetched with bounded size/time/redirect controls, public-IP resolution checks and pinned destination connections.
+6. Bytes are staged in quarantine and must pass the malware-scanner review callback before Matrix source registration.
+7. External sources enter Matrix as `link_only`, `pending` rights review candidates. They are not auto-approved or full-text ingested. Source provenance, quarantine ID, digest and final URL are retained as metadata.
+8. Only after a durable Matrix source reference exists does the Librarian use the intentional `transferring -> registered` state transition. That transition is preserved; it is not the administrator gate-control mechanism.
+9. The Librarian seals the batch and the Checker auto-closes when every transfer is terminal.
+10. Added Clone-only status/research routes, independent outside smoke workflow, private-only ClamAV address validation and an EICAR scanner self-test.
+11. Fixed two adjacent Clone-scope test defects found by acceptance: advancement review AI IDs and worker-note specialist IDs now use the Clone-scoped registry identity.
+
+## Internal test evidence
+
+### Full security/regression suite
+
+- Result: **1,632 passed; 0 failures; 40 skipped**.
+- Python module compilation passed.
+- Run: https://github.com/KingGreenland/GreenCo-concierge/actions/runs/48439703256
+
+### Disposable PostgreSQL acceptance
+
+- Result: **all workflow steps passed**.
+- Connection Checker/Librarian acceptance: **5/5 passed**:
+  - Real outbound HTTPS fetch through the bounded adapter from the GitHub-hosted runner.
+  - Quarantine record and scanner-verdict path (scanner verdict stubbed in CI).
+  - Matrix source registration as link-only/pending rights review.
+  - Intentional transfer completion only after durable Matrix registration.
+  - Seal, audit, and automatic gate closure.
+  - Fail-closed schema creation and pending-transfer close guard.
+- Coordinator PostgreSQL, AI registry PostgreSQL, advancement review PostgreSQL, worker-note/Librarian audit PostgreSQL, and member program-income PostgreSQL steps also passed.
+- The PostgreSQL service was disposable CI only. The scanner verdict in the integration test was stubbed; this does not prove a live ClamAV service is installed.
+- Run: https://github.com/KingGreenland/GreenCo-concierge/actions/runs/48439703230
+
+## Outside-test status
+
+The independent outside smoke previously reached the currently deployed Render Clone, but that deployed revision predates this branch:
+- The existing deployed revision returned HTTP 404 for `/api/admin/connection-checker`.
+- Its status response was degraded (HTTP 503).
+- ClamAV was not configured/reachable.
+- The new code has not yet been deployed to Render, so no claim is made that the new route or runtime gate passed an outside test.
+
+The branch now includes an outside smoke workflow. After the current-base branch is fast-forwarded and the isolated Clone deploy is live, rerun it against the Clone URL. A missing scanner or missing database-isolation attestation must remain a failed gate prerequisite, not be waived.
+
+## Live prerequisites still blocking gate activation
+
+1. **ClamAV:** the current Render Clone runtime has no confirmed private ClamAV endpoint. The code now requires private/loopback-only scanner resolution and a successful EICAR self-test. No scanner bypass is permitted.
+2. **Clone database identity:** the Clone's runtime does not yet provide verified `GREENCO_CLONE_DB_ISOLATED`, `GREENCO_CLONE_DATABASE_NAME`, `GREENCO_CLONE_DATABASE_HOST`, and `GREENCO_CLONE_DATABASE_SERVICE_ID` attestation. The environment-key listing shows direct keys only; linked environment groups are not included. No database values were read and no database connection/query/write/migration was attempted.
+3. **Migration:** `migrations/20261209_connection_checker.sql` is present but has not been applied. Do not apply it until Clone-vs-Master database isolation, backup and restore are independently verified.
+4. **Outside runtime test:** pending deployment of the current-base branch to the isolated Clone service.
+
+## Checklist disposition
+
+- [x] Preserve Master and production isolation.
+- [x] Port changes onto the current deployed Clone baseline; do not deploy the older 431-commits-behind branch.
+- [x] Wire Librarian-owned open/acquire/scan/register/seal/close orchestration.
+- [x] Preserve the intentional `transferring -> registered` transition, requiring bytes and durable Matrix registration reference.
+- [x] Keep external source rights review pending; no automatic full-text ingestion.
+- [x] Add read-only DB identity/schema guards and keep runtime DDL disabled.
+- [x] Pass full internal regression suite.
+- [x] Pass disposable PostgreSQL lifecycle and audit acceptance.
+- [x] Pass real outbound HTTPS fetch test from independent GitHub-hosted runner; gate auto-closed in disposable CI.
+- [ ] Fast-forward the Clone's configured feature branch to this tested current-base commit.
+- [ ] Deploy this commit to the isolated Clone service only.
+- [ ] Run the independent outside smoke against the updated Render Clone.
+- [ ] Provide a private ClamAV endpoint and pass the live scanner self-test.
+- [ ] Verify Clone-vs-Master DB isolation and backup/restore; then apply the reviewed Checker migration.
+- [ ] Run the live Librarian gate end-to-end on Render and verify automatic closure.
+
+## Current status
+
+**Internal code and disposable-PostgreSQL acceptance: PASS.**
+**Real outbound HTTPS from CI: PASS.**
+**Render outside acceptance: PENDING.**
+**Live gate activation: BLOCKED by scanner and Clone database-isolation prerequisites.**
+
+The gate was opened and automatically closed in the disposable CI PostgreSQL test. The Render Clone gate was not opened.
