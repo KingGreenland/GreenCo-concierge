@@ -66,6 +66,9 @@ class LibrarianOrchestratorTests(unittest.TestCase):
         self.assertFalse(item["requires_approval"])
         self.assertEqual(item["payload"]["operation"], "orchestrate_request")
         self.assertIn("filing_catalog_index", item["required_capabilities"])
+        self.assertIn("knowledge_section_management", item["required_capabilities"])
+        self.assertIn("knowledge_duplicate_review", item["required_capabilities"])
+        self.assertIn("knowledge_agent_access", item["required_capabilities"])
 
     @patch.object(librarian, "get_agent_knowledge")
     @patch.object(librarian, "submit_request")
