@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.monthly_system_maintenance import summarize_test_output
+from scripts.monthly_system_maintenance import build_test_environment, summarize_test_output
 
 
 class MonthlyMaintenanceOutputTests(unittest.TestCase):
