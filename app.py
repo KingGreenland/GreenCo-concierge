@@ -732,6 +732,38 @@ def register_runtime_ai_status():
                     "artifact_scanner": {
                         "clamav_configured": bool(os.environ.get("CLAMD_HOST") and os.environ.get("CLAMD_PORT")),
                     },
+                    "owner_oauth": {
+                        "configured": owner_auth.configured(),
+                    },
+                    "ip_guard": {
+                        "configured": bool(os.environ.get("MAIN_SERVICE_URL") and os.environ.get("IP_GUARD_TOKEN")
+                                           and os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_MODEL")),
+                        "usage_enabled": os.environ.get("IP_GUARD_USAGE_ENABLED", "").strip().lower() == "true",
+                    },
+                    "federation": {
+                        "worker_enabled": os.environ.get("GREENCO_FEDERATION_WORKER_ENABLED", "").strip().lower() == "true",
+                        "clone_egress_enabled": central_federation_worker.clone_federation_egress_enabled(),
+                        "credential_key_count": sum(1 for key in os.environ if key.startswith("GREENCO_FEDERATION_TOKEN_")),
+                    },
+                    "complaint_reporting": {
+                        "database_write_gate_enabled": database.database_writes_enabled(),
+                        "encryption_key_configured": bool(os.environ.get("COMPLAINT_DATA_ENCRYPTION_KEY")),
+                    },
+                    "system_monitor": {
+                        "enabled": (os.environ.get("GREENCO_SYSTEM_MONITOR_ENABLED", "").strip().lower() == "true"
+                                    or os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true")
+                                   and database.database_writes_enabled(),
+                        "network_targets_configured": bool(os.environ.get("GREENCO_MONITOR_HOSTS", "").strip()),
+                    },
+                    "public_reference_data": {
+                        "fx_provider_host": "api.frankfurter.dev",
+                        "payload_scope": "currency_pair_codes_only_no_customer_records",
+                        "market_feed_configured": finance_data.market_data_status().get("status") != "not_configured",
+                    },
+                    "manual_seed_scripts": {
+                        "automatic_at_startup": False,
+                        "sources": ["raw.githubusercontent.com", "www.sba.gov", "www.irs.gov"],
+                    },
                 }
                 flow_payload = {
                     "status": flow.get("status"),
