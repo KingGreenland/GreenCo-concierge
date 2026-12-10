@@ -54,14 +54,26 @@ def database_identity_matches(conn) -> bool:
     return isinstance(actual, str) and actual == expected
 
 
-def database_writes_enabled() -> bool:
-    """Permit database access only after Clone isolation and exact DB-name attestation."""
+def _ci_disposable_database_enabled() -> bool:
+    """Allow only the named localhost PostgreSQL fixture inside GitHub Actions tests."""
     return (
+        os.environ.get("GITHUB_ACTIONS", "").strip().lower() == "true"
+        and os.environ.get("GREENCO_TEST_DATABASE_ISOLATED", "").strip().lower() == "true"
+        and expected_clone_database_name() == "greenco_maintenance"
+        and expected_clone_database_host() == "localhost"
+        and database_url_host_matches(os.environ.get("DATABASE_URL", "").strip())
+    )
+
+
+def database_writes_enabled() -> bool:
+    """Permit the verified Clone DB or a strictly bounded disposable CI database."""
+    clone_database = (
         os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID
         and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
         and bool(expected_clone_database_name())
         and bool(expected_clone_database_host())
     )
+    return clone_database or _ci_disposable_database_enabled()
 
 
 def protected_diagnostics_enabled() -> bool:
