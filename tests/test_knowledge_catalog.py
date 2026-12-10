@@ -21,6 +21,88 @@ class KnowledgeCatalogTests(unittest.TestCase):
         self.assertEqual(set(catalog.SEED_SUBCATEGORY_PAIRS), {key for key, _ in matrix.TOPICS})
         self.assertTrue(all(len(pair) >= 2 for pair in catalog.SEED_SUBCATEGORY_PAIRS.values()))
 
+    def test_science_taxonomy_has_topic_rules_for_core_disciplines(self):
+        cases = {
+            "physics": "theoretical physics quantum mechanics thermodynamics",
+            "astronomy_astrophysics": "astronomy astrophysics cosmology stellar evolution",
+            "space_planetary_science": "planetary science orbital mechanics space weather",
+            "chemistry": "organic chemistry spectroscopy chemical reactions",
+            "biology_life_sciences": "cell biology evolution microbiology",
+            "genetics_genomics": "genetics genomics DNA RNA bioinformatics",
+            "scientific_programming": "scientific programming numerical simulation",
+            "critical_thinking": "critical thinking falsifiability competing hypotheses",
+        }
+        for expected, text in cases.items():
+            with self.subTest(expected=expected):
+                self.assertTrue(any(item["category"] == expected for item in catalog.category_suggestions(text)))
+
+    def test_open_section_returns_only_approved_active_linked_documents(self):
+        section = {
+            "node_id": "section-1", "parent_id": None, "node_type": "domain",
+            "slug": "physics", "title": "Physics", "description": "Physics",
+            "status": "active",
+        }
+        document = {
+            "document_id": "doc-1", "title": "Physics foundations",
+            "source_url": "greenco://clone/library/knowledge/developer/physics.md",
+            "publisher": "GreenCo Global", "authority_level": "primary",
+            "review_status": "approved", "license_status": "internal",
+            "language_code": "en", "content_sha256": "a" * 64,
+            "content_chars": 1200, "excerpt": "Newtonian mechanics and physical models",
+        }
+
+        class Cursor:
+            def __init__(self, row=None, rows=None):
+                self.row = row
+                self.rows = rows or []
+            def fetchone(self):
+                return self.row
+            def fetchall(self):
+                return self.rows
+
+        class Connection:
+            def execute(self, sql, args=None):
+                if "FROM knowledge_catalog_nodes WHERE slug=%s" in sql:
+                    return Cursor(row=section)
+                if "WITH RECURSIVE section_tree" in sql:
+                    return Cursor(rows=[document])
+                raise AssertionError("Unexpected SQL while opening a section")
+
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+
+        with patch.object(catalog, "ensure_schema"), patch.object(
+            catalog.database, "connection", side_effect=connection
+        ), patch.object(catalog, "_event") as event:
+            result = catalog.open_section("Physics")
+        self.assertTrue(result["opened"])
+        self.assertEqual(result["section"]["slug"], "physics")
+        self.assertEqual(result["document_count"], 1)
+        self.assertEqual(result["documents"][0]["source_url"], document["source_url"])
+        event.assert_called_once()
+        self.assertEqual(event.call_args.args[1], "section_opened")
+
+    def test_open_section_rejects_unknown_or_invalid_section(self):
+        with self.assertRaisesRegex(ValueError, "valid section slug"):
+            catalog.open_section("")
+        class Cursor:
+            def fetchone(self):
+                return None
+        class Connection:
+            def execute(self, sql, args=None):
+                return Cursor()
+        from contextlib import contextmanager
+        @contextmanager
+        def connection():
+            yield Connection()
+        with patch.object(catalog, "ensure_schema"), patch.object(
+            catalog.database, "connection", side_effect=connection
+        ):
+            with self.assertRaisesRegex(ValueError, "not found"):
+                catalog.open_section("missing-section")
+
     def test_knowledge_catalog_terms_have_a_records_category(self):
         results = catalog.category_suggestions("knowledge catalog metadata and retention")
         self.assertTrue(any(item["category"] == "records_cataloging" for item in results))
@@ -62,6 +144,14 @@ class KnowledgeCatalogTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(result["completion_kind"], "knowledge_catalog_category_suggestions")
         self.assertTrue(result["result"])
+
+    def test_worker_routes_open_section(self):
+        job = {"work_order_id": "catalog-open-section-test", "payload": {"operation": "open_section", "slug": "physics"}}
+        with patch.object(catalog, "open_section", return_value={"opened": True, "document_count": 2}):
+            result = matrix.build_worker_adapter()(job)
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["completion_kind"], "knowledge_catalog_open_section")
+        self.assertTrue(result["result"]["opened"])
 
     def test_worker_routes_subcategory_discovery(self):
         job = {"work_order_id": "catalog-subcategory-test", "payload": {"operation": "find_subcategories", "query": "network"}}
