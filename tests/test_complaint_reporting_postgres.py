@@ -6,6 +6,8 @@ import os
 import unittest
 from unittest.mock import patch
 
+from cryptography.fernet import Fernet
+
 import complaint_reporting as cr
 import artifact_security
 
@@ -22,6 +24,8 @@ class ComplaintEvidencePostgresTests(unittest.TestCase):
             "GREENCO_CLONE_DB_ISOLATED": "true",
             "GREENCO_CLONE_DATABASE_NAME": (parts.path or "").lstrip("/"),
             "GREENCO_CLONE_DATABASE_HOST": parts.hostname or "",
+            # Disposable per-job key: never reuse or publish a real application key.
+            "COMPLAINT_DATA_ENCRYPTION_KEY": Fernet.generate_key().decode("ascii"),
         }, clear=False)
         cls._clone_test_env.start()
         cr.initialize()
