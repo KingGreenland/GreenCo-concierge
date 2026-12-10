@@ -701,6 +701,10 @@ def register_runtime_ai_status():
                 except ValueError:
                     video_worker_host = None
                 configured_database_url = database.database_url()
+                database_read_only_diagnostic = internal_test_database.run_read_only_acceptance(
+                    owner_approved=os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() == "true",
+                    service_id=os.environ.get("RENDER_SERVICE_ID", "").strip(),
+                )
                 runtime_connections = {
                     "database": {
                         "expected_host": database.expected_clone_database_host() or None,
@@ -732,6 +736,7 @@ def register_runtime_ai_status():
                 flow_payload = {
                     "status": flow.get("status"),
                     "runtime_connections": runtime_connections,
+                    "database_read_only_diagnostic": database_read_only_diagnostic,
                     "python_source_count": flow.get("python_source_count"),
                     "outbound_surface_count": flow.get("outbound_surface_count"),
                     "outbound_surfaces": [
