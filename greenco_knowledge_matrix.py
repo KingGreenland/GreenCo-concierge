@@ -61,6 +61,11 @@ def require_matrix_writer() -> None:
                       COALESCE((SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_database,
                       COALESCE((SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_roles,
                       EXISTS (
+                        SELECT 1 FROM pg_auth_members
+                        WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+                          AND set_option
+                      ) AS can_assume_other_roles,
+                      EXISTS (
                         SELECT 1 FROM pg_namespace n
                         WHERE n.nspname NOT LIKE 'pg_%'
                           AND n.nspname <> 'information_schema'
@@ -76,13 +81,16 @@ def require_matrix_writer() -> None:
                             (t.relname NOT IN (
                               'knowledge_topics','knowledge_jurisdictions','knowledge_sources',
                               'knowledge_documents','knowledge_chunks','knowledge_source_topics',
-                              'knowledge_claims','knowledge_claim_evidence','knowledge_reviews',
-                              'knowledge_research_tasks','knowledge_ingestion_runs',
-                              'knowledge_access_audit','knowledge_matrix_ownership','knowledge_test_cases'
+                              'knowledge_claims','knowledge_research_tasks',
+                              'knowledge_ingestion_runs','knowledge_test_cases'
                             ) AND (
                               has_table_privilege(current_user,t.oid,'INSERT')
                               OR has_table_privilege(current_user,t.oid,'UPDATE')
                             ))
+                            OR (t.relname IN ('knowledge_access_audit','knowledge_reviews','knowledge_claim_evidence')
+                                AND has_table_privilege(current_user,t.oid,'UPDATE'))
+                            OR (t.relname='knowledge_matrix_ownership'
+                                AND has_table_privilege(current_user,t.oid,'INSERT'))
                             OR has_table_privilege(current_user,t.oid,'DELETE')
                             OR has_table_privilege(current_user,t.oid,'TRUNCATE')
                             OR has_table_privilege(current_user,t.oid,'REFERENCES')
@@ -164,7 +172,8 @@ def require_matrix_reader() -> dict:
         raise KnowledgeMatrixError("Active database role does not match the dedicated Matrix reader role")
     unsafe = any(row.get(key) is True for key in (
         "is_superuser", "can_create_database", "can_create_roles",
-        "can_create_schema", "can_write_objects", "can_write_sequences",
+        "can_assume_other_roles", "can_create_schema",
+        "can_write_objects", "can_write_sequences",
     ))
     if unsafe:
         raise KnowledgeMatrixError(
