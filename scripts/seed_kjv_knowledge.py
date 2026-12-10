@@ -9,9 +9,7 @@ import hashlib
 import os
 import re
 import sys
-import urllib.request
 from pathlib import Path
-from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -39,7 +37,7 @@ def git_blob_sha1(raw: bytes) -> str:
 def parse_kjv_text(text: str, *, expected_books: int = EXPECTED_BOOKS,
                    expected_verses: int = EXPECTED_VERSES) -> dict[str, list[str]]:
     if not isinstance(text, str) or not text.strip():
-        raise KJVSeedError("The downloaded KJV corpus is empty.")
+        raise KJVSeedError("The local KJV corpus is empty.")
     books: dict[str, list[str]] = {}
     for line in text.splitlines():
         match = VERSE_LINE.match(line)
@@ -57,22 +55,21 @@ def parse_kjv_text(text: str, *, expected_books: int = EXPECTED_BOOKS,
     return books
 
 
-def download_corpus() -> tuple[bytes, str]:
-    request = urllib.request.Request(
-        SOURCE_URL,
-        headers={"User-Agent": "GreenCo-Knowledge-Matrix/1.0 (source verification)"},
-    )
-    with urllib.request.urlopen(request, timeout=45) as response:
-        raw = response.read(MAX_DOWNLOAD_BYTES + 1)
-    if len(raw) > MAX_DOWNLOAD_BYTES:
-        raise KJVSeedError("KJV source exceeded the bounded download size.")
+def load_local_corpus(corpus_path: str | Path) -> tuple[bytes, str]:
+    """Read a rights-reviewed corpus supplied on local storage; never access the network."""
+    path = Path(corpus_path).expanduser().resolve(strict=True)
+    if not path.is_file():
+        raise KJVSeedError("Local KJV corpus path must be a regular file.")
+    if path.stat().st_size > MAX_DOWNLOAD_BYTES:
+        raise KJVSeedError("Local KJV corpus exceeded the bounded input size.")
+    raw = path.read_bytes()
     actual = git_blob_sha1(raw)
     if actual != EXPECTED_GIT_BLOB_SHA1:
-        raise KJVSeedError("KJV source fingerprint changed; stop and review provenance before ingesting.")
+        raise KJVSeedError("Local KJV corpus fingerprint changed; stop and review provenance before ingesting.")
     return raw, actual
 
 
-def seed() -> dict:
+def seed(corpus_path: str | Path | None = None) -> dict:
     if os.environ.get("GREENCO_KJV_LICENSE_JURISDICTION", "").strip().upper() != "US":
         raise KJVSeedError(
             "Set GREENCO_KJV_LICENSE_JURISDICTION=US only for the U.S.-hosted corpus. "
@@ -80,12 +77,14 @@ def seed() -> dict:
         )
     if not matrix.database.database_url():
         raise KJVSeedError("DATABASE_URL is required; no local-only or ephemeral fallback is allowed.")
-    raw, fingerprint = download_corpus()
+    if corpus_path is None:
+        raise KJVSeedError("Provide a locally supplied KJV corpus file; network downloads are disabled.")
+    raw, fingerprint = load_local_corpus(corpus_path)
     books = parse_kjv_text(raw.decode("utf-8-sig"))
     documents = []
     source_ids = []
     for book, verses in books.items():
-        book_url = SOURCE_URL + "#book=" + quote(book, safe="")
+        book_url = SOURCE_URL + "#book=" + book.replace(" ", "%20")
         source = matrix.register_source(
             canonical_url=book_url,
             title=f"King James Bible — {book}",
@@ -106,7 +105,7 @@ def seed() -> dict:
                 "rights_scope": "United States only; external distribution elsewhere is disabled pending review",
                 "source_git_blob_sha1": fingerprint,
                 "source_url": SOURCE_URL,
-                "retrieved_by": "explicit administrator-run seed command",
+                "retrieved_by": "explicit administrator-run local-file seed command",
             },
         )
         source_ids.append(source["source_id"])
@@ -158,5 +157,9 @@ def seed() -> dict:
 
 
 if __name__ == "__main__":
+    import argparse
     import json
-    print(json.dumps(seed(), indent=2, default=str))
+    parser = argparse.ArgumentParser(description="Seed KJV from a locally supplied, fingerprint-verified corpus.")
+    parser.add_argument("--corpus-file", required=True, help="Path to the locally supplied KJV corpus file")
+    args = parser.parse_args()
+    print(json.dumps(seed(args.corpus_file), indent=2, default=str))
