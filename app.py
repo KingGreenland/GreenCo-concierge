@@ -329,12 +329,14 @@ def _register_clone_site_acceptance_checks():
             passed = (
                 context["master_concierge_connected"] is False
                 and not master_ids.intersection(CLONE_AGENT_MODULES)
-                and not master_ids.intersection(CLONE_AGENT_TESTERS)
+                and not master_ids.intersection(CLONE_AGENT_TEST_COMPONENTS)
+            and not master_ids.intersection(CLONE_AGENT_TESTERS)
+            and not master_ids.intersection(CLONE_OPERATING_LOG_IDS)
             )
             return {"passed": passed, "detail": "Master identities and fallback routes are excluded." if passed else "Master identity or route detected."}
 
         def check_agent_roster(context):
-            expected = set(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            expected = set(CLONE_AGENT_TEST_COMPONENTS)
             actual = set(CLONE_AGENT_TESTERS)
             access = set(CLONE_AGENT_TEST_ACCESS)
             passed = actual == expected and expected.issubset(access)
@@ -572,6 +574,46 @@ def run_clone_site_acceptance():
 
 
 
+def _clone_operating_log_storage_id(system_id):
+    """Map a logical Clone role to its Clone-only storage stream."""
+    if system_id not in CLONE_OPERATING_LOG_IDS:
+        raise ValueError("Operating log is outside the Clone allowlist")
+    return (
+        system_id if system_id == "greenco-concierge-evolution-test"
+        else system_id + "-clone"
+    )
+
+
+def _clone_operating_log_inventory():
+    """Return summaries only for explicit Clone streams; never enumerate other systems."""
+    systems = []
+    for logical_id in sorted(CLONE_OPERATING_LOG_IDS):
+        storage_id = _clone_operating_log_storage_id(logical_id)
+        events = operational_log.read_events(storage_id, limit=1)
+        latest = events[0] if events else {}
+        systems.append({
+            "system_id": storage_id,
+            "event_count": None,
+            "last_event_at": latest.get("occurred_at"),
+            "last_event_type": latest.get("event_type"),
+        })
+    return systems
+
+
+def _clone_operating_log_presence(system_ids):
+    """Check only explicitly supplied Clone-owned storage IDs."""
+    allowed_storage_ids = {
+        _clone_operating_log_storage_id(item) for item in CLONE_OPERATING_LOG_IDS
+    }
+    requested = set(system_ids)
+    if not requested.issubset(allowed_storage_ids):
+        raise ValueError("Operating log presence check is outside the Clone allowlist")
+    return {
+        system_id: bool(operational_log.read_events(system_id, limit=1))
+        for system_id in sorted(requested)
+    }
+
+
 def _initialize_clone_agent_testers():
     """Create independent offline-only test facades for every clone role."""
     global _CLONE_AGENT_TESTERS_INITIALIZED
@@ -583,9 +625,12 @@ def _initialize_clone_agent_testers():
             return {"status": "already_initialized", "tester_count": len(CLONE_AGENT_TESTERS)}
         try:
             component_ids = {row["id"] for row in internal_test_system.COMPONENTS}
-            for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items():
-                if ai_id in {"greenco-coordination-ai", "greenco-master-control"}:
-                    continue
+            clone_profiles = {
+                ai_id: profile
+                for ai_id, profile in greenco_agent_tester.SERVICE_TESTER_PROFILES.items()
+                if ai_id in CLONE_AGENT_TEST_COMPONENTS
+            }
+            for ai_id, profile in clone_profiles.items():
                 tester = greenco_agent_tester.create_agent_tester(ai_id, profile)
                 component_id = CLONE_AGENT_TEST_COMPONENTS.get(ai_id)
 
@@ -1711,10 +1756,7 @@ class Handler(BaseHTTPRequestHandler):
                         "chain_verification": chain,
                     })
                 else:
-                    systems = [
-                        row for row in operational_log.list_systems(limit=500)
-                        if row.get("system_id") in scoped_allowed_systems
-                    ]
+                    systems = _clone_operating_log_inventory()
                     self.json_response(200, {
                         "clone_id": "greenco-concierge-evolution-test",
                         "master_included": False,
@@ -3197,7 +3239,7 @@ class Handler(BaseHTTPRequestHandler):
                             "results": result.get("results", []),
                         })
                     passed = (
-                        len(reports) == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+                        {row.get("ai_id") for row in reports} == set(CLONE_AGENT_TEST_COMPONENTS)
                         and all(row.get("accepted") is True and row.get("failed") == 0 for row in reports)
                     )
                     operational_log.record_event(
@@ -6292,7 +6334,8 @@ def start_internal_test_audit_background():
         }
         report["passed"] = (
             initialized.get("status") in {"initialized", "already_initialized"}
-            and report["tester_count"] == len(greenco_agent_tester.SERVICE_TESTER_PROFILES)
+            and report["tester_count"] == len(CLONE_AGENT_TEST_COMPONENTS)
+            and {row.get("ai_id") for row in tester_reports} == set(CLONE_AGENT_TEST_COMPONENTS)
             and report["tester_ready_count"] == report["tester_count"]
             and not report["tester_failures"]
             and report["offline_suite_status"] == "passed"
@@ -6358,23 +6401,22 @@ def start_video_worker_connection_smoke_test():
 
 
 def start_operational_log_audit_background():
-    """Verify clone-owned role streams; legacy Master control roles are not in the clone roster."""
+    """Verify only Clone-owned streams; never enumerate Master-only streams."""
     try:
         import greenco_ai_self_reporting
-        expected = {
-            item if item == "greenco-concierge-evolution-test" else item + "-clone"
-            for item in (set(CLONE_OPERATING_LOG_IDS) - {
-                "greenco-system-maintenance", "greenco-knowledge-research-worker"
-            })
+        logical_expected = set(CLONE_OPERATING_LOG_IDS) - {
+            "greenco-system-maintenance", "greenco-knowledge-research-worker"
         }
+        expected = {_clone_operating_log_storage_id(item) for item in logical_expected}
         queue_deadline = time.monotonic() + 10
         while (greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
                and time.monotonic() < queue_deadline):
             time.sleep(0.1)
         queued_reports_pending = greenco_ai_self_reporting._CLONE_REPORT_QUEUE.unfinished_tasks
-        rows = operational_log.list_systems(limit=500)
-        present = {row.get("system_id") for row in rows}
-        missing_before_initialization = sorted(expected - present)
+        presence_before = _clone_operating_log_presence(expected)
+        missing_before_initialization = sorted(
+            system_id for system_id, exists in presence_before.items() if not exists
+        )
         for system_id in missing_before_initialization:
             operational_log.record_event(
                 system_id,
@@ -6382,21 +6424,21 @@ def start_operational_log_audit_background():
                 severity="info",
                 metadata={
                     "runtime_status": "awaiting_first_self_report",
-                    "reason": "Clone agent is in the approved roster; initialized its dedicated log stream pending its next self-report.",
+                    "reason": "Clone agent is in the approved roster; initialized its dedicated Clone stream pending its next self-report.",
                 },
             )
-        rows = operational_log.list_systems(limit=500)
-        present = {row.get("system_id") for row in rows}
-        found = sorted(expected & present)
-        missing = sorted(expected - present)
+        presence_after = _clone_operating_log_presence(expected)
+        found = sorted(system_id for system_id, exists in presence_after.items() if exists)
+        missing = sorted(system_id for system_id, exists in presence_after.items() if not exists)
         chain_results = {
             system_id: operational_log.verify_chain(system_id, limit=5).get("verified") is True
             for system_id in found
         }
-        api_smoke = {"inventory_status": None, "read_status": None,
-                     "unauthorized_status": None, "master_id_status": None,
-                     "master_control_id_status": None, "legacy_coordination_id_status": None,
-                     "read_chain_verified": False}
+        api_smoke = {
+            "inventory_status": None, "read_status": None, "unauthorized_status": None,
+            "master_id_status": None, "master_control_id_status": None,
+            "legacy_coordination_id_status": None, "read_chain_verified": False,
+        }
         try:
             import urllib.error
             import urllib.parse
@@ -6422,26 +6464,17 @@ def start_operational_log_audit_background():
             ) as response:
                 api_smoke["inventory_status"] = response.status
                 inventory = json.loads(response.read(100000).decode("utf-8"))
-            master_url = base + "?" + urllib.parse.urlencode({
-                "system_id": "greenco-master-concierge", "limit": 1
-            })
-            try:
-                urllib.request.urlopen(
-                    urllib.request.Request(master_url, headers=headers), timeout=5
-                )
-                api_smoke["master_id_status"] = 200
-            except urllib.error.HTTPError as exc:
-                api_smoke["master_id_status"] = exc.code
-            for key, legacy_id in (
+            for key, logical_id in (
+                ("master_id_status", "greenco-master-concierge"),
                 ("master_control_id_status", "greenco-master-control"),
                 ("legacy_coordination_id_status", "greenco-coordination-ai"),
             ):
-                legacy_url = base + "?" + urllib.parse.urlencode({
-                    "system_id": legacy_id, "limit": 1
+                denied_url = base + "?" + urllib.parse.urlencode({
+                    "system_id": logical_id, "limit": 1
                 })
                 try:
                     urllib.request.urlopen(
-                        urllib.request.Request(legacy_url, headers=headers), timeout=5
+                        urllib.request.Request(denied_url, headers=headers), timeout=5
                     )
                     api_smoke[key] = 200
                 except urllib.error.HTTPError as exc:
@@ -6457,7 +6490,14 @@ def start_operational_log_audit_background():
             api_smoke["read_chain_verified"] = (
                 page.get("chain_verification", {}).get("verified") is True
             )
-            api_smoke["inventory_master_excluded"] = inventory.get("master_included") is False
+            inventory_ids = {row.get("system_id") for row in inventory.get("systems", [])}
+            api_smoke["inventory_master_excluded"] = not any(
+                item in inventory_ids for item in (
+                    "greenco-master-concierge", "greenco-master-control",
+                    "greenco-coordination-ai", "greenco-master-concierge-clone",
+                    "greenco-master-control-clone", "greenco-coordination-ai-clone",
+                )
+            ) and inventory.get("master_included") is False
             api_smoke["passed"] = (
                 api_smoke["inventory_status"] == 200
                 and api_smoke["read_status"] == 200
@@ -6472,11 +6512,12 @@ def start_operational_log_audit_background():
             api_smoke["passed"] = False
             api_smoke["error_code"] = type(api_error).__name__
         chain_failures = sorted(key for key, value in chain_results.items() if not value)
-        master_excluded = "greenco-master-concierge" not in present
+        master_excluded = not {
+            "greenco-master-concierge", "greenco-master-control", "greenco-coordination-ai"
+        }.intersection(CLONE_OPERATING_LOG_IDS)
         report = {
             "expected_clone_roles": len(expected),
             "active_streams": len(found),
-            "gated_streams": [],
             "queued_reports_pending": queued_reports_pending,
             "missing_streams_before_initialization": missing_before_initialization,
             "streams_found": len(found),
