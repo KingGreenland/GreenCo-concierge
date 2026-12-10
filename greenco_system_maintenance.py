@@ -87,8 +87,8 @@ def synchronize_registered_testers():
     return [_synchronize_one(tester) for tester in testers]
 
 
-def register_testers(testers: Iterable):
-    """Register a batch of independent agent testers, then synchronize one overlay pass."""
+def register_testers(testers: Iterable, *, synchronize: bool = True):
+    """Register independent testers; optionally skip DB-backed overlay synchronization."""
     rows = tuple(testers)
     ids = [getattr(tester, "ai_id", None) for tester in rows]
     if any(not isinstance(ai_id, str) or not ai_id.strip() for ai_id in ids):
@@ -98,7 +98,18 @@ def register_testers(testers: Iterable):
     with _REGISTRY_LOCK:
         for tester in rows:
             _REGISTERED_TESTERS[tester.ai_id] = tester
-    return synchronize_registered_testers()
+    if synchronize:
+        return synchronize_registered_testers()
+    return [
+        {
+            "ai_id": tester.ai_id,
+            "overlay_version": tester.overlay_version,
+            "target_overlay_version": OVERLAY_VERSION,
+            "upgrade_pending": False,
+            "synchronization_skipped": True,
+        }
+        for tester in rows
+    ]
 
 
 def install_tester_overlay(tester):
