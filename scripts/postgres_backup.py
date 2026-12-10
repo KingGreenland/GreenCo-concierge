@@ -128,7 +128,7 @@ def _pg_env(parts: dict) -> dict:
     env = {
         "PATH": os.environ.get("PATH", ""),
         "PGPASSWORD": parts["password"],
-        "PGSSLMODE": os.environ.get("PGSSLMODE", "require"),
+        "PGSSLMODE": "verify-full",
         "PGCONNECT_TIMEOUT": "10",
     }
     for key in (

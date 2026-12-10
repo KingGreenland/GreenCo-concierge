@@ -68,6 +68,12 @@ class PostgresBackupTests(unittest.TestCase):
         self.assertNotIn("BACKUP_ENCRYPTION_KEY", env)
         self.assertNotIn("DATABASE_URL", env)
 
+
+    def test_postgres_child_environment_cannot_downgrade_tls_verification(self):
+        with patch.dict(os.environ, {"PGSSLMODE": "disable"}, clear=True):
+            env = backup_tool._pg_env({"password": "synthetic"})
+        self.assertEqual(env["PGSSLMODE"], "verify-full")
+
     def test_backup_runs_custom_dump_and_archive_verification(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "greenco.gcbak"

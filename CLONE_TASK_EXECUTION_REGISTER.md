@@ -1792,3 +1792,10 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 - Added the Clone-only PostgreSQL backup/restore helper to the full source inventory regression and outbound-egress map. It invokes `pg_dump`/`pg_restore` subprocesses against an exact owner-approved Clone source or separate non-production target.
 - No backup archive was created and no restore target was contacted.
+
+
+### 2026-12-10 — Prevent PostgreSQL backup TLS downgrade
+
+- **Finding:** the backup helper encrypted database transport by default but allowed an environment override to downgrade PostgreSQL TLS verification.
+- **Fix:** `pg_dump` and `pg_restore` child environments now force `PGSSLMODE=verify-full`; the configured CA root certificate is passed through when supplied. Environment configuration can no longer set SSL to disabled or unverified mode.
+- **Tests:** added a downgrade-attempt test proving a supplied `PGSSLMODE=disable` is ignored.
