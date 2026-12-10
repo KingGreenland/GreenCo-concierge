@@ -11,13 +11,14 @@ class SelfImprovementTests(unittest.TestCase):
         agent.reset_memory_for_tests()
 
     def test_records_minimal_outcome_and_reports_gaps(self):
-        result = agent.record_outcome({
-            "domain": "platform_adaptation", "outcome": "blocked",
-            "issue": "Native build adapter unavailable",
-            "lesson": "Need a supported adapter and authorized SDK access",
-        })
+        with patch.object(database, "database_url", return_value=""):
+            result = agent.record_outcome({
+                "domain": "platform_adaptation", "outcome": "blocked",
+                "issue": "Native build adapter unavailable",
+                "lesson": "Need a supported adapter and authorized SDK access",
+            })
+            report = agent.capability_report()
         self.assertTrue(result["recorded"])
-        report = agent.capability_report()
         item = next(x for x in report["domains"] if x["domain"] == "platform_adaptation")
         self.assertEqual(item["blocked"], 1)
         self.assertEqual(item["gap_score"], 0.667)
