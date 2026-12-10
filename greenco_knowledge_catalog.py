@@ -245,14 +245,20 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
     except (ValueError, TypeError, AttributeError):
         raise ValueError("A valid approved work-order UUID is required.")
     ensure_schema()
-    with database.matrix_writer_connection() as conn:
-        approval = conn.execute(
+    # Approval evidence is outside the Matrix schema. Never broaden the Matrix
+    # writer role to read coordinator/approval tables; use a separate read-only
+    # credential or fail closed.
+    if not database.approval_audit_reader_database_url():
+        raise PermissionError("Section retirement is disabled until a dedicated approval-audit reader is configured.")
+    with database.approval_audit_reader_connection() as approval_conn:
+        approval = approval_conn.execute(
             "SELECT approval_id FROM concierge_work_order_approval_audit "
             "WHERE work_order_id=%s::uuid AND approved_by=%s AND action='approved' LIMIT 1",
             (approval_ref, approved_by.strip()),
         ).fetchone()
-        if not approval:
-            raise PermissionError("Section retirement requires a matching approved work-order audit record.")
+    if not approval:
+        raise PermissionError("Section retirement requires a matching approved work-order audit record.")
+    with database.matrix_writer_connection() as conn:
         nodes = conn.execute(
             "SELECT node_id::text AS node_id,node_type,title,status FROM knowledge_catalog_nodes "
             "WHERE slug=%s AND status <> 'retired' ORDER BY created_at LIMIT 2",
