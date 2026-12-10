@@ -51,6 +51,7 @@ The intake record must capture the user's objective, intended audience, owner, s
 ### E. Research, science, and education
 - Literature reviews, source comparison, research questions, evidence tables, reproducible calculations, simulations, experiment plans, lab notebooks, and citation management.
 - Mathematics, physics, chemistry, biology, computing, earth science, social science, history, and interdisciplinary learning support.
+- Genetics and genomics: molecular and classical genetics, inheritance, population genetics, human/animal/plant/microbial genetics, sequencing concepts, bioinformatics, genetic privacy, and ethical research governance. Clinical interpretation and gene-editing or wet-lab activities require qualified oversight and applicable approvals.
 - Tutoring, course authoring, lesson plans, quizzes, skills matrices, onboarding, and competency assessments.
 - Clearly label hypotheses, estimates, simulations, and unverified claims; preserve methods, assumptions, data provenance, and uncertainty.
 - Human-subject, clinical, animal, hazardous-lab, and regulated research must follow applicable ethics, safety, privacy, and institutional review.
