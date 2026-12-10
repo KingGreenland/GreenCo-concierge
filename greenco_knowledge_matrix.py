@@ -18,7 +18,7 @@ TOPICS=(
 ("ai_agent_engineering","AI systems and agent engineering"),("system_administration","System administration"),
 ("cloud_server_operations","Cloud and web server administration"),("networking","Networking, IP and DNS"),
 ("database_information","Database engineering and information architecture"),("business_administration","Business administration"),
-("law_compliance","Law, compliance and governance"),("intellectual_property","Patents, copyright and licensing"),
+("law_compliance","Law, compliance and governance"),("ethics_morality","Ethics, moral philosophy and moral-reference sources"),("intellectual_property","Patents, copyright and licensing"),
 ("product_engineering","Product engineering and manufacturing"),("safety_quality_environment","Safety, quality and environment"),
 ("accounting_ledger","Accounting, ledger and audit"),("writing_communication","Advanced writing and communication"),
 ("records_cataloging","Cataloging and records management"),("research_science","Research methods and scientific practice"),
