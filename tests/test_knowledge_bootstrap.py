@@ -211,7 +211,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             with patch.dict(sys.modules, modules):
                 result = bootstrap.run_if_enabled()
         self.assertTrue(result["schema_initialized"])
-        self.assertEqual(result["volume_manifest"]["expected_volumes"], 22)
+        self.assertEqual(result["volume_manifest"]["expected_volumes"], 23)
 
         self.assertEqual(result["matrix"]["documents"], 2)
         self.assertEqual(result["catalog"]["counts"]["files"], 2)
