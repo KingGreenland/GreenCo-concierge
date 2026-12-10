@@ -115,5 +115,23 @@ class AutoConnectTests(unittest.TestCase):
         self.assertTrue(conn.closed)
 
 
+    def test_connection_history_schema_is_initialized_once_per_worker(self):
+        conn = FakeConnection()
+        controller = auto.DatabaseReconnectController(connector=lambda *a, **k: conn, delays=())
+        url = "postgresql://u:secret@db.internal/matrix"
+        controller.connect(url)
+        controller.connect(url)
+        sql = [statement for statement, _ in conn.queries]
+        ddl = [statement for statement in sql if "CREATE TABLE IF NOT EXISTS greenco_network_connection_log" in statement]
+        indexes = [statement for statement in sql if "CREATE INDEX IF NOT EXISTS greenco_network_connection_log_time_idx" in statement]
+        lock_positions = [i for i, statement in enumerate(sql) if "pg_advisory_xact_lock" in statement]
+        table_positions = [i for i, statement in enumerate(sql) if "CREATE TABLE IF NOT EXISTS greenco_network_connection_log" in statement]
+        self.assertEqual(len(ddl), 1)
+        self.assertEqual(len(indexes), 1)
+        self.assertEqual(len(lock_positions), 1)
+        self.assertLess(lock_positions[0], table_positions[0])
+        self.assertTrue(any("10000ms" in statement for statement in sql))
+
+
 if __name__ == "__main__":
     unittest.main()
