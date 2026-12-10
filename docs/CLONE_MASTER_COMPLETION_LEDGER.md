@@ -810,3 +810,6 @@ Final PR #162 source head after allowlist cleanup: `c69275b516bf1972424150eccc3b
 - Added tests for schema gating, repository load/persist, payload hashes, Clone roster, draft catalog batch persistence, and receipt-gated rollout. These tests have not run in CI.
 - Created/updated issue #187 for owner review/application of the migration, concrete authenticated delivery adapter, retry/rollback, exact-head tests, and live isolated acceptance.
 - No database credential/grant/migration was applied, no live Matrix data changed, and no agent delivery occurred.
+
+
+Final language branch head confirmation: PR #162 is at `29fcbad6c647c3f3ffc03f9c898331475e45bbe3`; base SHA remains `4009065f004503c7d48378057c1e27c969363c2d`, mergeability false, and exact-head CI absent. Issue #187 tracks migration review/application and authenticated delivery implementation.
