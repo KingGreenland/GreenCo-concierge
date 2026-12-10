@@ -1091,6 +1091,19 @@ def run_clone_interface_smoke_test():
     try:
         if not token:
             raise RuntimeError("clone interface token is not configured")
+        availability_request = urllib.request.Request(
+            "http://127.0.0.1:%s/api/clone-interface/availability" % port,
+            headers={"Accept": "application/json", "X-Forwarded-Proto": "https"},
+        )
+        with urllib.request.urlopen(availability_request, timeout=8) as response:
+            availability_data = json.loads(response.read(50000).decode("utf-8"))
+        if (
+            availability_data.get("status") != "connected"
+            or availability_data.get("concierge_id") != "greenco-concierge-evolution-test"
+            or availability_data.get("master_concierge_connected") is not False
+        ):
+            raise RuntimeError("public clone availability response is invalid")
+
         status_request = urllib.request.Request(
             "http://127.0.0.1:%s/api/clone-interface/status" % port,
             headers={
@@ -1498,6 +1511,22 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception:
                 self.json_response(503, {"error": "Connection Checker status unavailable"})
+            return
+        if path == "/api/clone-interface/availability":
+            # Public, deliberately minimal status for the browser widget. No secrets,
+            # database details, agent roster, or operating records are returned.
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone availability is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            self.json_response(200, {
+                "interface_id": "greenco-clone-interface.v1",
+                "status": "connected",
+                "concierge_id": "greenco-concierge-evolution-test",
+                "master_concierge_connected": False,
+            })
             return
         if path == "/api/clone-interface/status":
             if not is_clone_deployment():
