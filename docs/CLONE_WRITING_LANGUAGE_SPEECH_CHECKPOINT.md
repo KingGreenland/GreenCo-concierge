@@ -205,3 +205,15 @@ The active assignment remains the Clone-only completion of writing, language, co
 - All knowledge draw points and Librarian request paths are Clone-only. Master and Coordinator IDs are rejected.
 - The 36 language profiles remain draft-only (29 human, 3 programming, 3 markup, 1 data). The language package registry is still in-memory; persistent Matrix package status and per-agent delivery acknowledgements remain open.
 - The current PR head is `a4e1425eb66d536a64dd74219333c5279b11501d`; exact-head GitHub Actions returned no pull-request or push runs. Source presence was checked, but Python compilation, full regression, browser smoke, live Matrix retrieval, durable logs, and physical-device speech remain unverified.
+
+
+### Durable language registry source implementation — 2026-12-10
+
+- Added `MatrixLanguageRepository` using the dedicated Matrix reader/writer connections. It verifies pre-provisioned registry/audit tables, loads packages/agents/rollouts, verifies package and payload hashes, and writes versioned records plus append-only audit events.
+- Added owner-reviewed migration draft `migrations/20261210_language_registry.sql`. It has not been applied. Runtime DDL remains disabled.
+- Added batch persistence for the 36-profile draft catalog. The catalog is not automatically released or rolled out.
+- Added a Clone-only roster check to the durable repository. Master/Coordinator identities are rejected.
+- Added an authenticated delivery adapter protocol. A rollout remains `not_dispatched` unless an adapter returns a receipt that verifies against the target Clone agent, package, and version. Installation acknowledgements are rejected without a verified delivery receipt.
+- No concrete authenticated delivery adapter is connected. No per-agent installation is claimed.
+- Added adapter, hash-verification, Clone-roster, rollout-receipt, and batch-catalog tests. They are committed but not executed because exact-head Actions still return no runs.
+- Current PR #162 head: `b813da8be4bb504b3e912e107e71240a417ac1c1`; base remains stale and unmergeable; no pull_request or push Actions runs returned.
