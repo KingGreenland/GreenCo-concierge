@@ -550,3 +550,14 @@ Scope: read-only runtime/repository inspection of the isolated Clone service and
 - Source review confirms the OpenAI model gateway requires explicit `MODEL_USAGE_ENABLED=true` plus provider credentials, and IP Guard model usage requires explicit `IP_GUARD_USAGE_ENABLED=true`. The saved false values prevent these features from being enabled on the next deploy without a deliberate change.
 
 **Status:** outbound controls SAVED for next deploy; current live-process egress not directly inspectable from the Render environment-name listing. No outbound transmission evidence was found in sampled logs, but static source inventory alone cannot prove no transmission.
+
+
+## 2026-12-09 — Matrix and worker gates held closed pending least-privilege proof
+
+- Because the live Matrix reader diagnostic found the configured reader role can see and write beyond the four-table Matrix allowlist (75 objects were visible/writable), the next deployment is now configured with `GREENCO_CLONE_MATRIX_ENABLED=false`, `GREENCO_CLONE_MATRIX_ISOLATED=false`, and `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED=false`.
+- These are defense-in-depth settings for the next deployment only. Render confirmed `deploy=false`; the current running process has not been restarted or changed by these settings.
+- The bundled local knowledge fallback remains available in the merged source and is the intended safe read path until a dedicated, least-privilege Matrix reader role is created and verified.
+- This deliberately prevents Matrix retrieval/ingestion and queue claiming until the reader role, exact database identity, and Clone-only queue scope are verified. It does not disable local read-only reference access.
+- No database credentials were read, no database roles were changed, no rows were written, and no paid resource was created.
+
+**Status:** Matrix/worker gates SAVED CLOSED for next deploy; live runtime remains on previous configuration until a safe deployment/restart is approved.
