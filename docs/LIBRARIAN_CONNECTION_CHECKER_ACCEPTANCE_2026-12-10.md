@@ -69,12 +69,24 @@
 
 A missing scanner or missing database-isolation attestation remains a failed gate prerequisite, not a waiver.
 
+## Outbound acquisition scope audit
+
+The current implementation gates the Librarian research-candidate workflow and the new bounded Checker batch. It is **not** a network-wide egress firewall. A targeted source audit found separate outbound clients in:
+- `scripts/seed_kjv_knowledge.py` and `scripts/seed_us_business_knowledge.py` (direct seed/download functions; the business URL manifest is used by the new Librarian allowlist, but its legacy fetch function remains).
+- `finance_data.py` (financial-data provider retrieval).
+- `model_gateway.py` (model-provider transport).
+- `central_concierge_connector.py` and `greenco_clone_mcp_bridge.py` / `greenco_clone_interface_client.py` (service/bridge integrations).
+- `app.py` (loopback and configured internal-service health/coordination calls).
+
+These are not all Librarian research calls, but the two seed scripts are knowledge-acquisition paths and must be migrated to the Checker or explicitly disabled before claiming every knowledge download is gate-controlled. The other API/service transports need their own classification and allowlist policy; this report does not claim they are intercepted by the Librarian gate.
+
 ## Live prerequisites still blocking gate activation
 
 1. **ClamAV:** the current Render Clone runtime has no confirmed private ClamAV endpoint. The code now requires private/loopback-only scanner resolution and a successful EICAR self-test. No scanner bypass is permitted.
 2. **Clone database identity:** the Clone's runtime does not yet provide verified `GREENCO_CLONE_DB_ISOLATED`, `GREENCO_CLONE_DATABASE_NAME`, `GREENCO_CLONE_DATABASE_HOST`, and `GREENCO_CLONE_DATABASE_SERVICE_ID` attestation. The environment-key listing shows direct keys only; linked environment groups are not included. No database values were read and no database connection/query/write/migration was attempted.
 3. **Migration:** `migrations/20261209_connection_checker.sql` is present but has not been applied. Do not apply it until Clone-vs-Master database isolation, backup and restore are independently verified.
-4. **Outside runtime test:** pending deployment of the current-base branch to the isolated Clone service.
+4. **Outside runtime test:** completed for the current deployment; core liveness/auth passed, while gate readiness correctly failed closed.
+5. **Remaining knowledge egress paths:** legacy KJV and U.S. business seed scripts still contain direct fetch functions; migrate them through Checker or disable direct runtime use.
 
 ## Checklist disposition
 
@@ -100,6 +112,7 @@ A missing scanner or missing database-isolation attestation remains a failed gat
 **Real outbound HTTPS from CI: PASS.**
 **Render outside liveness/auth acceptance: PASS.**
 **Render gate readiness: BLOCKED (ClamAV not configured; database isolation unverified).**
+**Global outbound egress enforcement: NOT ESTABLISHED; only Librarian research acquisition is wired to this gate.**
 **Live gate activation: BLOCKED by scanner and Clone database-isolation prerequisites.**
 
 The gate was opened and automatically closed in the disposable CI PostgreSQL test. The Render Clone gate was not opened.
