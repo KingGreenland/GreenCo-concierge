@@ -1604,3 +1604,36 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - A source commit, a passing unit test, a disposable PostgreSQL run, a tester profile, and a live runtime installation are five different evidence classes.
 - Do not promote a task to COMPLETE unless implementation, exact-head tests, intended-environment installation, independent verification, evidence readback, and rollback are all present.
 - Current completed source items above remain explicitly separate from Matrix, live-agent, Render, and production acceptance.
+
+
+## 2026-12-10 — sitewide capability, Matrix archive, and ownership foundation port
+
+**Integration branch:** integration/sitewide-archive-capability-current-base-2026-12-10  
+**Source reviewed:** PR #182 sitewide capability coverage and PR #183 Matrix/Librarian archive foundation. These are being selectively ported together onto the current Clone branch because PR #183 was based on PR #182, not the current canonical branch.
+
+### Source work included in this port
+
+- **Matrix compression/archive foundation:** adds bounded ZIP_DEFLATED packaging, AES-256-GCM authenticated encryption envelope, versioned manifests, per-member SHA-256 checks, post-pack verification, safe path validation, on-demand member retrieval, and owner-approved restore to a new non-overwriting directory. Live Matrix rows and source files are not deleted or compacted.
+- **Key management:** adds a fail-closed key-provider interface. No usable key is supplied until a separately approved managed key provider exists.
+- **Librarian lifecycle:** adds archive admission/worker operations, source provenance and archive metrics; archive create/retrieve/restore remain subject to owner work-order audit gates.
+- **Customer-created asset rights foundation:** adds a deny-by-default permission model and schema design separating legal ownership, creator status, license, tenant administration, rights evidence, asset versioning, lineage, and export receipts. It is not yet connected to authenticated account routes or a verified customer authorization service; do not call it live ownership enforcement.
+- **KJV reference:** adds a GreenCo-authored topical King James Version moral-reference index. This is a citation/index guide, not a full Bible text ingestion. It remains advisory reference material and cannot override law, security policy, or owner controls.
+- **Sitewide capability coverage:** adds science/genomics and research foundations, a knowledge-accuracy simulator, specialist context, program execution planning, and updated workbench/research tests.
+- **Knowledge library:** PR #183 branch contains 26 indexed volumes. The English Language Volume 1 from PR #190 is added to this port, making 27 indexed authored volumes; runtime manifest includes the English volume and the offline communication contract/tests.
+
+### Acceptance status
+
+- PR #183 exact-head evidence on its original PR #182 base: 1,724 regression tests passed, 41 skipped; CodeQL passed; disposable PostgreSQL archive create/retrieve/restore acceptance passed. This is prior-branch evidence, not proof that the combined current-base port passes.
+- Current-base integration branch is a new port. Exact-head regression, CodeQL, and disposable PostgreSQL acceptance must run again before source integration.
+- No managed Matrix database, Render service, production data, Master service, external source, KMS, paid provider, or live archive path was accessed or changed.
+- No migration was applied and no database archive/restore was run outside the disposable CI database.
+- No source or customer asset was deleted, overwritten, or transferred.
+
+### Remaining completion gates
+
+- Current-base exact-head regression, CodeQL, and disposable PostgreSQL tests must pass.
+- Live Matrix reader/writer roles, database identity, backup/restore and migration approval remain unverified; therefore no live Matrix indexing, archive creation, hydration, compaction, or restore.
+- AES-256-GCM package format is source-tested, but no approved managed key provider is configured; persistent key custody remains blocked.
+- Customer asset rights policy is not yet wired into authentication, account, file, export, fork, marketplace, or indexing routes. Do not claim ownership rights enforcement is installed.
+- KJV index has source references only; edition, rights, citation locators, and approved retrieval behavior require review before any corpus ingestion.
+- Cold-data reclamation remains explicitly disabled until compression, read-after-write, on-demand hydration, customer rights, rollback, and restore are independently accepted.
