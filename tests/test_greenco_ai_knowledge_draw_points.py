@@ -140,7 +140,7 @@ class AgentKnowledgeDrawPointTests(unittest.TestCase):
         ]
 
         def search(query, *args, **kwargs):
-            if query == draw.LANGUAGE_FOUNDATION_QUERY:
+            if query in {item[1] for item in draw.LANGUAGE_FOUNDATION_QUERIES}:
                 return language_rows
             return [{
                 "title": "Task-specific reference", "source": "knowledge/developer/software.md",
