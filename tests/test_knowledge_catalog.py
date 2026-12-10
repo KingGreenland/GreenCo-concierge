@@ -102,7 +102,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
             yield Connection()
         with (
             patch.object(catalog, "ensure_schema"),
-            patch.object(catalog.database, "connection", side_effect=connection),
+            patch.object(matrix, "require_matrix_writer"),
+            patch.object(catalog.database, "matrix_writer_connection", side_effect=connection),
         ):
             with self.assertRaisesRegex(PermissionError, "approved work-order audit"):
                 catalog.retire_category(
@@ -139,7 +140,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
 
         with (
             patch.object(catalog, "ensure_schema"),
-            patch.object(catalog.database, "connection", side_effect=connection),
+            patch.object(matrix, "require_matrix_writer"),
+            patch.object(catalog.database, "matrix_writer_connection", side_effect=connection),
             patch.object(catalog, "_event") as event,
         ):
             result = catalog.retire_category(
@@ -180,7 +182,8 @@ class KnowledgeCatalogTests(unittest.TestCase):
 
         with (
             patch.object(catalog, "ensure_schema"),
-            patch.object(catalog.database, "connection", side_effect=connection),
+            patch.object(matrix, "require_matrix_writer"),
+            patch.object(catalog.database, "matrix_writer_connection", side_effect=connection),
         ):
             with self.assertRaisesRegex(ValueError, "active child"):
                 catalog.retire_category(
