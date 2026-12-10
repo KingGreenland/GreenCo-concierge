@@ -110,8 +110,8 @@ def matrix_read_only_connection(*, allowed_tables=None):
     """Open Matrix-only SELECT access through a dedicated, privilege-checked DB role.
 
     The normal DATABASE_URL is deliberately never used here. The role must be
-    non-privileged, own no application objects, have SELECT on exactly the four
-    retrieval tables, and have no write privileges or schema CREATE permission.
+    non-privileged, own no application objects, have SELECT on exactly the nine
+    Matrix retrieval and catalog tables, and have no write privileges or schema CREATE permission.
     """
     if not matrix_read_only_enabled():
         raise RuntimeError("Dedicated Clone Matrix read-only connection is not configured.")
