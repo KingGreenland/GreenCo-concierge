@@ -3,9 +3,11 @@ import json
 import re
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import database
 import customer_asset_rights as rights
+import greenco_librarian_admission as librarian_admission
 
 
 class CustomerAssetRightsPolicyTests(unittest.TestCase):
@@ -39,6 +41,36 @@ class CustomerAssetRightsPolicyTests(unittest.TestCase):
 
     def test_inactive_membership_denies_every_role(self):
         self.assertFalse(rights.evaluate_asset_permission(role="legal_owner", scopes={"read"}, action="read", membership_active=False))
+
+    def test_customer_asset_indexing_requires_explicit_scope_and_human_review(self):
+        self.assertFalse(rights.evaluate_asset_permission(
+            role="creator", scopes={"read", "edit"}, action="index"
+        ))
+        self.assertTrue(rights.evaluate_asset_permission(
+            role="legal_owner", scopes={"read", "index"}, action="index"
+        ))
+        principal = rights.AssetPrincipal(principal_ref="owner-1", tenant_id="tenant-1")
+        with patch.object(rights, "authorize_asset_action", return_value={"allowed": True}):
+            result = librarian_admission.authorize_customer_asset_indexing(
+                principal=principal, asset_id="asset-1"
+            )
+        self.assertEqual(result["decision"], "HUMAN_REVIEW_REQUIRED")
+        self.assertFalse(result["indexed"])
+        with patch.object(rights, "authorize_asset_action", return_value={"allowed": False, "reason": "no_scope"}):
+            denied = librarian_admission.authorize_customer_asset_indexing(
+                principal=principal, asset_id="asset-1"
+            )
+        self.assertEqual(denied["decision"], "DENY")
+        self.assertFalse(denied["indexed"])
+
+    def test_customer_asset_indexing_fails_closed_if_rights_service_unavailable(self):
+        principal = rights.AssetPrincipal(principal_ref="owner-1", tenant_id="tenant-1")
+        with patch.object(rights, "authorize_asset_action", side_effect=RuntimeError("offline")):
+            result = librarian_admission.authorize_customer_asset_indexing(
+                principal=principal, asset_id="asset-1"
+            )
+        self.assertEqual(result["decision"], "DENY")
+        self.assertFalse(result["indexed"])
 
     def test_tenant_identity_is_not_a_right(self):
         source = inspect.getsource(rights.authorize_asset_action)
