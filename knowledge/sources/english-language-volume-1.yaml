@@ -7,8 +7,8 @@ artifact: knowledge/developer/english-language-volume-1.md
 artifact_sha256: pending_matrix_catalog_hash
 maintainer: GreenCo Librarian
 status: staged_not_live_indexed
-staged_branch: integration/english-language-volume-1-clone-current-base-2026-12-10
-active_pr: 188
+staged_branch: feature/english-language-volume-integration-2026-12-08
+active_pr: 150
 content_origin: first_party_greenCo_authored
 rights:
   - This volume is original instructional content prepared for GreenCo.
