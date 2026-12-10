@@ -104,8 +104,21 @@ def enrich(*, message: str, conversation: Any, response: dict) -> dict:
     clone_mode = _active_concierge_ai_id() == "greenco-concierge-evolution-test"
     clone_matrix_enabled = os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
     if clone_mode and not clone_matrix_enabled and len(message.strip()) >= 12:
+        # Until the dedicated read-only Matrix role is verified, search only the
+        # checked-in Markdown library. This path performs no database connection,
+        # indexing, gap queue write, external request, or persistent memory write.
         knowledge_state = "matrix_access_not_verified"
-        unavailable_layers.append("librarian_knowledge_retrieval")
+        unavailable_layers.append("postgres_knowledge_retrieval")
+        try:
+            import greenco_knowledge_retrieval
+            knowledge = greenco_knowledge_retrieval.search(message[:MAX_QUERY_CHARS], limit=3)
+            if knowledge:
+                knowledge_backend = "local_markdown_fallback"
+                active_layers.append("local_knowledge_retrieval")
+            else:
+                unavailable_layers.append("local_markdown_fallback")
+        except Exception:
+            unavailable_layers.append("local_markdown_fallback")
     # All agents use the role-aware Librarian client when the relevant Matrix path is enabled.
     elif len(message.strip()) >= 12:
         try:
