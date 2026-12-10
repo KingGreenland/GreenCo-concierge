@@ -798,3 +798,15 @@ Language persistence subtask created: [Issue #187 — Persist Clone language pac
 
 
 Final PR #162 source head after allowlist cleanup: `c69275b516bf1972424150eccc3b46d870d39696`. PR remains unmergeable against stale base `4009065f004503c7d48378057c1e27c969363c2d`; exact-head pull_request and push Actions returned no runs. Durable language package persistence is separately tracked in issue #187.
+
+
+## 2026-12-10 — durable language registry source adapter and receipt-gated rollout
+
+- Added `MatrixLanguageRepository` to the writing/language branch. It uses dedicated Matrix reader/writer credentials only, verifies pre-provisioned tables, checks content hashes on load, persists package/agent/rollout records, and appends audit events.
+- Added draft owner-controlled migration `migrations/20261210_language_registry.sql`. It has not been applied; runtime DDL remains disabled.
+- Added batch persistence for the 36-profile catalog; packages remain draft and no rollout is automatically started.
+- Durable repository registration is restricted to the eleven Clone-owned agents. Master/Coordinator identities are rejected.
+- Added an authenticated delivery adapter protocol. Rollouts remain `not_dispatched` without a concrete adapter and verified receipt; acknowledgements are rejected before verified delivery.
+- Added tests for schema gating, repository load/persist, payload hashes, Clone roster, draft catalog batch persistence, and receipt-gated rollout. These tests have not run in CI.
+- Created/updated issue #187 for owner review/application of the migration, concrete authenticated delivery adapter, retry/rollback, exact-head tests, and live isolated acceptance.
+- No database credential/grant/migration was applied, no live Matrix data changed, and no agent delivery occurred.
