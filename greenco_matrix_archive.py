@@ -1,0 +1,275 @@
+"""Clone Matrix archive lifecycle.
+
+The Matrix remains the authoritative catalog. This module archives only approved,
+indexed local knowledge documents; it never deletes or overwrites source files.
+All database writes are guarded by the existing Clone identity/isolation gate.
+"""
+from __future__ import annotations
+
+import os
+import uuid
+from pathlib import Path
+from typing import Callable
+
+import database
+from greenco_librarian_archive import pack_archive, read_archive_member, unpack_archive
+
+ROOT = Path(__file__).resolve().parent
+MAX_BATCH_MEMBERS = 100
+MAX_BATCH_BYTES = 100 * 1024 * 1024
+MAX_MEMBER_BYTES = 20 * 1024 * 1024
+
+CANDIDATE_SQL = """
+SELECT f.relative_path, f.file_name, f.size_bytes, f.sha256,
+       d.document_id::text AS document_id, s.source_id::text AS source_id,
+       d.content_sha256 AS version_id, d.document_status
+FROM knowledge_file_registry f
+JOIN knowledge_documents d ON d.document_id=f.document_id
+JOIN knowledge_sources s ON s.source_id=d.source_id
+WHERE f.file_status='indexed'
+  AND f.size_bytes > 0 AND f.size_bytes <= %s
+  AND d.document_status IN ('active','superseded')
+  AND s.review_status='approved'
+  AND s.license_status IN ('approved_storage','public_domain','internal')
+  AND f.relative_path LIKE 'knowledge/%%'
+ORDER BY f.size_bytes DESC, f.relative_path
+LIMIT %s
+"""
+
+
+def _archive_root() -> Path:
+    configured = os.environ.get("GREENCO_CLONE_ARCHIVE_ROOT", "").strip()
+    if not configured:
+        raise RuntimeError("Clone archive storage root is not configured.")
+    root = Path(configured)
+    if not root.is_absolute():
+        raise RuntimeError("Clone archive storage root must be an absolute persistent-storage path.")
+    root.mkdir(parents=True, exist_ok=True)
+    resolved = root.resolve(strict=True)
+    try:
+        resolved.relative_to(ROOT)
+    except ValueError:
+        return resolved
+    raise RuntimeError("Archive storage must be outside the application source tree.")
+
+
+def _select_bounded(rows: list[dict], *, max_members: int, max_bytes: int) -> list[dict]:
+    selected, total = [], 0
+    for row in rows:
+        size = int(row["size_bytes"])
+        if size <= 0 or size > MAX_MEMBER_BYTES:
+            continue
+        if len(selected) >= max_members or total + size > max_bytes:
+            continue
+        selected.append(row)
+        total += size
+    return selected
+
+
+def preview_archive_candidates(*, limit: int = 100) -> dict:
+    """Read-only preview; it does not create archives or change Matrix state."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_BATCH_MEMBERS:
+        raise ValueError("limit must be from 1 to 100.")
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    with database.matrix_read_only_connection() as conn:
+        rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES, limit)).fetchall()
+        totals = conn.execute(
+            """SELECT COUNT(*) AS indexed_files, COALESCE(SUM(size_bytes),0) AS indexed_bytes
+               FROM knowledge_file_registry WHERE file_status='indexed'"""
+        ).fetchone()
+        archive_totals = conn.execute(
+            """SELECT COUNT(*) AS archives,
+                      COALESCE(SUM(uncompressed_bytes),0) AS archived_uncompressed_bytes,
+                      COALESCE(SUM(encrypted_bytes),0) AS archived_encrypted_bytes
+               FROM knowledge_archives WHERE archive_status IN ('verified','active','restore_tested')"""
+        ).fetchone()
+    selected = _select_bounded([dict(r) for r in rows], max_members=limit, max_bytes=MAX_BATCH_BYTES)
+    return {
+        "read_only": True,
+        "candidate_count": len(selected),
+        "candidate_bytes": sum(int(row["size_bytes"]) for row in selected),
+        "indexed_files": int(totals["indexed_files"]),
+        "indexed_bytes": int(totals["indexed_bytes"]),
+        "archives": int(archive_totals["archives"]),
+        "archived_uncompressed_bytes": int(archive_totals["archived_uncompressed_bytes"]),
+        "archived_encrypted_bytes": int(archive_totals["archived_encrypted_bytes"]),
+        "candidates": [
+            {"relative_path": row["relative_path"], "document_id": row["document_id"],
+             "source_id": row["source_id"], "version_id": row["version_id"],
+             "size_bytes": int(row["size_bytes"]), "sha256": row["sha256"]}
+            for row in selected
+        ],
+        "source_files_preserved": True,
+        "deletion_performed": False,
+    }
+
+
+def create_approved_archive(*, approved_by: str, approval_ref: str,
+                            key_provider: Callable[[], tuple[bytes, str]],
+                            limit: int = 100) -> dict:
+    """Archive an owner-approved bounded batch; source files are never removed.
+
+    key_provider must return (32-byte AES key, managed key reference). Key material
+    is used only in memory and is never written to the database or manifest.
+    """
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    if not isinstance(approved_by, str) or not approved_by.strip() or len(approved_by) > 160:
+        raise ValueError("approved_by is required.")
+    try:
+        approval_ref = str(uuid.UUID(approval_ref))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("A valid approved work-order UUID is required.") from None
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_BATCH_MEMBERS:
+        raise ValueError("limit must be from 1 to 100.")
+    if not callable(key_provider):
+        raise ValueError("A managed key provider is required.")
+
+    root = _archive_root()
+    archive_id = str(uuid.uuid4())
+    key, key_ref = key_provider()
+    if not isinstance(key, bytes) or len(key) != 32:
+        raise ValueError("Managed key provider did not return a valid AES-256 key.")
+    if not isinstance(key_ref, str) or not key_ref.strip():
+        raise ValueError("Managed key reference is required.")
+
+    archive_path = root / (archive_id + ".gca")
+    published = False
+    try:
+        with database.connection() as conn:
+            approval = conn.execute(
+                """SELECT approval_id FROM concierge_work_order_approval_audit
+                   WHERE work_order_id=%s::uuid AND approved_by=%s AND action='approved'
+                   LIMIT 1""", (approval_ref, approved_by.strip())
+            ).fetchone()
+            if not approval:
+                raise PermissionError("Archive creation requires a matching owner-approved work order.")
+            rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES, limit)).fetchall()
+            selected = _select_bounded([dict(row) for row in rows],
+                                       max_members=limit, max_bytes=MAX_BATCH_BYTES)
+            if not selected:
+                raise RuntimeError("No approved, indexed archive candidates are available.")
+            descriptors = []
+            for row in selected:
+                source = (ROOT / row["relative_path"]).resolve(strict=True)
+                source.relative_to(ROOT)
+                descriptors.append({
+                    "path": row["relative_path"],
+                    "document_id": row["document_id"],
+                    "version_id": row["version_id"],
+                    "source_id": row["source_id"],
+                    "retention_class": "knowledge",
+                })
+            packed = pack_archive(
+                source_root=ROOT, members=descriptors, output_path=archive_path,
+                key=key, key_ref=key_ref, archive_id=archive_id,
+            )
+            published = True
+            conn.execute(
+                """INSERT INTO knowledge_archives
+                   (archive_id, archive_path, archive_sha256, compression_format,
+                    encryption_format, key_ref, archive_status, member_count,
+                    uncompressed_bytes, encrypted_bytes, created_by, approval_ref)
+                   VALUES (%s::uuid,%s,%s,'ZIP_DEFLATED','AES-256-GCM',%s,
+                           'verified',%s,%s,%s,%s,%s::uuid)""",
+                (archive_id, str(archive_path), packed["archive_sha256"], key_ref,
+                 packed["member_count"], packed["uncompressed_bytes"],
+                 packed["encrypted_bytes"], approved_by.strip(), approval_ref),
+            )
+            for item in packed["manifest"]["members"]:
+                conn.execute(
+                    """INSERT INTO knowledge_archive_members
+                       (archive_id, document_id, source_id, version_id, member_path,
+                        content_sha256, size_bytes, retention_class)
+                       VALUES (%s::uuid,%s::uuid,%s::uuid,%s,%s,%s,%s,%s)""",
+                    (archive_id, item["document_id"], item["source_id"], item["version_id"],
+                     item["path"], item["sha256"], item["size"], item["retention_class"]),
+                )
+            conn.execute(
+                """INSERT INTO knowledge_maintenance_events
+                   (event_type,severity,object_ref,details)
+                   VALUES ('knowledge_archive_created','info',%s,%s::jsonb)""",
+                (archive_id, __import__("json").dumps({
+                    "member_count": packed["member_count"],
+                    "uncompressed_bytes": packed["uncompressed_bytes"],
+                    "encrypted_bytes": packed["encrypted_bytes"],
+                    "archive_sha256": packed["archive_sha256"],
+                    "source_files_preserved": True,
+                    "approval_ref": approval_ref,
+                })),
+            )
+        return {
+            "verified": True, "archive_id": archive_id, "archive_sha256": packed["archive_sha256"],
+            "member_count": packed["member_count"], "uncompressed_bytes": packed["uncompressed_bytes"],
+            "encrypted_bytes": packed["encrypted_bytes"], "key_ref": key_ref,
+            "source_files_preserved": True, "deletion_performed": False,
+        }
+    except Exception:
+        if published:
+            try:
+                archive_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+    finally:
+        key = b""
+
+
+def retrieve_member(*, archive_id: str, member_path: str,
+                    key_provider: Callable[[str], bytes]) -> bytes:
+    """Authorize against the Matrix catalog, then authenticate and verify archive bytes."""
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    try:
+        archive_id = str(uuid.UUID(archive_id))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Invalid archive ID.") from None
+    with database.matrix_read_only_connection() as conn:
+        row = conn.execute(
+            """SELECT a.archive_path,a.key_ref,a.archive_status,m.document_id::text AS document_id,
+                      d.document_status,s.review_status,s.license_status
+               FROM knowledge_archives a
+               JOIN knowledge_archive_members m ON m.archive_id=a.archive_id
+               JOIN knowledge_documents d ON d.document_id=m.document_id
+               JOIN knowledge_sources s ON s.source_id=m.source_id
+               WHERE a.archive_id=%s::uuid AND m.member_path=%s""",
+            (archive_id, member_path),
+        ).fetchone()
+    if not row or row["archive_status"] not in {"verified", "active", "restore_tested"}:
+        raise PermissionError("Archive member is not available through the active Matrix catalog.")
+    if row["document_status"] not in {"active", "superseded"} or row["review_status"] != "approved" or row["license_status"] not in {"approved_storage", "public_domain", "internal"}:
+        raise PermissionError("Matrix source or rights policy does not permit this retrieval.")
+    key = key_provider(row["key_ref"])
+    if not isinstance(key, bytes) or len(key) != 32:
+        raise RuntimeError("Managed key provider returned an invalid key.")
+    try:
+        return read_archive_member(archive_path=row["archive_path"], member_path=member_path, key=key)
+    finally:
+        key = b""
+
+
+def storage_report() -> dict:
+    """Return Matrix file/archive byte totals without modifying records."""
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    with database.matrix_read_only_connection() as conn:
+        files = conn.execute(
+            """SELECT COUNT(*) AS file_count, COALESCE(SUM(size_bytes),0) AS file_bytes,
+                      COUNT(*) FILTER (WHERE file_status='duplicate') AS duplicate_count
+               FROM knowledge_file_registry"""
+        ).fetchone()
+        archives = conn.execute(
+            """SELECT COUNT(*) AS archive_count,
+                      COALESCE(SUM(uncompressed_bytes),0) AS archived_uncompressed_bytes,
+                      COALESCE(SUM(encrypted_bytes),0) AS archived_encrypted_bytes
+               FROM knowledge_archives WHERE archive_status IN ('verified','active','restore_tested')"""
+        ).fetchone()
+    return {
+        "read_only": True, "file_count": int(files["file_count"]),
+        "file_bytes": int(files["file_bytes"]), "duplicate_count": int(files["duplicate_count"]),
+        "archive_count": int(archives["archive_count"]),
+        "archived_uncompressed_bytes": int(archives["archived_uncompressed_bytes"]),
+        "archived_encrypted_bytes": int(archives["archived_encrypted_bytes"]),
+        "source_files_deleted": False,
+    }
