@@ -25,11 +25,10 @@ This is the volume's append-only development and acceptance record. Add a new da
 - Live indexing remains blocked until Clone/Master database identity and isolation are confirmed. The external SQL connector remains blocked by the empty database IP allowlist.
 
 
-## 2026-12-10 — Rebased by clean file-level port to current Clone base
+## 2026-12-10 — Selective integration into Clone recovery branch
 
-- PR #150 was found to be based on an obsolete base SHA and 1,189 commits behind the current Librarian integration line. Its branch is not merged or force-updated.
-- The original first-party English volume, provenance manifest, operations record, and staging test are being ported as isolated files onto a new branch based on the current Clone Librarian head.
-- Corrected a malformed hyphenated prefix example (`inter-`) discovered during review.
-- This remains staged source only. No database query, write, Matrix indexing, migration, deployment, or agent rollout occurred.
-- Current clean-port pull request: #188. Manifest and structural test now identify PR #188.
-- Required next checks: exact-head regression/security, manifest validation, volume content test, then owner-gated Clone-only Matrix catalog/retrieval acceptance.
+- Copied the canonical first-party Volume 1, YAML source manifest, operations log, and acceptance test into `integration/clone-system-reconciliation-2026-12-10`.
+- Updated the manifest and test to identify this branch and draft PR #211 as the current staging location; prior source-branch and PR #150 history remains above as historical provenance.
+- The artifact remains `staged_not_live_indexed`. No Matrix catalog write, chunk ingestion, database operation, or deployment was performed.
+- Current blocker is unchanged: Clone/Master database identity and isolation have not been independently verified, and the scanner readiness prerequisite remains unresolved.
+- The English volume acceptance test checks file presence, required learning topics, and explicit non-live status; it does not claim live retrieval or agent delivery.
