@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 EXCLUDED = {"tests", "test", "__pycache__", ".git", ".venv", "venv", "site-packages"}
 NETWORK_IMPORTS = {
     "urllib", "urllib.request", "requests", "httpx", "aiohttp", "socket",
-    "smtplib", "ftplib", "boto3", "botocore", "google.auth.transport",
+    "smtplib", "ftplib", "boto3", "botocore", "psycopg", "redis", "google.auth.transport",
 }
 SINK_NAMES = {
     "urlopen", "request", "get", "post", "put", "patch", "delete",
@@ -67,7 +67,7 @@ def scan_source_text(source: str, path: str = "<memory>") -> dict:
             leaf = name.rsplit(".", 1)[-1]
             if leaf in SINK_NAMES and (
                 name.startswith(("urllib.", "requests.", "httpx.", "aiohttp.",
-                                 "socket.", "smtplib.", "ftplib.", "boto3."))
+                                 "socket.", "smtplib.", "ftplib.", "boto3.", "psycopg.", "redis."))
                 or leaf in {"urlopen", "SMTP", "SMTP_SSL", "send_message", "sendmail"}
             ):
                 calls.append({"line": getattr(node, "lineno", None), "call": name})
