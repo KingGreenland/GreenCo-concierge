@@ -76,6 +76,45 @@ A vocabulary entry should contain:
 
 Do not treat a synonym as interchangeable when its technical or legal meaning differs. Slang and idioms must be labeled by region, register, era, and context. Potentially offensive terms must be clearly flagged rather than presented as neutral language.
 
+### Initial GreenCo-authored seed vocabulary
+
+These original definitions provide a small shared starter set. They are not a substitute for specialist legal, medical, engineering, or dictionary references.
+
+| Term | Part of speech | Plain-English meaning |
+|---|---|---|
+| ambiguity | noun | Wording or information that has more than one reasonable meaning. |
+| assumption | noun | Something treated as true before it has been proved. |
+| authorize | verb | Give explicit permission for an action. |
+| acceptance criterion | noun | A condition that must be met before work can be accepted as complete. |
+| checkpoint | noun | A saved state that can be used to resume or recover work. |
+| citation | noun | A reference that identifies the source supporting a statement. |
+| clarify | verb | Make an idea or instruction easier to understand. |
+| constraint | noun | A limit or rule that the work must respect. |
+| contradiction | noun | Two statements or conditions that cannot both be true in the same sense. |
+| dependency | noun | A component, service, or resource that another part requires. |
+| deploy | verb | Release a software version into a specified environment. |
+| durable | adjective | Able to persist beyond the current process or temporary session. |
+| ephemeral | adjective | Temporary and not guaranteed to persist. |
+| evidence | noun | Information that supports or challenges a claim. |
+| fallback | noun | An alternate method used when the preferred method is unavailable. |
+| inference | noun | A conclusion drawn from available facts or evidence. |
+| isolate | verb | Keep components or information separate to prevent unintended interaction. |
+| least privilege | noun | The practice of granting only the access required for an assigned task. |
+| negation | noun | A word or construction that expresses denial, refusal, or the opposite. |
+| permission | noun | An explicitly granted ability to perform an action or access a resource. |
+| provenance | noun | The recorded origin and history of a source, file, or item of information. |
+| read-only | adjective | Allowing information to be viewed without allowing it to be changed. |
+| regression | noun | A defect where a change breaks behavior that previously worked. |
+| rollback | noun/verb | A return to a previously saved, known-good version or state. |
+| scope | noun | The defined boundaries of a task, system, or permission. |
+| transliteration | noun | Representing text from one writing system using another, without translating its meaning. |
+| translation | noun | Expressing the meaning of text in another language. |
+| validate | verb | Check whether something meets stated requirements or rules. |
+| verify | verb | Check a claim or result against direct, reliable evidence. |
+| confidence | noun | The degree of certainty justified by the available evidence. |
+
+When proposing a new term, agents must include the provenance fields above and mark uncertain definitions for Librarian review.
+
 ## 6. Communication and intent preservation
 
 For conversational work:
@@ -119,7 +158,7 @@ Each agent must pass tests that demonstrate it can:
 
 This foundation is original GreenCo-authored instructional material. Expand vocabulary and reference coverage using public-domain, licensed, or otherwise approved material. Do not copy proprietary dictionary databases or large copyrighted works into the Matrix without rights. Record source and license status for every imported work.
 
-## 10. Completion standard
+## 9. Completion standard
 
 A file existing in the repository is not proof that an agent can read it. Acceptance requires:
 - The file is discovered by the local library reader.
@@ -130,17 +169,17 @@ A file existing in the repository is not proof that an agent can read it. Accept
 - Failures and unavailable runtime paths remain visibly open.
 
 
-## 9. Optional speech interfaces
+## 10. Optional speech interfaces
 
 Speech is an alternate input/output method, not a replacement for text. A browser speech-recognition feature may convert a user-initiated microphone session into a transcript. The user must review and explicitly send that transcript; recognition must not silently submit commands. Browser support varies, so the interface must detect capability and leave typed text available when unsupported or denied. The browser or its speech provider may process audio; disclose this before microphone use and do not claim audio stays local unless the platform guarantees it. Read-aloud must be user initiated, cancellable, and disabled gracefully when speech synthesis is unavailable. Never record or retain raw audio by default.
 
 
-## 10. Historical dictionary references
+## 11. Historical dictionary references
 
 The Librarian source catalog now records the known Project Gutenberg sections of the 1913 Webster's Revised Unabridged Dictionary (A through W) as link-only references. The sections are not copied into this repository or Matrix. The [Project Gutenberg catalog entry for section I–L](https://www.gutenberg.org/ebooks/664) identifies the 1913 edition and labels the eBook as copyrighted, directing readers to the notice inside the book. Therefore, rights review is required for each section before any copying, conversion, or ingestion. The 1913 material is a historical aid for spelling, etymology, pronunciation, and older usage; it is not the final authority for modern meanings. Verify contemporary usage with current reputable references. Coverage for X–Z has not yet been verified.
 
 
-## 11. Language identification and translation
+## 12. Language identification and translation
 
 Language identification must distinguish script from language. Latin script alone does not identify English; it is also used by Spanish, French, German, Portuguese, Italian, and many other languages. A short phrase may be ambiguous or shared across languages.
 
@@ -164,7 +203,7 @@ Translation quality checks:
 
 The Clone currently has language-reference material and a gated knowledge-proposal interface. A general-purpose translation model/provider is not configured or authorized by this document. Do not claim that the agents can perform reliable arbitrary-language translation until a provider or validated local model is installed, privacy and cost are approved, and language-specific conformance tests pass.
 
-## 12. Dictionary and lexical research
+## 13. Dictionary and lexical research
 
 A dictionary lookup should record the headword, part of speech, sense number, plain-language definition, pronunciation if verified, inflected forms, example usage, register, region, date range, and source. Separate historical, contemporary, technical, legal, and slang meanings.
 
