@@ -1,11 +1,14 @@
 """Disposable PostgreSQL integration tests for the Matrix archive lifecycle."""
 import json
 import os
+import secrets
 import tempfile
 import unittest
 import uuid
 from urllib.parse import urlsplit
 from unittest.mock import patch
+
+from psycopg import sql
 
 import coordinator_work_orders
 import database
@@ -24,11 +27,13 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         db_name = parsed.path.lstrip("/")
         host = parsed.hostname
         port = parsed.port or 5432
+        core_reader_password = secrets.token_urlsafe(24)
+        archive_reader_password = secrets.token_urlsafe(24)
         cls.core_reader_url = (
-            f"postgresql://greenco_matrix_reader:greenco_reader_ci@{host}:{port}/{db_name}"
+            f"postgresql://greenco_matrix_reader:{core_reader_password}@{host}:{port}/{db_name}"
         )
         cls.archive_reader_url = (
-            f"postgresql://greenco_matrix_archive_reader:greenco_archive_reader_ci@{host}:{port}/{db_name}"
+            f"postgresql://greenco_matrix_archive_reader:{archive_reader_password}@{host}:{port}/{db_name}"
         )
         cls.archive_dir = tempfile.TemporaryDirectory(prefix="greenco-matrix-archive-ci-")
         cls.restore_dir = tempfile.TemporaryDirectory(prefix="greenco-matrix-restore-ci-")
@@ -62,15 +67,25 @@ class MatrixArchivePostgresTests(unittest.TestCase):
             conn.execute("""
                 DO $$ BEGIN
                   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='greenco_matrix_reader') THEN
-                    CREATE ROLE greenco_matrix_reader LOGIN PASSWORD 'greenco_reader_ci'
+                    CREATE ROLE greenco_matrix_reader LOGIN
                       NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
                   END IF;
                   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='greenco_matrix_archive_reader') THEN
-                    CREATE ROLE greenco_matrix_archive_reader LOGIN PASSWORD 'greenco_archive_reader_ci'
+                    CREATE ROLE greenco_matrix_archive_reader LOGIN
                       NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
                   END IF;
                 END $$;
             """)
+            conn.execute(
+                sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                    sql.Identifier("greenco_matrix_reader"), sql.Literal(core_reader_password)
+                )
+            )
+            conn.execute(
+                sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                    sql.Identifier("greenco_matrix_archive_reader"), sql.Literal(archive_reader_password)
+                )
+            )
             conn.execute("GRANT CONNECT ON DATABASE " + db_name + " TO greenco_matrix_reader")
             conn.execute("GRANT CONNECT ON DATABASE " + db_name + " TO greenco_matrix_archive_reader")
             conn.execute("GRANT USAGE ON SCHEMA public TO greenco_matrix_reader")
