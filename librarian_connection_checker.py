@@ -68,9 +68,9 @@ def _validate_candidates(candidates: list[dict]) -> list[dict]:
         license_status = item.get("license_status", "link_only")
         if license_status not in ALLOWED_LICENSES:
             raise LibrarianCheckerError("source_license_not_eligible_for_matrix_admission")
-        rights_evidence = item.get("rights_evidence")
-        if not isinstance(rights_evidence, str) or not rights_evidence.strip() or len(rights_evidence) > 2000:
-            raise LibrarianCheckerError("source_rights_evidence_required")
+        source_provenance = item.get("source_provenance") or item.get("rights_evidence")
+        if not isinstance(source_provenance, str) or not source_provenance.strip() or len(source_provenance) > 2000:
+            raise LibrarianCheckerError("source_provenance_required")
         authority = item.get("authority_level", "secondary")
         if authority not in ALLOWED_AUTHORITIES:
             raise LibrarianCheckerError("unsupported_source_authority")
@@ -82,7 +82,7 @@ def _validate_candidates(candidates: list[dict]) -> list[dict]:
             "jurisdiction_code": item.get("jurisdiction_code"),
             "version_label": (item.get("version_label") or "current")[:120],
             "license_status": license_status,
-            "rights_evidence": rights_evidence.strip(),
+            "source_provenance": source_provenance.strip(),
         })
     if not clean:
         raise LibrarianCheckerError("candidate_batch_contains_no_unique_sources")
@@ -175,7 +175,7 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
                     metadata={
                         "candidate_only": True, "admitted_by": ACTOR,
                         "requested_by": requested_by,
-                        "rights_evidence": source["rights_evidence"],
+                        "source_provenance": source["source_provenance"],
                         "rights_review": "pending_human_review",
                         "quarantine_id": quarantine_id, "content_sha256": staged["sha256"],
                         "content_type": staged["content_type"], "final_url": staged["final_url"],
