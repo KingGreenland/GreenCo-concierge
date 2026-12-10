@@ -724,3 +724,22 @@ This entry supersedes any earlier blanket "green" interpretation where fresh liv
 6. Require each agent's live acknowledgement and competency evidence before marking its language/knowledge capability operational. Keep all other work open until evidence is recorded.
 
 **Disposition:** The Clone is live, and several isolated source/test packages are verified. The Clone is NOT fully operational or complete. The database permission boundary is the critical blocker; no action in this audit bypassed it.
+
+
+## 2026-12-10 — open work-package reconciliation and CI failure repair
+
+- Created release-gate issue #184: https://github.com/KingGreenland/GreenCo-concierge/issues/184. It consolidates started Dec 8–10 work packages, exact-head test failures, safety gates, and evidence-based closure criteria. It does not replace the implementation PRs.
+- Reconciled active PR heads and exact-head Actions results:
+  - PR #183 archive/compression foundation: regression, CodeQL, disposable PostgreSQL passed at `b6e136af5b8a0dde228c9c990d520f5b6646977b`; live key management, persistent archive/restore, live Matrix and customer rights remain unverified.
+  - PR #182 site-wide capability/review-only execution plan: regression and CodeQL passed at `97dac7f763352284153f0e95fba89a5b8d48c6e1`; not a live dispatcher.
+  - PR #170 internal test/evolution bundle: regression, CodeQL, disposable PostgreSQL and portable-bundle checks passed at `b861e53847a90f456425d98276c5f72439cbbf0a`; live clean-install, runtime and generated-code isolation remain open.
+  - PR #145 Librarian admission/ingestion candidate: regression and CodeQL passed at `b75b0e4bc7e811982542b5d584a3a594849bf6bf`; source/CI only.
+  - PR #162 language/communications candidate failed compile and browser startup because two imports in `app.py` had an extra indentation level. Corrected both on that PR branch only; repair commit is `0bd76f22a874416b636ddcc9781b920c21368179`. No exact-head CI run was returned yet; do not close until full regression and browser smoke pass.
+  - PR #150 English volume candidate failed regression at `3520a72aac3bcf78d4d09265d092b50c558a0cb2`: 1,374 tests, 8 failures, 5 errors, 37 skipped. Failure classes include Matrix gate fixture expectations, conversation retrieval/fallback state expectations, Render sandbox configuration, and operational-log metadata bounds.
+  - PR #151 source classification/maintenance candidate failed regression at `eb3587e88a20cf4a15462c03b6bfa814ab760130`: 1,372 tests, 8 failures, 5 errors, 37 skipped, with the same broad failure classes. Both PRs require behavior/test reconciliation and exact-head reruns; do not weaken safety controls to satisfy tests.
+  - PR #139 audit branch head `7f556882b8b28911f28baebd319887edc25c82c4` had no exact-head workflow run in the queried Actions results. Exact-head regression and CodeQL evidence remain open.
+- Reconfirmed the critical database stop condition from the fresh diagnostic already recorded above: current database role is not unprivileged, 75 objects are writable, and schema-create permission exists; dedicated read-only Matrix reader is not verified. No database or Matrix action was taken. Coordinator/Evolver/research workers remain disabled; no live indexing, language-volume persistence, or customer ownership enforcement is claimed.
+- No Master/main/production change, secret read, DB write, Matrix mutation, deployment, external test, or paid commitment occurred in this reconciliation.
+
+### Disposition
+The source/CI packages listed as passed are verified only at their exact tested branch heads and only for the named tests. The PR #162 syntax defect has been corrected but awaits fresh CI. PR #150/#151 remain red. PR #139 exact-head CI is missing. Live Matrix/Librarian integration, database privilege isolation, persistent language volume, customer asset-rights, workers, owner login, backups, and external/licensing acceptance remain open or deferred. Project completion is NOT established.
