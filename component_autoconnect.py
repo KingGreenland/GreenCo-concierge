@@ -45,6 +45,8 @@ class DatabaseReconnectController:
         self._attempts = 0
         self._pending_events = []
         self._persisted_last_good_at = None
+        self._history_schema_lock = threading.Lock()
+        self._history_schema_ready = False
 
     def _event(self, state, fingerprint=None, error_category=None, latency_ms=None):
         return {
@@ -60,27 +62,32 @@ class DatabaseReconnectController:
     def _persist_events(self, conn, events):
         """Persist connection history in the Matrix-backed network maintenance log."""
         try:
-            # Telemetry DDL must never hold up a verified database connection.
-            # A short transaction-local timeout lets callers continue while
-            # failed history writes remain queued for a later connection.
-            conn.execute("SET LOCAL statement_timeout = '2000ms'")
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS greenco_network_connection_log (
-                    event_id BIGSERIAL PRIMARY KEY,
-                    service_id VARCHAR(120) NOT NULL,
-                    component VARCHAR(80) NOT NULL,
-                    connection_state VARCHAR(32) NOT NULL,
-                    endpoint_fingerprint CHAR(16),
-                    error_category VARCHAR(120),
-                    latency_ms DOUBLE PRECISION,
-                    occurred_at TIMESTAMPTZ NOT NULL,
-                    recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                )
-            """)
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS greenco_network_connection_log_time_idx
-                ON greenco_network_connection_log(service_id, component, occurred_at DESC)
-            """)
+            # Telemetry is best-effort, but its first-use DDL must be serialized.
+            # A process lock prevents duplicate work in this worker; a PostgreSQL
+            # advisory transaction lock coordinates separate app instances.
+            conn.execute("SET LOCAL statement_timeout = '10000ms'")
+            if not self._history_schema_ready:
+                with self._history_schema_lock:
+                    if not self._history_schema_ready:
+                        conn.execute("SELECT pg_advisory_xact_lock(%s)", (741092814,))
+                        conn.execute("""
+                            CREATE TABLE IF NOT EXISTS greenco_network_connection_log (
+                                event_id BIGSERIAL PRIMARY KEY,
+                                service_id VARCHAR(120) NOT NULL,
+                                component VARCHAR(80) NOT NULL,
+                                connection_state VARCHAR(32) NOT NULL,
+                                endpoint_fingerprint CHAR(16),
+                                error_category VARCHAR(120),
+                                latency_ms DOUBLE PRECISION,
+                                occurred_at TIMESTAMPTZ NOT NULL,
+                                recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            )
+                        """)
+                        conn.execute("""
+                            CREATE INDEX IF NOT EXISTS greenco_network_connection_log_time_idx
+                            ON greenco_network_connection_log(service_id, component, occurred_at DESC)
+                        """)
+                        self._history_schema_ready = True
             for event in events:
                 conn.execute("""
                     INSERT INTO greenco_network_connection_log
