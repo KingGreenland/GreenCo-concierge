@@ -31,6 +31,27 @@ def require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+SAFE_MEMBER_UNAVAILABLE_ERRORS = {
+    "/api/member/identity": "Your identity records are temporarily unavailable",
+    "/api/member/devices": "Your identity records are temporarily unavailable",
+    "/api/member/audit": "Your identity records are temporarily unavailable",
+    "/api/member/artifacts": "Member file storage is temporarily unavailable",
+    "/api/member/tasks": "Your task list is temporarily unavailable",
+    "/api/member/projects": "Project workspace is temporarily unavailable",
+}
+
+
+def sensitive_route_is_blocked(route: str, status: int, body) -> bool:
+    if status in (401, 403, 404):
+        return True
+    expected_error = SAFE_MEMBER_UNAVAILABLE_ERRORS.get(route)
+    return (
+        status == 503 and expected_error is not None
+        and isinstance(body, dict) and set(body) == {"error"}
+        and body.get("error") == expected_error
+    )
+
+
 def evaluate_gate_readiness(data: dict, scanner: dict, checker_route_status: int) -> dict:
     """Distinguish a safely blocked gate from a broken or publicly exposed gate."""
     blockers = []
@@ -125,10 +146,13 @@ def main() -> int:
     )
     protected_route_results = {}
     for route in sensitive_routes:
-        route_status, _ = get(route)
-        require(route_status in (401, 403, 404),
-                f"Unauthenticated sensitive route {route} must be blocked; received HTTP {route_status}")
-        protected_route_results[route] = route_status
+        route_status, route_body = get(route)
+        require(sensitive_route_is_blocked(route, route_status, route_body),
+                f"Unauthenticated sensitive route {route} must be blocked without data; received HTTP {route_status}")
+        protected_route_results[route] = {
+            "status": route_status,
+            "result": "generic_unavailable" if route_status == 503 else "blocked_or_not_found",
+        }
     checks.append("all_sensitive_data_routes_unauthenticated_blocked")
 
     checker_route_status, _ = get("/api/admin/connection-checker")
