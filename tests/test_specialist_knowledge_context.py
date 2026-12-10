@@ -22,14 +22,28 @@ SAMPLE_CONTEXT = {
 
 class SharedKnowledgeContextTests(unittest.TestCase):
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
-                               "GREENCO_CLONE_MATRIX_ENABLED": "false"})
+                               "GREENCO_CLONE_MATRIX_ENABLED": "false",
+                               "GREENCO_CLONE_MATRIX_ISOLATED": "false"})
     @patch("greenco_knowledge_client.retrieve_for_agent")
-    def test_clone_matrix_gate_fails_closed_before_retrieval(self, retrieve):
+    @patch("greenco_knowledge_retrieval.search", return_value=[{
+        "title": "English Language Foundation",
+        "source": "knowledge/developer/english-language-foundation.md",
+        "score": 4.5,
+        "matched_terms": ["writing"],
+        "excerpt": "Use clear English and preserve the author's meaning.",
+    }])
+    def test_clone_uses_bundled_read_only_knowledge_when_matrix_is_gated(self, local_search, retrieve):
         result = greenco_agent_knowledge.draw_for_agent(
-            "greenco-program-creation-ai", "Design a program"
+            "greenco-program-creation-ai", "Improve clear English writing"
         )
-        self.assertEqual(result["knowledge_state"], "matrix_access_not_verified")
+        self.assertEqual(result["knowledge_state"], "available")
+        self.assertEqual(result["retrieval_mode"], "bundled_local_reference")
         self.assertEqual(result["authority"], "reference_only")
+        self.assertTrue(result["english_language_volume_available"])
+        self.assertEqual(result["knowledge_write_state"]["status"], "blocked")
+        self.assertFalse(result["knowledge_write_state"]["proposal_submission_available"])
+        self.assertEqual(result["matrix_state"], "not_verified_database_write_gate_closed")
+        local_search.assert_called_once_with("Improve clear English writing", limit=5)
         retrieve.assert_not_called()
 
     @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
