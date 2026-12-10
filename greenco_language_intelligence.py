@@ -259,7 +259,8 @@ class LanguageService:
                 ) from exc
 
     def register_agent(self, agent_id: str, *, role: str,
-                       required_capabilities: list[str] | None = None) -> dict:
+                       required_capabilities: list[str] | None = None,
+                       actor: str = "administrator") -> dict:
         agent_id = _safe_id(agent_id, "agent_id")
         if getattr(self.repo, "clone_only", False):
             from greenco_agent_communication import CLONE_AGENT_IDS
@@ -270,7 +271,7 @@ class LanguageService:
         if not isinstance(caps, list) or any(not isinstance(x, str) or not x.strip() for x in caps):
             raise LanguageServiceError("required_capabilities must be a list of non-empty strings.")
         self.repo.agents[agent_id] = Agent(agent_id, role, sorted(set(caps)))
-        self._audit("agent_registered", agent_id, agent_id, role=role)
+        self._audit("agent_registered", actor, agent_id, role=role)
         return self.agent_status(agent_id)
 
     def create_package(self, *, language_id: str, version: str, kind: str,
