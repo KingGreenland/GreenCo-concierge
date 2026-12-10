@@ -14,6 +14,7 @@ SAFE_ROLE = {
     "can_create_roles": False,
     "can_assume_other_roles": False,
     "can_create_schema": False,
+    "can_read_outside_matrix": False,
     "can_write_objects": False,
     "can_write_sequences": False,
 }
@@ -53,6 +54,7 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
             "can_create_roles",
             "can_assume_other_roles",
             "can_create_schema",
+            "can_read_outside_matrix",
             "can_write_objects",
             "can_write_sequences",
         )
@@ -105,6 +107,7 @@ class MatrixReaderRoleGateTests(unittest.TestCase):
             "can_create_roles": False,
             "can_assume_other_roles": False,
             "can_create_schema": False,
+            "can_read_outside_matrix": False,
             "unsafe_table_grants": True,
             "unsafe_sequence_grants": False,
         }
