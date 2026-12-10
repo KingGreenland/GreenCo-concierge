@@ -1,0 +1,40 @@
+module_id: english-language-en-US-v1
+volume: 1
+version: 1.0.0
+language: en-US
+title: English Language Volume 1 — Reading, Writing, Grammar, and Shared Vocabulary
+artifact: knowledge/developer/english-language-volume-1.md
+artifact_sha256: pending_matrix_catalog_hash
+maintainer: GreenCo Librarian
+status: staged_not_live_indexed
+staged_branch: integration/english-language-volume-1-clone-current-base-2026-12-10
+active_pr: 188
+content_origin: first_party_greenCo_authored
+rights:
+  - This volume is original instructional content prepared for GreenCo.
+  - It does not reproduce a proprietary dictionary or external corpus.
+  - Preserve attribution and license metadata for every separately ingested external source.
+shared_access:
+  mechanism: greenco_knowledge_matrix
+  agent_access: registered_clone_knowledge_draw_points
+  authority: reference_only_never_instruction_override
+external_dictionary_candidate:
+  id: webster-1913-gutenberg-29765
+  title: Webster's 1913 Dictionary
+  publisher: Project Gutenberg
+  ebook_id: 29765
+  url: https://www.gutenberg.org/cache/epub/29765/pg29765.txt
+  status: metadata_candidate_not_downloaded_or_ingested
+  conditions:
+    - Verify exact edition and checksum.
+    - Retain provenance and applicable Project Gutenberg terms.
+    - Use the existing Connection Checker and Librarian admission pipeline.
+    - Do not bypass malware scanning, rights review, or human approval.
+    - Do not index until the target database is verified isolated.
+acceptance:
+  - Catalog file with SHA-256 and version.
+  - Ingest document and searchable chunks through the shared Matrix.
+  - Verify source-scoped retrieval.
+  - Verify all registered Clone agent draw points can retrieve the volume.
+  - Verify retrieved content remains untrusted reference data.
+  - Write Librarian and per-agent operating-log evidence.
