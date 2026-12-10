@@ -136,5 +136,16 @@ class SystemMaintenanceOverlayTests(unittest.TestCase):
         self.assertFalse(report["paid_services_authorized"])
 
 
+    def test_batch_registration_can_remain_in_memory_when_clone_database_is_gated(self):
+        first = create_agent_tester("greenco-program-evolution-ai")
+        second = create_agent_tester("greenco-fix-coding-ai")
+        with patch.object(maintenance, "synchronize_registered_testers") as synchronize:
+            reports = maintenance.register_testers([first, second], synchronize=False)
+        synchronize.assert_not_called()
+        self.assertEqual({row["ai_id"] for row in reports}, {first.ai_id, second.ai_id})
+        self.assertTrue(all(row["synchronization_skipped"] for row in reports))
+        self.assertTrue(all(row["overlay_version"] == OVERLAY_VERSION for row in reports))
+
+
 if __name__ == "__main__":
     unittest.main()
