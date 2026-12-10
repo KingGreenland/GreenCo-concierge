@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -12,10 +13,26 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-def run(command):
-    result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+def summarize_test_output(stdout: str, stderr: str) -> dict:
+    """Retain every failed test identifier even when verbose output is truncated."""
+    combined = (stdout or "") + "\n" + (stderr or "")
+    lines = combined.splitlines()
+    failures = [
+        line.strip()[:500] for line in lines
+        if re.match(r"^(FAIL|ERROR):\s", line.strip())
+    ]
+    ran = next((line.strip() for line in reversed(lines)
+                if re.match(r"^Ran \d+ tests? in ", line.strip())), None)
+    summary = next((line.strip() for line in reversed(lines)
+                    if re.match(r"^(OK|FAILED)\b", line.strip())), None)
+    return {"failed_test_cases": failures, "ran_summary": ran, "result_summary": summary}
+
+def run(command, *, env=None):
+    result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, env=env)
+    summary = summarize_test_output(result.stdout, result.stderr)
     return {"command": command, "returncode": result.returncode,
-            "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
+            "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:],
+            **summary}
 
 
 def main():
@@ -27,7 +44,18 @@ def main():
 
     checks = {}
     checks["compile"] = run([sys.executable, "-m", "compileall", "-q", "."])
-    checks["unit_tests"] = run([sys.executable, "-m", "unittest", "discover", "-v"])
+    # The full regression suite is a local test harness, not a simulated live Clone
+    # service. Keep the disposable DATABASE_URL, but remove Render service identity
+    # so import-time registry behavior cannot impersonate a live service or alter
+    # expected IDs. Clone-specific behavior is covered by tests that explicitly set
+    # the Clone identity and by the tester overlay below.
+    unit_test_env = os.environ.copy()
+    unit_test_env.pop("RENDER_SERVICE_ID", None)
+    unit_test_env.pop("RENDER_SERVICE_NAME", None)
+    checks["unit_tests"] = run(
+        [sys.executable, "-m", "unittest", "discover", "-v"],
+        env=unit_test_env,
+    )
     checks["dependency_consistency"] = run([sys.executable, "-m", "pip", "check"])
     checks["outdated_dependencies"] = run([
         sys.executable, "-m", "pip", "list", "--outdated", "--format=json"
