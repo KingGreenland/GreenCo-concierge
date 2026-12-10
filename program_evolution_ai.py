@@ -38,11 +38,16 @@ def _sandbox_readiness_status() -> dict:
 
 
 def _enabled() -> bool:
-    return (
-        os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() == "true"
-        and os.environ.get("RENDER_SERVICE_ID", "").strip() == SERVICE_ID
-        and bool(database.database_url())
-    )
+    if (
+        os.environ.get("GREENCO_PROGRAM_EVOLUTION_ENABLED", "").strip().lower() != "true"
+        or os.environ.get("RENDER_SERVICE_ID", "").strip() != SERVICE_ID
+        or not database.database_url()
+        or not database.database_writes_enabled()
+    ):
+        return False
+    # Do not launch a worker that will immediately fail schema/queue writes.
+    # ping() uses the guarded connection path and validates the exact DB identity.
+    return bool(database.ping())
 
 
 def _table_exists(conn, table: str) -> bool:
