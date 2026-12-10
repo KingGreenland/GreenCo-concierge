@@ -758,3 +758,18 @@ Read-only inspection reconfirmed the following operational facts:
 - Created release gate #184 and added the above deployment, database, ingress, and branch-base findings. #184 remains open.
 
 No Render settings, database grants, IP allowlists, secrets, deployment state, or Matrix records were modified. No Master/main/production changes and no paid commitments were made.
+
+
+## 2026-12-10 — PR #162 language/Matrix safety implementation advanced (not yet tested)
+
+Current PR #162 head: `7a79bd8eee47090486abc974ad01513e03bf67d8`; base is still the older `4009065f004503c7d48378057c1e27c969363c2d`, while the active Librarian base is `b464c85552d29489666b38f79a9b1f0e6b32f652`. The PR remains unmergeable and exact-head Actions returned no runs.
+
+Source changes committed on PR #162:
+- Ported English Language Volume 1, its source/rights manifest, operations log, and static acceptance test from PR #150. The manifest now points to PR #162. Volume remains staged, not live-indexed.
+- Added a dedicated Matrix reader role verification. It checks the actual PostgreSQL current role and rejects superuser, create-database/role/schema privileges, role escalation membership, and effective table/sequence write grants.
+- Added a separate Matrix writer role gate requiring Clone service identity, explicit owner enablement, expected dedicated role identity, and a narrow allowlist of Matrix table grants. Audit/review/evidence records are append-only; ownership metadata is not writable by the runtime writer.
+- Matrix schema detection now performs a SELECT-only metadata check first and refuses runtime bootstrap unless explicitly approved. Librarian catalog reads require the verified reader.
+- Disabled the HTTP Matrix ownership-claim mutation and removed that mutation from the runtime smoke test.
+- Added regression tests for reader/writer grants, role escalation, schema bootstrap deferral, and catalog read blocking.
+
+Static source-presence checks passed for these edits. Exact-head CI, Python compile, full regression, browser smoke, and live Matrix acceptance have NOT run. No Render deploy, database query beyond prior protected metadata/permission diagnostic, DB grant change, Matrix mutation, or Master/production change was performed.
