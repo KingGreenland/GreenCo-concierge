@@ -20,7 +20,7 @@ class LibrarianAdapterPostgresTests(unittest.TestCase):
         })
         self.assertIsInstance(result, dict)
         self.assertTrue(result.get("verified"), result)
-        self.assertEqual(result.get("completion_kind"), "local_library_index")
+        self.assertEqual(result.get("completion_kind"), "librarian_library_index")
         indexed = result["result"]
         self.assertEqual(indexed.get("errors"), [])
         self.assertGreaterEqual(indexed.get("expected_volumes", 0), 22)
