@@ -187,8 +187,8 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         with patch.object(matrix.database, "connection") as connection:
             report = matrix.validate_local_library_manifest()
         self.assertTrue(report["valid"])
-        self.assertEqual(report["expected_volumes"], 24)
-        self.assertEqual(len(report["paths"]), 24)
+        self.assertEqual(report["expected_volumes"], 25)
+        self.assertEqual(len(report["paths"]), 25)
         connection.assert_not_called()
 
     def test_all_indexed_volumes_are_in_portable_runtime_manifest(self):
