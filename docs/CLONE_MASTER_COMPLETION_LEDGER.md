@@ -661,3 +661,18 @@ Render confirmed these updates did not trigger a deployment. They do not change 
 - Corrective test changes: Matrix-client tests explicitly mock the verified read-only gate; conversation blend tests assert the current single direct Concierge retrieval and its bounded gap behavior.
 - Expanded site acceptance with a per-agent specialist knowledge check: all 13 registered Clone agent facades must retrieve all three new knowledge volumes (design/engineering, restricted cyber operations, translation/localization) through the reference-only retrieval API. Expected retrievals: 39. No write or publication path is invoked.
 - These corrections are committed to the Clone feature branch only. They have not yet been validated by a fresh full CI run. Next: deploy the latest branch to the Clone service only, verify runtime acceptance and specialist retrieval, then obtain a fresh full regression run. Do not weaken the database gate to satisfy old tests.
+
+
+## 2026-12-10 — Clone deployment and corrected regression suite verified
+
+- Clone deployment `dep-dcd339c0916s73b6gpeg` is live on the isolated feature branch; no Master/production service was targeted.
+- Runtime site acceptance: **16/16 passed**, zero failed checks. This includes the new `specialist_knowledge_volumes` check.
+- Specialist knowledge retrieval: **39/39 passed** (13 Clone agent facades × 3 volumes: design/engineering, restricted cyber operations, translation/localization).
+- Agent tester suite: **13/13 agents ready**, 3 checks each, zero failures.
+- Offline/static/synthetic acceptance: **16/16 passed**, including 10 synthetic simulations; 140/140 discovered Python modules parsed.
+- Internal audit: recovery drill passed; no database writes, no external network access, no project code execution, no Matrix changes.
+- CI initially found 5 regression issues, then 2 stale call-count assertions after the database gate was correctly mocked. The assertions were reconciled to the current architecture (Concierge plus the separate reasoning-core knowledge draw). Latest full security/regression run `48476364676`: **1,676 tests passed, 40 skipped, zero failures**.
+- Component auto-connect workflow `48476364909`: passed. Disposable PostgreSQL acceptance workflow `48476364873`: passed. External smoke workflow skipped; KJV knowledge acceptance skipped. No external provider or public line test is claimed.
+- The translator currently has a reviewed knowledge/specification volume and passed agent retrieval coverage; a runtime translation provider/adapter is not yet active. Provider processing and usage-cost approval remain disabled. No model provider call was made.
+- The Cyber Operations Lab remains private and disabled pending its explicit authorization, isolation, egress-denial, audit, and independent-review release gates.
+- Outstanding blockers remain: least-privilege Matrix reader credentials (current DB role has write privileges on 75 objects); Google OAuth client/redirect/session secret for owner sign-in; coordinator and knowledge maintenance workers disabled; backup/restore drill not verified; ingress allowlist not tightened; external smoke/KJV source acceptance skipped.
