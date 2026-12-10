@@ -128,7 +128,7 @@ def build_project_blueprint(payload: dict[str, Any]) -> dict[str, Any]:
     brief = brief.strip()
     if len(brief) > MAX_BRIEF_LENGTH:
         raise ProjectBlueprintError("Project objective exceeds 8,000 characters.")
-    if any(ord(ch) < 32 and ch not in "\\n\\r\\t" for ch in brief):
+    if any(ord(ch) < 32 and ch not in (chr(9), chr(10), chr(13)) for ch in brief):
         raise ProjectBlueprintError("Project objective contains control characters.")
 
     title = payload.get("title") or brief.splitlines()[0][:160]
