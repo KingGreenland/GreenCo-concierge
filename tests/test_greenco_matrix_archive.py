@@ -1,7 +1,7 @@
 import unittest
 
 from greenco_matrix_archive import (
-    MAX_BATCH_BYTES, MAX_MEMBER_BYTES, _select_bounded,
+    CANDIDATE_SQL, MAX_BATCH_BYTES, MAX_MEMBER_BYTES, _select_bounded,
 )
 
 
@@ -32,6 +32,19 @@ class MatrixArchiveSelectionTests(unittest.TestCase):
         rows = [self.row(f"{n}.md", 100) for n in range(5)]
         selected = _select_bounded(rows, max_members=2, max_bytes=MAX_BATCH_BYTES)
         self.assertEqual(len(selected), 2)
+
+    def test_archive_candidates_are_matrix_documents_with_approved_rights(self):
+        self.assertIn("FROM knowledge_documents d", CANDIDATE_SQL)
+        self.assertIn("JOIN knowledge_sources s", CANDIDATE_SQL)
+        self.assertIn("JOIN knowledge_archive_members", CANDIDATE_SQL)
+        self.assertIn("s.review_status='approved'", CANDIDATE_SQL)
+        self.assertIn("s.license_status IN ('approved_storage','public_domain','internal')", CANDIDATE_SQL)
+        self.assertIn("d.document_status IN ('active','superseded')", CANDIDATE_SQL)
+
+    def test_candidate_query_does_not_select_unapproved_or_quarantined_content(self):
+        self.assertNotIn("'quarantined'", CANDIDATE_SQL)
+        self.assertNotIn("'pending'", CANDIDATE_SQL)
+        self.assertIn("NOT EXISTS", CANDIDATE_SQL)
 
     def test_empty_and_invalid_sizes_are_skipped(self):
         rows = [self.row("zero.md", 0), self.row("negative.md", -1), self.row("ok.md", 10)]
