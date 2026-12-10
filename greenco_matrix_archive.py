@@ -445,7 +445,9 @@ def retrieve_document_version(*, document_id: str, version_id: str,
             package = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             continue
-        document = package.get("document") if isinstance(package, dict) else None
+        if not isinstance(package, dict):
+            continue
+        document = package.get("document")
         if (package.get("package_format") == "greenco-matrix-document"
                 and package.get("package_version") == 1
                 and isinstance(document, dict)
