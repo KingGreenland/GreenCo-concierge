@@ -111,7 +111,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
                 "system_id": "greenco-filing-system-clone", "limit": 5
             })
         self.assertEqual(result["structuredContent"], page)
-        self.assertIn("system_id=greenco-librarian", request.call_args_list[1].args[0])
+        self.assertIn("system_id=greenco-filing-system-clone", request.call_args_list[1].args[0])
         with patch.object(bridge, "_request") as request:
             with self.assertRaisesRegex(ValueError, "allowlist"):
                 bridge._call_tool("read_operating_log", {"system_id": "greenco-master-concierge"})
@@ -129,6 +129,95 @@ class CloneMCPBridgeTests(unittest.TestCase):
                     "system_id": "greenco-filing-system-clone", "limit": 1000
                 })
         request.assert_not_called()
+
+    def test_clone_http_client_rejects_redirects(self):
+        redirect_handler = bridge._NoRedirect()
+        with self.assertRaisesRegex(RuntimeError, "redirect"):
+            redirect_handler.redirect_request(
+                None, None, 302, "Found", {}, "https://master.example.com/mcp"
+            )
+
+    def test_clone_http_client_rejects_short_interface_token_before_network(self):
+        with patch.dict("os.environ", {"GREENCO_CLONE_INTERFACE_TOKEN": "short"}):
+            with self.assertRaisesRegex(RuntimeError, "32 characters"):
+                bridge._request("/api/clone-interface/status")
+
+    def test_mcp_handler_rejects_short_bridge_token(self):
+        class FakeHandler:
+            headers = {"Authorization": "Bearer short"}
+            def secure_transport_request(self):
+                return True
+            def json_response(self, status, body):
+                self.response = (status, body)
+        handler = FakeHandler()
+        with patch.dict("os.environ", {"GREENCO_MCP_BRIDGE_TOKEN": "short"}):
+            bridge.handle(handler)
+        self.assertEqual(handler.response[0], 401)
+
+    def test_jsonrpc_initialize_handshake(self):
+        class FakeHandler:
+            headers = {"Authorization": "Bearer " + "b" * 40}
+            def secure_transport_request(self):
+                return True
+            def read_json(self, limit):
+                return {"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+            def json_response(self, status, body):
+                self.response = (status, body)
+        handler = FakeHandler()
+        with patch.dict("os.environ", {"GREENCO_MCP_BRIDGE_TOKEN": "b" * 40}), patch.object(bridge, "_audit"):
+            bridge.handle(handler)
+        status, body = handler.response
+        self.assertEqual(status, 200)
+        self.assertEqual(body["jsonrpc"], "2.0")
+        self.assertEqual(body["result"]["serverInfo"]["name"], "greenco-clone-concierge")
+
+    def test_jsonrpc_tools_list_exposes_clone_tools(self):
+        class FakeHandler:
+            headers = {"Authorization": "Bearer " + "b" * 40}
+            def secure_transport_request(self):
+                return True
+            def read_json(self, limit):
+                return {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+            def json_response(self, status, body):
+                self.response = (status, body)
+        handler = FakeHandler()
+        with patch.dict("os.environ", {"GREENCO_MCP_BRIDGE_TOKEN": "b" * 40}), patch.object(bridge, "_audit"):
+            bridge.handle(handler)
+        status, body = handler.response
+        self.assertEqual(status, 200)
+        names = {item["name"] for item in body["result"]["tools"]}
+        self.assertIn("concierge_message", names)
+        self.assertIn("read_operating_log", names)
+        self.assertNotIn("master_concierge_command", names)
+
+    def test_jsonrpc_tools_call_runs_clone_status(self):
+        class FakeHandler:
+            headers = {"Authorization": "Bearer " + "b" * 40}
+            def secure_transport_request(self):
+                return True
+            def read_json(self, limit):
+                return {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                        "params": {"name": "clone_status", "arguments": {}}}
+            def json_response(self, status, body):
+                self.response = (status, body)
+        handler = FakeHandler()
+        with patch.dict("os.environ", {"GREENCO_MCP_BRIDGE_TOKEN": "b" * 40}), patch.object(bridge, "_audit"), patch.object(bridge, "_request", return_value=GOOD_STATUS):
+            bridge.handle(handler)
+        status, body = handler.response
+        self.assertEqual(status, 200)
+        self.assertEqual(body["result"]["structuredContent"], GOOD_STATUS)
+
+    def test_jsonrpc_rejects_insecure_transport(self):
+        class FakeHandler:
+            headers = {"Authorization": "Bearer " + "b" * 40}
+            def secure_transport_request(self):
+                return False
+            def json_response(self, status, body):
+                self.response = (status, body)
+        handler = FakeHandler()
+        with patch.dict("os.environ", {"GREENCO_MCP_BRIDGE_TOKEN": "b" * 40}), patch.object(bridge, "_audit"):
+            bridge.handle(handler)
+        self.assertEqual(handler.response[0], 403)
 
     def test_message_length_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "1 to 1,200"):
