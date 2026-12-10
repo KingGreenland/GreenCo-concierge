@@ -97,7 +97,7 @@ def evaluate_gate_readiness(data: dict, scanner: dict, checker_route_status: int
         blockers.append("Connection Checker route did not enforce authentication")
     gate_ready = database_attested and scanner_ready and route_protected
     known_safe_blockers = {
-        "Clone database identity/isolation is not attested; database ping is intentionally suppressed",
+        "Clone Matrix reader least-privilege and Master database separation are not attested; public database ping is intentionally suppressed",
         "ClamAV scanner must be configured and reachable before gate activation",
     }
     blocked_fail_closed = (
