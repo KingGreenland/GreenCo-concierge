@@ -5,7 +5,7 @@ services:
     plan: free
     region: ohio
     repo: https://github.com/KingGreenland/GreenCo-concierge
-    branch: feature/concierge-evolution-coordinator
+    branch: fix/librarian-retrieval-observability-and-gap-gating
     buildCommand: pip install -r requirements.txt
     startCommand: python app.py
     autoDeployTrigger: off
@@ -15,6 +15,16 @@ services:
         fromDatabase:
           name: greenco-concierge-db
           property: connectionString
+      - key: GREENCO_CLONE_DATABASE_NAME
+        value: greenco_concierge_db
+      - key: GREENCO_CLONE_DATABASE_HOST
+        fromDatabase:
+          name: greenco-concierge-db
+          property: host
+      - key: GREENCO_CLONE_DATABASE_SERVICE_ID
+        value: dpg-dc8464h5efls73a8u210-a
+      - key: GREENCO_CLONE_DB_ISOLATED
+        value: "false"
 
 databases:
   - name: greenco-concierge-db
