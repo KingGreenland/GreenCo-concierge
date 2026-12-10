@@ -43,6 +43,10 @@ class CloneExternalSmokeTests(unittest.TestCase):
             "/api/member/identity", 503,
             {"error": "Your identity records are temporarily unavailable"},
         ))
+        self.assertTrue(sensitive_route_is_blocked(
+            "/api/member/tasks", 503,
+            {"error": "Task storage is temporarily unavailable"},
+        ))
         self.assertFalse(sensitive_route_is_blocked(
             "/api/member/identity", 503,
             {"error": "Database failure", "identity": {"email": "private@example.invalid"}},
