@@ -3300,6 +3300,9 @@ class Handler(BaseHTTPRequestHandler):
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone MCP bridge is unavailable on this service"})
                 return
+            if rate_limited(self.client_address[0], bucket_name="clone-mcp-bridge", maximum=30):
+                self.json_response(429, {"error": "Clone MCP bridge request limit reached"})
+                return
             import greenco_clone_mcp_bridge
             greenco_clone_mcp_bridge.handle(self)
             return
