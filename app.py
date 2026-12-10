@@ -1162,8 +1162,10 @@ def run_clone_interface_smoke_test():
         )
         with urllib.request.urlopen(widget_request, timeout=8) as response:
             widget_html = response.read(500000)
-        if b"/api/clone-interface/status" not in widget_html or b"/api/clone-interface/command" not in widget_html:
-            raise RuntimeError("clone widget page is missing its clone API wiring")
+        if b"/api/clone-interface/availability" not in widget_html or b"/api/clone-interface/command" not in widget_html:
+            raise RuntimeError("clone widget page is missing its public availability or command API wiring")
+        if b"/api/clone-interface/status" in widget_html:
+            raise RuntimeError("public clone widget must not expose the private detailed status endpoint")
 
         unauthorized = urllib.request.Request(
             base, data=payload,
