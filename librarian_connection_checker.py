@@ -109,8 +109,11 @@ def _extract_text(body: bytes, content_type: str) -> str:
 def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: str = "greenco-librarian") -> dict:
     """Open, acquire, scan, rights-check, register, seal and close one bounded batch."""
     objective = objective.strip() if isinstance(objective, str) else ""
+    requested_by = requested_by.strip() if isinstance(requested_by, str) else ""
     if not objective or len(objective) > 500:
         raise LibrarianCheckerError("bounded_research_objective_required")
+    if not requested_by or len(requested_by) > 160:
+        raise LibrarianCheckerError("librarian_requester_required")
     sources = _validate_candidates(candidates)
 
     # This check is deliberately first: no DB calls, schema creation, or gate
@@ -120,7 +123,7 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
     checker.verify_schema()
     matrix.verify_schema()
 
-    session = checker.activate(ACTOR, "Librarian bounded research: " + objective)
+    session = checker.activate(ACTOR, "Librarian bounded research by " + requested_by + ": " + objective)
     sid = session["session_id"]
     transfers = []
     results = []
@@ -146,7 +149,8 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
                     version_label=source["version_label"],
                     license_status=source["license_status"], review_status="approved",
                     metadata={
-                        "admitted_by": ACTOR, "rights_evidence": source["rights_evidence"],
+                        "admitted_by": ACTOR, "requested_by": requested_by,
+                        "rights_evidence": source["rights_evidence"],
                         "rights_review": "librarian_policy_review",
                         "quarantine_id": quarantine_id, "content_sha256": staged["sha256"],
                         "content_type": staged["content_type"], "objective": objective,
@@ -182,6 +186,20 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
                     pass
                 results.append({"url": source["url"], "status": "failed",
                                 "error_code": type(exc).__name__})
+    except Exception:
+        # If request creation or batch setup fails, fail every already-created
+        # transfer before sealing so the gate cannot be stranded open.
+        try:
+            state = checker.status(sid)
+            for pending in state["transfers"]:
+                if pending["status"] in {"requested", "transferring"}:
+                    checker.update_transfer(
+                        sid, pending["transfer_id"], ACTOR, "fail",
+                        error_code="librarian_batch_aborted",
+                    )
+        except Exception:
+            pass
+        raise
     finally:
         state = checker.status(sid)
         if state["status"] == "active" and not state["sealed"]:
