@@ -183,7 +183,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         fake_matrix = types.SimpleNamespace(
             TOPICS=topics,
             JURISDICTIONS=jurisdictions,
-            validate_local_library_manifest=lambda: {"valid": True, "expected_volumes": 22, "paths": ["knowledge/developer/english-language-foundation.md"]},
+            validate_local_library_manifest=lambda: {"valid": True, "expected_volumes": 23, "paths": ["knowledge/developer/english-language-foundation.md"]},
             ensure_schema=lambda: None,
             register_source=lambda **kwargs: {"source_id": str(uuid.uuid4())},
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
@@ -224,8 +224,8 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         self.assertEqual(result["research_task_queue"]["errors"], [])
         self.assertEqual(result["subject_retrieval_smoke"]["total"], 21)
         self.assertEqual(result["subject_retrieval_smoke"]["passed"], 21)
-        self.assertEqual(result["volume_retrieval_smoke"]["total"], 22)
-        self.assertEqual(result["volume_retrieval_smoke"]["passed"], 22)
+        self.assertEqual(result["volume_retrieval_smoke"]["total"], 23)
+        self.assertEqual(result["volume_retrieval_smoke"]["passed"], 23)
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, draw_point_for
         from greenco_agent_tester import SERVICE_TESTER_PROFILES
         expected_agents = set(SERVICE_TESTER_PROFILES)
