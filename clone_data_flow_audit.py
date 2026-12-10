@@ -9,7 +9,7 @@ import ast
 from pathlib import Path
 from urllib.parse import urlsplit
 
-EXCLUDED = {"tests", "test", "__pycache__", ".git", ".venv", "venv", "site-packages"}
+EXCLUDED = {"tests", "test", "browser_acceptance", "__pycache__", ".git", ".venv", "venv", "site-packages"}
 NETWORK_IMPORTS = {
     "urllib", "urllib.request", "requests", "httpx", "aiohttp", "socket",
     "smtplib", "ftplib", "boto3", "botocore", "psycopg", "redis", "google.auth.transport",
