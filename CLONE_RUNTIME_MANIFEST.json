@@ -197,7 +197,6 @@
     "member_emergency_profile.py",
     "member_identity.py",
     "member_projects.py",
-    "migrations/20261209_connection_checker.sql",
     "model_gateway.py",
     "owner_auth.py",
     "piggyback_command.py",
