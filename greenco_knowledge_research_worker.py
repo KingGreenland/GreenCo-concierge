@@ -1,8 +1,11 @@
-"""Bounded local-evidence triage worker for the GreenCo knowledge research queue.
+"""Bounded local-evidence triage component for GreenCo Knowledge Research & Science.
 
-This worker does not browse the public internet or claim research completion. It
-moves tasks to awaiting_review when approved local evidence is found, or blocked
-when the local matrix has no evidence. External acquisition remains separate.
+The Scientist role spans broad scientific research and critical analysis. This
+queue worker is only its local-evidence triage adapter: it does not browse the
+public internet, run scientific simulations, certify findings, or claim research
+completion. It routes tasks to awaiting_review when approved local evidence is
+found, or blocked when the local matrix has no evidence. External acquisition,
+model-based analysis, and simulation execution remain separate gated workflows.
 """
 from __future__ import annotations
 
