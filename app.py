@@ -274,7 +274,7 @@ CLONE_AGENT_TEST_COMPONENTS = {
     "greenco-program-evolution-ai": "evolver",
     "greenco-fix-coding-ai": "coder_and_repair_review",
     "greenco-program-creation-ai": "program_creation_ai",
-    "greenco-filing-system-clone": "filing_and_cataloging",
+    "greenco-filing-system-clone": "librarian_and_knowledge",
     "greenco-conversation-ai": "clone_concierge",
     "greenco-reasoning-core": "logic_and_training",
     "greenco-conversation-blend": "clone_concierge",
