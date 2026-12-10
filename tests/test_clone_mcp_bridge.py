@@ -55,6 +55,27 @@ class CloneMCPBridgeTests(unittest.TestCase):
                 bridge._call_tool("concierge_message", {"message": "Do work"})
         self.assertEqual(request.call_count, 1)
 
+    def test_message_clone_agent_routes_only_after_clone_identity_check(self):
+        expected = {"status": "delivered", "reply": "specialist reply", "master_routed": False}
+        with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, expected]) as request:
+            result = bridge._call_tool("message_clone_agent", {
+                "recipient": "greenco-reasoning-core", "message": "Analyze this"
+            })
+        self.assertEqual(result["structuredContent"], expected)
+        self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/agents/message")
+        self.assertEqual(request.call_args_list[1].args[1], "POST")
+        self.assertEqual(request.call_args_list[1].args[2]["recipient"], "greenco-reasoning-core")
+
+    def test_message_clone_agent_rejects_bad_clone_before_delivery(self):
+        wrong = {"concierge": {"id": "master", "service_id": bridge.CLONE_SERVICE_ID},
+                 "master_concierge_connected": False}
+        with patch.object(bridge, "_request", return_value=wrong) as request:
+            with self.assertRaises(RuntimeError):
+                bridge._call_tool("message_clone_agent", {
+                    "recipient": "greenco-reasoning-core", "message": "Analyze this"
+                })
+        request.assert_called_once()
+
     def test_completion_ledger_is_in_read_document_allowlist(self):
         tools = bridge._tools()
         reader = next(item for item in tools if item["name"] == "read_site_document")
