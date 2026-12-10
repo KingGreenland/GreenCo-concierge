@@ -789,3 +789,6 @@ Implemented in source:
 - English Language Volume 1, provenance manifest, operations log, and acceptance test are now in the writing/language branch. The 36-profile catalog remains draft-only (29 human, 3 programming, 3 markup, 1 data). Durable registry and agent installation acknowledgements remain open.
 
 Added regression tests for these changes, but no exact-head CI was available. Python compilation, full regression, browser smoke, live Matrix retrieval, durable operational logging, and physical-device speech remain unverified. No credentials/grants, schema, indexes, deployments, external provider requests, or paid resources were created.
+
+
+Final head confirmation (2026-12-10): PR #162 current head is `1378285d139e72bddddeec53ad56a5ba36e6f7d3`; base remains stale at `4009065f004503c7d48378057c1e27c969363c2d`; mergeability false; no exact-head pull_request or push Actions runs returned. No deployment or database configuration changed.
