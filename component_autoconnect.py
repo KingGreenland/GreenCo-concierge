@@ -190,8 +190,8 @@ DATABASE_RECONNECT = DatabaseReconnectController()
 @contextmanager
 def database_connection(url):
     """Open a managed connection; Clone access is gated at this lowest-level connector."""
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() == "srv-dc9j8jou01pc73a9sa10":
-        import database
+    import database
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == database.CLONE_SERVICE_ID:
         configured_url = os.environ.get("DATABASE_URL", "").strip()
         parsed = urlparse(url or "")
         expected_host = database.expected_clone_database_host()
