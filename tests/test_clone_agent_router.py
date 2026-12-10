@@ -42,9 +42,9 @@ class CloneAgentRouterTests(unittest.TestCase):
                     recipient="greenco-conversation-ai", message="hello",
                     conversation=[{"role":"user","content":"x"}] * 9)
 
-    def test_unimplemented_side_effecting_specialists_fail_honestly(self):
+    def test_conversation_blend_remains_unavailable_until_safe_adapter_exists(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}):
-            for recipient in ("greenco-program-evolution-ai", "greenco-clone-control"):
+            for recipient in ("greenco-conversation-blend",):
                 with self.subTest(recipient=recipient):
                     result = router.dispatch_message(sender="greenco-concierge-evolution-test",
                         recipient=recipient, message="hello")
@@ -108,6 +108,36 @@ class CloneAgentRouterTests(unittest.TestCase):
         self.assertEqual(result["status"], "delivered")
         self.assertEqual(result["adapter_kind"], "review_only_creator_plan")
         create.assert_called_once()
+
+    def test_evolver_uses_read_only_connection_diagnostic(self):
+        fake = {
+            "status":"failed", "stage":"librarian_postgres",
+            "writes_performed":False, "work_orders_created":False,
+            "permissions_changed":False, "secrets_recorded":False,
+        }
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}):
+            with patch("program_evolution_ai.run_connection_diagnostic", return_value=fake) as diagnostic:
+                result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                    recipient="greenco-program-evolution-ai", message="Check the Librarian connection")
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(result["adapter_kind"], "read_only_evolver_diagnostic")
+        self.assertFalse(result["worker_started"])
+        diagnostic.assert_called_once()
+
+    def test_clone_control_is_advisory_and_never_dispatches(self):
+        fake = {
+            "status":"advisory_plan_only", "assignment_dispatch_enabled":False,
+            "coordinator_assignment":{"queued":False,"execution_performed":False},
+            "master_control_invoked":False,
+        }
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}):
+            with patch("greenco_clone_control.coordinate_chat", return_value=fake) as coordinate:
+                result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                    recipient="greenco-clone-control", message="Coordinate a system review")
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(result["adapter_kind"], "advisory_clone_coordination")
+        self.assertIn("No work order was queued", result["reply"])
+        self.assertEqual(coordinate.call_args.kwargs["response"], {})
 
     def test_video_agent_is_plan_only(self):
         fake = {"status":"production_plan_only","production":{"rendering_enabled":False,"publishing_enabled":False}}
