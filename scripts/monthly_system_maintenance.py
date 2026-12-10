@@ -44,13 +44,12 @@ def main():
 
     checks = {}
     checks["compile"] = run([sys.executable, "-m", "compileall", "-q", "."])
-    # The full regression suite is a local test harness, not a simulated live Clone
-    # service. Keep the disposable DATABASE_URL, but remove Render service identity
-    # so import-time registry behavior cannot impersonate a live service or alter
-    # expected IDs. Clone-specific behavior is covered by tests that explicitly set
-    # the Clone identity and by the tester overlay below.
+    # The regression suite uses only this job's disposable local PostgreSQL.
+    # Keep the synthetic Clone service ID so database.py can exercise its strict
+    # Clone identity and host/name gates against that ephemeral database. Do not
+    # pass RENDER_SERVICE_NAME: tests should retain the normal default display name.
+    # No managed Render or Matrix credentials are present in this environment.
     unit_test_env = os.environ.copy()
-    unit_test_env.pop("RENDER_SERVICE_ID", None)
     unit_test_env.pop("RENDER_SERVICE_NAME", None)
     checks["unit_tests"] = run(
         [sys.executable, "-m", "unittest", "discover", "-v"],
