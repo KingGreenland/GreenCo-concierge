@@ -45,9 +45,10 @@ CATEGORY_RULES = {
     "database_information": ("database", "postgres", "sql", "schema", "index", "catalog", "data model"),
     "business_administration": ("business", "accounting", "finance", "operations", "management", "customer"),
     "law_compliance": ("law", "legal", "compliance", "regulation", "jurisdiction", "contract"),
+    "ethics_morality": ("ethics", "morality", "moral philosophy", "religious reference", "moral reasoning", "virtue ethics", "justice", "mercy", "stewardship"),
     "intellectual_property": ("patent", "copyright", "trademark", "licensing", "license", "intellectual property"),
     "security_privacy": ("security", "privacy", "authentication", "authorization", "encryption", "vulnerability"),
-    "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication"),
+    "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication", "genetics", "genomics", "genome", "dna", "rna", "bioinformatics"),
     "product_engineering": ("manufacturing", "robotics", "engineering", "prototype", "materials", "design", "verification", "validation"),
     "safety_quality_environment": ("machine guarding", "lockout", "hazardous energy", "process safety", "industrial safety", "environmental compliance", "osha", "epa", "risk assessment"),
     "accounting_ledger": ("ledger", "bookkeeping", "debits", "credits", "accounts receivable", "accounts payable", "reconciliation", "cash flow", "budget variance"),
@@ -57,6 +58,29 @@ CATEGORY_RULES = {
     "operations_reliability": ("monitoring", "incident", "reliability", "maintenance", "recovery", "observability", "checkpoint", "rto", "rpo"),
     "records_cataloging": ("catalog", "records", "metadata", "archive", "classification", "retention", "knowledge", "source register", "reference library", "document indexing"),
     "web_design": ("web design", "html", "css", "accessibility", "user experience", "ux", "responsive layout", "semantic html"),
+    "mathematics_quantitative_reasoning": ("mathematics", "calculus", "algebra", "linear algebra", "differential equation", "quantitative reasoning"),
+    "physics": ("physics", "mechanics", "thermodynamics", "electromagnetism", "relativity", "quantum theory", "quantum mechanics"),
+    "astronomy_astrophysics": ("astronomy", "astrophysics", "cosmology", "stellar", "galactic", "exoplanet"),
+    "space_planetary_science": ("space science", "planetary science", "orbital mechanics", "space weather", "heliophysics", "planetary"),
+    "chemistry": ("chemistry", "organic chemistry", "inorganic chemistry", "chemical reaction", "spectroscopy", "biochemistry"),
+    "biology_life_sciences": ("biology", "cell biology", "molecular biology", "microbiology", "physiology", "evolution"),
+    "genetics_genomics": ("genetics", "genomics", "genome", "dna", "rna", "inheritance", "bioinformatics"),
+    "neuroscience": ("neuroscience", "neural", "brain", "nervous system", "neuron"),
+    "medicine_health_science": ("medical research", "health science", "epidemiology", "public health", "clinical evidence"),
+    "earth_geosciences": ("geology", "geophysics", "geochemistry", "hydrology", "earth science", "soil science"),
+    "climate_environmental_science": ("climate science", "climatology", "environmental science", "atmospheric science", "climate change"),
+    "oceanography": ("oceanography", "ocean current", "marine science", "seawater"),
+    "ecology": ("ecology", "ecosystem", "biodiversity", "conservation biology", "habitat"),
+    "computer_science": ("computer science", "algorithm", "computational theory", "data structure", "machine learning"),
+    "engineering_applied_science": ("engineering", "aerospace engineering", "civil engineering", "electrical engineering", "mechanical engineering"),
+    "materials_science": ("materials science", "material properties", "metallurgy", "polymer science", "composite material"),
+    "agriculture_food_science": ("agriculture", "agronomy", "food science", "plant science", "animal science", "forestry"),
+    "social_behavioral_science": ("social science", "behavioral science", "psychology", "sociology", "anthropology", "linguistics"),
+    "interdisciplinary_research": ("interdisciplinary", "systems science", "complexity science", "cross-disciplinary"),
+    "scientific_programming": ("scientific programming", "scientific computing", "numerical simulation", "computational physics", "simulation model"),
+    "statistics": ("statistics", "statistical analysis", "probability", "statistical power", "uncertainty quantification"),
+    "research_methods": ("research methods", "study design", "literature review", "reproducibility", "peer review"),
+    "critical_thinking": ("critical thinking", "falsifiability", "competing hypothesis", "alternative explanation", "dimensional analysis"),
 }
 
 SEED_CATEGORIES = {
@@ -69,6 +93,7 @@ SEED_CATEGORIES = {
     "database_information": ("PostgreSQL administration", "Schema and data modeling", "Indexes and query performance", "Migrations backup and recovery"),
     "business_administration": ("Business operations and management", "Finance and planning", "Customer and vendor administration", "Policies and organizational governance"),
     "law_compliance": ("United States and Pennsylvania law", "Contracts and commercial terms", "Privacy and regulatory compliance", "Employment safety and corporate governance"),
+    "ethics_morality": ("Moral philosophy and ethical frameworks", "Justice, fairness, and stewardship", "Religious and philosophical reference sources", "Interpretation, context, and ethical review"),
     "intellectual_property": ("Patent research and applications", "Copyright and trademarks", "Licensing and open source", "Ownership and commercialization"),
     "product_engineering": ("Product design and CAD", "Prototyping and validation", "Materials and manufacturing", "Robotics and automation"),
     "safety_quality_environment": ("Workplace health and safety", "Quality systems and inspection", "Environmental compliance", "Risk assessment and corrective action"),
@@ -80,6 +105,29 @@ SEED_CATEGORIES = {
     "operations_reliability": ("Monitoring and observability", "Change and release management", "Disaster recovery", "Preventive maintenance"),
     "customer_delivery": ("Customer onboarding", "Service desk and support", "Service levels and fulfillment", "Feedback and issue resolution"),
     "greenco_domain": ("GreenCo Global platform", "Recycling and material recovery", "Robotics and manufacturing campus", "Space systems and settlement research"),
+    "mathematics_quantitative_reasoning": ("Mathematical foundations and logic", "Calculus, algebra, and applied mathematics", "Probability, statistics, and uncertainty", "Numerical analysis and optimization"),
+    "physics": ("Classical and applied physics", "Theoretical and modern physics", "Thermodynamics and electromagnetism", "Quantum, nuclear, and particle physics"),
+    "astronomy_astrophysics": ("Observational astronomy", "Stellar and galactic astrophysics", "Cosmology and exoplanets", "Astrophysical data and instruments"),
+    "space_planetary_science": ("Planetary science and geology", "Orbital mechanics and astrodynamics", "Space environment and heliophysics", "Spacecraft systems and exploration concepts"),
+    "chemistry": ("General, organic, and inorganic chemistry", "Physical and analytical chemistry", "Biochemistry and materials chemistry", "Chemical measurement and spectroscopy"),
+    "biology_life_sciences": ("Cell and molecular biology", "Evolution and organismal biology", "Microbiology and immunology", "Physiology and systems biology"),
+    "genetics_genomics": ("Classical and population genetics", "Molecular genetics and genomics", "Sequencing and bioinformatics", "Human, plant, and conservation genetics"),
+    "neuroscience": ("Neurobiology and neural systems", "Cognition and behavior", "Computational neuroscience", "Neuroscience methods and ethics"),
+    "medicine_health_science": ("Public health and epidemiology", "Biomedical research", "Clinical evidence literacy", "Health systems and research ethics"),
+    "earth_geosciences": ("Geology and geophysics", "Hydrology and water systems", "Soil and geochemical science", "Earth observation and geospatial methods"),
+    "climate_environmental_science": ("Climate systems and modeling", "Atmospheric and weather science", "Environmental chemistry and monitoring", "Mitigation, adaptation, and impacts"),
+    "oceanography": ("Physical and chemical oceanography", "Marine geology and geophysics", "Marine biology and ecosystems", "Ocean observation and modeling"),
+    "ecology": ("Population and community ecology", "Ecosystems and biodiversity", "Conservation and restoration", "Ecological data and field methods"),
+    "computer_science": ("Algorithms and computational theory", "Data systems and architecture", "Artificial intelligence and machine learning", "Computer systems and security"),
+    "engineering_applied_science": ("Mechanical and industrial engineering", "Electrical and computer engineering", "Civil, chemical, and aerospace engineering", "Systems, robotics, and energy engineering"),
+    "materials_science": ("Metals, ceramics, and polymers", "Composites and advanced materials", "Material characterization and testing", "Materials processing and lifecycle"),
+    "agriculture_food_science": ("Agronomy and crop science", "Animal science and welfare", "Food chemistry and processing", "Forestry, fisheries, and resource systems"),
+    "social_behavioral_science": ("Psychology and behavioral research", "Sociology and anthropology", "Economics and social systems", "Human-subject methods and research ethics"),
+    "interdisciplinary_research": ("Complexity and systems science", "Cross-disciplinary methods", "Emerging technologies and applications", "Integrated modeling and evidence"),
+    "scientific_programming": ("Scientific software and data workflows", "Numerical methods and simulation", "Model validation and reproducibility", "Visualization and computational experiments"),
+    "statistics": ("Probability and statistical foundations", "Study design and inference", "Regression and multivariate analysis", "Uncertainty and statistical computing"),
+    "research_methods": ("Research questions and hypotheses", "Study design and measurement", "Evidence synthesis and literature review", "Reproducibility and peer review"),
+    "critical_thinking": ("Logic and argument analysis", "Falsifiability and competing explanations", "Bias, confounding, and uncertainty", "Dimensional checks and model critique"),
 }
 
 
@@ -93,6 +141,7 @@ SEED_SUBCATEGORY_PAIRS = {
     "database_information": ("Data modeling, SQL, and transactions", "Indexes, retrieval, performance, and recovery"),
     "business_administration": ("Strategy, governance, and organization", "Finance, procurement, operations, and delivery"),
     "law_compliance": ("Jurisdiction, rights, and regulatory duties", "Contracts, filings, compliance, and legal review"),
+    "ethics_morality": ("Moral principles, ethical frameworks, and source traditions", "Contextual interpretation, stewardship, and human review"),
     "intellectual_property": ("Invention, authorship, ownership, and clearance", "Patent filing, licensing, and commercialization"),
     "product_engineering": ("Requirements, design, materials, and prototyping", "Manufacturing, robotics, quality, and lifecycle"),
     "safety_quality_environment": ("Hazard identification, safeguards, and training", "Permits, monitoring, audits, and corrective action"),
@@ -104,6 +153,29 @@ SEED_SUBCATEGORY_PAIRS = {
     "operations_reliability": ("Monitoring, objectives, capacity, and change", "Incidents, continuity, recovery, and improvement"),
     "customer_delivery": ("Discovery, scope, requirements, and acceptance", "Onboarding, support, service levels, and feedback"),
     "greenco_domain": ("Recycling, materials, energy, and process engineering", "Robotics, manufacturing, campus, and settlement systems"),
+    "mathematics_quantitative_reasoning": ("Foundations, proof, and symbolic reasoning", "Applied mathematics, numerical methods, and modeling"),
+    "physics": ("Measurement, mechanics, and physical laws", "Theory, mathematical models, and experimental tests"),
+    "astronomy_astrophysics": ("Observation, instruments, and astronomical data", "Stellar evolution, galaxies, and cosmology"),
+    "space_planetary_science": ("Planets, moons, and small bodies", "Orbital environments, exploration, and spacecraft concepts"),
+    "chemistry": ("Chemical structure, bonding, and reactions", "Analysis, synthesis concepts, and measurement"),
+    "biology_life_sciences": ("Molecules, cells, and organisms", "Evolution, ecology, and biological systems"),
+    "genetics_genomics": ("Inheritance, variation, and populations", "Molecular data, sequencing, and responsible interpretation"),
+    "neuroscience": ("Neural structure and signaling", "Cognition, behavior, and computational models"),
+    "medicine_health_science": ("Population evidence and prevention", "Biomedical evidence and clinical research literacy"),
+    "earth_geosciences": ("Earth materials and internal processes", "Surface systems, water, and geophysical observation"),
+    "climate_environmental_science": ("Climate processes and projections", "Environmental observation, impacts, and mitigation"),
+    "oceanography": ("Ocean circulation and chemistry", "Marine ecosystems, geology, and observation"),
+    "ecology": ("Species, populations, and communities", "Ecosystem function, conservation, and restoration"),
+    "computer_science": ("Theory, algorithms, and data structures", "Systems, AI, software, and computational methods"),
+    "engineering_applied_science": ("Engineering requirements and design", "Analysis, prototyping, verification, and safety"),
+    "materials_science": ("Structure, properties, and characterization", "Processing, performance, and lifecycle"),
+    "agriculture_food_science": ("Crops, animals, and natural resources", "Food systems, processing, and safety"),
+    "social_behavioral_science": ("Theory, observation, and measurement", "Study design, analysis, and research ethics"),
+    "interdisciplinary_research": ("Integrated questions and methods", "Cross-domain models and validation"),
+    "scientific_programming": ("Scientific code and data engineering", "Simulation, numerical stability, and validation"),
+    "statistics": ("Probability, estimation, and inference", "Experimental design, uncertainty, and model checking"),
+    "research_methods": ("Question formation and study design", "Evidence synthesis, replication, and reporting"),
+    "critical_thinking": ("Reasoning, logic, and source evaluation", "Falsifiability, alternatives, and uncertainty"),
 }
 
 DDL = (
@@ -221,6 +293,25 @@ def ensure_schema():
                         "VALUES(%s::uuid,%s::uuid,%s,%s) ON CONFLICT(normalized_alias) DO NOTHING",
                         (str(uuid.uuid4()), subcategory["node_id"], subcategory_title, subcategory_slug),
                     )
+
+
+def verify_catalog_schema() -> dict:
+    """Verify catalog tables through the dedicated read-only Clone Matrix role."""
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    if not database.matrix_read_only_enabled():
+        raise RuntimeError("Dedicated Matrix read-only database URL is not configured.")
+    required = tuple(table for schema, table in database.MATRIX_READ_TABLES if schema == "public")
+    with database.matrix_read_only_connection() as conn:
+        missing = []
+        for table in required:
+            row = conn.execute("SELECT to_regclass(%s) AS relation", (table,)).fetchone()
+            if not row or row["relation"] is None:
+                missing.append(table)
+    if missing:
+        raise RuntimeError("Librarian catalog schema is incomplete: " + ",".join(missing))
+    return {"ready": True, "read_only": True, "checked_tables": list(required)}
+
 
 def category_suggestions(text: str, *, limit: int = 3) -> list[dict]:
     if not isinstance(text, str) or len(text) > 20000:
@@ -355,8 +446,8 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
                 "physical_delete": False, "approval_ref": approval_ref}
 
 def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
-    ensure_schema()
-    with database.connection() as conn:
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
         rows = conn.execute(
             "SELECT node_id::text AS node_id,parent_id::text AS parent_id,node_type,slug,title,description,status "
             "FROM knowledge_catalog_nodes WHERE status <> 'retired' "
@@ -371,6 +462,60 @@ def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
         (parent["children"] if parent else roots).append(node)
     return roots
 
+def open_section(slug: str, *, limit: int = 50) -> dict:
+    """Open an active catalog section and return its approved, linked knowledge records."""
+    import greenco_knowledge_matrix as matrix
+    matrix.require_clone_owner()
+    if not isinstance(slug, str) or not slug.strip() or len(slug) > 120:
+        raise ValueError("A valid section slug is required.")
+    try:
+        limit = int(limit)
+    except (TypeError, ValueError):
+        raise ValueError("Section result limit must be an integer.") from None
+    if isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise ValueError("Section result limit must be from 1 to 100.")
+    verify_catalog_schema()
+    normalized = _slug(slug)
+    with database.matrix_read_only_connection() as conn:
+        section = conn.execute(
+            "SELECT node_id::text AS node_id,parent_id::text AS parent_id,node_type,slug,title,description,status "
+            "FROM knowledge_catalog_nodes WHERE slug=%s AND status='active' LIMIT 1",
+            (normalized,),
+        ).fetchone()
+        if not section:
+            raise ValueError("Active knowledge section was not found.")
+        documents = conn.execute(
+            """WITH RECURSIVE section_tree AS (
+                   SELECT node_id FROM knowledge_catalog_nodes WHERE node_id=%s::uuid
+                   UNION ALL
+                   SELECT child.node_id FROM knowledge_catalog_nodes child
+                   JOIN section_tree parent ON child.parent_id=parent.node_id
+                   WHERE child.status='active'
+               )
+               SELECT DISTINCT d.document_id::text AS document_id,d.title,
+                      s.canonical_url AS source_url,s.publisher,s.authority_level,
+                      s.review_status,s.license_status,d.language_code,
+                      d.content_sha256,d.content_chars,
+                      LEFT(COALESCE(d.content_text,''),700) AS excerpt
+               FROM section_tree tree
+               JOIN knowledge_catalog_document_links link ON link.node_id=tree.node_id
+               JOIN knowledge_documents d ON d.document_id=link.document_id
+               JOIN knowledge_sources s ON s.source_id=d.source_id
+               WHERE d.document_status='active' AND s.review_status='approved'
+                 AND s.license_status IN ('approved_storage','public_domain','internal')
+               ORDER BY d.title LIMIT %s""",
+            (section["node_id"], limit),
+        ).fetchall()
+    return {
+        "section": dict(section),
+        "opened": True,
+        "document_count": len(documents),
+        "documents": [dict(row) for row in documents],
+        "access_scope": "active_section_and_active_descendants",
+        "evidence_policy": "approved sources, active documents, and approved_storage/public_domain/internal rights only",
+    }
+
+
 def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int = 10) -> list[dict]:
     """Find existing category/subcategory nodes by title, slug, description or aliases."""
     if not isinstance(query, str) or not query.strip() or len(query) > 1000:
@@ -379,8 +524,8 @@ def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int
     if not terms:
         return []
     limit = max(1, min(int(limit), 25))
-    ensure_schema()
-    with database.connection() as conn:
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
         rows = conn.execute(
             "SELECT n.node_id::text AS node_id,n.parent_id::text AS parent_id,n.node_type,n.slug,n.title,n.description,"
             "p.slug AS parent_slug FROM knowledge_catalog_nodes n "
@@ -434,6 +579,44 @@ def classify_document(document_id: str, text: str, *, requested_by: str = "catal
             _event(conn, "uncategorized_document", document_id, {"proposed_node": proposal["node_id"]}, "warning")
         _event(conn, "document_classified", document_id, {"suggestions": suggestions, "linked": linked})
     return {"document_id": document_id, "suggestions": suggestions, "linked": linked}
+
+def _compare_exact_duplicate_files(file_records, read_bytes):
+    """Confirm byte-for-byte equality after hash grouping; never delete or merge files."""
+    canonical = []
+    duplicate_pairs = []
+    mismatches = []
+    unreadable = []
+    for record in file_records:
+        relative_path = record["relative_path"]
+        try:
+            content = read_bytes(relative_path)
+        except (OSError, ValueError):
+            unreadable.append(relative_path)
+            continue
+        digest = hashlib.sha256(content).hexdigest()
+        if digest != record["sha256"] or len(content) != record["size_bytes"]:
+            mismatches.append(relative_path)
+            continue
+        match = next((item for item in canonical if item["content"] == content), None)
+        if match:
+            duplicate_pairs.append({
+                "file_id": record["file_id"],
+                "relative_path": relative_path,
+                "duplicate_of": match["file_id"],
+                "canonical_path": match["relative_path"],
+            })
+        else:
+            canonical.append({
+                "file_id": record["file_id"],
+                "relative_path": relative_path,
+                "content": content,
+            })
+    return {
+        "duplicate_pairs": duplicate_pairs,
+        "hash_mismatches": mismatches,
+        "unreadable": unreadable,
+    }
+
 
 def scan_files() -> dict:
     ensure_schema()
@@ -495,27 +678,53 @@ def scan_files() -> dict:
             if any(row["relative_path"].startswith(root.relative_to(ROOT).as_posix() + "/") for root in MANAGED_ROOTS) and row["relative_path"] not in seen:
                 conn.execute("UPDATE knowledge_file_registry SET file_status='missing' WHERE file_id=%s::uuid", (row["file_id"],))
                 _event(conn, "file_missing", row["relative_path"], {}, "warning")
-        # Recompute duplicate flags from the current scan so changed files can recover.
+        # Recompute duplicate flags from the current scan. Hashes only nominate
+        # candidates; byte-for-byte comparison confirms duplicates. Nothing is deleted.
         conn.execute("UPDATE knowledge_file_registry SET file_status='indexed',duplicate_of=NULL WHERE file_status='duplicate'")
-        duplicates = conn.execute(
+        groups = conn.execute(
             "SELECT sha256,COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='indexed' "
             "GROUP BY sha256 HAVING COUNT(*)>1"
         ).fetchall()
-        for group in duplicates:
-            files = conn.execute("SELECT file_id::text AS file_id,relative_path FROM knowledge_file_registry WHERE sha256=%s ORDER BY relative_path",
-                                 (group["sha256"],)).fetchall()
-            canonical = files[0]["file_id"]
-            for duplicate in files[1:]:
-                conn.execute("UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid WHERE file_id=%s::uuid",
-                             (canonical, duplicate["file_id"]))
+        stats["duplicate_candidates"] = sum(int(group["n"]) for group in groups)
+        stats["hash_mismatches"] = 0
+        def read_managed_file(relative_path):
+            candidate = (ROOT / relative_path).resolve()
+            candidate.relative_to(ROOT)
+            return candidate.read_bytes()
+        for group in groups:
+            files = conn.execute(
+                "SELECT file_id::text AS file_id,relative_path,size_bytes,sha256 "
+                "FROM knowledge_file_registry WHERE sha256=%s AND file_status='indexed' ORDER BY relative_path",
+                (group["sha256"],),
+            ).fetchall()
+            comparison = _compare_exact_duplicate_files(files, read_managed_file)
+            for item in comparison["duplicate_pairs"]:
+                conn.execute(
+                    "UPDATE knowledge_file_registry SET file_status='duplicate',duplicate_of=%s::uuid "
+                    "WHERE file_id=%s::uuid",
+                    (item["duplicate_of"], item["file_id"]),
+                )
                 stats["duplicates"] += 1
+                _event(conn, "exact_duplicate_confirmed", item["relative_path"], {
+                    "duplicate_of": item["canonical_path"],
+                    "method": "sha256_candidate_plus_byte_for_byte_comparison",
+                    "source_files_preserved": True,
+                })
+            for relative_path in comparison["hash_mismatches"]:
+                stats["hash_mismatches"] += 1
+                _event(conn, "duplicate_hash_mismatch_review", relative_path, {
+                    "sha256_group": group["sha256"],
+                    "automatic_duplicate_classification": False,
+                }, "warning")
+            for relative_path in comparison["unreadable"]:
+                stats["errors"].append({"path": relative_path, "error": "duplicate_candidate_unreadable"})
         _event(conn, "file_scan_completed", None, stats, "warning" if stats["errors"] else "info")
     return stats
 
 def maintenance_report(*, limit: int = 100) -> dict:
-    ensure_schema()
+    verify_catalog_schema()
     limit = max(1, min(int(limit), 500))
-    with database.connection() as conn:
+    with database.matrix_read_only_connection() as conn:
         counts = {
             "files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry").fetchone()["n"],
             "missing_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='missing'").fetchone()["n"],
@@ -527,16 +736,75 @@ def maintenance_report(*, limit: int = 100) -> dict:
         }
         events = conn.execute("SELECT event_type,severity,object_ref,details,created_at FROM knowledge_maintenance_events ORDER BY created_at DESC LIMIT %s",
                               (limit,)).fetchall()
-    return {"version": VERSION, "counts": counts, "recent_events": [dict(e) for e in events],
+    try:
+        from greenco_matrix_archive import storage_report
+        storage = storage_report()
+    except Exception as exc:
+        storage = {"available": False, "error_code": type(exc).__name__,
+                   "note": "Archive metrics are unavailable until the separate archive reader and schema gates pass."}
+    return {"version": VERSION, "counts": counts, "storage": storage,
+            "recent_events": [dict(e) for e in events],
             "maintenance_policy": "non_destructive; no automatic file deletion or movement"}
+
+def preview_retention_candidates(*, older_than_days: int = 180, limit: int = 100) -> dict:
+    """Read-only retention dry run; never archives, deletes, moves, or mutates files."""
+    if isinstance(older_than_days, bool) or not isinstance(older_than_days, int) or not 1 <= older_than_days <= 3650:
+        raise ValueError("older_than_days must be an integer from 1 to 3650.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be an integer from 1 to 500.")
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
+        rows = conn.execute(
+            """SELECT f.file_id::text AS file_id, f.relative_path, f.file_status,
+                      f.sha256, f.size_bytes, f.last_seen_at, f.metadata,
+                      d.document_status, s.review_status
+               FROM knowledge_file_registry f
+               LEFT JOIN knowledge_documents d ON d.document_id=f.document_id
+               LEFT JOIN knowledge_sources s ON s.source_id=d.source_id
+               WHERE f.last_seen_at < NOW() - (%s * INTERVAL '1 day')
+                 AND f.file_status IN ('missing','duplicate','unsupported','quarantined')
+               ORDER BY f.last_seen_at ASC
+               LIMIT %s""",
+            (older_than_days, limit),
+        ).fetchall()
+    candidates = []
+    for row in rows:
+        metadata = row.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        retention_class = str(metadata.get("retention_class", "unclassified")).lower()
+        legal_hold = metadata.get("legal_hold") is True or retention_class in {"protected", "legal_hold"}
+        active_approved = row.get("document_status") == "active" and row.get("review_status") == "approved"
+        protected = legal_hold or active_approved
+        candidates.append({
+            "file_id": row["file_id"],
+            "relative_path": row["relative_path"],
+            "file_status": row["file_status"],
+            "sha256": row["sha256"],
+            "size_bytes": row["size_bytes"],
+            "last_seen_at": row["last_seen_at"].isoformat() if hasattr(row.get("last_seen_at"), "isoformat") else str(row.get("last_seen_at")),
+            "retention_class": retention_class,
+            "classification": "protected_hold" if protected else "human_review_required",
+            "safe_to_delete": False,
+            "recommended_action": "retain" if protected else "review_archive_restore_and_retention_policy",
+        })
+    return {
+        "mode": "read_only_dry_run",
+        "candidate_count": len(candidates),
+        "candidates": candidates,
+        "deletion_authorized": False,
+        "deletion_performed": False,
+        "automatic_deletion_enabled": False,
+    }
+
 
 def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = None,
                    jurisdiction_code: str | None = None) -> list[dict]:
     if not isinstance(query, str) or not query.strip() or len(query) > 2000:
         return []
     limit = max(1, min(int(limit), 20))
-    ensure_schema()
-    with database.connection() as conn:
+    verify_catalog_schema()
+    with database.matrix_read_only_connection() as conn:
         rows = conn.execute(
             """SELECT c.chunk_id::text AS chunk_id,d.document_id::text AS document_id,d.title,
                       c.chunk_text,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,
@@ -546,6 +814,7 @@ def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = N
                JOIN knowledge_documents d ON d.document_id=c.document_id
                JOIN knowledge_sources s ON s.source_id=d.source_id
                WHERE d.document_status='active' AND s.review_status='approved'
+                 AND s.license_status IN ('approved_storage','public_domain','internal')
                  AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english',%s)
                  AND (%s::text IS NULL OR s.jurisdiction_code IS NULL OR s.jurisdiction_code IN ('GLOBAL',%s))
                  AND (%s::text IS NULL OR EXISTS (
@@ -582,6 +851,8 @@ def handle_operation(job: dict) -> dict:
                                  approve=bool(payload.get("approve", False)),
                                  approved_by=payload.get("approved_by"),
                                  approval_ref=ref)
+    elif op == "open_section":
+        result = open_section(payload.get("slug", ""), limit=payload.get("limit", 50))
     elif op == "find_subcategories":
         result = find_subcategories(payload.get("query", ""), parent_slug=payload.get("parent_slug"),
                                     limit=payload.get("limit", 10))
