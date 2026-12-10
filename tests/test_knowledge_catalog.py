@@ -103,7 +103,9 @@ class KnowledgeCatalogTests(unittest.TestCase):
         with (
             patch.object(catalog, "ensure_schema"),
             patch.object(matrix, "require_matrix_writer"),
-            patch.object(catalog.database, "matrix_writer_connection", side_effect=connection),
+            patch.object(catalog.database, "approval_audit_reader_database_url", return_value="postgres://approval-reader"),
+            patch.object(catalog.database, "approval_audit_reader_connection", side_effect=connection),
+            patch.object(catalog.database, "matrix_writer_connection") as writer,
         ):
             with self.assertRaisesRegex(PermissionError, "approved work-order audit"):
                 catalog.retire_category(
@@ -138,9 +140,14 @@ class KnowledgeCatalogTests(unittest.TestCase):
         def connection():
             yield Connection()
 
+        @contextmanager
+        def approval_connection():
+            yield Connection()
         with (
             patch.object(catalog, "ensure_schema"),
             patch.object(matrix, "require_matrix_writer"),
+            patch.object(catalog.database, "approval_audit_reader_database_url", return_value="postgres://approval-reader"),
+            patch.object(catalog.database, "approval_audit_reader_connection", side_effect=approval_connection),
             patch.object(catalog.database, "matrix_writer_connection", side_effect=connection),
             patch.object(catalog, "_event") as event,
         ):
@@ -180,9 +187,14 @@ class KnowledgeCatalogTests(unittest.TestCase):
         def connection():
             yield Connection()
 
+        @contextmanager
+        def approval_connection():
+            yield Connection()
         with (
             patch.object(catalog, "ensure_schema"),
             patch.object(matrix, "require_matrix_writer"),
+            patch.object(catalog.database, "approval_audit_reader_database_url", return_value="postgres://approval-reader"),
+            patch.object(catalog.database, "approval_audit_reader_connection", side_effect=approval_connection),
             patch.object(catalog.database, "matrix_writer_connection", side_effect=connection),
         ):
             with self.assertRaisesRegex(ValueError, "active child"):
