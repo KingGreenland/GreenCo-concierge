@@ -133,7 +133,7 @@ def preview_archive_candidates(*, limit: int = 100, document_ids: list[str] | No
     with database.matrix_archive_read_only_connection() as conn:
         rows = conn.execute(
             CANDIDATE_SQL,
-            (MAX_MEMBER_BYTES - 1024 * 1024, document_ids, document_ids, limit),
+            (document_ids, document_ids, MAX_MEMBER_BYTES - 1024 * 1024, limit),
         ).fetchall()
         totals = conn.execute(
             """SELECT COUNT(*) AS indexed_files, COALESCE(SUM(size_bytes),0) AS indexed_bytes
