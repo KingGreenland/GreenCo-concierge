@@ -54,7 +54,7 @@ class VideoWorkerClientTests(unittest.TestCase):
             "work_order_id": "11111111-1111-4111-8111-111111111111",
             "payload": {"project_id": "project-1", "scenes": [
                 {"image_path": "scene.ppm", "duration_seconds": 2, "usage_rights_confirmed": True}
-            ], "profile": "preview"},
+            ], "profile": "preview", "external_processing_approved": True, "data_sensitivity": "synthetic"},
         }
         result = {
             "work_order_id": job["work_order_id"], "status": "rendered",
@@ -95,7 +95,7 @@ class VideoWorkerClientTests(unittest.TestCase):
             with self.assertRaises(client.VideoWorkerError):
                 client.dispatch_video_job({
                     "work_order_id": "11111111-1111-4111-8111-111111111111",
-                    "payload": {"project_id": "p", "scenes": [{}]},
+                    "payload": {"project_id": "p", "scenes": [{}], "external_processing_approved": True, "data_sensitivity": "synthetic"},
                 })
 
     def test_insecure_worker_url_is_rejected(self):
@@ -123,6 +123,27 @@ class VideoWorkerClientTests(unittest.TestCase):
              patch("video_worker_client.urllib.request.urlopen", return_value=response):
             with self.assertRaises(client.VideoWorkerError):
                 client.dispatch_video_job(job)
+
+
+    def test_private_or_unapproved_video_inputs_never_leave_clone(self):
+        base = {
+            "work_order_id": "11111111-1111-4111-8111-111111111111",
+            "payload": {
+                "project_id": "private-project",
+                "scenes": [{"image_path": "private-record.png"}],
+                "external_processing_approved": True,
+                "data_sensitivity": "private",
+            },
+        }
+        with patch("video_worker_client.urllib.request.urlopen") as open_url:
+            with self.assertRaisesRegex(client.VideoWorkerError, "Only synthetic or explicitly public"):
+                client.dispatch_video_job(base)
+            denied = dict(base)
+            denied["payload"] = dict(base["payload"], data_sensitivity="public",
+                                     external_processing_approved=False)
+            with self.assertRaisesRegex(client.VideoWorkerError, "Explicit approval"):
+                client.dispatch_video_job(denied)
+        open_url.assert_not_called()
 
 
 if __name__ == "__main__":
