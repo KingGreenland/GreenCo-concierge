@@ -230,3 +230,39 @@ Correction:
 
 
 - Post-deployment read-only outside smoke was requested after deployment `dep-dcd093pksfps73bc8o90` went live; its workflow result will be recorded separately.
+
+
+## Further egress and database-boundary hardening — 2026-12-10 02:01 UTC
+
+### Newly found database bypass closed
+- The static/runtime audit found `complaint_reporting.py` opened `DATABASE_URL` directly with `psycopg.connect`, bypassing the Clone database-write/isolation gate.
+- Replaced that path with `database.connection()`, which requires the verified Clone write gate and owner-configured host/database identity. Complaint intake, evidence, and audit storage now fail closed while `GREENCO_CLONE_DB_ISOLATED=false`.
+- Added a unit test proving complaint reporting cannot open a connection while the gate is closed. Updated disposable PostgreSQL persistence tests to enable the gate only for the isolated disposable test database.
+
+### Federation egress closed by default on Clone
+- The federation worker could send signed messages to owner-approved external peers. Its database queue already depended on the guarded database path, but a separate egress guard is now explicit.
+- On the Clone service, `deliver_one` and `poll_peer_replies` return `clone_federation_egress_disabled` before claiming queue work or resolving peers unless both `GREENCO_CLONE_FEDERATION_EGRESS_ENABLED=true` and owner approval are present.
+- Clone Render environment inventory contains no federation worker enable flag or peer-token keys. No separate federation worker service was found. Master remains suspended.
+- Added tests proving Clone delivery and reply polling do not touch the queue or peer provider when egress is disabled.
+
+### Connected service inventory
+- Master web service: suspended; environment keys include its own admin/database/owner-auth configuration; no deployment or setting changed.
+- Clone web service: temporary test deployment; internet-reachable inbound allowlist remains `0.0.0.0/0`.
+- Video worker: separate internet-reachable service in the same Render workspace; environment keys are limited to asset/output roots and its HMAC worker secret; no database URL or federation token keys. Clone requests are now restricted to explicitly approved synthetic/public minimal manifests.
+- Ghost Space: public static site with no environment variables; no server-side database or secret connection was found.
+- No separate federation worker service was found.
+
+### Other source-level egress classification
+- Clone self-API/MCP bridge calls return to the Clone's own HTTPS endpoint, use the Clone interface/MCP tokens, and explicitly have no Master fallback. This is self-service traffic, not a third-party provider.
+- Frankfurter is used only for reference FX rates; the outbound request contains the three-letter currency pair, not the amount or customer/account records. The commercial market-data feed remains unconfigured.
+- OpenAI model gateway and IP-guard provider are not configured on Clone (credentials absent).
+- Google owner OAuth is not configured; SMTP delivery is not configured; ClamAV is not configured.
+- Optional system-monitor network probes are disabled because the monitor targets are not configured and the Clone database-write gate is off.
+- KJV and SBA/IRS seed scripts are explicit manual commands, not application-startup tasks.
+
+### Latest CI and deployment
+- Regression workflow for commit `54edc2e93be288796675e4921bfd132fed8e24cf`: **success**, 1,651 tests run.
+- Disposable PostgreSQL acceptance: **success**.
+- Component auto-connect: **success**.
+- Manual Clone-only deployment `dep-dcd0frvavr4c73a4r620` is building the same commit; startup data-flow report and external sensitive-route smoke are pending deployment completion.
+- No database writes, new credentials, DB role creation, public DB allowlist changes, paid infrastructure, or Master changes occurred.
