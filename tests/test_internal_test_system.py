@@ -70,5 +70,13 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertIn("execution_security", report["coverage_domains"])
 
 
+    def test_source_inventory_has_explicit_domains_for_all_modules(self):
+        report = testing.build_system_assessment(Path(__file__).resolve().parents[1])
+        self.assertTrue(report["source_inventory_complete"],
+                        report["unclassified_source_modules"])
+        self.assertIn("clone_data_flow_audit", report["component_test_plans"])
+        self.assertIn("master_boundary", report["coverage_domains"])
+
+
 if __name__ == "__main__":
     unittest.main()
