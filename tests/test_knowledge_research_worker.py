@@ -52,7 +52,7 @@ class ResearchWorkerTests(unittest.TestCase):
         with (
             patch.object(worker.matrix, "ensure_schema"),
             patch.object(worker.matrix, "require_matrix_writer"),
-            patch.object(worker.database, "connection", side_effect=connection),
+            patch.object(worker.database, "matrix_writer_connection", side_effect=connection),
             patch.object(worker.matrix, "search", return_value=evidence),
         ):
             result = worker.process_one_task()
@@ -83,7 +83,7 @@ class ResearchWorkerTests(unittest.TestCase):
             yield Connection(None, statements)
         with patch.object(worker.matrix, "ensure_schema"), patch.object(
             worker.matrix, "require_matrix_writer"
-        ), patch.object(worker.database, "connection", side_effect=connection):
+        ), patch.object(worker.database, "matrix_writer_connection", side_effect=connection):
             result = worker.process_one_task()
         self.assertEqual(result, {"processed": False, "reason": "queue_empty"})
 
