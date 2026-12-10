@@ -202,7 +202,7 @@ def build_system_assessment(root):
         "overall_status":inventory["status"],
         "inventory":inventory,
         "component_test_plans":{row["id"]:plan_test_modes(row["id"]) for row in COMPONENTS},
-        "coverage_domains":sorted({row["domain"] for row in COMPONENTS}),
+        "coverage_domains":sorted({row["domain"] for row in COMPONENTS} | {row["domain"] for row in source_inventory}),
         "source_module_count":len(source_inventory),
         "source_modules":source_inventory,
         "unclassified_source_modules":unclassified,
