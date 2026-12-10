@@ -74,24 +74,36 @@ def require_matrix_writer() -> None:
                       EXISTS (
                         SELECT 1 FROM pg_class t
                         JOIN pg_namespace n ON n.oid=t.relnamespace
+                        WHERE (n.nspname <> 'public' OR t.relname NOT IN ('knowledge_topics','knowledge_jurisdictions','knowledge_sources','knowledge_documents',
+                            'knowledge_chunks','knowledge_source_topics','knowledge_research_tasks',
+                            'knowledge_ingestion_runs','knowledge_test_cases','knowledge_access_audit',
+                            'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
+                            'knowledge_catalog_document_links','knowledge_file_registry','knowledge_maintenance_events',
+                            'knowledge_claims','knowledge_claim_evidence','knowledge_reviews'))
+                          AND t.relkind IN ('r','p','v','m','f')
+                          AND has_table_privilege(current_user,t.oid,'SELECT')
+                      ) AS can_read_outside_matrix,
+                      EXISTS (
+                        SELECT 1 FROM pg_class t
+                        JOIN pg_namespace n ON n.oid=t.relnamespace
                         WHERE n.nspname NOT LIKE 'pg_%'
                           AND n.nspname <> 'information_schema'
                           AND t.relkind IN ('r','p','v','m','f')
                           AND (
                             ((t.relname NOT IN (
-                              'knowledge_topics','knowledge_jurisdictions','knowledge_sources',
-                              'knowledge_documents','knowledge_chunks','knowledge_source_topics',
-                              'knowledge_claims','knowledge_research_tasks',
-                              'knowledge_ingestion_runs','knowledge_test_cases',
-                              'knowledge_access_audit','knowledge_reviews','knowledge_claim_evidence'
+                              'knowledge_sources','knowledge_documents','knowledge_chunks',
+                              'knowledge_source_topics','knowledge_research_tasks','knowledge_ingestion_runs',
+                              'knowledge_catalog_nodes','knowledge_catalog_aliases',
+                              'knowledge_catalog_document_links','knowledge_file_registry'
                             ) OR n.nspname <> 'public') AND (
                               has_table_privilege(current_user,t.oid,'INSERT')
                               OR has_table_privilege(current_user,t.oid,'UPDATE')
                             ))
-                            OR (t.relname IN ('knowledge_access_audit','knowledge_reviews','knowledge_claim_evidence')
+                            OR (t.relname IN ('knowledge_access_audit','knowledge_maintenance_events')
                                 AND has_table_privilege(current_user,t.oid,'UPDATE'))
-                            OR (t.relname='knowledge_matrix_ownership'
-                                AND has_table_privilege(current_user,t.oid,'INSERT'))
+                            OR (t.relname IN ('knowledge_matrix_ownership','knowledge_access_audit','knowledge_maintenance_events')
+                                AND has_table_privilege(current_user,t.oid,'INSERT')
+                                AND t.relname='knowledge_matrix_ownership')
                             OR has_table_privilege(current_user,t.oid,'DELETE')
                             OR has_table_privilege(current_user,t.oid,'TRUNCATE')
                             OR has_table_privilege(current_user,t.oid,'REFERENCES')
@@ -116,7 +128,7 @@ def require_matrix_writer() -> None:
         raise KnowledgeMatrixError("Active database role does not match the dedicated Matrix writer role.")
     if any(row.get(key) is True for key in (
         "is_superuser", "can_create_database", "can_create_roles",
-        "can_assume_other_roles", "can_create_schema",
+        "can_assume_other_roles", "can_create_schema", "can_read_outside_matrix",
         "unsafe_table_grants", "unsafe_sequence_grants",
     )):
         raise KnowledgeMatrixError("Matrix writer role exceeds the approved least-privilege grant set.")
@@ -150,6 +162,18 @@ def require_matrix_reader() -> dict:
                       EXISTS (
                         SELECT 1 FROM pg_class t
                         JOIN pg_namespace n ON n.oid=t.relnamespace
+                        WHERE (n.nspname <> 'public' OR t.relname NOT IN ('knowledge_topics','knowledge_jurisdictions','knowledge_sources','knowledge_documents',
+                            'knowledge_chunks','knowledge_source_topics','knowledge_research_tasks',
+                            'knowledge_ingestion_runs','knowledge_test_cases','knowledge_access_audit',
+                            'knowledge_matrix_ownership','knowledge_catalog_nodes','knowledge_catalog_aliases',
+                            'knowledge_catalog_document_links','knowledge_file_registry','knowledge_maintenance_events',
+                            'knowledge_claims','knowledge_claim_evidence','knowledge_reviews'))
+                          AND t.relkind IN ('r','p','v','m','f')
+                          AND has_table_privilege(current_user,t.oid,'SELECT')
+                      ) AS can_read_outside_matrix,
+                      EXISTS (
+                        SELECT 1 FROM pg_class t
+                        JOIN pg_namespace n ON n.oid=t.relnamespace
                         WHERE n.nspname NOT LIKE 'pg_%'
                           AND n.nspname <> 'information_schema'
                           AND t.relkind IN ('r','p','v','m','f')
@@ -179,7 +203,7 @@ def require_matrix_reader() -> dict:
         raise KnowledgeMatrixError("Active database role does not match the dedicated Matrix reader role")
     unsafe = any(row.get(key) is True for key in (
         "is_superuser", "can_create_database", "can_create_roles",
-        "can_assume_other_roles", "can_create_schema",
+        "can_assume_other_roles", "can_create_schema", "can_read_outside_matrix",
         "can_write_objects", "can_write_sequences",
     ))
     if unsafe:
