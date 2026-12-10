@@ -125,3 +125,17 @@ def final_admission(security: dict, information: dict, *,
         return _result("HUMAN_REVIEW", "human_approval_required_before_indexing")
     return _result("GOOD_TO_FILE", "security_quality_and_human_approval_passed",
                    sha256=security.get("sha256"))
+
+def authorize_customer_asset_indexing(*, principal: Any, asset_id: str) -> dict:
+    """Fail-closed bridge from Librarian admission to the separate customer-rights matrix.
+
+    This checks an explicit customer index scope only. It does not copy, ingest,
+    publish, or expose customer material; human admission and review still follow.
+    principal must be produced by a trusted authenticated server route.
+    """
+    try:
+        from customer_asset_rights import authorize_customer_asset_indexing as rights_gate
+        return rights_gate(principal=principal, asset_id=asset_id)
+    except Exception as exc:
+        return _result("DENY", "customer_asset_rights_service_unavailable",
+                       indexed=False, error_code=type(exc).__name__)
