@@ -95,6 +95,8 @@ class InMemoryLanguageRepository:
 
 
 class MatrixLanguageRepository:
+    clone_only = True
+
     """Durable Clone-only repository backed by pre-provisioned Matrix tables.
 
     Runtime DDL is never performed. Construction verifies the dedicated reader and
@@ -253,9 +255,10 @@ class LanguageService:
     def register_agent(self, agent_id: str, *, role: str,
                        required_capabilities: list[str] | None = None) -> dict:
         agent_id = _safe_id(agent_id, "agent_id")
-        from greenco_agent_communication import CLONE_AGENT_IDS
-        if agent_id not in CLONE_AGENT_IDS:
-            raise LanguageServiceError("Only the eleven Clone-owned agents can be registered.")
+        if getattr(self.repo, "clone_only", False):
+            from greenco_agent_communication import CLONE_AGENT_IDS
+            if agent_id not in CLONE_AGENT_IDS:
+                raise LanguageServiceError("Only the eleven Clone-owned agents can be registered.")
         role = _required(role, "role", 120)
         caps = required_capabilities or []
         if not isinstance(caps, list) or any(not isinstance(x, str) or not x.strip() for x in caps):
