@@ -421,8 +421,8 @@
       ]
     },
     "codeql_static_analysis": "passed",
-    "full_test_suite_details": "1,688 tests passed, 0 failures, 40 skipped; GitHub Actions run 48458246592 on candidate head 8192d2a5e78fde5191a5b429ead1338cb0a7ee95. The evidence record is in CLONE_TASK_EXECUTION_REGISTER.md.",
-    "codeql_evidence": "GitHub Actions CodeQL run 48458246400 on candidate head 8192d2a5e78fde5191a5b429ead1338cb0a7ee95; recorded in CLONE_TASK_EXECUTION_REGISTER.md."
+    "full_test_suite_details": "1,689 tests passed, 0 failures, 40 skipped; extracted-bundle smoke suite 30 tests passed. GitHub Actions regression and bundle run 48458841848 on candidate head ee272c2114ed6117758852eb5f83f6ed8f74b9aa. Evidence record: CLONE_TASK_EXECUTION_REGISTER.md.",
+    "codeql_evidence": "GitHub Actions CodeQL run 48458830203 on candidate head ee272c2114ed6117758852eb5f83f6ed8f74b9aa; evidence record: CLONE_TASK_EXECUTION_REGISTER.md."
   },
   "required_dependency_pins": {
     "render": "1.13.0"
