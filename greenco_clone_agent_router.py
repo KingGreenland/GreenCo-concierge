@@ -152,8 +152,8 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         import greenco_knowledge_retrieval
         matches = greenco_knowledge_retrieval.search(message, limit=5, max_chars=700)
         reply = (
-            "The Librarian found these matching references:\\n" +
-            "\\n".join(
+            "The Librarian found these matching references:\n" +
+            "\n".join(
                 f"- {item.get('title', 'Untitled')} ({item.get('source', 'source unavailable')})"
                 for item in matches
             )
