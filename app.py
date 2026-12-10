@@ -1096,6 +1096,7 @@ def run_clone_interface_smoke_test():
             headers={
                 "Accept": "application/json",
                 "Authorization": "Bearer " + token,
+                "X-Forwarded-Proto": "https",
             },
         )
         with urllib.request.urlopen(status_request, timeout=8) as response:
