@@ -152,37 +152,37 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
                 break
 
     try:
-        import database
-        if database.database_url() and database.ping():
-            diagnostics["postgres_attempted"] = True
-            import greenco_knowledge_matrix
+        import greenco_knowledge_matrix
+        diagnostics["postgres_attempted"] = True
+        # This checks the dedicated reader credential and effective grants; never
+        # probe the general application DATABASE_URL for Matrix access.
+        greenco_knowledge_matrix.require_matrix_reader()
+        for query in queries:
+            add_rows(greenco_knowledge_matrix.search(
+                query, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
+            ))
+            if len(results) >= min(limit, 5):
+                break
+        # plainto_tsquery uses AND semantics. If a multiword task and both
+        # starter phrases are too restrictive, retry bounded high-signal terms.
+        if not results:
+            retry_terms = []
             for query in queries:
+                for term in re.findall(r"[a-zA-Z0-9_+#.-]{3,}", query):
+                    folded = term.casefold()
+                    if folded not in retry_terms:
+                        retry_terms.append(folded)
+            for term in retry_terms[:12]:
                 add_rows(greenco_knowledge_matrix.search(
-                    query, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
+                    term, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
                 ))
                 if len(results) >= min(limit, 5):
                     break
-            # plainto_tsquery uses AND semantics. If a multiword task and both
-            # starter phrases are too restrictive, retry bounded individual
-            # high-signal terms against PostgreSQL before considering local files.
-            if not results:
-                retry_terms = []
-                for query in queries:
-                    for term in re.findall(r"[a-zA-Z0-9_+#.-]{3,}", query):
-                        folded = term.casefold()
-                        if folded not in retry_terms:
-                            retry_terms.append(folded)
-                for term in retry_terms[:12]:
-                    add_rows(greenco_knowledge_matrix.search(
-                        term, limit=min(limit, 5), jurisdiction_code=jurisdiction_code
-                    ))
-                    if len(results) >= min(limit, 5):
-                        break
-            diagnostics["postgres_succeeded"] = True
-            if results:
-                retrieval_mode = "postgres_full_text"
-            else:
-                retrieval_mode = "postgres_no_matches"
+        diagnostics["postgres_succeeded"] = True
+        if results:
+            retrieval_mode = "postgres_full_text"
+        else:
+            retrieval_mode = "postgres_no_matches"
     except Exception as exc:
         diagnostics["postgres_attempted"] = True
         diagnostics["postgres_error_code"] = type(exc).__name__
