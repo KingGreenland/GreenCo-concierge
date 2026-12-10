@@ -1,9 +1,9 @@
 """Librarian-owned, bounded Connection Checker research batches.
 
-The module refuses to touch a database until Clone isolation is explicitly attested.
-It stages bytes in quarantine, requires a clean malware scan and rights evidence,
-registers the source in Matrix, then uses the intentional transferring->registered
-store transition. It never opens the public/master gate.
+The module refuses database access until Clone isolation is explicitly attested.
+It stages bytes in quarantine, requires a clean malware scan and source provenance,
+registers a link-only candidate pending rights review in Matrix, then uses the
+intentional transferring->registered store transition. It never opens Master.
 """
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def _extract_text(body: bytes, content_type: str) -> str:
 
 
 def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: str = "greenco-librarian") -> dict:
-    """Open, acquire, scan, rights-check, register, seal and close one bounded batch."""
+    """Open, acquire, scan, register pending link-only candidates, seal and close."""
     objective = objective.strip() if isinstance(objective, str) else ""
     requested_by = requested_by.strip() if isinstance(requested_by, str) else ""
     if not objective or len(objective) > 500:
