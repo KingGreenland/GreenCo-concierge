@@ -191,10 +191,13 @@ def main() -> int:
     )
     protected_post_results = {}
     for route, payload in unauthenticated_posts:
-        route_status, _ = post_json(route, payload)
-        require(route_status in (401, 403, 404),
-                f"Unauthenticated POST to sensitive route {route} must be blocked; received HTTP {route_status}")
-        protected_post_results[route] = route_status
+        route_status, route_body = post_json(route, payload)
+        require(sensitive_route_is_blocked(route, route_status, parse_json_body(route_body)),
+                f"Unauthenticated POST to sensitive route {route} must be blocked without data; received HTTP {route_status}")
+        protected_post_results[route] = {
+            "status": route_status,
+            "result": "generic_unavailable" if route_status == 503 else "blocked_or_not_found",
+        }
     checks.append("unauthenticated_sensitive_post_routes_blocked")
 
     checker_route_status, _ = get("/api/admin/connection-checker")
