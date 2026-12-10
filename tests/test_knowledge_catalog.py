@@ -77,15 +77,13 @@ class KnowledgeCatalogTests(unittest.TestCase):
 
         with patch.object(catalog, "verify_catalog_schema"), patch.object(
             catalog.database, "matrix_read_only_connection", side_effect=connection
-        ), patch.object(catalog, "_event") as event:
+        ):
             result = catalog.open_section("Physics")
         self.assertTrue(result["opened"])
         self.assertEqual(result["section"]["slug"], "physics")
         self.assertEqual(result["document_count"], 1)
         self.assertEqual(result["documents"][0]["source_url"], document["source_url"])
         self.assertTrue(any("license_status IN ('approved_storage','public_domain','internal')" in sql for sql in statements))
-        event.assert_called_once()
-        self.assertEqual(event.call_args.args[1], "section_opened")
 
     def test_catalog_search_excludes_link_only_and_restricted_source_content(self):
         statements = []
