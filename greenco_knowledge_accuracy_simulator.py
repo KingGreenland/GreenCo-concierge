@@ -49,6 +49,8 @@ def evaluate_claim(claim: dict[str, Any]) -> dict[str, Any]:
             issues.append("source_date_missing")
         if source.get("review_status") not in {"reviewed", "verified", "pending"}:
             issues.append("source_review_status_missing_or_invalid")
+        elif source.get("review_status") == "pending":
+            issues.append("source_pending_review")
         usable.append(source)
     if claim_type in {"observed_fact", "source_reported"} and not usable:
         issues.append("factual_claim_has_no_usable_source")
