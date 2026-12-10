@@ -7,6 +7,7 @@ the database, mutates the repository, starts a sandbox, or deploys.
 from __future__ import annotations
 
 import threading
+import time
 import uuid
 from collections import deque
 from copy import deepcopy
@@ -82,6 +83,8 @@ class SiteAcceptanceTester:
             started_at = datetime.now(timezone.utc).isoformat()
             results = []
             for name, check in tuple(self._checks.items()):
+                check_started = time.monotonic()
+                print("GREENCO_SITE_ACCEPTANCE_CHECK: start " + name, flush=True)
                 try:
                     outcome = check(context)
                     if isinstance(outcome, Mapping):
@@ -92,12 +95,19 @@ class SiteAcceptanceTester:
                         passed = outcome is True
                         detail = "check passed" if passed else "check did not pass"
                         evidence = None
+                    status = "passed" if passed else "failed"
                     results.append({
                         "check_id": name,
-                        "status": "passed" if passed else "failed",
+                        "status": status,
                         "detail": detail,
                         "evidence": deepcopy(evidence),
                     })
+                    print(
+                        "GREENCO_SITE_ACCEPTANCE_CHECK: finish " + name
+                        + " status=" + status
+                        + " elapsed_ms=" + str(round((time.monotonic() - check_started) * 1000, 1)),
+                        flush=True,
+                    )
                 except Exception as exc:
                     results.append({
                         "check_id": name,
@@ -105,6 +115,12 @@ class SiteAcceptanceTester:
                         "detail": type(exc).__name__,
                         "evidence": None,
                     })
+                    print(
+                        "GREENCO_SITE_ACCEPTANCE_CHECK: finish " + name
+                        + " status=error error=" + type(exc).__name__
+                        + " elapsed_ms=" + str(round((time.monotonic() - check_started) * 1000, 1)),
+                        flush=True,
+                    )
             failed = sum(row["status"] != "passed" for row in results)
             accepted = bool(results) and failed == 0
             state = READY if accepted else DEGRADED
