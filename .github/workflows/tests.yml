@@ -6,7 +6,7 @@ on:
     branches: ['main', 'feature/concierge-evolution-coordinator', 'feature/site-concierge-sync-2026-12-06', 'fix/librarian-retrieval-observability-and-gap-gating', 'feature/internal-testing-system-foundation', 'fix/**']
   pull_request:
     branches: ['main', 'integration/**', 'feature/concierge-evolution-coordinator', 'fix/librarian-retrieval-observability-and-gap-gating', 'fix/**']
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: greenco-${{ github.workflow }}-${{ github.ref }}
@@ -31,3 +31,19 @@ jobs:
         run: python -m compileall -q .
       - name: Run regression tests
         run: python -m unittest discover -v
+      - name: Verify portable Clone source inventory
+        run: python -m scripts.verify_clone_bundle
+      - name: Build portable Clone source bundle
+        run: python -m scripts.build_clone_bundle --output "$RUNNER_TEMP/greenco-clone-source-bundle.zip"
+      - name: Smoke-test extracted portable Clone bundle
+        run: |
+          python -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/greenco-clone-source-bundle.zip').extractall('$RUNNER_TEMP/greenco-clone-bundle-check')"
+          cd "$RUNNER_TEMP/greenco-clone-bundle-check"
+          python -m unittest tests.test_internal_test_system tests.test_clone_bundle_manifest tests.test_clone_bundle_builder -v
+      - name: Upload portable Clone source bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: greenco-clone-source-bundle-${{ github.sha }}
+          path: ${{ runner.temp }}/greenco-clone-source-bundle.zip
+          if-no-files-found: error
+          retention-days: 7

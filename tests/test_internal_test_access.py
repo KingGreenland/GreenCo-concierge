@@ -53,12 +53,52 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertFalse(result["safety"]["matrix_changed"])
         self.assertFalse(result["execution_authorized"])
 
+    def test_agents_can_read_static_runtime_surface_map_without_side_effects(self):
+        root = Path(__file__).resolve().parents[1]
+        agent = access.create_agent_access("greenco-program-evolution-ai")
+        report = agent.runtime_surface_map(root)
+        self.assertEqual(report["requester"], agent.agent_id)
+        self.assertEqual(report["access"], "read_only_static_analysis")
+        self.assertEqual(report["inventory_status"], "complete")
+        self.assertGreater(report["counts"]["routes"], 0)
+        self.assertGreater(report["counts"]["database_tables"], 0)
+        self.assertGreater(report["counts"]["worker_surfaces"], 0)
+        self.assertFalse(report["safety"]["project_code_executed"])
+        self.assertFalse(report["safety"]["sql_executed"])
+        self.assertFalse(report["safety"]["network_accessed"])
+        self.assertFalse(report["safety"]["database_accessed"])
+
+    def test_agent_can_append_hash_bound_test_result_evidence(self):
+        agent = access.create_agent_access("greenco-program-evolution-ai")
+        expected = {
+            "run_id": "run-123",
+            "recorded": True,
+            "durable": False,
+            "persistence": "local_ephemeral_hash_chained",
+            "result_sha256": "a" * 64,
+            "result_count": 1,
+        }
+        report = {"results": [{"test_id": "check-1", "status": "passed"}]}
+        with patch("internal_test_access.record_test_run", return_value=expected) as ledger:
+            result = agent.record_test_result(
+                "agent_offline_suite", report, context={"profile": "static_synthetic"}
+            )
+        self.assertEqual(result, expected)
+        ledger.assert_called_once_with(
+            "agent_offline_suite", report,
+            context={"profile": "static_synthetic"},
+            system_id=agent.agent_id,
+        )
+
     def test_evolver_adapter_uses_shared_service_and_disclaims_live_verification(self):
         root = Path(__file__).resolve().parents[1]
         result = access.evolver_test_snapshot(root)
         self.assertEqual(result["service_version"], access.VERSION)
         self.assertFalse(result["deployment_verified"])
         self.assertFalse(result["protected_runtime_verified"])
+        self.assertIn("runtime_surface_map", result)
+        self.assertIn("coverage_gap_counts", result["runtime_surface_map"])
+        self.assertIn("evidence_ledger", result)
 
     def test_agent_source_access_is_limited_to_repository_root(self):
         with self.assertRaises(access.AgentTestAccessError):

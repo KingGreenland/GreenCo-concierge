@@ -2,17 +2,25 @@
 FX conversion uses Frankfurter reference rates. Informational only; no funds move.
 Market data remains disabled until a commercially licensed provider is approved.
 """
-import json, os, re, threading, time
+import json, os, re, ssl, threading, time
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 _FX_CACHE = {}
 _FX_LOCK = threading.Lock()
 _FX_TTL_SECONDS = 6 * 60 * 60
 _CURRENCY_CODE = re.compile(r"^[A-Z]{3}$")
 _MAX_AMOUNT = Decimal("1000000000000")
+_FX_PROVIDER_HOST = "api.frankfurter.dev"
+
+
+class _RejectRedirects(HTTPRedirectHandler):
+    """Do not forward a fixed-provider request to a redirected destination."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 class FinanceDataError(ValueError):
     """Safe, user-displayable finance data error."""
@@ -32,7 +40,7 @@ def _amount(value):
         raise FinanceDataError("Amount is outside the supported range.")
     return amount
 
-def get_reference_rate(base, quote_currency, *, timeout=8):
+def get_reference_rate(base, quote_currency, *, timeout=8, opener=None):
     base, quote_currency = _currency_code(base), _currency_code(quote_currency)
     if base == quote_currency:
         return {"date": None, "base": base, "quote": quote_currency, "rate": Decimal("1"), "source": "GreenCo identity conversion"}
@@ -41,10 +49,15 @@ def get_reference_rate(base, quote_currency, *, timeout=8):
         cached = _FX_CACHE.get(key)
         if cached and now - cached[0] < _FX_TTL_SECONDS:
             return dict(cached[1])
-    url = "https://api.frankfurter.dev/v2/rate/" + quote(base, safe="") + "/" + quote(quote_currency, safe="")
+    url = "https://" + _FX_PROVIDER_HOST + "/v2/rate/" + quote(base, safe="") + "/" + quote(quote_currency, safe="")
     request = Request(url, headers={"Accept": "application/json", "User-Agent": "GreenCo-Concierge-FX/1.0"})
+    client = opener or build_opener(
+        ProxyHandler({}),
+        HTTPSHandler(context=ssl.create_default_context()),
+        _RejectRedirects(),
+    )
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with client.open(request, timeout=timeout) as response:
             raw = response.read(32768)
         payload = json.loads(raw.decode("utf-8"), parse_float=Decimal)
         rate = payload.get("rate")

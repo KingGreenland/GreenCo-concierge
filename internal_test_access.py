@@ -14,8 +14,9 @@ from pathlib import Path
 from typing import Optional
 
 import internal_test_system as test_system
+from internal_test_result_ledger import record_test_run
 
-VERSION = "greenco-agent-test-access/0.3.0"
+VERSION = "greenco-agent-test-access/0.4.0"
 _AGENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _OFFLINE_PROFILES = frozenset({"static", "synthetic"})
 _TRUSTED_REPOSITORY_ROOT = Path(__file__).resolve().parent
@@ -52,6 +53,8 @@ def service_capabilities() -> dict:
             "read_safety_invariants",
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
+            "runtime_route_database_worker_mapping",
+            "append_test_result_evidence",
             "program_source_inventory",
             "allowlisted_program_source_read",
             "static_project_review",
@@ -143,10 +146,38 @@ def assess_source_inventory(agent_id: str, repository_root) -> dict:
     return {"requester": requester, "assessment": report, "access": "read_only"}
 
 
+def runtime_surface_map(agent_id: str, repository_root) -> dict:
+    """Map literal routes, SQL table definitions, and worker entrypoints without execution."""
+    requester = _requester(agent_id)
+    root = Path(repository_root).resolve()
+    if root != _TRUSTED_REPOSITORY_ROOT:
+        raise AgentTestAccessError("Runtime surface mapping is restricted to the Concierge repository root.")
+    import internal_runtime_surface_inventory as surface_inventory
+    report = surface_inventory.discover_runtime_surface_inventory(root)
+    report["requester"] = requester
+    report["access"] = "read_only_static_analysis"
+    _record_agent_event(requester, "internal_test.runtime_surface_map_read", {
+        "inventory_status": report.get("inventory_status"),
+        "coverage_status": report.get("coverage_status"),
+        "route_count": report.get("counts", {}).get("routes"),
+        "table_count": report.get("counts", {}).get("database_tables"),
+        "worker_count": report.get("counts", {}).get("worker_surfaces"),
+    })
+    return report
+
+
 def read_safety_invariants(agent_id: str, repository_root) -> dict:
     """Return the shared system's declared non-mutation invariants."""
     report = assess_source_inventory(agent_id, repository_root)
     return report["assessment"]["safety_invariants"]
+
+
+def record_test_result(agent_id: str, run_kind: str, report: dict, *, context=None) -> dict:
+    """Append a normalized, hash-bound result summary to the Clone evidence ledger."""
+    requester = _requester(agent_id)
+    return record_test_run(
+        run_kind, report, context=context, system_id=requester,
+    )
 
 
 def run_shared_offline_suite(agent_id: str, repository_root) -> dict:
@@ -159,9 +190,20 @@ def run_shared_offline_suite(agent_id: str, repository_root) -> dict:
     result["requested_by_agent"] = requester
     result["access_service_version"] = VERSION
     result["execution_authorized"] = False
+    evidence_report = {
+        "results": result.get("tests", []),
+        "summary": result.get("summary", {}),
+        "status": result.get("status"),
+    }
+    result["evidence_ledger"] = record_test_result(
+        requester, "agent_offline_suite", evidence_report,
+        context={"profile": "static_synthetic"},
+    )
     _record_agent_event(requester, "internal_test.offline_suite_completed", {
         "status": result.get("status"),
         "test_count": result.get("summary", {}).get("total"),
+        "evidence_recorded": result["evidence_ledger"].get("recorded"),
+        "evidence_persistence": result["evidence_ledger"].get("persistence"),
     })
     return result
 
@@ -172,10 +214,12 @@ def evolver_test_snapshot(repository_root) -> dict:
     if root != _TRUSTED_REPOSITORY_ROOT:
         raise AgentTestAccessError("Evolver tests are restricted to the Concierge repository root.")
     assessment = test_system.build_system_assessment(root)
-    suite = test_system.run_offline_suite(root)
+    suite = run_shared_offline_suite("greenco-program-evolution-ai", root)
+    surface = runtime_surface_map("greenco-program-evolution-ai", root)
     _record_agent_event("greenco-program-evolution-ai", "internal_test.evolver_snapshot_completed", {
         "assessment_status": assessment.get("overall_status"),
         "offline_suite_status": suite.get("status"),
+        "surface_map_coverage_status": surface.get("coverage_status"),
     })
     return {
         "service_version": VERSION,
@@ -185,8 +229,18 @@ def evolver_test_snapshot(repository_root) -> dict:
         "unclassified_source_modules": assessment["unclassified_source_modules"],
         "offline_suite_status": suite["status"],
         "offline_suite_summary": suite["summary"],
+        "evidence_ledger": suite.get("evidence_ledger"),
+        "runtime_surface_map": {
+            "inventory_status": surface.get("inventory_status"),
+            "coverage_status": surface.get("coverage_status"),
+            "counts": surface.get("counts"),
+            "coverage_gap_counts": {
+                key: len(value) for key, value in surface.get("coverage_gaps", {}).items()
+            },
+            "safety": surface.get("safety"),
+        },
         "safety": suite["safety"],
-        "evidence": "Local source inventory, AST parsing, and synthetic policy checks only; no live network, database, model, sandbox, or Matrix access.",
+        "evidence": "Local source inventory, AST parsing, static route/table/worker mapping, and synthetic policy checks only; no live network, database, model, sandbox, or Matrix access.",
         "deployment_verified": False,
         "protected_runtime_verified": False,
     }
@@ -228,6 +282,12 @@ class AgentTestAccess:
 
     def read_safety_invariants(self, repository_root) -> dict:
         return read_safety_invariants(self.agent_id, repository_root)
+
+    def runtime_surface_map(self, repository_root) -> dict:
+        return runtime_surface_map(self.agent_id, repository_root)
+
+    def record_test_result(self, run_kind: str, report: dict, *, context=None) -> dict:
+        return record_test_result(self.agent_id, run_kind, report, context=context)
 
     def run_offline_suite(self, repository_root) -> dict:
         return run_shared_offline_suite(self.agent_id, repository_root)

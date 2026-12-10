@@ -1538,3 +1538,272 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 
 **Additional database isolation warning (2026-12-10):** Render's read-only key inventories show a direct `DATABASE_URL` key on both the Clone and Master services. Secret values were not read, and this does not prove the URLs are the same; it does mean database separation is unverified and must not be assumed. No DB connection/query/write/migration is authorized until resource identity and backup/restore isolation are proven.
+
+## Internal testing and evolution-mapping integration checkpoint — 2026-12-09
+
+- Added a static runtime-surface inventory for literal HTTP routes, SQL table definitions, and worker entrypoints, including references to test files. Static references are explicitly not treated as executed test evidence.
+- Added a bounded, redacted internal test-result ledger. It derives pass/fail counts from normalized result rows, hashes the compact evidence summary, and distinguishes durable PostgreSQL logging from local ephemeral logging. It never stores full private test details.
+- Added the 100-case Program Creation/Evolution qualification catalog and a fail-closed Gate 0 evidence validator. The campaign remains 0/100 end-to-end cases executed because a verified Clone-owned generated-code isolation boundary is not available.
+- Registered the new modules in the internal test catalog and portable runtime manifest; exposed the route/table/worker map through the shared agent test-access facade for the Evolver and other Clone agents.
+- The first exact-head regression run found one tester-overlay failure when the audit sink was unavailable. Fixed the coupling: an in-memory tester check registration now remains applied when audit persistence fails, and the tester status exposes the audit-sink state separately. Added a targeted regression test.
+- Exact-head regression verification on 78de183efea8d9c3a9ebf1f6a8072fd5acffaeeb: 1,688 tests passed; 0 failures; 40 skipped. Python compilation passed. CodeQL analysis was still running at this checkpoint and is not yet counted as passed.
+- PR #169 is open against the canonical Clone branch. It is not merged or deployed. The canonical Clone Render service auto-deploy remains off; no worker was activated, no Matrix/database write or migration occurred, no external acquisition was performed, no generated code was executed, and no Master/production resource was changed.
+- Remaining gates are unchanged: exact-head CodeQL result; clean portable bundle build/install/integrity test; current Clone-vs-Master database identity and backup/restore proof; live scanner configuration; runtime agent/Matrix/Coordinator/System Monitor acceptance; and verified sandbox Gate 0. Historical Render smoke checks are not substituted for these current tests.
+## Final CI verification checkpoint — 2026-12-09
+
+- Exact candidate head fce1f2424f7d2f30b228870b6f046f679bf0e69b passed the full regression workflow: 1,688 tests, 0 failures, 40 skipped. Python compilation, source-bundle integrity verification, portable ZIP build, and artifact upload all passed in run 48457510907.
+- CodeQL static analysis passed in run 48457510955 on the same candidate head.
+- Portable source bundle artifact 16359608568 was downloaded and independently checked as a ZIP archive. The inner source bundle contains 236 manifest-listed files plus BUNDLE_BUILD_REPORT.json; archive integrity passes. SHA-256: 6482620d7eb7c7f4e4c038cfafb2b25e3446fd7b30d0e54f863d70c34c4ac8a4.
+- The source bundle build report correctly keeps release_ready=false, clean_install_test=pending, and runtime_acceptance=pending. Passing static/synthetic regression and CodeQL does not prove a clean installation, live service health, Matrix isolation, or sandbox execution.
+- PR #170 is the sole active integration review. PR #169 was closed as a duplicate/superseded draft. Neither PR was merged; no Render deployment, worker activation, Matrix write, external acquisition, generated-code execution, or Master/production modification occurred.
+## Manifest acceptance-state correction — 2026-12-09
+
+- The first attempt to record the regression result used a descriptive sentence as the manifest acceptance state. The verifier correctly rejected it because acceptance states must be one of pending, passed, blocked, or failed, and passed states require repository-local evidence paths.
+- Corrected portability.full_test_suite to the enumerated state passed and pointed its evidence reference to this register. The detailed run ID, result counts, and CodeQL evidence remain in this record. Clean install and runtime acceptance remain pending.
+- The follow-up exact-head CI run exposed this manifest-validation issue before packaging; the regression job stopped at bundle validation, so no new artifact was produced from that failed run. The manifest has now been corrected and must pass the next exact-head run before replacing the downloadable bundle.
+## Portable bundle completeness gap — 2026-12-09
+
+- A local inspection of the source-only ZIP showed that three registered Clone support components were absent from the package: infrastructure_manager.py, connectivity_boost.py, and greenco_recovery.py. They existed in the repository but were not listed in the portable manifest. Added all three to required_files.
+- The same bundle-only inventory test expected greenco_master_control.py to exist, although the Clone bundle intentionally excludes Master control. Updated the test to assert the master-boundary classification only when that file is present and otherwise verify the exclusion.
+- A full local test attempt against the extracted ZIP could not be treated as an acceptance run because the local container lacks the declared psycopg dependency; it also exposed the missing component files and the Master-exclusion assertion above. GitHub CI is the authoritative dependency-installed verification path. No live DB or external connection was attempted.
+## Complete component bundle and CI evidence — 2026-12-09
+
+- Added the three missing registered Clone components to the portable manifest: infrastructure_manager.py, connectivity_boost.py, and greenco_recovery.py. The source-inventory test now respects the intentional exclusion of greenco_master_control.py from Clone-only bundles.
+- Exact candidate head 8192d2a5e78fde5191a5b429ead1338cb0a7ee95 passed Python compilation, all 1,688 regression tests (0 failures, 40 skipped), portable source inventory verification, bundle creation, and artifact upload in GitHub Actions run 48458246592.
+- CodeQL passed on the same candidate head in run 48458246400.
+- Added an additional extracted-bundle smoke test to the regression workflow. It runs the internal test-system, manifest-verifier, and bundle-builder tests from the unpacked ZIP before upload. This additional gate is pending its first run.
+- The portable bundle remains source-only. Clean dependency installation and live Clone runtime acceptance remain pending; release_ready remains false.
+## Final agent-ledger integration verification — 2026-12-09
+
+- Agent Test Access API v0.4.0 now exposes append_test_result_evidence. Each authorized agent can append normalized test-result rows with a SHA-256-bound summary; the ledger explicitly reports durable PostgreSQL versus local ephemeral persistence.
+- Offline suite runs now record their evidence through the ledger. The Evolver snapshot includes runtime route/table/worker inventory counts, static test-reference gap counts, and ledger persistence status. These are source-level observations, not live health or execution claims.
+- Exact candidate head ee272c2114ed6117758852eb5f83f6ed8f74b9aa passed 1,689 regression tests with 0 failures and 40 skips; the extracted portable bundle smoke suite passed 30 tests; source inventory verification, bundle build, and artifact upload passed in run 48458841848.
+- CodeQL passed on the same candidate head in run 48458830203.
+- The verified source-only bundle includes 239 manifest-listed files plus BUNDLE_BUILD_REPORT.json. Its integrity passes; no secrets, user data, database contents, network access, project execution, or deployment were involved. Clean-install and live runtime acceptance remain pending, so release_ready remains false.
+
+## Disposable PostgreSQL, Matrix language retrieval, and evidence-ledger verification — 2026-12-10
+
+- Extended the disposable PostgreSQL acceptance workflow so PRs targeting `integration/**` and `fix/**` run the database acceptance job. The job uses an ephemeral CI PostgreSQL service only; it does not connect to the live Clone or Master databases.
+- Added a PostgreSQL integration acceptance test for the Librarian adapter. It validates the 22-volume authored knowledge manifest, indexes the Clone-local knowledge library with no ingestion errors, creates a temporary least-privilege Matrix reader in the disposable database, and checks that every registered agent draw point retrieves all five English-language foundation volumes through the read-only PostgreSQL path. No filesystem fallback is used.
+- The first live-database acceptance attempt exposed a retrieval defect: one large full-text query was too restrictive and could not reliably discover all five volumes. Replaced it with short, per-volume retrieval queries and preserved exact title matching. The real PostgreSQL acceptance test then passed for every registered agent draw point.
+- Added a PostgreSQL integration test for the agent test-result evidence ledger. It confirms durable append-only persistence, redaction of private report fields, and successful hash-chain verification.
+- Corrected the bootstrap unit-test fixture so exact volume-retrieval expectations take precedence over the language-foundation fixture. The earlier failure was in the test fixture, not the database retrieval path.
+- Exact candidate head `c73109103d66c9b923f1365fb2292e81d92e7ac6` passed Python compilation and 1,690 regression tests with 0 failures and 41 skipped. The portable source inventory check, bundle build, extracted-bundle smoke suite (30 tests), and artifact upload all passed in regression workflow run 48460435512.
+- CodeQL passed on that candidate head in run 48460435353.
+- Disposable PostgreSQL acceptance passed in run 48460435680. The coordinator, AI registry, advancement-review, Connection Checker/Librarian registration, worker-note, member program-income, Librarian indexing/agent-language retrieval, and durable evidence-ledger acceptance steps all passed. The two new focused integration tests passed against the disposable PostgreSQL service.
+- No live Matrix/database write, live service access, Render deployment, worker activation, external source acquisition, generated-code execution, Master/main change, or spending occurred. The CI database/container and temporary reader role were disposable.
+- Remaining hard gates: clean dependency installation; live Clone database identity and backup/restore isolation proof; scanner availability; live Matrix/Coordinator/Monitor runtime acceptance; and a verified Clone-owned generated-code isolation boundary. The 100-case end-to-end program creation/evolution campaign remains 0/100; do not treat mocked tests or static inventory as generated-program execution. Bundle `release_ready` remains false.
+
+
+## 2026-12-10 — Audit and closure plan for the 41 regression-suite skips
+
+**Audited source:** exact candidate `9aaf8d8e11bc82f0139cf7ed51517fcad0a350de`, regression workflow run `48460706590` (1,690 tests, 0 failures, 41 skips). Every skip was enumerated from the job log; none was classified as an application test failure. The dominant cause was deliberate absence of `DATABASE_URL` in the non-database regression job.
+
+**Cross-check against disposable PostgreSQL run `48460706492`:** 25 of the 41 skipped test cases were independently executed and passed in the separate ephemeral PostgreSQL job. This includes advancement reviews (5), coordinator governance/network/work-order persistence (10), AI registry (3), Connection Checker lifecycle (1 class-level skip, its 5 lifecycle tests passed), worker notes (2), Librarian Matrix English retrieval (1), durable evidence ledger (1), and program-income attribution (2). These are verified only against the disposable CI database, not the live Clone database.
+
+**Remaining 16 skipped test cases identified for execution:**
+- Complaint evidence persistence/migration/security — 4 tests in `tests/test_complaint_reporting_postgres.py` (reason: `DATABASE_URL is required for evidence persistence tests`). Synthetic report/evidence payloads; scanner is mocked. Acceptance: encrypted storage, legacy migration, scanner fail-closed behavior and audited access pass against disposable PostgreSQL.
+- Member artifact lifecycle — 8 tests in `tests/test_member_artifacts_postgres.py` (reason: `DATABASE_URL is required for artifact integration tests`). Synthetic member IDs and generated encryption key; scanner is mocked. Acceptance: encryption, tenant isolation, quota, scanner outage, type rejection, key failure, corruption detection and version deletion pass against disposable PostgreSQL.
+- Member project persistence/lifecycle — 4 tests in `tests/test_member_projects_postgres.py` (reason: `DATABASE_URL is not configured; run the PostgreSQL integration job`). Synthetic member IDs. Acceptance: serialized initialization, persistence/tenant isolation, approval-gated lifecycle, and owner-scoped update/delete pass against disposable PostgreSQL.
+
+**Change made:** extended `.github/workflows/greenco-postgres-acceptance.yml` with dedicated steps for all three remaining suites. The change is intended to make all 41 previously skipped cases execute in the isolated PostgreSQL workflow. It is not counted as complete until a new exact-head run confirms every suite passes with zero skips/failures.
+
+**Classification:** all 41 were environment/infrastructure-gated database integration tests, not missing-information skips and not failures. 25 now have separate disposable-DB pass evidence; 16 are scheduled by the workflow change and remain OPEN pending the next run. No skip was deleted, suppressed, or relabeled as a pass.
+
+**Safety boundary:** the database job provisions an ephemeral GitHub Actions PostgreSQL service and uses synthetic test identities/data. It does not authorize or prove live Clone/Master database access, Render deployment, live Matrix writes, external source acquisition, worker activation, or generated-code execution. The live DB identity/backup isolation gate and runtime acceptance remain separate blockers. PR remains unmerged; release readiness remains false.
+
+**Closure criteria:** rerun the exact updated candidate; verify all 16 newly scheduled tests pass and the disposable PostgreSQL job has no skipped test cases; record the exact head/run IDs and evidence; investigate any failure without weakening the test. Keep any genuinely live-only checks explicitly gated and separately registered.
+
+
+## 2026-12-10 — Skipped database-test closure and complaint encryption test fix
+
+- Root cause found in the first expanded PostgreSQL attempt (run 48462435672): all four complaint evidence integration tests failed because the disposable job did not configure the module's required `COMPLAINT_DATA_ENCRYPTION_KEY`. The production code correctly failed closed; this was a missing CI fixture, not a reason to add a default key or weaken encryption.
+- Fixed `tests/test_complaint_reporting_postgres.py` to create a fresh Fernet key for the disposable test class and scope it to that test process. No production secret or persistent key is used.
+- Exact candidate `eb1ba2a154afb1e4db32d31fb7b8f1b774d956cc` passed the expanded disposable PostgreSQL acceptance workflow `48462908318`: all 47 database acceptance cases passed, including 4 complaint evidence, 8 encrypted member artifact, and 4 member project cases. Librarian indexing and English retrieval, all 13 agent draw points, and durable evidence ledger hash-chain verification passed. The ephemeral PostgreSQL service was stopped/destroyed at job completion.
+- The same candidate passed the main regression/bundle workflow `48462908519`: 1,690 tests passed, 0 failures, 41 database-backed tests skipped in this non-DB job; 30 extracted-bundle smoke tests passed; source inventory, bundle integrity, and artifact upload passed. Those 41 skips are now covered by dedicated disposable PostgreSQL acceptance, not counted as main-suite passes.
+- CodeQL run `48462908341` passed on this candidate. Uploaded source bundle artifact ID `16361662499`; uploaded ZIP SHA-256 `d3babf25bf5099f7a0283cbb3932b23db62bd405ecb4ae95cf45a890c0b0fbd1`. Bundle remains `release_ready=false`.
+- **Classification/closure:** all 41 database-backed skips from the main regression job now have separate passing disposable PostgreSQL coverage on the exact candidate. No tests were removed or skip conditions suppressed. The main suite still reports 41 skipped because it intentionally runs without PostgreSQL.
+- **Still open:** live ClamAV self-test (CI tests mock the scanner and therefore do not prove a live scanner), live Clone runtime and Matrix gate acceptance, Clone-vs-Master database identity/backup isolation, outbound-egress audit, clean dependency installation, independent review, and 100-case generated-program qualification (0/100 until sandbox Gate 0 is proven). No Render deployment, live DB write/migration, Master/main change, generated-code execution, external source acquisition, worker activation, or spending occurred.
+
+
+## 2026-12-10 — Legacy knowledge-seed egress bypass removed
+
+- **Finding:** the explicit KJV and U.S. business seed scripts used their own `urllib.request.urlopen` paths, bypassing the Librarian Connection Checker and its acquisition audit, quarantine, scanner, and review workflow.
+- **Remediation:** removed direct network-fetch entrypoints from both scripts. KJV seeding now requires a locally supplied corpus file whose bounded size and pinned Git blob fingerprint are verified before parsing. U.S. business seeding now requires four locally supplied UTF-8 HTML files in a designated directory; safe basename/path containment, bounded size, and content extraction are checked. Official URLs remain provenance references only; they are not fetched.
+- **CLI:** KJV uses `--corpus-file`; business guidance uses `--corpus-dir`. Missing local inputs fail closed. Rights/jurisdiction and database gates remain in force.
+- **Tests added/updated:** verify the former network-fetch functions are absent, valid local-file loading succeeds without invoking `urllib.request.urlopen`, and local path traversal is rejected. Existing parser, fingerprint, extraction, and rights tests remain.
+- **Safety:** no external download was performed; no Matrix/database write, Render deployment, worker activation, generated-code execution, Master/main modification, or spending occurred.
+- **Verification state:** implementation committed to the Clone feature branch; exact-head regression, disposable PostgreSQL, and CodeQL runs are required before closure. Local corpus population and live Connection Checker acquisition remain separately gated by owner approval and scanner/database isolation prerequisites.
+
+
+### 2026-12-10 — Follow-up regression repair and static egress guard
+
+- Exact-head run on candidate `19867caf00c3db09bf6108c30827d960a67cc87d` exposed four regression errors: `librarian_orchestrator` imports the business seed module's `ALLOWED_HOSTS` constant as the official-source allowlist. Removing that metadata constant broke the Checker candidate-validation path even though direct fetching had been removed.
+- Restored `ALLOWED_HOSTS` as a host-policy constant only; the business seed module still has no network fetch function or network library import. Removed the KJV script's `urllib.parse` dependency as well; book URL fragments are now encoded using the known-safe space replacement for canonical book names.
+- Added a repository audit regression test that statically scans both legacy seeders and fails if either imports a network library or contains an outbound network sink. This guards the actual security requirement rather than only checking that a named helper is absent.
+- Disposable PostgreSQL acceptance passed on the prior candidate (run `48463868921`); the regression workflow failed with 4 errors / 1,694 tests because of the missing allowlist constant. CodeQL was still running at the checkpoint. The repaired candidate must receive fresh exact-head regression, PostgreSQL, and CodeQL verification before closure.
+
+
+### 2026-12-10 — Fixed-host MCP bridge redirect hardening
+
+- **Finding:** the Clone MCP bridge called its fixed Render Clone endpoint using the default `urllib.request.urlopen` opener, which follows redirects by default. A redirect could cause the bridge to continue a request outside the configured Clone host.
+- **Fix:** replaced the default opener with a redirect-rejecting opener. The bridge still targets only its hard-coded Clone host, requires the bearer token, and does not accept caller-supplied URLs. Redirect responses now fail closed rather than being followed.
+- **Tests:** added checks that the bridge constructs the redirect-rejecting opener and that its redirect handler refuses an external redirect target.
+- **Verification:** pending fresh exact-head regression, disposable PostgreSQL, and CodeQL.
+
+
+### 2026-12-10 — MCP redirect-hardening compatibility correction
+
+- Exact-head regression on candidate `71d92e6b360d032df644c62edcecb7ba508503da` ran 1,697 tests and found one error: the MCP bridge still uses `urlencode` to construct the bounded operating-log query string. The redirect-hardening change removed that import even though the helper remains in use.
+- Restored only the `urllib.parse.urlencode` utility import; retained the redirect-rejecting opener and did not restore `urlopen` or default redirect behavior.
+- The other 1,696 tests passed (41 expected PostgreSQL-gated skips in this non-DB job). Disposable PostgreSQL acceptance and CodeQL were still running at this checkpoint. Fresh exact-head CI is required for closure.
+
+
+### 2026-12-10 — Fixed-destination outbound transport hardening
+
+- **FX provider:** replaced the default URL opener with a no-proxy HTTPS opener and redirect rejection. The only destination is the fixed Frankfurter API host; currency codes are validated before URL construction and no user/member records are sent. Added tests for exact destination, timeout and redirect refusal.
+- **Video worker:** requires both a configured HTTPS origin and a separate exact owner-approved hostname. It rejects IP literals, nonstandard ports, credentials, query strings, fragments, path-bearing origins, and local/internal hostnames. Requests use a no-proxy TLS opener and reject redirects so the shared worker secret cannot be forwarded to another host. Existing payload minimization, public/synthetic-only classification, explicit per-job processing approval, HMAC request/response authentication, and bounded response remain in place.
+- **Tests:** updated transport fakes to avoid real network access; added destination mismatch and redirect rejection cases. No external request or worker dispatch was made.
+- **Limitations:** these are application-level client controls, not a runtime firewall. They do not prove DNS pinning, host ownership, Render egress restrictions, or the absence of other runtime egress paths. Browser automation remains disabled without an isolated driver that enforces a pre-request allowlist. Live external transports remain unapproved and untested.
+- **Verification:** fresh exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Disable ambient proxy routing on external provider clients
+
+- **Finding:** the OpenAI model gateway, fixed Clone interface client, and fixed-host Clone MCP bridge rejected redirects but still used urllib's default environment-proxy discovery. This was not a direct data leak by itself, but it allowed ambient proxy configuration to change the network path without an explicit application-level destination decision.
+- **Fix:** all three now construct HTTPS clients with `ProxyHandler({})`, TLS certificate verification, and their existing redirect-rejection handlers. The FX and video-worker clients already use the same no-proxy/redirect-rejecting pattern after the preceding correction.
+- **Tests:** model gateway verifies no-proxy HTTPS and redirect rejection; MCP bridge verifies the same handler policy. Video-worker tests patch the active opener factory, not the removed `urlopen` call.
+- **Limitations:** this does not block operating-system, service-mesh, DNS, or network-layer routing, and does not prove egress firewall policy. It removes environment-derived proxy routing from these application clients only.
+- **Verification:** exact-head CI required.
+
+
+### 2026-12-10 — SMTP destination allowlist
+
+- **Finding:** SMTP delivery required member confirmation, a recipient-specific grant, and cost approval, but the configured SMTP hostname did not have a separate owner-approved destination value.
+- **Fix:** SMTP delivery now requires `SMTP_ALLOWED_HOST` and refuses to connect unless the configured SMTP hostname matches it exactly after DNS-name normalization. Provider readiness reports false unless both values match. Existing STARTTLS, recipient grant, explicit send confirmation, and cost-approval gates remain.
+- **Tests:** updated readiness and delivery fixtures and added a mismatch test proving no SMTP connection is attempted.
+- **Safety:** no email was sent; no SMTP host was contacted. No Render or live infrastructure change.
+- **Verification:** exact-head regression, PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Prevent external repair of non-public program artifacts
+
+- **Finding:** program artifacts did not persist `data_sensitivity`. The AI repair endpoint then hard-coded the original artifact's classification to `public` before sending its source text to the external model provider. This could send legacy/unknown or internally classified source outside the Clone boundary after the request's consent booleans were supplied.
+- **Fix:** added durable artifact sensitivity metadata with an allowed-value constraint and a migration default of `unknown`. Existing artifacts are therefore classified `unknown`, never silently promoted. New generation persists the validated classification. Repair generation refuses all artifacts except those stored as `public`, passes the stored classification through to the model gateway, and preserves it on the repaired candidate.
+- **Tests:** added unit tests for default/explicit classification persistence and invalid-value rejection; added HTTP tests proving unknown/internal/confidential/regulated artifacts are blocked before source review or external model invocation; added a disposable PostgreSQL round-trip/migration acceptance test and workflow step.
+- **Safety:** no external model call, email, SMTP connection, or live database migration occurred. PostgreSQL acceptance uses only the ephemeral CI database.
+- **Verification:** exact-head regression, PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Prevent internal Librarian excerpts from reaching external model processing
+
+- **Finding:** the Matrix search intentionally retrieves both `internal` and `public_domain` licensed knowledge for Clone agents. Program Creation AI forwarded all retrieved excerpts to the external model gateway whenever the user's brief was classified public. The gateway had no per-reference rights check, so internal Matrix content could cross the external provider boundary.
+- **Fix:** Matrix search now returns source `license_status` and `review_status` alongside every excerpt. Program Creation AI forwards only Librarian-approved `public_domain` excerpts. The model gateway independently rejects missing, internal, restricted-by-default, or unreviewed reference classifications; only `public_domain` + `approved` excerpts are eligible.
+- **Tests:** Matrix search classification output; Program Creation filtering of internal and pending references; gateway rejection of internal, pending, and unclassified references. Existing local knowledge retrieval remains available to Clone agents; this change limits only external provider transmission.
+- **Safety:** no external model request was made. Internal Matrix content remains in the Clone retrieval path and is not sent to the external provider.
+- **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Explicit owner gate for external Render sandbox processing
+
+- **Finding:** the generated-code runner sent source to Render Sandboxes when the SDK, API credentials, group ID, and `PROGRAM_SANDBOX_ENABLED=true` were configured. Although the guest VM uses deny-all network egress, source code is still transmitted to Render's control plane and executed in an external provider environment.
+- **Fix:** Render sandbox execution now additionally requires `GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED=true`. The gate is checked by both the public status/execute path and the internal async executor. Without the separate approval, execution remains disabled even if all Render credentials and the group are configured.
+- **Tests:** added a test proving the runner remains disabled without the separate external-processing approval; the existing configured-path test now supplies the explicit flag while using only mocked SDK calls.
+- **Safety:** no Render sandbox was created, no code was uploaded, and no external execution occurred.
+- **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Exact-head regression corrections for explicit external-processing gates
+
+- The first regression run after adding coordination-package and external Render sandbox gates found two fixture incompatibilities: the prior coordination-package tests did not simulate package-level public classification/export approval. Test fixtures now explicitly model both approvals; production remains fail-closed for unclassified packages.
+- The Render sandbox fake-execution tests now provide the new separate external-processing approval in their test-only environment. A dedicated negative test proves execution is blocked without that flag.
+- No production safety gate was weakened. Fresh exact-head CI is required.
+
+
+### 2026-12-10 — Complete sandbox approval test coverage
+
+- A separate readiness test module also asserted Render sandbox enablement from the older configuration alone. Updated its positive readiness fixture to include the new owner approval flag and added a negative test proving technical readiness cannot enable external execution without that approval.
+- This is test-fixture alignment only; the production gate remains unchanged.
+
+
+### 2026-12-10 — Expand static outbound-surface detection
+
+- **Finding:** the source inventory recognized common urllib/requests/socket/SMTP calls but did not explicitly classify lower-level `http.client`, subprocess launchers, or the Render/OpenAI/Stripe SDK imports as outbound-capable surfaces. This could undercount paths such as `subprocess.run(["curl", ...])`.
+- **Fix:** expanded the static inventory to identify HTTP client classes, subprocess process launchers, async connection APIs, common SDK imports, and shell launch sinks. This remains a source-level inventory, not a runtime firewall.
+- **Tests:** added synthetic fixtures for `http.client.HTTPSConnection`, `subprocess.run`, and `os.system` detection; existing secret-safe host-only reporting remains.
+- **Safety:** scanner parses source text only; no imports, sockets, processes, or network requests are executed.
+
+
+### 2026-12-10 — Full Clone outbound source-inventory regression
+
+- Added a repository-wide static inventory test that parses every non-test Python source file and asserts the known outbound-capable modules are present in the inventory: Connection Checker, peer connector, SMTP, FX, model gateway, Render sandbox, video worker, Clone interface, and MCP bridge.
+- The test asserts parsing is complete and the report does not claim runtime network, database, process, or secret observation.
+- This is static source coverage only; the separate runtime egress firewall/attestation gate remains open.
+
+
+### 2026-12-10 — Exclude browser acceptance fixtures from runtime source inventory
+
+- The full source inventory was also traversing the dedicated `browser_tests` fixture directory. Added it to the explicit test/acceptance exclusions so runtime surface counts do not conflate test harness requests with deployed application code.
+- Extended the temporary-repository test to verify both `tests/` and `browser_tests/` are excluded.
+
+
+### 2026-12-10 — Outbound egress map and privacy-boundary review
+
+- Added `docs/CLONE_OUTBOUND_EGRESS_MAP_2026-12-10.md` with a source-by-source destination/data/control/state map covering the Connection Checker, seeders, model provider, Matrix references, artifact repair, coordination packages, FX, video worker, SMTP, Clone interface/MCP bridge, federation, browser automation, Render Sandbox, and GitHub Actions.
+- The map explicitly distinguishes application controls from a network-level egress firewall. Global runtime egress denial is not proven and remains a release blocker.
+- The map records that CI uploads repository-scoped source/test artifacts to GitHub Actions but uses only synthetic test data and disposable PostgreSQL; no live Render/Matrix database or customer/member records were accessed.
+- Current candidate `4f5ad04df34a9ae9c57bd843dbc38a72bdd79ed8` passed exact-head regression (1,719 tests, 0 failures, 42 database-gated skips; all covered by separate PostgreSQL acceptance), 30 extracted-bundle smoke tests, disposable PostgreSQL acceptance, and CodeQL. A documentation/register-only follow-up commit will receive fresh exact-head CI before final evidence closure.
+- No Render deployment, live Matrix write, external provider call, SMTP send, video dispatch, external source download, generated-code execution, Master change, or spending occurred.
+
+
+### 2026-12-10 — Clarify classification and DLP limitation
+
+- The outbound map now states explicitly that `public` is a caller/owner declaration, not an automated DLP or PII classifier. The gateway blocks stored internal Matrix sources and unknown/private artifact classes, but it cannot independently prove that arbitrary user-authored prompt text contains no sensitive information.
+- This limitation remains part of the external model processing approval boundary and reinforces the need for a network-level egress policy.
+
+
+### 2026-12-10 — Restrict PostgreSQL backup/restore helper to owner-approved Clone targets
+
+- **Finding:** `scripts/postgres_backup.py` could run `pg_dump` against any `DATABASE_URL` and `pg_restore` against any target URL once a generic non-production label/confirmation was supplied. It did not require Clone service identity, Clone DB isolation, or exact owner-approved source/target host/name/port.
+- **Fix:** backup now requires Clone service identity, `GREENCO_CLONE_DB_ISOLATED=true`, `GREENCO_CLONE_BACKUP_OWNER_APPROVED=true`, and an exact `GREENCO_CLONE_DATABASE_HOST/NAME/PORT` match. Restore requires a separate `GREENCO_CLONE_RESTORE_OWNER_APPROVED=true` plus exact `GREENCO_CLONE_RESTORE_TARGET_HOST/NAME/PORT`, the existing non-production label/confirmation, and a manifest proving the archive came from the configured Clone source. Same-source restore remains blocked.
+- **Tests:** added no-Clone/no-approval and wrong-host backup rejection tests, plus restore gate checks. Existing backup/restore tests use only mocked subprocess calls and synthetic URLs; no pg_dump/pg_restore was run.
+- **Runbook:** clarified that the historical Render free-tier continuity runbook is not authorization for any live backup or restore.
+- **Safety:** no database URL was contacted, no backup was made, no restore occurred, and no production/Master database was accessed.
+- **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Harden backup artifact permissions and subprocess secret scope
+
+- **Finding:** encrypted backup files were created with the process umask and only chmodded to `0600` after encryption; the PostgreSQL child process inherited the full environment, including `DATABASE_URL` and `BACKUP_ENCRYPTION_KEY`, which it did not need.
+- **Fix:** encrypted output files are now created with mode `0600` from the first open. `pg_dump`/`pg_restore` receive a minimal environment containing only required PostgreSQL credentials, TLS settings, and basic runtime variables; the database URL and backup encryption key are excluded.
+- **Tests:** assert restrictive file mode and that child environments exclude the backup key and URL while preserving required password/TLS settings.
+- **Runbook:** marked the historical free-tier export procedure as non-authorizing and not proof of Clone database identity.
+
+
+### 2026-12-10 — Exact PostgreSQL database target includes port and database path
+
+- **Finding:** the normal Clone DB gate checked the configured hostname before connecting and verified `current_database()` after connecting, but did not reject a mismatched port or database path before opening the socket.
+- **Fix:** the pre-connect target check now requires the exact owner-configured hostname, database name, and port (`GREENCO_CLONE_DATABASE_PORT`, default PostgreSQL port 5432). Both the normal Clone connection and dedicated Matrix reader URL use this exact-target check; invalid configured ports fail closed.
+- **Tests:** added wrong-port, wrong-database-path, and invalid-owner-port rejection cases. Existing post-connect `current_database()` verification and Matrix read-only role/table/privilege checks remain.
+- **Safety:** no live DB connection or migration was performed.
+
+
+### 2026-12-10 — Add backup/restore subprocess to the outbound surface map
+
+- Added the Clone-only PostgreSQL backup/restore helper to the full source inventory regression and outbound-egress map. It invokes `pg_dump`/`pg_restore` subprocesses against an exact owner-approved Clone source or separate non-production target.
+- No backup archive was created and no restore target was contacted.
+
+
+### 2026-12-10 — Prevent PostgreSQL backup TLS downgrade
+
+- **Finding:** the backup helper encrypted database transport by default but allowed an environment override to downgrade PostgreSQL TLS verification.
+- **Fix:** `pg_dump` and `pg_restore` child environments now force `PGSSLMODE=verify-full`; the configured CA root certificate is passed through when supplied. Environment configuration can no longer set SSL to disabled or unverified mode.
+- **Tests:** added a downgrade-attempt test proving a supplied `PGSSLMODE=disable` is ignored.
+
+
+### 2026-12-10 — Tighten Matrix reader role boundary beyond table grants
+
+- **Finding:** the dedicated Matrix reader already had to be non-privileged and have SELECT on exactly four knowledge tables, but the connection verifier did not check role memberships or executable user-defined `SECURITY DEFINER` functions. A role membership could permit `SET ROLE`, and a security-definer function could expose data beyond the table allowlist.
+- **Fix:** Matrix connection verification now rejects any membership in another PostgreSQL role and any executable user-defined `SECURITY DEFINER` function in application schemas. The existing exact table/sequence, ownership, write, and schema-CREATE checks remain.
+- **Tests:** added fake-role cases proving membership and security-definer execution are rejected before yielding the reader connection.
+- **Safety:** no live Matrix connection or query was performed.

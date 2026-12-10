@@ -115,6 +115,7 @@ class ProgramCreationAITests(unittest.TestCase):
                 "title": "Python architecture reference",
                 "source_id": "fixture:python-architecture",
                 "excerpt": "Prefer explicit interfaces and deterministic tests.",
+                "license_status": "public_domain", "review_status": "approved",
             }],
             "authority": "reference_only",
         }
@@ -160,6 +161,44 @@ class ProgramCreationAITests(unittest.TestCase):
                 "description": "Create a safe workflow application.",
                 "languages": ["Python\x00"],
             })
+
+    def test_external_model_receives_only_approved_public_domain_knowledge(self):
+        generated = {
+            "title": "Safe tool", "language": "python", "model": "test-model",
+            "source": "print('ok')\n", "provider": "openai",
+            "execution_enabled": False, "deployment_enabled": False,
+            "human_review_required": True,
+        }
+        reviewed = {
+            "status": "static_review_passed", "repair_required": False,
+            "findings": [], "validation_level": "parser_validated",
+        }
+        context = {
+            "knowledge_state": "available",
+            "results": [
+                {"title": "Internal matrix volume", "source_id": "internal-1",
+                 "excerpt": "private internal test text", "license_status": "internal",
+                 "review_status": "approved"},
+                {"title": "Public domain guide", "source_id": "public-1",
+                 "excerpt": "public domain test text", "license_status": "public_domain",
+                 "review_status": "approved"},
+                {"title": "Unreviewed public guide", "source_id": "pending-1",
+                 "excerpt": "pending content", "license_status": "public_domain",
+                 "review_status": "pending"},
+            ],
+            "authority": "reference_only",
+        }
+        with patch("greenco_agent_knowledge.draw_for_agent", return_value=context):
+            with patch("model_gateway.generate_source", return_value=generated) as provider:
+                with patch("fix_coding_ai.review_source", return_value=reviewed):
+                    generate_program_source({
+                        "title": "Safe tool", "description": "Create a small safe Python helper.",
+                        "category": "custom", "language": "python", "data_sensitivity": "public",
+                        "provider_processing_approved": True, "model_usage_cost_approved": True,
+                    })
+        refs = provider.call_args.args[0]["reference_context"]
+        self.assertEqual([item["source_id"] for item in refs], ["public-1"])
+
 
 if __name__ == "__main__":
     unittest.main()

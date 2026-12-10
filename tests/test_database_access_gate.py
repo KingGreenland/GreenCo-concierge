@@ -117,6 +117,34 @@ class DatabaseAccessGateTests(unittest.TestCase):
                     self.fail("wrong database host must be rejected before connecting")
             connector.assert_not_called()
 
+
+    def test_database_url_must_match_exact_clone_database_name_and_port(self):
+        env = {
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_PORT": "5432",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            self.assertTrue(database.database_url_host_matches(
+                "postgresql://reader:pass@clone-db.synthetic.invalid:5432/greenco_clone_matrix"
+            ))
+            self.assertFalse(database.database_url_host_matches(
+                "postgresql://reader:pass@clone-db.synthetic.invalid:5433/greenco_clone_matrix"
+            ))
+            self.assertFalse(database.database_url_host_matches(
+                "postgresql://reader:pass@clone-db.synthetic.invalid:5432/master_database"
+            ))
+
+    def test_invalid_owner_database_port_closes_database_gate(self):
+        with patch.dict(os.environ, {
+            "RENDER_SERVICE_ID": database.CLONE_SERVICE_ID,
+            "GREENCO_CLONE_DB_ISOLATED": "true",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_clone_matrix",
+            "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
+            "GREENCO_CLONE_DATABASE_PORT": "70000",
+        }, clear=True):
+            self.assertFalse(database.database_writes_enabled())
+
     def test_database_host_allowlist_rejects_non_postgresql_url_schemes(self):
         with patch.dict(os.environ, {
             "GREENCO_CLONE_DATABASE_HOST": "clone-db.synthetic.invalid",
@@ -177,8 +205,10 @@ class DatabaseAccessGateTests(unittest.TestCase):
                 return self.many or []
 
         class FakeConnection:
-            def __init__(self, extra_table=False):
+            def __init__(self, extra_table=False, unsafe_function=False, extra_membership=False):
                 self.extra_table = extra_table
+                self.unsafe_function = unsafe_function
+                self.extra_membership = extra_membership
                 self.statements = []
             def __enter__(self):
                 return self
@@ -190,6 +220,10 @@ class DatabaseAccessGateTests(unittest.TestCase):
                 self.statements.append(sql)
                 if "current_database()" in sql:
                     return Cursor({"database_name": "greenco_clone_matrix"})
+                if "FROM pg_auth_members" in sql:
+                    return Cursor(many=([{"granted_role": "member_data_reader"}] if self.extra_membership else []))
+                if "FROM pg_proc p" in sql:
+                    return Cursor(many=([{"schema_name": "public", "function_name": "read_private_data", "can_execute": True}] if self.unsafe_function else []))
                 if "FROM pg_class c" in sql:
                     rows = [
                         {"schema_name": "public", "object_name": table,
@@ -239,6 +273,23 @@ class DatabaseAccessGateTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "strict read-only table allowlist"):
                 with database.matrix_read_only_connection():
                     self.fail("reader with access to member records must be rejected")
+
+        unsafe_function = FakeConnection(unsafe_function=True)
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            database.psycopg, "connect", return_value=unsafe_function
+        ):
+            with self.assertRaisesRegex(RuntimeError, "SECURITY DEFINER"):
+                with database.matrix_read_only_connection():
+                    self.fail("reader must not execute user-defined security-definer functions")
+
+        extra_membership = FakeConnection(extra_membership=True)
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            database.psycopg, "connect", return_value=extra_membership
+        ):
+            with self.assertRaisesRegex(RuntimeError, "member of any other PostgreSQL role"):
+                with database.matrix_read_only_connection():
+                    self.fail("reader must not inherit or switch to another role")
+
 
 
 if __name__ == "__main__":

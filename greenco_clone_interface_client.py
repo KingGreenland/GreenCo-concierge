@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import json
 import os
+import ssl
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 DEFAULT_BASE_URL = "https://greenco-concierge-evolution-test.onrender.com"
 EXPECTED_CONCIERGE_ID = "greenco-concierge-evolution-test"
@@ -54,7 +55,7 @@ class CloneConciergeClient:
             headers["Content-Type"] = "application/json"
         request = Request(self.base_url + path, data=body, headers=headers, method=method)
         try:
-            with build_opener(_NoRedirect).open(request, timeout=self.timeout) as response:
+            with build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context()), _NoRedirect()).open(request, timeout=self.timeout) as response:
                 raw = response.read(2_000_001)
                 if len(raw) > 2_000_000:
                     raise CloneInterfaceError("Clone response exceeded the 2 MB client limit.")

@@ -14,6 +14,36 @@ GOOD_STATUS = {
 
 
 class CloneMCPBridgeTests(unittest.TestCase):
+    def test_request_uses_redirect_rejecting_opener(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit): return b'{"status":"connected"}'
+        class Opener:
+            def __init__(self): self.handlers = None
+            def open(self, request, timeout):
+                self.request = request
+                self.timeout = timeout
+                return Response()
+        opener = Opener()
+        with patch.dict("os.environ", {"GREENCO_CLONE_INTERFACE_TOKEN": "test-token"}), \
+             patch.object(bridge, "build_opener", side_effect=lambda *handlers: (setattr(opener, "handlers", handlers) or opener)):
+            result = bridge._request("/api/clone-interface/status")
+        self.assertEqual(result["status"], "connected")
+        self.assertTrue(any(isinstance(item, bridge._RejectRedirects) for item in opener.handlers))
+        self.assertTrue(any(isinstance(item, bridge.ProxyHandler) and item.proxies == {} for item in opener.handlers))
+        self.assertTrue(any(isinstance(item, bridge.HTTPSHandler) for item in opener.handlers))
+        self.assertEqual(opener.request.full_url, bridge.CLONE_BASE + "/api/clone-interface/status")
+        self.assertEqual(opener.timeout, 18)
+
+    def test_redirect_handler_refuses_redirect_target(self):
+        handler = bridge._RejectRedirects()
+        request = bridge.Request(bridge.CLONE_BASE + "/api/clone-interface/status")
+        self.assertIsNone(handler.redirect_request(
+            request, None, 302, "Found", {"Location": "https://outside.example/collect"},
+            "https://outside.example/collect"
+        ))
+
     def test_status_checks_clone_identity_and_master_isolation(self):
         with patch.object(bridge, "_request", return_value=GOOD_STATUS):
             result = bridge._call_tool("clone_status", {})

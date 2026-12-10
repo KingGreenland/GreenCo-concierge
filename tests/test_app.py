@@ -1565,5 +1565,62 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(error.exception.read().decode("utf-8"), "Page not found")
 
 
+    def test_external_ai_repair_blocks_unknown_and_nonpublic_original_artifacts(self):
+        artifact_id = "11111111-1111-4111-8111-111111111111"
+        for sensitivity in ("unknown", "internal", "confidential", "regulated"):
+            original = {
+                "artifact_id": artifact_id, "owner_email": "owner@example.com",
+                "title": "Private program", "language": "python", "filename": "main.py",
+                "source_text": "print('synthetic')", "data_sensitivity": sensitivity,
+            }
+            with self.subTest(sensitivity=sensitivity):
+                with (
+                    patch.object(Handler, "authorized", return_value=True),
+                    patch.object(Handler, "same_origin_request", return_value=True),
+                    patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+                    patch.object(app.database, "initialize"),
+                    patch.object(app.database, "get_program_artifact", return_value=original),
+                    patch.object(app.fix_coding_ai, "review_source") as review,
+                    patch.object(app.model_gateway, "generate_source") as generate,
+                    patch("app.rate_limited", return_value=False),
+                ):
+                    status, _, body = self.post("/api/programs/fix-generate", {
+                        "artifact_id": artifact_id,
+                        "provider_processing_approved": True,
+                        "model_usage_cost_approved": True,
+                    })
+                self.assertEqual(status, 403, body.decode())
+                self.assertIn("classified public", json.loads(body)["error"])
+                review.assert_not_called()
+                generate.assert_not_called()
+
+
+    def test_external_ai_repair_requires_public_classification_for_repair_direction(self):
+        artifact_id = "22222222-2222-4222-8222-222222222222"
+        original = {
+            "artifact_id": artifact_id, "owner_email": "owner@example.com",
+            "title": "Public source", "language": "python", "filename": "main.py",
+            "source_text": "print('public')", "data_sensitivity": "public",
+        }
+        with (
+            patch.object(Handler, "authorized", return_value=True),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
+            patch.object(app.database, "initialize"),
+            patch.object(app.database, "get_program_artifact", return_value=original),
+            patch.object(app.fix_coding_ai, "review_source") as review,
+            patch.object(app.model_gateway, "generate_source") as generate,
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, _, body = self.post("/api/programs/fix-generate", {
+                "artifact_id": artifact_id, "repair_direction": "Include internal roadmap details.",
+                "provider_processing_approved": True, "model_usage_cost_approved": True,
+            })
+        self.assertEqual(status, 403, body.decode())
+        self.assertIn("separately classified public", json.loads(body)["error"])
+        review.assert_not_called()
+        generate.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

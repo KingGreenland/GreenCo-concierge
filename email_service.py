@@ -13,7 +13,6 @@ import smtplib
 import access_boundary
 import email_validation
 from email.message import EmailMessage
-from urllib.parse import urlencode
 from email.utils import parseaddr
 
 
@@ -93,12 +92,14 @@ def provider_status():
     smtp_ready = False
     try:
         host = _single_line(os.environ.get("SMTP_HOST", ""), "SMTP host", 255)
+        approved_host = _single_line(os.environ.get("SMTP_ALLOWED_HOST", ""), "SMTP allowed host", 255)
         sender = validate_recipient(os.environ.get("SMTP_FROM", ""))
         port = int(os.environ.get("SMTP_PORT", "587"))
         username = os.environ.get("SMTP_USERNAME", "").strip()
         password = os.environ.get("SMTP_PASSWORD", "")
         smtp_ready = (
             bool(re.fullmatch(r"[A-Za-z0-9.-]+", host))
+            and host.lower().rstrip(".") == approved_host.lower().rstrip(".")
             and bool(sender)
             and 1 <= port <= 65535
             and bool(username) == bool(password)
@@ -129,12 +130,14 @@ def send_via_smtp(recipient, subject, body, *, member_id=None, access_grant_id=N
         raise PermissionError("Explicit approval of any possible email delivery cost is required.")
     if not access_boundary.authorize_access(member_id, access_grant_id, "email_account", draft["to"], "send"):
         raise PermissionError("The member has not authorized sending to this recipient.")
-    required = ("SMTP_HOST", "SMTP_FROM")
+    required = ("SMTP_HOST", "SMTP_ALLOWED_HOST", "SMTP_FROM")
     if any(not os.environ.get(key, "").strip() for key in required):
         raise RuntimeError("GreenCo outbound email is not configured.")
     host = _single_line(os.environ["SMTP_HOST"], "SMTP host", 255)
-    if not re.fullmatch(r"[A-Za-z0-9.-]+", host):
-        raise RuntimeError("SMTP_HOST must be a valid DNS hostname.")
+    approved_host = _single_line(os.environ["SMTP_ALLOWED_HOST"], "SMTP allowed host", 255)
+    if (not re.fullmatch(r"[A-Za-z0-9.-]+", host)
+            or host.lower().rstrip(".") != approved_host.lower().rstrip(".")):
+        raise RuntimeError("SMTP_HOST must exactly match the owner-approved SMTP_ALLOWED_HOST.")
     sender = validate_recipient(os.environ["SMTP_FROM"])
     try:
         port = int(os.environ.get("SMTP_PORT", "587"))

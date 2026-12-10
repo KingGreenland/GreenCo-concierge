@@ -75,7 +75,15 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertTrue(report["source_inventory_complete"],
                         report["unclassified_source_modules"])
         self.assertIn("clone_data_flow_audit", report["component_test_plans"])
-        self.assertIn("master_boundary", {row["domain"] for row in report["source_modules"]})
+        domains = {row["domain"] for row in report["source_modules"]}
+        source_paths = {row["path"] for row in report["source_modules"]}
+        repository_root = Path(__file__).resolve().parents[1]
+        if (repository_root / "greenco_master_control.py").is_file():
+            self.assertIn("master_boundary", domains)
+        else:
+            # Clone-only portable bundles intentionally exclude Master control code.
+            self.assertNotIn("greenco_master_control.py", source_paths)
+        self.assertTrue(report["source_inventory_complete"])
 
 
 if __name__ == "__main__":

@@ -31,17 +31,36 @@ def expected_clone_database_host() -> str:
     return value
 
 
+def expected_clone_database_port() -> int | None:
+    """Return the exact owner-configured Clone PostgreSQL port (5432 by default)."""
+    raw = os.environ.get("GREENCO_CLONE_DATABASE_PORT", "5432").strip()
+    try:
+        port = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return port if 1 <= port <= 65535 else None
+
+
 def database_url_host_matches(url: str) -> bool:
-    """Check the configured URL host before opening any connection."""
-    expected = expected_clone_database_host()
+    """Check exact Clone host, port, and database path before opening any connection."""
+    expected_host = expected_clone_database_host()
+    expected_name = expected_clone_database_name()
+    expected_port = expected_clone_database_port()
     try:
         parsed = urlsplit(url)
         if parsed.scheme.lower() not in {"postgres", "postgresql"}:
             return False
-        actual = parsed.hostname
+        actual_host = parsed.hostname
+        actual_port = parsed.port or 5432
+        actual_name = parsed.path.lstrip("/")
     except (TypeError, ValueError):
         return False
-    return bool(expected and actual and actual.lower().rstrip(".") == expected)
+    return bool(
+        expected_host and expected_name and expected_port
+        and actual_host and actual_host.lower().rstrip(".") == expected_host
+        and actual_port == expected_port
+        and actual_name == expected_name
+    )
 
 
 def database_identity_matches(conn) -> bool:
@@ -61,6 +80,7 @@ def database_writes_enabled() -> bool:
         and os.environ.get("GREENCO_CLONE_DB_ISOLATED", "").strip().lower() == "true"
         and bool(expected_clone_database_name())
         and bool(expected_clone_database_host())
+        and expected_clone_database_port() is not None
     )
 
 
@@ -127,6 +147,26 @@ def matrix_read_only_connection():
                 "rolsuper", "rolcreatedb", "rolcreaterole", "rolreplication", "rolbypassrls"
             )):
                 raise RuntimeError("Matrix reader role has prohibited PostgreSQL role privileges.")
+            memberships = conn.execute("""
+                SELECT granted.rolname AS granted_role
+                FROM pg_auth_members m
+                JOIN pg_roles member ON member.oid = m.member
+                JOIN pg_roles granted ON granted.oid = m.roleid
+                WHERE member.rolname = current_user
+            """).fetchall()
+            if memberships:
+                raise RuntimeError("Matrix reader role must not be a member of any other PostgreSQL role.")
+            security_definers = conn.execute("""
+                SELECT n.nspname AS schema_name, p.proname AS function_name,
+                       has_function_privilege(current_user, p.oid, 'EXECUTE') AS can_execute
+                FROM pg_proc p
+                JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE p.prosecdef
+                  AND n.nspname NOT IN ('pg_catalog','information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+            """).fetchall()
+            if any(row.get("can_execute") for row in security_definers):
+                raise RuntimeError("Matrix reader role has EXECUTE access to a user-defined SECURITY DEFINER function.")
             rows = conn.execute("""
                 SELECT n.nspname AS schema_name, c.relname AS object_name,
                        c.relkind AS object_kind,
@@ -443,10 +483,13 @@ SCHEMA_STATEMENTS = (
         filename VARCHAR(180) NOT NULL,
         source_text TEXT NOT NULL,
         source_sha256 CHAR(64) NOT NULL,
+        data_sensitivity VARCHAR(24) NOT NULL DEFAULT 'unknown'
+            CHECK (data_sensitivity IN ('public','internal','confidential','regulated','unknown')),
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '30 days'
     )
     """,
+    "ALTER TABLE program_artifacts ADD COLUMN IF NOT EXISTS data_sensitivity VARCHAR(24) NOT NULL DEFAULT 'unknown' CHECK (data_sensitivity IN ('public','internal','confidential','regulated','unknown'))",
     "CREATE INDEX IF NOT EXISTS program_artifacts_owner_created_idx ON program_artifacts (owner_email, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS program_artifacts_expiry_idx ON program_artifacts (expires_at)",
     """
@@ -1737,6 +1780,9 @@ def create_program_artifact(data):
     required = ("artifact_id", "owner_email", "title", "language", "filename", "source_text", "source_sha256")
     if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
         raise ValueError("Program artifact fields are incomplete")
+    sensitivity = data.get("data_sensitivity", "unknown")
+    if not isinstance(sensitivity, str) or sensitivity not in {"public", "internal", "confidential", "regulated", "unknown"}:
+        raise ValueError("Program artifact data_sensitivity is invalid")
     encoded = data["source_text"].encode("utf-8")
     if len(encoded) > 100_000:
         raise ValueError("Program artifact exceeds the storage limit")
@@ -1748,11 +1794,12 @@ def create_program_artifact(data):
         return conn.execute(
             """
             INSERT INTO program_artifacts (
-                artifact_id, owner_email, title, language, filename, source_text, source_sha256
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-            RETURNING artifact_id, title, language, filename, source_sha256, created_at, expires_at
+                artifact_id, owner_email, title, language, filename, source_text, source_sha256,
+                data_sensitivity
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING artifact_id, title, language, filename, source_sha256, data_sensitivity, created_at, expires_at
             """,
-            tuple(data[key] for key in required),
+            tuple(data[key] for key in required) + (sensitivity,),
         ).fetchone()
 
 
@@ -1762,7 +1809,7 @@ def get_program_artifact(artifact_id, owner_email):
         return conn.execute(
             """
             SELECT artifact_id, owner_email, title, language, filename,
-                   source_text, source_sha256, created_at, expires_at
+                   source_text, source_sha256, data_sensitivity, created_at, expires_at
             FROM program_artifacts
             WHERE artifact_id = %s AND owner_email = %s AND expires_at > NOW()
             """,

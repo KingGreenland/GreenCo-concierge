@@ -11,7 +11,7 @@ import os
 import re
 import ssl
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 MAX_PROMPT_CHARS = 12_000
 MAX_OUTPUT_CHARS = 100_000
@@ -98,19 +98,24 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("reference_context must contain at most five bounded references.")
     safe_references = []
     for item in reference_context:
-        if not isinstance(item, dict) or set(item) - {"title", "source_id", "excerpt"}:
+        if not isinstance(item, dict) or set(item) - {"title", "source_id", "excerpt", "license_status", "review_status"}:
             raise ModelGatewayError("Each reference must contain only title, source_id and excerpt.")
         title_text = item.get("title", "")
         source_id = item.get("source_id", "")
         excerpt = item.get("excerpt", "")
+        license_status = item.get("license_status")
+        review_status = item.get("review_status")
         if (not isinstance(title_text, str) or len(title_text) > 180
                 or not isinstance(source_id, str) or len(source_id) > 180
                 or not isinstance(excerpt, str) or len(excerpt) > 1200):
             raise ModelGatewayError("Knowledge references exceed the allowed field limits.")
+        if license_status != "public_domain" or review_status != "approved":
+            raise PermissionError("Only Librarian-approved public-domain knowledge excerpts may be sent to the external model provider.")
         if excerpt.strip():
             safe_references.append({
                 "title": title_text.strip(), "source_id": source_id.strip(),
-                "excerpt": excerpt.strip(),
+                "excerpt": excerpt.strip(), "license_status": license_status,
+                "review_status": review_status,
             })
 
     system_prompt = (
@@ -148,7 +153,7 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         "Accept": "application/json",
         "User-Agent": "GreenCo-Concierge/1.0",
     })
-    client = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
+    client = opener or build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
     try:
         response = client.open(request, timeout=TIMEOUT_SECONDS)
         with response:
@@ -238,6 +243,12 @@ def generate_concierge_reply(payload: dict, *, coordination_package=None, opener
             "greenco_clone_concierge_intelligence_package",
         }:
             raise ModelGatewayError("The active Concierge control plane supplied an invalid evidence package.")
+        if (payload.get("coordination_package_processing_approved") is not True
+                or coordination_package.get("external_processing_approved") is not True
+                or coordination_package.get("data_sensitivity") != "public"):
+            raise PermissionError(
+                "Coordination evidence remains internal unless the package itself is classified public and both package-export and provider-processing approvals are explicit."
+            )
         clone_package = coordination_package.get("kind") == "greenco_clone_concierge_intelligence_package"
         coordination_owner = "Clone Concierge" if clone_package else "Master Concierge"
         coordination_package_id = coordination_package.get("package_id")
@@ -269,7 +280,7 @@ def generate_concierge_reply(payload: dict, *, coordination_package=None, opener
         "Accept": "application/json",
         "User-Agent": "GreenCo-Concierge/1.0",
     })
-    client = opener or build_opener(HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
+    client = opener or build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context()), _RejectRedirects())
     try:
         response = client.open(request, timeout=TIMEOUT_SECONDS)
         with response:
