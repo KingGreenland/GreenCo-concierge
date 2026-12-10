@@ -274,7 +274,9 @@ def build_worker_adapter():
             }
         if operation == "archive_preview":
             import greenco_matrix_archive as archive
-            result = archive.preview_archive_candidates(limit=payload.get("limit", 100))
+            result = archive.preview_archive_candidates(
+                limit=payload.get("limit", 100), document_ids=payload.get("document_ids")
+            )
             return {
                 "verified": True, "completion_kind": "matrix_archive_candidate_preview",
                 "result": result, "evidence_ref": "matrix-archive-preview:" + job["work_order_id"],
@@ -296,6 +298,7 @@ def build_worker_adapter():
                 approval_ref=_clean(payload.get("approval_ref"), "approval_ref", 64),
                 key_provider=get_archive_key,
                 limit=payload.get("limit", 100),
+                document_ids=payload.get("document_ids"),
             )
             return {
                 "verified": True, "completion_kind": "matrix_archive_created",
