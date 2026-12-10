@@ -743,3 +743,18 @@ This entry supersedes any earlier blanket "green" interpretation where fresh liv
 
 ### Disposition
 The source/CI packages listed as passed are verified only at their exact tested branch heads and only for the named tests. The PR #162 syntax defect has been corrected but awaits fresh CI. PR #150/#151 remain red. PR #139 exact-head CI is missing. Live Matrix/Librarian integration, database privilege isolation, persistent language volume, customer asset-rights, workers, owner login, backups, and external/licensing acceptance remain open or deferred. Project completion is NOT established.
+
+
+## 2026-12-10 — Render configuration and stale-branch reconciliation
+
+Read-only inspection reconfirmed the following operational facts:
+
+- Clone Render web service `srv-dc9j8jou01pc73a9sa10` is linked to `fix/librarian-retrieval-observability-and-gap-gating`, with auto-deploy disabled. Current live deployment remains `dep-dcd339c0916s73b6gpeg`, commit `ca0608a9e22b355ec9364984e4420c058c2dabe5`. No deploy was triggered.
+- Render workspace lists one PostgreSQL instance, `dpg-dc8464h5efls73a8u210-a`; the DB IP allowlist is empty. This confirms no separate Clone DB is currently provisioned in the inspected workspace, but does not establish whether the single DB contains Master data. Do not query Master or assume isolation.
+- Clone web-service ingress includes `0.0.0.0/0` ("everywhere"). This is too broad for the desired isolated testing posture. No change was made because an approved fixed CIDR/VPN access model is not established; guessing an address could lock out the owner.
+- PR #150 and #151 target base SHA `4009065f004503c7d48378057c1e27c969363c2d`, while the active Librarian base has advanced to `b464c85552d29489666b38f79a9b1f0e6b32f652`. Their failed exact-head regression evidence is genuine but their branches also require reconciliation with the current base before final acceptance.
+- PR #150 failure log confirms stale Master-specific draw-point and authority expectations, a knowledge-state expectation that ignores the new `matrix_access_not_verified` safe gate, context-manager mocks that do not match the current database adapter, an outdated UI title assertion, and a metadata-size assertion failure. Do not weaken access gates or reintroduce Master routing to make tests green. Update stale tests to the Clone-only contract, repair true implementation defects, and rerun the full suite after base reconciliation.
+- PR #162 syntax repair remains commit `0bd76f22a874416b636ddcc9781b920c21368179`; Actions returned no exact-head workflow run. Compile, regression, and browser smoke remain unverified.
+- Created release gate #184 and added the above deployment, database, ingress, and branch-base findings. #184 remains open.
+
+No Render settings, database grants, IP allowlists, secrets, deployment state, or Matrix records were modified. No Master/main/production changes and no paid commitments were made.
