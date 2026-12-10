@@ -99,6 +99,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
 
         with (
             patch.object(matrix, "ensure_schema"),
+            patch.object(matrix, "require_matrix_writer"),
             patch.object(matrix.database, "matrix_writer_connection", side_effect=connection),
         ):
             result = matrix.create_or_get_research_task(
