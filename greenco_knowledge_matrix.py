@@ -267,13 +267,22 @@ def ensure_schema():
         return
     with database.matrix_reader_connection() as c:
         row = c.execute(
-            "SELECT to_regclass('public.knowledge_sources') AS sources, "
+            "SELECT to_regclass('public.knowledge_topics') AS topics, "
+            "to_regclass('public.knowledge_jurisdictions') AS jurisdictions, "
+            "to_regclass('public.knowledge_sources') AS sources, "
             "to_regclass('public.knowledge_documents') AS documents, "
             "to_regclass('public.knowledge_chunks') AS chunks, "
-            "to_regclass('public.knowledge_research_tasks') AS research_tasks"
+            "to_regclass('public.knowledge_source_topics') AS source_topics, "
+            "to_regclass('public.knowledge_research_tasks') AS research_tasks, "
+            "to_regclass('public.knowledge_access_audit') AS access_audit, "
+            "to_regclass('public.knowledge_ingestion_runs') AS ingestion_runs, "
+            "to_regclass('public.knowledge_test_cases') AS test_cases, "
+            "to_regclass('public.knowledge_matrix_ownership') AS ownership"
         ).fetchone()
     if not row or not all(row.get(key) for key in (
-        "sources", "documents", "chunks", "research_tasks"
+        "topics", "jurisdictions", "sources", "documents", "chunks",
+        "source_topics", "research_tasks", "access_audit", "ingestion_runs",
+        "test_cases", "ownership"
     )):
         raise KnowledgeMatrixError(
             "The Clone-owned Matrix schema is not initialized; runtime DDL is disabled."
