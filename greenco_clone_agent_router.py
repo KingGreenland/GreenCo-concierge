@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import sys
 import uuid
 from typing import Any
 
@@ -56,6 +57,14 @@ class AgentMessageError(ValueError):
 def _clone_guard() -> None:
     if os.environ.get("RENDER_SERVICE_ID", "").strip() != CLONE_SERVICE_ID:
         raise AgentMessageError("clone_service_identity_not_verified")
+
+
+def _loaded_module(name: str):
+    """Use only modules already loaded by the Clone app; never trigger import-time work."""
+    module = sys.modules.get(name)
+    if module is None:
+        raise AgentMessageError("agent_module_not_loaded")
+    return module
 
 
 def _clean_context(value: Any) -> list[dict]:
@@ -137,7 +146,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         }
 
     if recipient == "greenco-conversation-ai":
-        import greenco_conversation_ai
+        greenco_conversation_ai = _loaded_module("greenco_conversation_ai")
         result = greenco_conversation_ai.respond(message, conversation=context, current_path="/")
         reply = result.get("message") if isinstance(result, dict) else None
         if not isinstance(reply, str) or not reply.strip():
@@ -145,7 +154,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         detail = {"agent_result": _plain_result(result), "adapter_kind": "conversation_response"}
 
     elif recipient == "greenco-reasoning-core":
-        import greenco_reasoning_core
+        greenco_reasoning_core = _loaded_module("greenco_reasoning_core")
         result = greenco_reasoning_core.analyze(message, conversation=context)
         reply = result.get("message") if isinstance(result, dict) else None
         if not isinstance(reply, str) or not reply.strip():
@@ -153,7 +162,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         detail = {"agent_result": _plain_result(result), "adapter_kind": "read_only_reasoning"}
 
     elif recipient in {"greenco-knowledge-research-worker", "greenco-filing-system-clone"}:
-        import greenco_knowledge_retrieval
+        greenco_knowledge_retrieval = _loaded_module("greenco_knowledge_retrieval")
         raw_matches = greenco_knowledge_retrieval.search(message, limit=5, max_chars=700)
         matches = [item for item in raw_matches if isinstance(item, dict)][:5] if isinstance(raw_matches, list) else []
         reply = (
@@ -170,7 +179,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         }
 
     elif recipient == "greenco-program-creation-ai":
-        import program_creation_ai
+        program_creation_ai = _loaded_module("program_creation_ai")
         request = _message_object(message) or {
             "title": message.strip().splitlines()[0][:160],
             "description": message.strip(),
@@ -184,7 +193,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         detail = {"agent_result": result_data, "adapter_kind": "review_only_program_plan"}
 
     elif recipient == "greenco-fix-coding-ai":
-        import fix_coding_ai
+        fix_coding_ai = _loaded_module("fix_coding_ai")
         request = _message_object(message) or {"language": "python", "source": message}
         result = fix_coding_ai.review_source(request)
         result_data = _plain_result(result)
@@ -194,7 +203,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         detail = {"agent_result": result_data, "adapter_kind": "static_source_review"}
 
     elif recipient == "greenco-creator-agent":
-        import creator_agent
+        creator_agent = _loaded_module("creator_agent")
         request = _message_object(message) or {
             "title": message.strip().splitlines()[0][:120],
             "description": message.strip(),
@@ -208,7 +217,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         detail = {"agent_result": result_data, "adapter_kind": "review_only_creator_plan"}
 
     elif recipient == "greenco-program-evolution-ai":
-        import program_evolution_ai
+        program_evolution_ai = _loaded_module("program_evolution_ai")
         result = program_evolution_ai.run_connection_diagnostic()
         result_data = _plain_result(result)
         for key in ("writes_performed", "work_orders_created", "permissions_changed", "secrets_recorded"):
@@ -222,7 +231,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         }
 
     elif recipient == "greenco-clone-control":
-        import greenco_clone_control
+        greenco_clone_control = _loaded_module("greenco_clone_control")
         # An empty response intentionally prevents coordinate_chat from classifying
         # this as an approved program-build intent and submitting a work order.
         result = greenco_clone_control.coordinate_chat(
@@ -238,7 +247,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         detail = {"agent_result": result_data, "adapter_kind": "advisory_clone_coordination"}
 
     elif recipient == "greenco-video-evolution-ai":
-        import video_evolution
+        video_evolution = _loaded_module("video_evolution")
         request = _message_object(message)
         brief = request.get("message", request.get("brief", "")) if request else message
         preferences = request.get("preferences", {}) if request else {}
@@ -253,7 +262,7 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
         detail = {"agent_result": result_data, "adapter_kind": "review_only_video_plan"}
 
     else:  # greenco-integration-deployment-ai
-        import integration_deployment_ai
+        integration_deployment_ai = _loaded_module("integration_deployment_ai")
         request = _message_object(message)
         components = request.get("components") if request else None
         if not isinstance(components, list):
