@@ -475,9 +475,9 @@ def open_section(slug: str, *, limit: int = 50) -> dict:
         raise ValueError("Section result limit must be an integer.") from None
     if isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("Section result limit must be from 1 to 100.")
-    ensure_schema()
+    verify_catalog_schema()
     normalized = _slug(slug)
-    with database.connection() as conn:
+    with database.matrix_read_only_connection() as conn:
         section = conn.execute(
             "SELECT node_id::text AS node_id,parent_id::text AS parent_id,node_type,slug,title,description,status "
             "FROM knowledge_catalog_nodes WHERE slug=%s AND status='active' LIMIT 1",
@@ -507,10 +507,6 @@ def open_section(slug: str, *, limit: int = 50) -> dict:
                ORDER BY d.title LIMIT %s""",
             (section["node_id"], limit),
         ).fetchall()
-        _event(conn, "section_opened", section["node_id"], {
-            "slug": normalized, "document_count": len(documents),
-            "actor": "clone_librarian", "descendant_sections_included": True,
-        })
     return {
         "section": dict(section),
         "opened": True,
@@ -727,9 +723,9 @@ def scan_files() -> dict:
     return stats
 
 def maintenance_report(*, limit: int = 100) -> dict:
-    ensure_schema()
+    verify_catalog_schema()
     limit = max(1, min(int(limit), 500))
-    with database.connection() as conn:
+    with database.matrix_read_only_connection() as conn:
         counts = {
             "files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry").fetchone()["n"],
             "missing_files": conn.execute("SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_status='missing'").fetchone()["n"],
