@@ -122,14 +122,21 @@ def matrix_archive_read_only_enabled() -> bool:
 
 
 @contextmanager
-def matrix_read_only_connection(*, allowed_tables=None, archive_reader=False):
+def matrix_read_only_connection(*, allowed_tables=None, archive_reader=False, asset_rights_reader=False):
     """Open a dedicated read-only role with an exact table allowlist.
 
-    The core reader is restricted to nine retrieval/catalog tables. The archive
-    reader uses a separate URL and role restricted to those nine plus two archive
-    registry tables. Neither role may own objects, write, or create in schemas.
+    Core, archive, and customer-asset readers use separate URLs and roles. Each
+    role is checked against its exact table allowlist and must have no write,
+    ownership, elevated-role, or schema-create privileges.
     """
-    if archive_reader:
+    if sum(bool(v) for v in (archive_reader, asset_rights_reader)) > 1:
+        raise ValueError("Select only one specialized Matrix reader.")
+    if asset_rights_reader:
+        if not matrix_asset_rights_read_only_enabled():
+            raise RuntimeError("Dedicated Clone customer-asset rights reader is not configured.")
+        url = matrix_asset_rights_read_only_url()
+        default_tables = MATRIX_ASSET_RIGHTS_READ_TABLES
+    elif archive_reader:
         if not matrix_archive_read_only_enabled():
             raise RuntimeError("Dedicated Clone Matrix archive reader is not configured.")
         url = matrix_archive_read_only_url()
@@ -211,6 +218,46 @@ MATRIX_ARCHIVE_READ_TABLES = MATRIX_READ_TABLES | frozenset({
 def matrix_archive_read_only_connection():
     """Open the archive reader with its own exact 11-table SELECT allowlist."""
     with matrix_read_only_connection(archive_reader=True) as conn:
+        yield conn
+
+
+MATRIX_ASSET_RIGHTS_READ_TABLES = frozenset({
+    ("public", "customer_asset_identities"),
+    ("public", "customer_asset_memberships"),
+    ("public", "customer_asset_authorities"),
+    ("public", "customer_created_assets"),
+    ("public", "customer_asset_party_rights"),
+    ("public", "customer_asset_versions"),
+    ("public", "customer_asset_lineage"),
+    ("public", "customer_asset_rights_evidence"),
+    ("public", "customer_asset_rights_events"),
+    ("public", "customer_asset_export_receipts"),
+})
+
+
+def matrix_asset_rights_read_only_url() -> str:
+    """Return the dedicated customer-asset reader URL, never the core Matrix URL."""
+    return os.environ.get("GREENCO_CLONE_ASSET_RIGHTS_READONLY_DATABASE_URL", "").strip()
+
+
+def matrix_asset_rights_read_only_enabled() -> bool:
+    """Require an isolated, distinct, owner-approved customer-asset read role."""
+    asset_url = matrix_asset_rights_read_only_url()
+    core_url = matrix_read_only_url()
+    archive_url = matrix_archive_read_only_url()
+    return (
+        _matrix_reader_gates(asset_url)
+        and os.environ.get("GREENCO_CLONE_ASSET_RIGHTS_MATRIX_ENABLED", "").strip().lower() == "true"
+        and os.environ.get("GREENCO_CLONE_ASSET_RIGHTS_MATRIX_ISOLATED", "").strip().lower() == "true"
+        and asset_url != core_url
+        and asset_url != archive_url
+    )
+
+
+@contextmanager
+def matrix_asset_rights_read_only_connection():
+    """Open the separate exact 10-table customer-asset rights reader."""
+    with matrix_read_only_connection(asset_rights_reader=True) as conn:
         yield conn
 
 
