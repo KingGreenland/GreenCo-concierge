@@ -691,6 +691,34 @@ def register_runtime_ai_status():
         import greenco_ai_registry
         is_test_deployment = is_clone_deployment()
         if is_test_deployment:
+            try:
+                assessment = internal_test_system.build_system_assessment(Path(__file__).resolve().parent)
+                flow = assessment.get("data_flow_audit") or {}
+                flow_payload = {
+                    "status": flow.get("status"),
+                    "python_source_count": flow.get("python_source_count"),
+                    "outbound_surface_count": flow.get("outbound_surface_count"),
+                    "outbound_surfaces": [
+                        {
+                            "path": row.get("path"),
+                            "network_imports": row.get("network_imports", []),
+                            "outbound_calls": row.get("outbound_calls", []),
+                            "url_hosts": row.get("url_hosts", []),
+                            "environment_keys": row.get("environment_keys", []),
+                            "secret_like_environment_keys": row.get("secret_like_environment_keys", []),
+                        }
+                        for row in flow.get("outbound_surfaces", [])
+                    ],
+                    "source_inventory_complete": assessment.get("source_inventory_complete"),
+                    "unclassified_source_modules": assessment.get("unclassified_source_modules", []),
+                    "safety": flow.get("safety", {}),
+                }
+                print("GREENCO_CLONE_DATA_FLOW_AUDIT: " + json.dumps(flow_payload, sort_keys=True), flush=True)
+            except Exception as audit_error:
+                print("GREENCO_CLONE_DATA_FLOW_AUDIT: " + json.dumps({
+                    "status": "inconclusive", "error_type": type(audit_error).__name__,
+                    "secret_values_read": False,
+                }, sort_keys=True), flush=True)
             threading.Thread(
                 target=run_clone_interface_smoke_test,
                 name="greenco-clone-interface-smoke-test",
