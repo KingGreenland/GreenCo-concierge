@@ -55,6 +55,7 @@ def status() -> dict:
     group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
     group_configured = bool(group_id)
     enabled = os.environ.get("PROGRAM_SANDBOX_ENABLED", "").strip().lower() == "true"
+    external_approved = os.environ.get("GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED", "").strip().lower() == "true"
     ready = sdk_installed and sdk_compatible and python_compatible and credentials and group_configured
     return {
         "provider": "render_sandboxes",
@@ -69,15 +70,18 @@ def status() -> dict:
         "sandbox_group_configured": group_configured,
         "group_selection": "explicit_configured_group" if group_configured else "blocked_no_group_selected",
         "configured": ready,
-        "enabled": enabled and ready,
+        "enabled": enabled and ready and external_approved,
         "network_policy": "deny-all",
         "guest_receives_render_api_key": False,
-        "execution_enabled": enabled and ready,
+        "execution_enabled": enabled and ready and external_approved,
+        "external_provider_processing_approved_by_owner": external_approved,
         "requires_authenticated_owner_and_per_run_approval": True,
     }
 
 
 async def _execute_async(source: str, on_created=None, should_cancel=None) -> dict:
+    if os.environ.get("GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED", "").strip().lower() != "true":
+        raise SandboxUnavailable("External Render sandbox processing has not been explicitly approved by the owner.")
     group_id = os.environ.get("RENDER_SANDBOX_GROUP_ID", "").strip()
     if not group_id:
         raise SandboxUnavailable("An explicit RENDER_SANDBOX_GROUP_ID is required; default-group execution is blocked.")
@@ -188,7 +192,7 @@ def execute_python(source: str, *, on_created=None, should_cancel=None) -> dict:
         raise SandboxUnavailable(
             "Render Sandboxes are not enabled. Configure the SDK, RENDER_API_KEY, "
             "RENDER_WORKSPACE_ID, an explicit RENDER_SANDBOX_GROUP_ID and "
-            "PROGRAM_SANDBOX_ENABLED=true first."
+            "PROGRAM_SANDBOX_ENABLED=true and GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED=true first."
         )
     if not isinstance(source, str) or not source.strip():
         raise SandboxExecutionError("Source code is required.")

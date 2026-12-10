@@ -1702,3 +1702,12 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Tests:** Matrix search classification output; Program Creation filtering of internal and pending references; gateway rejection of internal, pending, and unclassified references. Existing local knowledge retrieval remains available to Clone agents; this change limits only external provider transmission.
 - **Safety:** no external model request was made. Internal Matrix content remains in the Clone retrieval path and is not sent to the external provider.
 - **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Explicit owner gate for external Render sandbox processing
+
+- **Finding:** the generated-code runner sent source to Render Sandboxes when the SDK, API credentials, group ID, and `PROGRAM_SANDBOX_ENABLED=true` were configured. Although the guest VM uses deny-all network egress, source code is still transmitted to Render's control plane and executed in an external provider environment.
+- **Fix:** Render sandbox execution now additionally requires `GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED=true`. The gate is checked by both the public status/execute path and the internal async executor. Without the separate approval, execution remains disabled even if all Render credentials and the group are configured.
+- **Tests:** added a test proving the runner remains disabled without the separate external-processing approval; the existing configured-path test now supplies the explicit flag while using only mocked SDK calls.
+- **Safety:** no Render sandbox was created, no code was uploaded, and no external execution occurred.
+- **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.

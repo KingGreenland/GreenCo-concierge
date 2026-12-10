@@ -350,6 +350,7 @@ class SandboxRunnerTests(unittest.TestCase):
             "RENDER_WORKSPACE_ID": "tea-test",
             "RENDER_SANDBOX_GROUP_ID": "sbxg-test",
             "PROGRAM_SANDBOX_ENABLED": "true",
+            "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true",
         }
         with patch.dict(os.environ, env, clear=True), \
              patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()), \
@@ -359,6 +360,25 @@ class SandboxRunnerTests(unittest.TestCase):
         self.assertTrue(status["enabled"])
         self.assertEqual(status["group_selection"], "explicit_configured_group")
         self.assertTrue(status["sandbox_group_configured"])
+
+
+    def test_render_sandbox_stays_disabled_without_separate_external_processing_approval(self):
+        env = {
+            "RENDER_API_KEY": "x" * 48,
+            "RENDER_WORKSPACE_ID": "tea-test",
+            "RENDER_SANDBOX_GROUP_ID": "sbxg-test",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+        }
+        with patch.dict(os.environ, env, clear=True), \
+             patch.object(sandbox_runner.importlib.util, "find_spec", return_value=object()), \
+             patch.object(sandbox_runner.metadata, "version", return_value="1.10.0"):
+            status = sandbox_runner.status()
+            self.assertTrue(status["configured"])
+            self.assertFalse(status["external_provider_processing_approved_by_owner"])
+            self.assertFalse(status["enabled"])
+            self.assertFalse(status["execution_enabled"])
+            with self.assertRaises(sandbox_runner.SandboxUnavailable):
+                sandbox_runner.execute_python("print('synthetic')")
 
     def test_source_size_is_checked_before_sandbox_creation(self):
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}):
