@@ -32,8 +32,8 @@ AGENTS = frozenset({
     "greenco-concierge-evolution-test",
 })
 # Only synchronous adapters with bounded, non-executing behavior are callable.
-# Side-effecting worker/coordination agents stay unavailable; the Concierge
-# identity is a sender only, not a callable specialist recipient.
+# Conversation Blend stays unavailable because its normal enrichment path can
+# queue research gaps and write activity records. The Concierge identity is sender-only.
 SUPPORTED = frozenset({
     "greenco-conversation-ai",
     "greenco-reasoning-core",
@@ -43,6 +43,8 @@ SUPPORTED = frozenset({
     "greenco-fix-coding-ai",
     "greenco-creator-agent",
     "greenco-video-evolution-ai",
+    "greenco-program-evolution-ai",
+    "greenco-clone-control",
     "greenco-integration-deployment-ai",
 })
 
@@ -204,6 +206,36 @@ def dispatch_message(*, sender: str, recipient: str, message: str,
             raise AgentMessageError("creator_adapter_returned_unsafe_execution_state")
         reply = "Creator Agent prepared a review-only creation plan. No CAD, code or production action was executed."
         detail = {"agent_result": result_data, "adapter_kind": "review_only_creator_plan"}
+
+    elif recipient == "greenco-program-evolution-ai":
+        import program_evolution_ai
+        result = program_evolution_ai.run_connection_diagnostic()
+        result_data = _plain_result(result)
+        for key in ("writes_performed", "work_orders_created", "permissions_changed", "secrets_recorded"):
+            if key in result_data and result_data[key] is not False:
+                raise AgentMessageError("evolver_diagnostic_returned_unsafe_side_effect_state")
+        reply = "Program Evolution returned its bounded read-only Librarian/Matrix connection diagnostic. No work order or evolution cycle was started."
+        detail = {
+            "agent_result": result_data,
+            "adapter_kind": "read_only_evolver_diagnostic",
+            "worker_started": False,
+        }
+
+    elif recipient == "greenco-clone-control":
+        import greenco_clone_control
+        # An empty response intentionally prevents coordinate_chat from classifying
+        # this as an approved program-build intent and submitting a work order.
+        result = greenco_clone_control.coordinate_chat(
+            message, conversation=context, response={}
+        )
+        result_data = _plain_result(result)
+        assignment = result_data.get("coordinator_assignment") or {}
+        if (result_data.get("assignment_dispatch_enabled") is not False
+                or assignment.get("queued") is not False
+                or assignment.get("execution_performed") is not False):
+            raise AgentMessageError("clone_control_adapter_returned_unsafe_dispatch_state")
+        reply = "Clone Control returned an advisory reasoning plan only. No work order was queued and no action was executed."
+        detail = {"agent_result": result_data, "adapter_kind": "advisory_clone_coordination"}
 
     elif recipient == "greenco-video-evolution-ai":
         import video_evolution
