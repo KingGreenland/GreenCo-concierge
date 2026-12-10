@@ -11,6 +11,7 @@ class SandboxRunnerReadinessTests(unittest.TestCase):
             "RENDER_API_KEY": "test-key",
             "RENDER_WORKSPACE_ID": "test-workspace",
             "PROGRAM_SANDBOX_ENABLED": enabled,
+            "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true",
         }
         if group_id is not None:
             env["RENDER_SANDBOX_GROUP_ID"] = group_id
@@ -41,6 +42,23 @@ class SandboxRunnerReadinessTests(unittest.TestCase):
         self.assertEqual(result["network_policy"], "deny-all")
         self.assertFalse(result["guest_receives_render_api_key"])
         self.assertTrue(result["requires_authenticated_owner_and_per_run_approval"])
+
+
+    def test_external_provider_approval_is_separate_from_sandbox_configuration(self):
+        env = {
+            "RENDER_API_KEY": "test-key",
+            "RENDER_WORKSPACE_ID": "test-workspace",
+            "RENDER_SANDBOX_GROUP_ID": "sandbox-group-1",
+            "PROGRAM_SANDBOX_ENABLED": "true",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            sandbox_runner.importlib.util, "find_spec", return_value=object()
+        ), patch.object(sandbox_runner.metadata, "version", return_value="1.13.0"):
+            result = sandbox_runner.status()
+        self.assertTrue(result["configured"])
+        self.assertFalse(result["external_provider_processing_approved_by_owner"])
+        self.assertFalse(result["enabled"])
+        self.assertFalse(result["execution_enabled"])
 
     def test_missing_credentials_still_blocks_execution(self):
         with patch.dict(os.environ, {
