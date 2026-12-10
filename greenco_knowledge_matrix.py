@@ -43,12 +43,79 @@ def is_matrix_owner_runtime() -> bool:
 
 
 def require_matrix_writer() -> None:
-    """Fail closed for every Matrix/catalog write outside the Clone owner runtime."""
+    """Allow Matrix DML only to a dedicated, narrowly privileged Clone writer role."""
     if not is_matrix_owner_runtime():
         raise KnowledgeMatrixError(
             "Knowledge Matrix writes are owned by the isolated Clone Concierge; "
             "this service is read-only."
         )
+    if os.environ.get("GREENCO_MATRIX_WRITER_ENABLED", "").strip().lower() != "true":
+        raise KnowledgeMatrixError("Matrix writer is disabled pending explicit owner approval.")
+    expected_role = os.environ.get("GREENCO_MATRIX_WRITER_ROLE", "greenco_matrix_writer").strip()
+    if not expected_role or not database.database_url():
+        raise KnowledgeMatrixError("Dedicated Matrix writer role is not configured.")
+    with database.connection() as c:
+        row = c.execute(
+            """SELECT current_user AS role_name,
+                      COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user), TRUE) AS is_superuser,
+                      COALESCE((SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_database,
+                      COALESCE((SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_roles,
+                      EXISTS (
+                        SELECT 1 FROM pg_namespace n
+                        WHERE n.nspname NOT LIKE 'pg_%'
+                          AND n.nspname <> 'information_schema'
+                          AND has_schema_privilege(current_user,n.oid,'CREATE')
+                      ) AS can_create_schema,
+                      EXISTS (
+                        SELECT 1 FROM pg_class t
+                        JOIN pg_namespace n ON n.oid=t.relnamespace
+                        WHERE n.nspname NOT LIKE 'pg_%'
+                          AND n.nspname <> 'information_schema'
+                          AND t.relkind IN ('r','p','v','m','f')
+                          AND (
+                            (t.relname NOT IN (
+                              'knowledge_topics','knowledge_jurisdictions','knowledge_sources',
+                              'knowledge_documents','knowledge_chunks','knowledge_source_topics',
+                              'knowledge_claims','knowledge_claim_evidence','knowledge_reviews',
+                              'knowledge_research_tasks','knowledge_ingestion_runs',
+                              'knowledge_access_audit','knowledge_matrix_ownership','knowledge_test_cases'
+                            ) AND (
+                              has_table_privilege(current_user,t.oid,'INSERT')
+                              OR has_table_privilege(current_user,t.oid,'UPDATE')
+                            ))
+                            OR has_table_privilege(current_user,t.oid,'DELETE')
+                            OR has_table_privilege(current_user,t.oid,'TRUNCATE')
+                            OR has_table_privilege(current_user,t.oid,'REFERENCES')
+                            OR has_table_privilege(current_user,t.oid,'TRIGGER')
+                          )
+                      ) AS unsafe_table_grants,
+                      EXISTS (
+                        SELECT 1 FROM pg_class s
+                        JOIN pg_namespace n ON n.oid=s.relnamespace
+                        WHERE n.nspname NOT LIKE 'pg_%'
+                          AND n.nspname <> 'information_schema'
+                          AND s.relkind='S'
+                          AND s.relname NOT IN (
+                            'knowledge_topics_id_seq','knowledge_jurisdictions_id_seq',
+                            'knowledge_sources_id_seq','knowledge_documents_id_seq',
+                            'knowledge_chunks_id_seq','knowledge_reviews_id_seq',
+                            'knowledge_research_tasks_id_seq','knowledge_ingestion_runs_id_seq',
+                            'knowledge_access_audit_audit_id_seq','knowledge_test_cases_id_seq'
+                          )
+                          AND (
+                            has_sequence_privilege(current_user,s.oid,'USAGE')
+                            OR has_sequence_privilege(current_user,s.oid,'UPDATE')
+                          )
+                      ) AS unsafe_sequence_grants
+            """
+        ).fetchone()
+    if not row or row.get("role_name") != expected_role:
+        raise KnowledgeMatrixError("Active database role does not match the dedicated Matrix writer role.")
+    if any(row.get(key) is True for key in (
+        "is_superuser", "can_create_database", "can_create_roles",
+        "can_create_schema", "unsafe_table_grants", "unsafe_sequence_grants",
+    )):
+        raise KnowledgeMatrixError("Matrix writer role exceeds the approved least-privilege grant set.")
 
 
 def require_matrix_reader() -> dict:
