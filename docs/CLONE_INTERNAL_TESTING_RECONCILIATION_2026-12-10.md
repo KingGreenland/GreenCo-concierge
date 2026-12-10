@@ -278,3 +278,33 @@ Correction:
 
 
 - Fourth read-only outside smoke requested after adding the exact generic task-storage 503 response to the safe fail-closed allowlist; it continues to reject any non-generic or data-bearing response.
+
+
+## Runtime outbound inventory — live Clone, 2026-12-10 02:02 UTC
+
+### Startup audit evidence
+- The live Clone emitted `GREENCO_CLONE_DATA_FLOW_AUDIT` after deployment `dep-dcd0frvavr4c73a4r620`.
+- Runtime scanner result: **146 Python source files**, **31 outbound integration surfaces**, source inventory complete, zero unclassified modules.
+- The static scanner itself performed no network access, database access, or source execution and did not emit secret values. Separately, the owner-approved database diagnostic performed bounded catalog-only SELECTs; it performed no DDL/DML and did not read customer records.
+- This report is a source/configuration trace plus a bounded database identity check; it is not a packet capture or proof that every optional code path has run.
+
+### Runtime configuration and actual destinations
+- **Clone PostgreSQL:** expected database `greenco_concierge_db`, Render resource `dpg-dc8464h5efls73a8u210-a`; URL host/name attestation passed. Normal writes remain disabled. The Matrix read-only URL is absent and Matrix reader gate is false.
+- **Video worker:** configured host `greenco-video-evolution-test.onrender.com`; HMAC-protected separate service. Client now permits only explicitly approved synthetic/public minimal staged-asset manifests. The synthetic smoke job was quality-passed and unpublished.
+- **Clone self API:** `greenco-concierge-evolution-test.onrender.com`; Clone interface/MCP tokens are configured, and the client explicitly has no Master fallback. This is a call back to the Clone's own service, not a third-party provider.
+- **OpenAI model gateway:** credentials not configured; usage flag false.
+- **IP guard/OpenAI:** not configured; usage flag false.
+- **Google owner OAuth:** not configured.
+- **SMTP/email:** not configured.
+- **ClamAV:** not configured; upload/gate path remains closed.
+- **Federation:** worker flag false, Clone federation egress false, zero federation token keys.
+- **Complaint reporting:** database write gate false and encryption key absent; its direct-connection bypass has been removed.
+- **System monitor:** disabled; no network targets configured.
+- **Public FX reference:** `api.frankfurter.dev`; request scope is currency-pair codes only, not amounts, account details, or customer records. Commercial market-data feed is not configured.
+- **Seed scripts:** KJV and SBA/IRS download scripts are manual-only and do not run at application startup.
+- **Hugging Face:** the application route is a browser redirect to the project profile; it does not upload Clone records.
+
+### Remaining network and data boundaries
+- Clone and video-worker inbound IP allowlists still show `0.0.0.0/0`; sensitive routes must continue to enforce authentication. No Render allowlist mutation tool is available in this connection.
+- Master is suspended and untouched. The Clone's PostgreSQL target is attested by host/name, but the available Render service metadata does not disclose whether Master uses the same database resource. Do not enable Matrix reads or writes until that sharing question is resolved and the role-privilege diagnostic passes.
+- The latest code now checks the existing database login's PostgreSQL role flags, readable tables, writable privileges, object ownership, and schema CREATE rights. Its new live result will be recorded after the next Clone deployment; until then the dedicated Matrix reader remains required.
