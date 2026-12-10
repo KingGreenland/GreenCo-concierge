@@ -631,7 +631,7 @@ def matrix_status():
     return {
         "version": VERSION, "database_schema": "initialized", **out,
         "system_id": "greenco-filing-system-clone",
-        "system_name": "GreenCo Clone Filing and Knowledge System",
+        "system_name": "GreenCo Clone Librarian",
         "owner": "clone_concierge", "master_connected": False,
     }
 
@@ -649,13 +649,13 @@ def self_report():
         evidence="Authoritative Matrix backend with Clone-only runtime guard; catalog and Librarian orchestration are dependent modules.",
         registration={
             "ai_id": "greenco-filing-system-clone",
-            "name": "GreenCo Clone Filing and Knowledge System",
-            "role": "Clone-owned filing, catalog, knowledge storage, retrieval, and records authority",
-            "working_as": "Owns the authoritative Clone knowledge records; catalog and research orchestration are subordinate modules.",
+            "name": "GreenCo Clone Librarian",
+            "role": "Independent Clone Librarian responsible for the complete knowledge library and authorized agent access",
+            "working_as": "Maintains all knowledge domains, sections, source records, ingestion, retrieval, classification, exact-duplicate review, and governed access for all authorized Clone agents.",
             "domain": "knowledge",
             "version": VERSION,
             "module_ref": "greenco_knowledge_matrix.py",
-            "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks"],
+            "capabilities": ["filing_request_intake", "filing_catalog_index", "filing_search_retrieval", "filing_coverage_checks", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access"],
         },
     )
 
