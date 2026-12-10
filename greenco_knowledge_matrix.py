@@ -88,7 +88,6 @@ def _chunk_text(content, chunk_chars=CHUNK_CHARS, overlap=CHUNK_OVERLAP):
 def verify_schema():
     """Read-only Matrix schema check; never creates tables or runs migrations."""
     require_clone_owner()
-    global _SCHEMA_READY
     url=database.matrix_read_only_url()
     if not url:
         raise RuntimeError("Dedicated Matrix read-only database URL is not configured")
@@ -101,8 +100,7 @@ def verify_schema():
                 missing.append(table)
     if missing:
         raise KnowledgeMatrixError("Knowledge Matrix schema is incomplete: "+",".join(missing))
-    _SCHEMA_READY=url
-    return {"ready":True,"checked_tables":list(required),"schema_creation":"not_performed"}
+    return {"ready":True,"checked_tables":list(required),"schema_creation":"not_performed","access_mode":"dedicated_matrix_read_only"}
 
 
 def ensure_schema():
