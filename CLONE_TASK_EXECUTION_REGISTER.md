@@ -1665,3 +1665,28 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 **Evidence:** architecture specification `docs/CLONE_LIBRARIAN_SECURE_LIFECYCLE_AND_CUSTOMER_ASSET_RIGHTS.md`; archive module `greenco_librarian_archive.py`; tests `tests/test_greenco_librarian_archive.py`; draft PR https://github.com/KingGreenland/GreenCo-concierge/pull/183.
 
 **Status:** compression code is committed but not yet CI-verified or runtime-integrated. It does not delete originals and cannot itself approve content. Customer rights is architecturally specified but not yet implemented. No live Matrix access/write, Render change, Master change, Internet gate activation, deployment, destructive cleanup, paid action or external commitment occurred.
+
+## 2026-12-10 — Shared Matrix and Librarian compression implementation
+
+**Scope:** isolated Clone feature branch only. Master, production, merge and deployment remain untouched.
+
+- [x] Commit shared Matrix/Librarian archive policy and explicitly distinguish active searchable catalog/database structures from cold immutable file volumes.
+- [x] Add Matrix archive registry and member mapping DDL to the Matrix schema; preserve source/document foreign keys with RESTRICT behavior and immutable version/hash references.
+- [x] Add a separate archive read-only connection allowlist (the existing nine-table Matrix reader remains unchanged); archive reads require SELECT on exactly those nine tables plus the two archive tables, with no write, ownership, elevated-role, or schema-create privileges.
+- [x] Add bounded archive candidate selection: only indexed local knowledge files with active/superseded documents, approved sources and storage-cleared rights; exclude duplicates, quarantine and unapproved sources.
+- [x] Add owner-approved archive creation, managed-key-provider interface, bounded ZIP/AES-GCM packaging, post-pack member verification, Matrix manifest/member registration and protected maintenance event.
+- [x] Add Matrix rights-checked on-demand retrieval and owner-approved restore into a new non-overwriting directory; originals are preserved and no delete/overwrite operation is exposed.
+- [x] Add read-only storage metrics and connect them to the Librarian maintenance report.
+- [x] Expose Librarian worker operations for archive preview, storage report, approved archive creation, member retrieval and restore testing.
+- [x] Add unit coverage for archive batch member/byte bounds.
+- [ ] Supply and verify the managed key-provider adapter; no key bytes may come from work-order payloads or source control.
+- [ ] Configure and verify persistent Clone archive and restore storage paths outside the application source tree.
+- [ ] Apply the Matrix schema only after Clone database identity/isolation gates pass; verify the archive reader's exact 11-table SELECT grants.
+- [ ] Run disposable PostgreSQL integration tests for archive registration, rights filtering, member retrieval, restore, rollback, retries and interruption recovery.
+- [ ] Run exact-head regression and CodeQL; review any failures before closing the source implementation task.
+- [ ] Measure actual Matrix/file-library bytes and access patterns; no live storage measurement is currently available.
+- [ ] Perform a Clone-only end-to-end archive/restore test after all gates pass. No live Matrix operation is claimed.
+
+**Current code boundary:** `greenco_librarian_archive.py` remains the common compression/encryption engine. `greenco_matrix_archive.py` owns Matrix archive lifecycle. `greenco_knowledge_matrix.py` declares archive tables. `database.py` keeps the original nine-table reader intact and defines a separate exact 11-table archive reader. `librarian_orchestrator.py` exposes the operations. This is committed source code, not proof of a migrated or running Matrix archive service.
+
+**Hard blockers:** managed key provider adapter absent; persistent archive/restore paths not configured or verified; Matrix schema migration and reader grants unverified; no live storage measurements; CI for the newest exact head pending. No Master changes, production changes, deployment, external data acquisition, destructive cleanup, paid action or spending occurred.
