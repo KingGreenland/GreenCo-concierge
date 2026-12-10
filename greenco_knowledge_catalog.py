@@ -156,16 +156,20 @@ def ensure_schema():
     # The matrix schema owns the source/document/chunk tables. Initialize it first.
     import greenco_knowledge_matrix as matrix
     matrix.ensure_schema()
+    # Existing catalog structures are inspected with SELECT only. Runtime reads
+    # never trigger DDL, even when this process is the designated Clone owner.
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT to_regclass('public.knowledge_catalog_nodes') AS catalog_nodes"
+        ).fetchone()
+    if row and row.get("catalog_nodes"):
+        return
     if not matrix.is_matrix_owner_runtime():
-        with database.connection() as conn:
-            row = conn.execute(
-                "SELECT to_regclass('public.knowledge_catalog_nodes') AS catalog_nodes"
-            ).fetchone()
-        if row and row.get("catalog_nodes"):
-            return
         raise matrix.KnowledgeMatrixError(
             "The Clone-owned knowledge catalog is not initialized; non-owner schema writes are blocked."
         )
+    if __import__("os").environ.get("GREENCO_MATRIX_SCHEMA_BOOTSTRAP_ENABLED", "").strip().lower() != "true":
+        raise matrix.KnowledgeMatrixError("Knowledge catalog schema bootstrap is disabled; use an approved migration.")
     matrix.require_matrix_writer()
     with database.connection() as conn:
         for sql in DDL:
@@ -343,6 +347,8 @@ def retire_category(slug: str, *, approved_by: str, approval_ref: str,
                 "physical_delete": False, "approval_ref": approval_ref}
 
 def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_reader()
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute(
@@ -361,6 +367,8 @@ def catalog_tree(*, include_proposed: bool = False) -> list[dict]:
 
 def find_subcategories(query: str, *, parent_slug: str | None = None, limit: int = 10) -> list[dict]:
     """Find existing category/subcategory nodes by title, slug, description or aliases."""
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_reader()
     if not isinstance(query, str) or not query.strip() or len(query) > 1000:
         return []
     terms = set(_slug(query).split("-"))
@@ -505,6 +513,8 @@ def scan_files() -> dict:
     return stats
 
 def maintenance_report(*, limit: int = 100) -> dict:
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_reader()
     ensure_schema()
     limit = max(1, min(int(limit), 500))
     with database.connection() as conn:
@@ -527,6 +537,8 @@ def search_catalog(query: str, *, limit: int = 10, category_slug: str | None = N
     if not isinstance(query, str) or not query.strip() or len(query) > 2000:
         return []
     limit = max(1, min(int(limit), 20))
+    import greenco_knowledge_matrix as matrix
+    matrix.require_matrix_reader()
     ensure_schema()
     with database.connection() as conn:
         rows = conn.execute(
