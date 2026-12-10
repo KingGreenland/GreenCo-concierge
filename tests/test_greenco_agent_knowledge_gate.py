@@ -109,12 +109,18 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
         "GREENCO_CLONE_MATRIX_ISOLATED": "false",
     })
     @patch("greenco_knowledge_client.retrieve_for_agent")
-    def test_enabled_matrix_flag_alone_does_not_open_agent_retrieval(self, retrieve):
+    @patch("greenco_knowledge_retrieval.search", return_value=[{
+        "title": "English Language Foundation",
+        "source": "knowledge/developer/english-language-foundation.md",
+    }])
+    def test_enabled_matrix_flag_alone_uses_local_reference_not_matrix(self, local_search, retrieve):
         result = greenco_agent_knowledge.draw_for_agent(
             "greenco-program-creation-ai", "Design a modular application"
         )
-        self.assertEqual(result["knowledge_state"], "matrix_access_not_verified")
-        self.assertEqual(result["result_count"], 0)
+        self.assertEqual(result["knowledge_state"], "available")
+        self.assertEqual(result["retrieval_mode"], "bundled_local_reference")
+        self.assertEqual(result["knowledge_write_state"]["status"], "blocked")
+        local_search.assert_called_once()
         retrieve.assert_not_called()
 
     @patch.dict("os.environ", {
@@ -175,14 +181,22 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
     @patch.dict("os.environ", {
         "RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
         "GREENCO_CLONE_MATRIX_ENABLED": "false",
+        "GREENCO_CLONE_MATRIX_ISOLATED": "false",
     })
     @patch("greenco_knowledge_client.retrieve_for_agent")
-    def test_clone_matrix_access_stays_closed_until_gate_enabled(self, retrieve):
+    @patch("greenco_knowledge_retrieval.search", return_value=[{
+        "title": "English Language Foundation",
+        "source": "knowledge/developer/english-language-foundation.md",
+    }])
+    def test_clone_reads_bundled_reference_while_matrix_stays_closed(self, local_search, retrieve):
         result = greenco_agent_knowledge.draw_for_agent(
             "greenco-program-creation-ai", "Design a modular application"
         )
-        self.assertEqual(result["knowledge_state"], "matrix_access_not_verified")
-        self.assertEqual(result["result_count"], 0)
+        self.assertEqual(result["knowledge_state"], "available")
+        self.assertEqual(result["retrieval_mode"], "bundled_local_reference")
+        self.assertEqual(result["matrix_state"], "not_verified_database_write_gate_closed")
+        self.assertEqual(result["knowledge_write_state"]["status"], "blocked")
+        local_search.assert_called_once()
         retrieve.assert_not_called()
 
     @patch.dict("os.environ", {
