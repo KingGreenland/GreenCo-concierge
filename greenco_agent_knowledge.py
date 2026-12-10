@@ -142,7 +142,15 @@ def draw_for_agent(ai_id: str, task: str, *, limit: int = 5) -> dict:
     if os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID:
         matrix_enabled = os.environ.get("GREENCO_CLONE_MATRIX_ENABLED", "").strip().lower() == "true"
         matrix_isolated = os.environ.get("GREENCO_CLONE_MATRIX_ISOLATED", "").strip().lower() == "true"
-        if not (matrix_enabled and matrix_isolated):
+        try:
+            import database
+            matrix_reader_ready = database.matrix_read_only_enabled()
+        except Exception:
+            matrix_reader_ready = False
+        # Never enter the Postgres retrieval path unless the dedicated reader URL
+        # and all isolation/owner gates are configured. Otherwise use the bounded
+        # checked-in local reference library without attempting a database call.
+        if not (matrix_enabled and matrix_isolated and matrix_reader_ready):
             return _bundled_local_library_draw(
                 ai_id, task, limit=limit, write_capabilities=write_capabilities
             )
