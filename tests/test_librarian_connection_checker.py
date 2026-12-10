@@ -66,6 +66,7 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
              patch.object(librarian.fetch, "require_malware_scanner", return_value={"ready": True}) as scanner_ready, \
              patch.object(librarian.checker, "verify_schema", return_value={"ready": True}), \
              patch.object(librarian.matrix, "verify_schema", return_value={"ready": True}), \
+             patch.object(librarian.matrix, "get_source_by_canonical_url", return_value=None), \
              patch.object(librarian.checker, "activate", return_value=session) as activate, \
              patch.object(librarian.checker, "request_download",
                           return_value={"transfers": [{"transfer_id": "transfer-1"}]}), \
@@ -107,6 +108,7 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
              patch.object(librarian.fetch, "require_malware_scanner"), \
              patch.object(librarian.checker, "verify_schema"), \
              patch.object(librarian.matrix, "verify_schema"), \
+             patch.object(librarian.matrix, "get_source_by_canonical_url", return_value=None), \
              patch.object(librarian.checker, "activate", return_value=session), \
              patch.object(librarian.checker, "request_download", return_value={"transfers": [{"transfer_id": "t-2"}]}), \
              patch.object(librarian.checker, "seal"), \
@@ -137,7 +139,7 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
         activate.assert_not_called()
 
     def test_candidate_rights_evidence_is_mandatory(self):
-        with self.assertRaisesRegex(librarian.LibrarianCheckerError, "rights_evidence_required"):
+        with self.assertRaisesRegex(librarian.LibrarianCheckerError, "source_provenance_required"):
             librarian._validate_candidates([self.candidate(rights_evidence="")])
 
 
