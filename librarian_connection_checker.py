@@ -123,7 +123,7 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
     isolation = verify_clone_database_isolation()
     fetch.require_malware_scanner()
     checker.verify_schema()
-    matrix.verify_schema()
+    matrix.verify_schema(read_only=False)
 
     # Idempotent source lookup happens only after Clone DB isolation and schema
     # checks. Existing candidates are not fetched again or used to reset review.
