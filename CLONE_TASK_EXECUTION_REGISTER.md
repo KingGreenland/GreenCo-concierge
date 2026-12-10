@@ -1758,7 +1758,7 @@ These are new unique tasks; they do not replace existing owner-authentication or
 ### Audit integrity and limitations
 
 - This audit used repository source, current GitHub PR/issue metadata, and the latest recorded Clone deployment/test evidence. It did not read secret values or query/write a database.
-- The current branch head after this audit's documentation change is `f850e66e3781834a4079c495adc6319a555cd0dc`; exact-head CI is pending.
+- The owner-readable guide was committed as `f850e66e3781834a4079c495adc6319a555cd0dc`, followed by this register reconciliation. Exact-head CI for the documentation updates is pending; check the branch ref for the current tip before the next code change.
 - No Render deployment, database/Matrix mutation, migration, secret/credential change, network/ingress change, paid provider activation, merge to main, or Master operation was performed.
 - The owner previously instructed that Render must not be used for further development, testing, execution, diagnostics, deployment, or infrastructure operations. That restriction remains binding.
 - The broader historical PR/branch inventory and every historical conversation have not yet been exhaustively reviewed one by one; tasks CLONE-TASK-024/025/027 remain OPEN until that work is finished.
