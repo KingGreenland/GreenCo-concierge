@@ -46,6 +46,16 @@ class ProgramCreationAITests(unittest.TestCase):
             plan.required_approvals,
         )
 
+    def test_plan_includes_review_only_project_execution_blueprint(self):
+        result = program_creation_ai.create_program_plan({
+            "title": "Build a creator website",
+            "description": "Create a responsive website with member login and a content editor",
+        })
+        self.assertIsInstance(result.project_blueprint, dict)
+        self.assertTrue(result.project_blueprint.get("tasks"))
+        self.assertFalse(result.project_blueprint.get("execution_enabled", True))
+        self.assertFalse(result.project_blueprint.get("deployment_enabled", True))
+
     def test_plan_includes_adjacent_build_bundle_and_nonactive_revenue_share_terms(self):
         plan = create_program_plan({
             "description": "Create a small inventory tracking program."
