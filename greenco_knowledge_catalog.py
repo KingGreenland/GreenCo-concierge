@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import uuid
 from pathlib import Path
@@ -168,7 +169,7 @@ def ensure_schema():
         raise matrix.KnowledgeMatrixError(
             "The Clone-owned knowledge catalog is not initialized; non-owner schema writes are blocked."
         )
-    if __import__("os").environ.get("GREENCO_MATRIX_SCHEMA_BOOTSTRAP_ENABLED", "").strip().lower() != "true":
+    if os.environ.get("GREENCO_MATRIX_SCHEMA_BOOTSTRAP_ENABLED", "").strip().lower() != "true":
         raise matrix.KnowledgeMatrixError("Knowledge catalog schema bootstrap is disabled; use an approved migration.")
     matrix.require_matrix_writer()
     with database.connection() as conn:
