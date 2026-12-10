@@ -1,6 +1,6 @@
 """Bounded outbound HTTPS fetcher. Files are quarantined, never executed or auto-indexed."""
 from __future__ import annotations
-import http.client, ipaddress, socket, ssl, uuid, hashlib, mimetypes
+import http.client, ipaddress, socket, ssl, uuid, hashlib, mimetypes, os
 from urllib.parse import urljoin, urlparse
 import connection_checker_store as store
 import database
@@ -70,6 +70,8 @@ def _one(url):
  raise FetchError("https_connection_failed")
 
 def fetch_to_quarantine(session_id,transfer_id,actor):
+ if os.getenv("GREENCO_CONNECTION_CHECKER_KILL_SWITCH", "").strip().lower() == "true":
+  raise FetchError("connection_checker_emergency_disabled")
  state=store.status(session_id)
  item=next((x for x in state["transfers"] if x["transfer_id"]==str(transfer_id)),None)
  if not item or item["status"]!="requested": raise FetchError("transfer_not_requested")
@@ -119,6 +121,8 @@ def fetch_to_quarantine(session_id,transfer_id,actor):
   raise FetchError("fetch_failed") from exc
 
 def fetch_to_librarian_staging(session_id,transfer_id,actor):
+ if os.getenv("GREENCO_CONNECTION_CHECKER_KILL_SWITCH", "").strip().lower() == "true":
+  raise FetchError("connection_checker_emergency_disabled")
  """Fetch bounded HTTPS into quarantine but keep transfer in 'transferring'.
 
  The Librarian must scan, review source rights, and durably register the Matrix
