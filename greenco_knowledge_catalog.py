@@ -47,7 +47,7 @@ CATEGORY_RULES = {
     "law_compliance": ("law", "legal", "compliance", "regulation", "jurisdiction", "contract"),
     "intellectual_property": ("patent", "copyright", "trademark", "licensing", "license", "intellectual property"),
     "security_privacy": ("security", "privacy", "authentication", "authorization", "encryption", "vulnerability"),
-    "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication"),
+    "research_science": ("research", "experiment", "hypothesis", "scientific", "evidence", "publication", "genetics", "genomics", "genome", "dna", "rna", "bioinformatics"),
     "product_engineering": ("manufacturing", "robotics", "engineering", "prototype", "materials", "design", "verification", "validation"),
     "safety_quality_environment": ("machine guarding", "lockout", "hazardous energy", "process safety", "industrial safety", "environmental compliance", "osha", "epa", "risk assessment"),
     "accounting_ledger": ("ledger", "bookkeeping", "debits", "credits", "accounts receivable", "accounts payable", "reconciliation", "cash flow", "budget variance"),
