@@ -204,6 +204,7 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
         "GREENCO_CLONE_MATRIX_ENABLED": "true",
         "GREENCO_CLONE_MATRIX_ISOLATED": "true",
     })
+    @patch("database.matrix_read_only_enabled", return_value=True)
     @patch("greenco_knowledge_client.retrieve_for_agent", return_value={
         "ai_id": "greenco-program-creation-ai",
         "knowledge_state": "available",
@@ -211,7 +212,7 @@ class SharedAgentKnowledgeGateTests(unittest.TestCase):
         "result_count": 1,
         "authority": "reference_only",
     })
-    def test_enabled_clone_matrix_uses_shared_agent_identity_client(self, retrieve):
+    def test_enabled_clone_matrix_uses_shared_agent_identity_client(self, retrieve, matrix_reader):
         result = greenco_agent_knowledge.draw_for_agent(
             "greenco-program-creation-ai", "Design a modular application"
         )
