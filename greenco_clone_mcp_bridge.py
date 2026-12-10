@@ -22,7 +22,7 @@ CLONE_LOG_IDS = (
     "greenco-program-evolution-ai",
     "greenco-fix-coding-ai",
     "greenco-program-creation-ai",
-    "greenco-librarian",
+    "greenco-filing-system-clone",
     "greenco-conversation-ai",
     "greenco-reasoning-core",
     "greenco-conversation-blend",
