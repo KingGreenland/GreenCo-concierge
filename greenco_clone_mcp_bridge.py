@@ -229,6 +229,31 @@ def _call_tool(name, args):
         if status.get("concierge", {}).get("id") != CLONE_ID or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID or status.get("master_concierge_connected") is not False:
             raise RuntimeError("Clone identity or isolation check failed")
         return _json_result(_request("/api/clone-interface/internal-testing/run-protected-diagnostics", "POST", {}))
+    if name == "message_clone_agent":
+        recipient = args.get("recipient")
+        message = args.get("message")
+        conversation = args.get("conversation", [])
+        if not isinstance(recipient, str) or not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
+            raise ValueError("recipient and a message of 1 to 1,200 characters are required")
+        if not isinstance(conversation, list) or len(conversation) > 8:
+            raise ValueError("conversation must contain at most 8 turns")
+        clean = []
+        for turn in conversation:
+            if not isinstance(turn, dict) or turn.get("role") not in ("user", "assistant"):
+                raise ValueError("Invalid conversation turn")
+            content = turn.get("content", "")
+            if not isinstance(content, str) or len(content) > 1200:
+                raise ValueError("Conversation content exceeds limit")
+            clean.append({"role": turn["role"], "content": content})
+        status = _request("/api/clone-interface/status")
+        if (status.get("concierge", {}).get("id") != CLONE_ID
+                or status.get("concierge", {}).get("service_id") != CLONE_SERVICE_ID
+                or status.get("master_concierge_connected") is not False):
+            raise RuntimeError("Clone identity or isolation check failed")
+        result = _request("/api/clone-interface/agents/message", "POST", {
+            "recipient": recipient, "message": message, "conversation": clean
+        })
+        return _json_result(result)
     if name == "concierge_message":
         message = args.get("message")
         conversation = args.get("conversation", [])
