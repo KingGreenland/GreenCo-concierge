@@ -1690,3 +1690,14 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 **Current code boundary:** `greenco_librarian_archive.py` remains the common compression/encryption engine. `greenco_matrix_archive.py` owns Matrix archive lifecycle. `greenco_knowledge_matrix.py` declares archive tables. `database.py` keeps the original nine-table reader intact and defines a separate exact 11-table archive reader. `librarian_orchestrator.py` exposes the operations. This is committed source code, not proof of a migrated or running Matrix archive service.
 
 **Hard blockers:** managed key provider adapter absent; persistent archive/restore paths not configured or verified; Matrix schema migration and reader grants unverified; no live storage measurements; CI for the newest exact head pending. No Master changes, production changes, deployment, external data acquisition, destructive cleanup, paid action or spending occurred.
+
+
+### Implementation clarification — Matrix database payload archives
+
+- [x] Correct archive candidates to read the Matrix's actual approved document bodies and chunk text, not only local files mirrored in `knowledge_file_registry`.
+- [x] Package each immutable document version with its source/document IDs, language, metadata, content hash, and ordered chunk IDs/text/token counts/hashes.
+- [x] Exclude documents already represented by a verified/active archive for the same version.
+- [x] Report live Matrix document/chunk text bytes separately from file-registry bytes and archive bytes.
+- [x] Keep existing Matrix document/chunk rows intact; archive creation is a verified compressed copy, not yet storage reclamation.
+- [x] Make archive metrics optional in the general maintenance report so the original nine-table catalog reader remains usable if the separate archive reader is not configured.
+- [ ] Design and test a separate cold-data compaction/hydration phase before claiming database space savings. It must preserve searchable retrieval, source rights, hashes, rollback, and last-known-good versions; no automatic deletion or blanking of live chunk text.
