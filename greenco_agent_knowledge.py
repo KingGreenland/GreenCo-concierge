@@ -171,7 +171,7 @@ def draw_for_agent(ai_id: str, task: str, *, limit: int = 5) -> dict:
         return {
             **result,
             "results": matrix_results[:5],
-            "result_count": min(int(result.get("result_count", 0)), 5),
+            "result_count": min(len(matrix_results), int(result.get("result_count", len(matrix_results))), 5),
             "authority": "reference_only",
             "knowledge_write_capabilities": knowledge_write_capabilities(ai_id),
         }
