@@ -57,6 +57,11 @@ class CloneDatabaseOnlyRetrievalTests(unittest.TestCase):
             os.environ.pop("GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL", None)
             self.assertFalse(__import__("database").matrix_read_only_enabled())
 
+    def test_genetics_reviewer_draw_point_is_registered_for_clone_reference_access(self):
+        point = draws.draw_point_for("greenco-genetics-knowledge-reviewer")
+        self.assertIn("research_science", point["topics"])
+        self.assertTrue(any("genetics" in query for query in point["starter_queries"]))
+
     def test_unregistered_master_identity_has_no_knowledge_draw(self):
         with self.assertRaises(draws.UnknownAgentDrawPoint):
             draws.get_agent_knowledge("greenco-master-control", "database retrieval test", limit=3)
