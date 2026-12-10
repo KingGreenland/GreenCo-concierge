@@ -205,7 +205,7 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
                 raise PermissionError("Archive creation requires a matching owner-approved work order.")
             rows = conn.execute(
                 CANDIDATE_SQL,
-                (MAX_MEMBER_BYTES - 1024 * 1024, document_ids, document_ids, limit),
+                (document_ids, document_ids, MAX_MEMBER_BYTES - 1024 * 1024, limit),
             ).fetchall()
             selected = _select_bounded([dict(row) for row in rows],
                                        max_members=limit, max_bytes=MAX_ESTIMATED_BATCH_BYTES)
