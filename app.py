@@ -479,6 +479,10 @@ def run_clone_site_acceptance():
     }
     report = CLONE_SITE_ACCEPTANCE_TESTER.run(context)
     report["agent_tester_suite"] = {key: agent_suite[key] for key in ("status", "tester_count", "passed", "failed", "network_accessed", "database_writes_performed", "results")}
+    print("GREENCO_CLONE_SITE_ACCEPTANCE: " + json.dumps({
+        "accepted": report.get("accepted"), "summary": report.get("summary"),
+        "agent_tester_suite": report["agent_tester_suite"],
+    }, sort_keys=True), flush=True)
     operational_log.record_event(
         "greenco-clone-site-acceptance", "site_acceptance.completed",
         metadata={"accepted": report.get("accepted"), "summary": report.get("summary")},
@@ -865,6 +869,12 @@ def register_runtime_ai_status():
                     % (module_name, type(exc).__name__, _safe_ai_registry_error_code(exc)),
                     flush=True,
                 )
+        if is_test_deployment:
+            threading.Thread(
+                target=run_clone_site_acceptance,
+                name="greenco-clone-site-acceptance",
+                daemon=True,
+            ).start()
         service_name = os.environ.get("RENDER_SERVICE_NAME", "").strip()
         service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
         is_test_deployment = service_name == "greenco-concierge-evolution-test" or service_id == "srv-dc9j8jou01pc73a9sa10"
