@@ -16,7 +16,7 @@ from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, get_agent_knowle
 MAX_SUBJECTS = 40
 MAX_SUBJECT_CHARS = 240
 MAX_OBJECTIVE_CHARS = 1800
-LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake", "connection_checker_control", "bounded_external_research", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access", "matrix_archive_storage", "matrix_archive_retrieval", "matrix_storage_metrics"]
+LIBRARIAN_CAPABILITIES = ["filing_catalog_index", "filing_search_retrieval", "filing_request_intake", "connection_checker_control", "bounded_external_research", "knowledge_section_management", "knowledge_source_provenance", "knowledge_duplicate_review", "knowledge_agent_access", "matrix_archive_storage", "matrix_archive_retrieval", "matrix_storage_metrics", "customer_asset_rights_lookup"]
 
 
 class LibrarianRequestError(ValueError):
