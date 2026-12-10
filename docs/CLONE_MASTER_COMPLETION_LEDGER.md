@@ -539,3 +539,14 @@ Scope: read-only runtime/repository inspection of the isolated Clone service and
 - The PostgreSQL resource remains separate from the public web ingress: external database IP allowlist is still empty. No DB allowlist or credential changes were made.
 
 **Disposition:** Local English/reference access is IMPLEMENTED on the active Clone branch and CI/CodeQL verified, but not deployed. Site acceptance 12/14, internal audit 12/13 ready, Matrix reader role safety, Clone/Master database identity, backup/restore, owner authentication, authenticated command gateway, public ingress review, external smoke, and KJV acceptance remain OPEN/BLOCKED. No production readiness claim.
+
+
+## 2026-12-09 — no-spend / outbound controls saved for next deployment
+
+- Render environment configuration now has the following explicit false values: `MODEL_USAGE_ENABLED`, `IP_GUARD_USAGE_ENABLED`, `GREENCO_CLONE_FEDERATION_EGRESS_ENABLED`, and `GREENCO_VIDEO_CONNECTION_SMOKE_TEST`.
+- Render confirmed the environment update was saved with `deploy=false`; **no deployment was triggered**. The key names were re-listed and verified present; secret values were not read.
+- These settings take effect only on the next deployment. They do not retroactively change the already-running process. Keep runtime egress state OPEN/UNVERIFIED until the service is safely redeployed and audited.
+- Source review confirms knowledge bootstrap, maintenance, and research worker paths each require explicit feature flags plus the exact Clone service and verified database write gate. Coordinator work-order worker also requires explicit Clone worker and Evolver flags plus live queue readiness. No database writes or worker queue activation were performed in this session.
+- Source review confirms the OpenAI model gateway requires explicit `MODEL_USAGE_ENABLED=true` plus provider credentials, and IP Guard model usage requires explicit `IP_GUARD_USAGE_ENABLED=true`. The saved false values prevent these features from being enabled on the next deploy without a deliberate change.
+
+**Status:** outbound controls SAVED for next deploy; current live-process egress not directly inspectable from the Render environment-name listing. No outbound transmission evidence was found in sampled logs, but static source inventory alone cannot prove no transmission.
