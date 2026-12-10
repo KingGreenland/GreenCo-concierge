@@ -104,6 +104,11 @@ RenderAsync()
                 "import socket\nsocket.create_connection(('bad', 1))",
                 encoding="utf-8",
             )
+            (root / "browser_tests").mkdir()
+            (root / "browser_tests" / "ignored.py").write_text(
+                "import requests\nrequests.get('https://example.invalid')",
+                encoding="utf-8",
+            )
             report = audit.scan_repository(root)
         self.assertEqual(report["status"], "completed")
         self.assertEqual(report["python_source_count"], 1)

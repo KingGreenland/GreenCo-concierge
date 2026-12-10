@@ -1739,3 +1739,9 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - Added a repository-wide static inventory test that parses every non-test Python source file and asserts the known outbound-capable modules are present in the inventory: Connection Checker, peer connector, SMTP, FX, model gateway, Render sandbox, video worker, Clone interface, and MCP bridge.
 - The test asserts parsing is complete and the report does not claim runtime network, database, process, or secret observation.
 - This is static source coverage only; the separate runtime egress firewall/attestation gate remains open.
+
+
+### 2026-12-10 — Exclude browser acceptance fixtures from runtime source inventory
+
+- The full source inventory was also traversing the dedicated `browser_tests` fixture directory. Added it to the explicit test/acceptance exclusions so runtime surface counts do not conflate test harness requests with deployed application code.
+- Extended the temporary-repository test to verify both `tests/` and `browser_tests/` are excluded.
