@@ -1,11 +1,26 @@
 import unittest
 from unittest.mock import patch
 
+import database
 import greenco_knowledge_catalog as catalog
 import greenco_knowledge_matrix as matrix
 
 
 class KnowledgeCatalogTests(unittest.TestCase):
+    def test_read_only_database_allowlist_covers_librarian_catalog_tables_only(self):
+        expected = {
+            ("public", "knowledge_sources"),
+            ("public", "knowledge_documents"),
+            ("public", "knowledge_chunks"),
+            ("public", "knowledge_jurisdictions"),
+            ("public", "knowledge_catalog_nodes"),
+            ("public", "knowledge_catalog_aliases"),
+            ("public", "knowledge_catalog_document_links"),
+            ("public", "knowledge_file_registry"),
+            ("public", "knowledge_maintenance_events"),
+        }
+        self.assertEqual(database.MATRIX_READ_TABLES, frozenset(expected))
+
     def test_category_engine_returns_explainable_ranked_suggestions(self):
         results = catalog.category_suggestions(
             "Configure PostgreSQL database indexes and network DNS security"
