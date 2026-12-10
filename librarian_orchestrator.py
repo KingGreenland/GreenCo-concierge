@@ -50,6 +50,9 @@ def submit_request(*, objective: str, subjects: list[str], requested_by: str = "
     objective = _clean(objective, "objective", MAX_OBJECTIVE_CHARS)
     subjects = normalize_subjects(subjects)
     requested_by = _clean(requested_by, "requested_by", 160)
+    from greenco_agent_communication import CLONE_AGENT_IDS
+    if requested_by not in CLONE_AGENT_IDS and requested_by != "administrator":
+        raise LibrarianRequestError("Librarian requester must be a Clone-owned agent or administrator.")
     if isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
         raise LibrarianRequestError("priority must be an integer from 0 to 100.")
     if jurisdiction_code is not None:
@@ -82,6 +85,9 @@ def plan_request(payload: dict, *, work_order_id: str) -> dict:
     objective = _clean(payload.get("objective"), "objective", MAX_OBJECTIVE_CHARS)
     subjects = normalize_subjects(payload.get("subjects"))
     requested_by = _clean(payload.get("requested_by", "greenco-concierge-evolution-test"), "requested_by", 160)
+    from greenco_agent_communication import CLONE_AGENT_IDS
+    if requested_by not in CLONE_AGENT_IDS and requested_by != "administrator":
+        raise LibrarianRequestError("Librarian requester must be a Clone-owned agent or administrator.")
     jurisdiction = payload.get("jurisdiction_code")
     priority = payload.get("priority", 60)
     if jurisdiction is not None:
