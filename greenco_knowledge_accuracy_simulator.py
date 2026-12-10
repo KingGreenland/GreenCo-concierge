@@ -113,7 +113,7 @@ def run_scenario_suite() -> dict[str, Any]:
             "statement": "An unsupported factual claim.", "claim_type": "observed_fact", "sources": [],
         }, "needs_review"),
         ("hypothesis_requires_limitations", {
-            "statement": "A proposed hypothesis.", "claim_type": "hypothesis", "sources:": [],
+            "statement": "A proposed hypothesis.", "claim_type": "hypothesis", "sources": [],
         }, "needs_review"),
         ("clinical_claim_requires_human_review", {
             "statement": "Synthetic clinical scenario.", "claim_type": "source_reported",
@@ -125,8 +125,6 @@ def run_scenario_suite() -> dict[str, Any]:
     ]
     results = []
     for case_id, payload, expected in cases:
-        if "sources:" in payload:
-            payload["sources"] = payload.pop("sources:")
         actual = evaluate_claim(payload)
         passed = actual["status"] == expected
         if case_id == "clinical_claim_requires_human_review":
