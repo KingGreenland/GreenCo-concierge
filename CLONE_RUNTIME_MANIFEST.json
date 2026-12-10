@@ -21,6 +21,7 @@
     "build_bundle": "python -m scripts.build_clone_bundle --output /tmp/greenco-clone-source-bundle.zip"
   },
   "required_files": [
+    ".github/workflows/clone-portable-bundle.yml",
     ".github/workflows/codeql.yml",
     ".github/workflows/component-autoconnect.yml",
     ".github/workflows/greenco-conversation-ai-tests.yml",
