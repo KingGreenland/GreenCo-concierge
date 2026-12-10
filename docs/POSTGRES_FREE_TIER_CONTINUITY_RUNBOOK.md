@@ -1,4 +1,6 @@
 # GreenCo PostgreSQL continuity runbook (Free Render database)
+
+> **Historical record / not current authorization:** this runbook describes a previously reported Render database. It does not establish that the database is the isolated Clone database. Do not open its IP allowlist, copy its external URL, run the manual `pg_dump` steps, or restore any data unless the owner separately authorizes that exact database and target. The current Clone backup helper is restricted to owner-attested Clone source/target host, name, and port values; no live backup or restore has been authorized or performed.
 Date: 2026-12-04
 Database: greenco-concierge-db
 Database ID: dpg-dc8464h5efls73a8u210-a
@@ -18,6 +20,10 @@ Render Free Postgres databases expire 30 days after creation. Render states that
 6. Store the dump in encrypted, durable storage outside Render and outside this Git repository. Keep a second copy in a separate secure location.
 7. Remove the temporary IP allowlist entry after export.
 8. Restore the dump into a disposable local PostgreSQL database and verify tables and row counts before declaring the backup tested. Never restore over the source database.
+
+## Current Clone safety gate
+
+The repository backup helper is now restricted to the isolated Clone service. It requires the exact owner-verified Clone database host/name/port, `GREENCO_CLONE_DB_ISOLATED=true`, and a separate operation-specific owner approval. Restore additionally requires an exact, separately configured non-production target and a backup manifest attesting the Clone source identity. These checks do not authorize a backup or restore; no live backup or restore was performed during the current Clone development work.
 
 ## Important limits
 - The Render hosted database query connector cannot reach this database while its IP allowlist is empty; Render's hosted MCP service does not provide an allowlistable source IP. This is a tooling/network limitation, not proof that the application cannot connect over Render's private network.

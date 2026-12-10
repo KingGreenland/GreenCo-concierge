@@ -1604,3 +1604,19 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - A source commit, a passing unit test, a disposable PostgreSQL run, a tester profile, and a live runtime installation are five different evidence classes.
 - Do not promote a task to COMPLETE unless implementation, exact-head tests, intended-environment installation, independent verification, evidence readback, and rollback are all present.
 - Current completed source items above remain explicitly separate from Matrix, live-agent, Render, and production acceptance.
+
+
+## 2026-12-10 — Qualification, backup, source inventory, and evidence ledger port
+
+The following owner-controlled utilities have been added to the current Clone candidate branch. This is source integration, not live activation:
+
+- `clone_qualification_campaign.py`: validates the 100-case request-to-evolution qualification catalog and rejects mocked evidence as end-to-end proof. The campaign remains **not executed** because the Clone-owned sandbox's egress denial, resource limits, cancellation, cleanup, immutable artifacts, and audit controls have not been independently attested.
+- `internal_runtime_surface_inventory.py`: static AST/source inventory for HTTP routes, database tables, and worker surfaces. It does not import application modules, connect to services, execute SQL, or run project code.
+- `internal_test_result_ledger.py`: records compact, redacted, hash-bound test-result summaries through the operational-log interface. Durable database persistence is not claimed while the Clone database gate is closed.
+- `scripts/postgres_backup.py`: encrypted, non-destructive backup/restore utility with separate owner approval, exact source/target host/name/port attestation, separate encryption key, non-production restore target confirmation, and no `pg_restore --clean`. It has **not** been run against the live Render database; no backup artifact or restore drill is claimed.
+- `scripts/seed_kjv_knowledge.py`: local-corpus-only KJV parser/seeder with pinned corpus fingerprint and jurisdiction check. It performs no network download. No KJV corpus was acquired or seeded.
+- `docs/CLONE_OUTBOUND_EGRESS_MAP_2026-12-10.md`: static outbound-capable surface inventory. It explicitly does not prove a global runtime egress-deny policy.
+- Updated the PostgreSQL continuity runbook to treat the earlier Render database details as historical, require explicit approval for the exact source/target, and prohibit opening the firewall allowlist as an unreviewed workaround.
+- Registered the new static test components and source/test assets in the portable Clone manifest. The backup utility remains excluded from the downloadable runtime bundle.
+
+Acceptance on this branch is pending exact-head regression, CodeQL, bundle-integrity tests, and disposable PostgreSQL tests. No live backup, restore, KJV indexing, generated-code execution, Render deployment, Matrix write, Master access, network change, or paid service activation occurred.

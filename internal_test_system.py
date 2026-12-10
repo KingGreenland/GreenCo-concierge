@@ -34,6 +34,9 @@ COMPONENTS = (
     {"id":"read_only_database_acceptance","module":"internal_test_database.py","domain":"database_diagnostics","dependencies":["database.py","greenco_operational_log.py","greenco_ai_registry.py","greenco_knowledge_matrix.py","greenco_knowledge_catalog.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"local_capacity_smoke","module":"internal_test_capacity.py","domain":"local_capacity","dependencies":["app.py"],"safe_tests":["static","synthetic"],"protected_tests":["protected_read_only"]},
     {"id":"clone_data_flow_audit","module":"clone_data_flow_audit.py","domain":"security","dependencies":["database.py","model_gateway.py","video_worker_client.py","email_service.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"runtime_surface_inventory","module":"internal_runtime_surface_inventory.py","domain":"testing","dependencies":["app.py","internal_test_system.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"internal_test_result_ledger","module":"internal_test_result_ledger.py","domain":"testing","dependencies":["greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"clone_qualification_campaign","module":"clone_qualification_campaign.py","domain":"testing","dependencies":["docs/CLONE_PROGRAM_CREATION_EVOLUTION_100_CASE_QUALIFICATION.md"],"safe_tests":["static","synthetic"],"protected_tests":[]},
 )
 
 TEST_MODES = {
@@ -134,7 +137,12 @@ SOURCE_DOMAIN_OVERRIDES = {
     "greenco_logic_system.py": "reasoning",
     "greenco_master_control.py": "master_boundary",
     "internal_test_simulator.py": "testing",
+    "internal_runtime_surface_inventory.py": "testing",
+    "internal_test_result_ledger.py": "testing",
+    "clone_qualification_campaign.py": "testing",
     "internal_test_system.py": "testing",
+    "scripts/postgres_backup.py": "backup_security",
+    "scripts/seed_kjv_knowledge.py": "knowledge_ingestion",
     "member_accounts.py": "identity",
     "member_commercial.py": "commerce",
     "member_emergency_profile.py": "safety",
