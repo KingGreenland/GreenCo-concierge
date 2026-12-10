@@ -83,6 +83,9 @@ MATRIX_READ_TABLES = frozenset({
     ("public", "knowledge_catalog_document_links"),
     ("public", "knowledge_file_registry"),
     ("public", "knowledge_maintenance_events"),
+    # Matrix archive registry and immutable member mapping
+    ("public", "knowledge_archives"),
+    ("public", "knowledge_archive_members"),
 })
 
 
