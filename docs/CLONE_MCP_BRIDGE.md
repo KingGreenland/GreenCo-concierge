@@ -61,3 +61,12 @@ The bridge exposes three clone-only tools for oversight:
 The two run tools are bounded, offline-only operations. They do not perform network scans, database probes, project-code execution, deployment, publication, or production mutation. They write test results to the relevant clone operating-log streams. All three endpoints require HTTPS plus the clone bearer token, verify clone mode, and explicitly exclude the Master Concierge.
 
 The additional `run_clone_protected_diagnostics` tool is separately owner-gated. It performs only two read-only PostgreSQL SELECT statements against the clone database, one TCP connection to the exact private host/port parsed from the clone's DATABASE_URL (no payload), and five loopback GET requests to the clone's `/health` endpoint. It refuses to run unless the clone-specific owner-approval environment flag is enabled. It performs no DDL/DML, network scanning, public-IP connection, project-code execution, or production access.
+
+
+## Additional transport and authentication hardening
+
+- Internal Clone API requests reject HTTP redirects, preserving the exact Clone host identity.
+- The internal Clone interface token and external MCP bridge bearer token must each be at least 32 characters. They are separate credentials and must never be exchanged or exposed.
+- The `POST /mcp` route applies a maximum of 30 requests per client IP in the configured rate-limit window.
+- Offline regression tests cover redirect refusal, short-token refusal, JSON-RPC initialize, tools/list, tools/call and HTTPS enforcement.
+- These tests do not replace a real authenticated MCP client handshake or owner-approved hosted smoke test.
