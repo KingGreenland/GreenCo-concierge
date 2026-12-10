@@ -100,16 +100,28 @@ def register_testers(testers: Iterable, *, synchronize: bool = True):
             _REGISTERED_TESTERS[tester.ai_id] = tester
     if synchronize:
         return synchronize_registered_testers()
-    return [
-        {
-            "ai_id": tester.ai_id,
-            "overlay_version": tester.overlay_version,
-            "target_overlay_version": OVERLAY_VERSION,
-            "upgrade_pending": False,
-            "synchronization_skipped": True,
-        }
-        for tester in rows
-    ]
+    reports = []
+    for tester in rows:
+        try:
+            _apply_overlay(tester)
+            reports.append({
+                "ai_id": tester.ai_id,
+                "overlay_version": tester.overlay_version,
+                "target_overlay_version": OVERLAY_VERSION,
+                "upgrade_pending": False,
+                "synchronization_skipped": True,
+            })
+        except Exception as exc:
+            reports.append({
+                "ai_id": tester.ai_id,
+                "overlay_version": getattr(tester, "overlay_version", None),
+                "target_overlay_version": OVERLAY_VERSION,
+                "upgrade_pending": True,
+                "synchronization_skipped": True,
+                "error_type": type(exc).__name__,
+                "error_code": "tester_overlay_apply_failed",
+            })
+    return reports
 
 
 def install_tester_overlay(tester):
