@@ -187,7 +187,7 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         with patch.object(matrix.database, "connection") as connection:
             report = matrix.validate_local_library_manifest()
         self.assertTrue(report["valid"])
-        self.assertEqual(report["expected_volumes"], 22)
+        self.assertEqual(report["expected_volumes"], 23)
         self.assertEqual(len(report["paths"]), 22)
         connection.assert_not_called()
 
