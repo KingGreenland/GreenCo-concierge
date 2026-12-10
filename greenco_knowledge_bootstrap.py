@@ -28,6 +28,13 @@ def start_maintenance_loop() -> bool:
         return False
     if os.environ.get("GREENCO_KNOWLEDGE_MAINTENANCE_ENABLED", "").strip().lower() != "true":
         return False
+    try:
+        import greenco_knowledge_matrix as matrix
+        matrix.require_matrix_reader()
+        matrix.require_matrix_writer()
+        matrix.ensure_schema()
+    except Exception:
+        return False
     import threading
     import time
 
