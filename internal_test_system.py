@@ -195,6 +195,8 @@ def build_system_assessment(root):
     inventory = assess_local_inventory(root)
     source_inventory = discover_source_inventory(root)
     unclassified = [row["path"] for row in source_inventory if not row["mapped_to_test_domain"]]
+    from clone_data_flow_audit import scan_repository
+    flow_audit = scan_repository(root)
     return {
         "system_version":SYSTEM_VERSION,
         "overall_status":inventory["status"],
@@ -205,6 +207,7 @@ def build_system_assessment(root):
         "source_modules":source_inventory,
         "unclassified_source_modules":unclassified,
         "source_inventory_complete":not unclassified,
+        "data_flow_audit":flow_audit,
         "test_modes":TEST_MODES,
         "safety_invariants":{
             "internet_egress_opened":False,"production_matrix_write_performed":False,
@@ -265,6 +268,13 @@ def run_offline_suite(root):
     record("policy.sandbox_requires_verified_isolation",
            "sandbox_execution" not in sandbox_without_isolation["allowed_modes"],
            "Sandbox execution remains blocked until isolation is independently verified.")
+
+    from clone_data_flow_audit import scan_repository
+    flow_audit = scan_repository(base)
+    record("security.static_outbound_data_flow_inventory",
+           flow_audit.get("status") == "completed"
+           and all(value is False for value in flow_audit.get("safety", {}).values()),
+           "Static outbound integrations and environment-key names inventoried without network, database, secret-value, or source execution.")
 
     parsed = 0
     syntax_errors = []
