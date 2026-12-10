@@ -57,7 +57,7 @@ class KnowledgeBootstrapTests(unittest.TestCase):
         def fake_connection():
             yield ExistingConnection()
 
-        fake_database = types.SimpleNamespace(connection=fake_connection)
+        fake_database = types.SimpleNamespace(matrix_reader_connection=fake_connection)
         with patch.dict(sys.modules, {"database": fake_database}), patch.object(matrix, "create_research_task") as create:
             result = bootstrap.register_subject_research_tasks(matrix)
         self.assertEqual(result["created"], 0)
@@ -85,12 +85,16 @@ class KnowledgeBootstrapTests(unittest.TestCase):
             yield FakeConnection()
 
         database = types.SimpleNamespace(
-            database_url=lambda: "configured", ping=lambda: True, connection=fake_connection
+            matrix_reader_database_url=lambda: "reader-configured",
+            matrix_writer_database_url=lambda: "writer-configured",
+            matrix_reader_connection=fake_connection,
+            matrix_writer_connection=fake_connection,
         )
         fake_matrix = types.SimpleNamespace(
             TOPICS=topics,
             JURISDICTIONS=jurisdictions,
             ensure_schema=lambda: None,
+            require_matrix_reader=lambda: None,
             require_matrix_writer=lambda: None,
             register_source=lambda **kwargs: {"source_id": str(uuid.uuid4())},
             index_local_library=lambda: {"errors": [], "documents_seen": 2, "documents_added": 2, "chunks_added": 4},
