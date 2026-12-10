@@ -347,7 +347,7 @@ def search(query,*,limit=5,jurisdiction_code=None):
     SELECT j.jurisdiction_code,j.parent_code FROM knowledge_jurisdictions j
     JOIN jurisdiction_scope p ON j.jurisdiction_code=p.parent_code
 )
-SELECT c.chunk_id::text AS chunk_id,c.chunk_text,d.title,s.source_id::text AS source_id,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,s.version_label,s.retrieved_at
+SELECT c.chunk_id::text AS chunk_id,c.chunk_text,d.title,s.source_id::text AS source_id,s.canonical_url,s.publisher,s.authority_level,s.jurisdiction_code,s.version_label,s.retrieved_at,s.license_status,s.review_status
 FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_id JOIN knowledge_sources s ON s.source_id=d.source_id
 WHERE d.document_status='active' AND s.review_status='approved'
 AND s.license_status IN ('approved_storage','public_domain','internal')
@@ -360,7 +360,7 @@ ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' T
         if not matched: continue
         authority_bonus={"primary":5,"official_guidance":4,"standards":3,"secondary":1,"community":0}.get(r["authority_level"],0)
         score=sum(min(counts[t],4) for t in matched)+2*len(matched)/len(terms)+authority_bonus
-        ranked.append({"title":r["title"],"excerpt":r["chunk_text"][:1200],"source":r["canonical_url"],"publisher":r["publisher"],"authority_level":r["authority_level"],"jurisdiction_code":r["jurisdiction_code"],"version":r["version_label"],"retrieved_at":r["retrieved_at"].isoformat(),"source_id":r["source_id"],"chunk_id":r["chunk_id"],"score":round(score,3),"matched_terms":matched})
+        ranked.append({"title":r["title"],"excerpt":r["chunk_text"][:1200],"source":r["canonical_url"],"publisher":r["publisher"],"authority_level":r["authority_level"],"jurisdiction_code":r["jurisdiction_code"],"version":r["version_label"],"retrieved_at":r["retrieved_at"].isoformat(),"license_status":r["license_status"],"review_status":r["review_status"],"source_id":r["source_id"],"chunk_id":r["chunk_id"],"score":round(score,3),"matched_terms":matched})
     ranked.sort(key=lambda x:(-x["score"],x["source"]))
     return ranked[:limit]
 

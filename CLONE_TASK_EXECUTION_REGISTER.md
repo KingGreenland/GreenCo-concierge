@@ -1693,3 +1693,12 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Tests:** added unit tests for default/explicit classification persistence and invalid-value rejection; added HTTP tests proving unknown/internal/confidential/regulated artifacts are blocked before source review or external model invocation; added a disposable PostgreSQL round-trip/migration acceptance test and workflow step.
 - **Safety:** no external model call, email, SMTP connection, or live database migration occurred. PostgreSQL acceptance uses only the ephemeral CI database.
 - **Verification:** exact-head regression, PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Prevent internal Librarian excerpts from reaching external model processing
+
+- **Finding:** the Matrix search intentionally retrieves both `internal` and `public_domain` licensed knowledge for Clone agents. Program Creation AI forwarded all retrieved excerpts to the external model gateway whenever the user's brief was classified public. The gateway had no per-reference rights check, so internal Matrix content could cross the external provider boundary.
+- **Fix:** Matrix search now returns source `license_status` and `review_status` alongside every excerpt. Program Creation AI forwards only Librarian-approved `public_domain` excerpts. The model gateway independently rejects missing, internal, restricted-by-default, or unreviewed reference classifications; only `public_domain` + `approved` excerpts are eligible.
+- **Tests:** Matrix search classification output; Program Creation filtering of internal and pending references; gateway rejection of internal, pending, and unclassified references. Existing local knowledge retrieval remains available to Clone agents; this change limits only external provider transmission.
+- **Safety:** no external model request was made. Internal Matrix content remains in the Clone retrieval path and is not sent to the external provider.
+- **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.

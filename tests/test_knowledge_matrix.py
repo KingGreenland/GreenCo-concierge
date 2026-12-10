@@ -314,4 +314,35 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         self.assertTrue(any("LICENSE_STATUS IN ('APPROVED_STORAGE','PUBLIC_DOMAIN','INTERNAL')" in sql for sql in fake.statements))
 
 
+    def test_search_returns_source_license_and_review_status_for_export_gates(self):
+        from datetime import datetime, timezone
+        row = {
+            "chunk_id": "chunk-1", "chunk_text": "test query architecture",
+            "title": "Synthetic public guide", "source_id": "source-1",
+            "canonical_url": "https://public.example/guide", "publisher": "Synthetic",
+            "authority_level": "primary", "jurisdiction_code": None,
+            "version_label": "v1", "retrieved_at": datetime.now(timezone.utc),
+            "license_status": "public_domain", "review_status": "approved",
+        }
+        class Cursor:
+            def fetchall(self): return [row]
+        class Connection:
+            def execute(self, sql, params=None):
+                self.sql = sql
+                return Cursor()
+        fake = Connection()
+        @contextmanager
+        def reader():
+            yield fake
+        with patch.object(matrix, "verify_schema"), patch.object(
+            matrix.database, "matrix_read_only_connection", side_effect=reader
+        ):
+            results = matrix.search("test query")
+        self.assertEqual(results[0]["license_status"], "public_domain")
+        self.assertEqual(results[0]["review_status"], "approved")
+        self.assertIn("s.license_status", fake.sql)
+        self.assertIn("s.review_status", fake.sql)
+
+
+
 if __name__=="__main__": unittest.main()

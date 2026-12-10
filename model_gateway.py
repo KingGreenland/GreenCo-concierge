@@ -98,19 +98,24 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("reference_context must contain at most five bounded references.")
     safe_references = []
     for item in reference_context:
-        if not isinstance(item, dict) or set(item) - {"title", "source_id", "excerpt"}:
+        if not isinstance(item, dict) or set(item) - {"title", "source_id", "excerpt", "license_status", "review_status"}:
             raise ModelGatewayError("Each reference must contain only title, source_id and excerpt.")
         title_text = item.get("title", "")
         source_id = item.get("source_id", "")
         excerpt = item.get("excerpt", "")
+        license_status = item.get("license_status")
+        review_status = item.get("review_status")
         if (not isinstance(title_text, str) or len(title_text) > 180
                 or not isinstance(source_id, str) or len(source_id) > 180
                 or not isinstance(excerpt, str) or len(excerpt) > 1200):
             raise ModelGatewayError("Knowledge references exceed the allowed field limits.")
+        if license_status != "public_domain" or review_status != "approved":
+            raise PermissionError("Only Librarian-approved public-domain knowledge excerpts may be sent to the external model provider.")
         if excerpt.strip():
             safe_references.append({
                 "title": title_text.strip(), "source_id": source_id.strip(),
-                "excerpt": excerpt.strip(),
+                "excerpt": excerpt.strip(), "license_status": license_status,
+                "review_status": review_status,
             })
 
     system_prompt = (

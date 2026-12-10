@@ -180,6 +180,21 @@ class ModelGatewayTests(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     model_gateway.generate_source(self.payload(data_sensitivity=sensitivity))
 
+
+    def test_generation_rejects_internal_or_unreviewed_knowledge_references(self):
+        for classification in (
+            {"license_status": "internal", "review_status": "approved"},
+            {"license_status": "public_domain", "review_status": "pending"},
+            {},
+        ):
+            with self.subTest(classification=classification):
+                payload = self.payload(reference_context=[{
+                    "title": "Sensitive excerpt", "source_id": "internal-source",
+                    "excerpt": "synthetic confidential text", **classification,
+                }])
+                with self.assertRaises(PermissionError):
+                    model_gateway.generate_source(payload)
+
     def test_generation_requires_provider_configuration(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}, clear=True):
             with self.assertRaises(model_gateway.ModelNotConfigured):
