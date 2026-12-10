@@ -142,8 +142,8 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         self.assertTrue(all(item["safe_to_delete"] is False for item in result["candidates"]))
         with database.connection() as conn:
             remaining = conn.execute(
-                "SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_id = ANY(%s::uuid[])",
-                (fixture_ids,),
+                "SELECT COUNT(*) AS n FROM knowledge_file_registry WHERE file_id IN (%s::uuid,%s::uuid)",
+                (fixture_ids[0], fixture_ids[1]),
             ).fetchone()["n"]
         self.assertEqual(remaining, 2)
 
