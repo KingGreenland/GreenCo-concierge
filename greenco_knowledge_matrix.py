@@ -23,7 +23,30 @@ TOPICS=(
 ("accounting_ledger","Accounting, ledger and audit"),("writing_communication","Advanced writing and communication"),
 ("records_cataloging","Cataloging and records management"),("research_science","Research methods and scientific practice"),
 ("security_privacy","Security and privacy engineering"),("operations_reliability","Operations and reliability"),
-("customer_delivery","Customer delivery and service management"),("greenco_domain","GreenCo projects, robotics and manufacturing"))
+("customer_delivery","Customer delivery and service management"),("greenco_domain","GreenCo projects, robotics and manufacturing"),
+("mathematics_quantitative_reasoning","Mathematics and quantitative reasoning"),
+("physics","Physics and theoretical physics"),
+("astronomy_astrophysics","Astronomy and astrophysics"),
+("space_planetary_science","Space and planetary science"),
+("chemistry","Chemistry and chemical sciences"),
+("biology_life_sciences","Biology and life sciences"),
+("genetics_genomics","Genetics and genomics"),
+("neuroscience","Neuroscience"),
+("medicine_health_science","Medicine and health sciences"),
+("earth_geosciences","Earth and geosciences"),
+("climate_environmental_science","Climate and environmental science"),
+("oceanography","Oceanography"),
+("ecology","Ecology and conservation science"),
+("computer_science","Computer and information sciences"),
+("engineering_applied_science","Engineering and applied sciences"),
+("materials_science","Materials science"),
+("agriculture_food_science","Agriculture and food science"),
+("social_behavioral_science","Social and behavioral sciences"),
+("interdisciplinary_research","Interdisciplinary research"),
+("scientific_programming","Scientific programming and simulation"),
+("statistics","Statistics and data analysis"),
+("research_methods","Research methods and study design"),
+("critical_thinking","Critical thinking and scientific reasoning"))
 JURISDICTIONS=(("GLOBAL","Global / cross-border","global"),("US","United States","country"),("EU","European Union","regional"))
 _SCHEMA_KEY=741092814
 _SCHEMA_READY=None
