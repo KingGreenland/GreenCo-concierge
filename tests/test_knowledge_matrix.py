@@ -206,8 +206,8 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         with (
             patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc83l9tg1s2s738k9cfg",
                                       "GREENCO_MATRIX_OWNER": "read_only"}),
-            patch.object(matrix.database, "database_url", return_value="postgres://redacted"),
-            patch.object(matrix.database, "matrix_writer_connection", side_effect=connection),
+            patch.object(matrix.database, "matrix_reader_database_url", return_value="postgres://redacted"),
+            patch.object(matrix.database, "matrix_reader_connection", side_effect=connection),
             patch.object(matrix.database, "initialize_once") as initialize,
             patch.object(matrix, "_SCHEMA_READY", None),
         ):
@@ -218,7 +218,11 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
         statements = []
         class Cursor:
             def fetchone(self):
-                return {"sources": None, "documents": None, "chunks": None, "research_tasks": None}
+                return {
+                    "topics": None, "jurisdictions": None, "sources": None, "documents": None,
+                    "chunks": None, "source_topics": None, "research_tasks": None,
+                    "access_audit": None, "ingestion_runs": None, "test_cases": None, "ownership": None,
+                }
         class Connection:
             def execute(self, sql, args=None):
                 statements.append((sql, args))
