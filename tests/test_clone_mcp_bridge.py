@@ -105,10 +105,10 @@ class CloneMCPBridgeTests(unittest.TestCase):
         self.assertEqual(request.call_args_list[1].args[0], "/api/clone-interface/operating-logs")
 
     def test_read_operating_log_is_bounded_and_clone_scoped(self):
-        page = {"system_id": "greenco-librarian", "events": [], "master_included": False}
+        page = {"system_id": "greenco-filing-system-clone", "events": [], "master_included": False}
         with patch.object(bridge, "_request", side_effect=[GOOD_STATUS, page]) as request:
             result = bridge._call_tool("read_operating_log", {
-                "system_id": "greenco-librarian", "limit": 5
+                "system_id": "greenco-filing-system-clone", "limit": 5
             })
         self.assertEqual(result["structuredContent"], page)
         self.assertIn("system_id=greenco-librarian", request.call_args_list[1].args[0])
@@ -126,7 +126,7 @@ class CloneMCPBridgeTests(unittest.TestCase):
         with patch.object(bridge, "_request") as request:
             with self.assertRaisesRegex(ValueError, "1 to 5"):
                 bridge._call_tool("read_operating_log", {
-                    "system_id": "greenco-librarian", "limit": 1000
+                    "system_id": "greenco-filing-system-clone", "limit": 1000
                 })
         request.assert_not_called()
 
