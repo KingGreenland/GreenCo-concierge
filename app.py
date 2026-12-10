@@ -424,6 +424,35 @@ def _register_clone_site_acceptance_checks():
                 "evidence": {"agent_count": len(CLONE_AGENT_TEST_ACCESS), "retrieval_mode": "bounded_reference_only"},
             }
 
+        def check_specialist_knowledge_volumes(context):
+            missing = []
+            specialist_queries = {
+                "knowledge/developer/specialist-design-and-engineering-departments.md":
+                    "web design GUI programming mechanical engineering",
+                "knowledge/developer/cyber-operations-lab.md":
+                    "cybersecurity authorized penetration testing sandbox",
+                "knowledge/developer/translation-and-language-services.md":
+                    "translation language localization Spanish French",
+            }
+            for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
+                for expected_source, query in specialist_queries.items():
+                    try:
+                        result = facade.draw_knowledge(query, limit=5)
+                        rows = result.get("results", [])
+                        found = any(
+                            isinstance(row, dict) and row.get("source") == expected_source
+                            for row in rows
+                        )
+                        if result.get("knowledge_state") != "available" or not found:
+                            missing.append(ai_id + ":" + expected_source.rsplit("/", 1)[-1])
+                    except Exception:
+                        missing.append(ai_id + ":" + expected_source.rsplit("/", 1)[-1])
+            return {
+                "passed": not missing,
+                "detail": "All Clone agents retrieved the design/engineering, restricted cyber, and translation volumes through the bounded reference interface." if not missing else "Specialist knowledge retrieval failed for: " + ",".join(sorted(missing)[:30]),
+                "evidence": {"agent_count": len(CLONE_AGENT_TEST_ACCESS), "volume_count": len(specialist_queries), "retrievals_expected": len(CLONE_AGENT_TEST_ACCESS) * len(specialist_queries), "authority": "reference_only"},
+            }
+
         def check_portable_bundle(context):
             from scripts.verify_clone_bundle import verify_bundle
             report = verify_bundle(context["repository_root"])
@@ -473,6 +502,7 @@ def _register_clone_site_acceptance_checks():
             ("agent_knowledge_access", check_agent_knowledge_access),
             ("developer_knowledge", check_developer_knowledge),
             ("agent_knowledge_retrieval", check_agent_knowledge_retrieval),
+            ("specialist_knowledge_volumes", check_specialist_knowledge_volumes),
             ("portable_bundle_integrity", check_portable_bundle),
             ("offline_static_synthetic_suite", check_offline_suite),
             ("component_catalog", check_component_catalog),
