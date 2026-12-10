@@ -235,6 +235,32 @@ class AgentTester:
             return deepcopy(list(self._history))
 
 
+def run_tester_batch(testers: dict[str, AgentTester], context: dict | None = None) -> dict:
+    """Run each registered tester independently without global overlay synchronization."""
+    shared_context = dict(context or {})
+    results = []
+    for ai_id, tester in sorted(testers.items()):
+        report = tester.run({**shared_context, "ai_id": ai_id}, synchronize=False)
+        results.append({
+            "ai_id": ai_id,
+            "accepted": report.get("accepted") is True,
+            "state": report.get("state"),
+            "passed": int(report.get("passed", 0)),
+            "failed": int(report.get("failed", 0)),
+        })
+    passed = sum(1 for row in results if row["accepted"])
+    failed = len(results) - passed
+    return {
+        "status": "passed" if failed == 0 else "degraded",
+        "tester_count": len(results),
+        "passed": passed,
+        "failed": failed,
+        "results": results,
+        "network_accessed": False,
+        "database_writes_performed": False,
+    }
+
+
 def create_agent_tester(ai_id: str, profile: str | None = None) -> AgentTester:
     """Create a fresh tester instance; never returns a shared singleton."""
     if profile is None:
