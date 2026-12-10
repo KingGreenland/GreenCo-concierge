@@ -1650,3 +1650,10 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Fix:** replaced the default opener with a redirect-rejecting opener. The bridge still targets only its hard-coded Clone host, requires the bearer token, and does not accept caller-supplied URLs. Redirect responses now fail closed rather than being followed.
 - **Tests:** added checks that the bridge constructs the redirect-rejecting opener and that its redirect handler refuses an external redirect target.
 - **Verification:** pending fresh exact-head regression, disposable PostgreSQL, and CodeQL.
+
+
+### 2026-12-10 — MCP redirect-hardening compatibility correction
+
+- Exact-head regression on candidate `71d92e6b360d032df644c62edcecb7ba508503da` ran 1,697 tests and found one error: the MCP bridge still uses `urlencode` to construct the bounded operating-log query string. The redirect-hardening change removed that import even though the helper remains in use.
+- Restored only the `urllib.parse.urlencode` utility import; retained the redirect-rejecting opener and did not restore `urlopen` or default redirect behavior.
+- The other 1,696 tests passed (41 expected PostgreSQL-gated skips in this non-DB job). Disposable PostgreSQL acceptance and CodeQL were still running at this checkpoint. Fresh exact-head CI is required for closure.

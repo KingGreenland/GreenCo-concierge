@@ -10,6 +10,7 @@ import uuid
 import hmac
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 
 CLONE_ID = "greenco-concierge-evolution-test"
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
