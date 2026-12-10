@@ -41,6 +41,14 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
+      # Synthetic Clone identity is scoped to this disposable CI database only.
+      # No Render or managed Matrix credentials are present in this job.
+      RENDER_SERVICE_ID: srv-dc9j8jou01pc73a9sa10
+      RENDER_SERVICE_NAME: greenco-concierge-evolution-test
+      GREENCO_CLONE_DB_ISOLATED: "true"
+      GREENCO_CLONE_DATABASE_NAME: greenco_maintenance
+      GREENCO_CLONE_DATABASE_HOST: localhost
+      GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED: "true"
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/greenco_maintenance
     steps:
       - name: Check out source
