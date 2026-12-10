@@ -1,7 +1,7 @@
 """Clone Matrix archive lifecycle.
 
-The Matrix remains the authoritative catalog. This module archives only approved,
-indexed local knowledge documents; it never deletes or overwrites source files.
+The Matrix remains the authoritative catalog. This module archives approved,
+rights-cleared document bodies and chunk payloads; it never deletes or overwrites source rows.
 All database writes are guarded by the existing Clone identity/isolation gate.
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ from greenco_librarian_archive import pack_archive, read_archive_member, unpack_
 ROOT = Path(__file__).resolve().parent
 MAX_BATCH_MEMBERS = 100
 MAX_BATCH_BYTES = 100 * 1024 * 1024
+MAX_ESTIMATED_BATCH_BYTES = 90 * 1024 * 1024
 MAX_MEMBER_BYTES = 20 * 1024 * 1024
 
 CANDIDATE_SQL = """
@@ -72,7 +73,10 @@ def _restore_root() -> Path:
 
 def _validated_archive_path(stored_path: str) -> Path:
     root = _archive_root()
-    path = Path(stored_path).resolve(strict=True)
+    original = Path(stored_path)
+    if original.is_symlink():
+        raise RuntimeError("Matrix archive path must not be a symbolic link.")
+    path = original.resolve(strict=True)
     try:
         path.relative_to(root)
     except ValueError:
@@ -113,7 +117,7 @@ def preview_archive_candidates(*, limit: int = 100) -> dict:
                       COALESCE(SUM(encrypted_bytes),0) AS archived_encrypted_bytes
                FROM knowledge_archives WHERE archive_status IN ('verified','active','restore_tested')"""
         ).fetchone()
-    selected = _select_bounded([dict(r) for r in rows], max_members=limit, max_bytes=MAX_BATCH_BYTES)
+    selected = _select_bounded([dict(r) for r in rows], max_members=limit, max_bytes=MAX_ESTIMATED_BATCH_BYTES)
     return {
         "read_only": True,
         "candidate_count": len(selected),
@@ -170,7 +174,7 @@ def create_approved_archive(*, approved_by: str, approval_ref: str,
             ).fetchone()
             if not approval:
                 raise PermissionError("Archive creation requires a matching owner-approved work order.")
-            rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES, limit)).fetchall()
+            rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES - 1024 * 1024, limit)).fetchall()
             selected = _select_bounded([dict(row) for row in rows],
                                        max_members=limit, max_bytes=MAX_BATCH_BYTES)
             if not selected:
@@ -419,6 +423,7 @@ def retrieve_document_version(*, document_id: str, version_id: str,
         char not in "0123456789abcdef" for char in version_id.lower()
     ):
         raise ValueError("version_id must be a SHA-256 hex digest.")
+    version_id = version_id.lower()
     import greenco_knowledge_matrix as matrix
     matrix.require_clone_owner()
     with database.matrix_archive_read_only_connection() as conn:
