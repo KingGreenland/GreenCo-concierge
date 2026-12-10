@@ -287,22 +287,26 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
     capabilities = _capabilities(capabilities or [])
     stop_event = stop_event or threading.Event()
 
-    # The Clone must not start a durable registry heartbeat while its exact
-    # database identity/least-privilege write gate is closed. A loop that can
-    # never persist a heartbeat only emits misleading recurring failures.
+    # The Clone must not start a durable registry heartbeat until its write
+    # gate is open and the identity-checked main database connection answers.
+    # This prevents futile retry loops for a closed gate, wrong DB identity,
+    # host mismatch, or unavailable database without claiming the AI is visible.
     database = _database()
-    if (
-        os.environ.get("RENDER_SERVICE_ID", "").strip() == database.CLONE_SERVICE_ID
-        and not database.database_writes_enabled()
-    ):
-        return {
-            "started": False,
-            "ai_id": ai_id,
-            "interval_seconds": interval_seconds,
-            "signal": "find_me",
-            "reason": "clone_database_write_gate_closed",
-            "stop_event": stop_event,
-        }
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() == database.CLONE_SERVICE_ID:
+        reason = None
+        if not database.database_writes_enabled():
+            reason = "clone_database_write_gate_closed"
+        elif not database.ping():
+            reason = "clone_database_connection_not_verified"
+        if reason:
+            return {
+                "started": False,
+                "ai_id": ai_id,
+                "interval_seconds": interval_seconds,
+                "signal": "find_me",
+                "reason": reason,
+                "stop_event": stop_event,
+            }
 
     def pulse():
         while not stop_event.is_set():
