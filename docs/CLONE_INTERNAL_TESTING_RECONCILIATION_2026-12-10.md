@@ -272,3 +272,6 @@ Correction:
 
 
 - Repeat read-only external smoke requested after tightening the member-route 503 handling and adding unauthenticated POST checks; the previous run failed only because it treated the member service's generic unavailable response as an exposure.
+
+
+- Third read-only external smoke requested after applying the same exact generic-unavailable response check to sensitive POST routes; no authenticated payloads or credentials are sent.
