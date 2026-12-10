@@ -1,0 +1,74 @@
+name: GreenCo monthly system-wide maintenance
+
+on:
+  schedule:
+    - cron: "23 6 1 * *"
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - fix/librarian-retrieval-observability-and-gap-gating
+    paths:
+      - .github/workflows/monthly-system-maintenance.yml
+      - scripts/monthly_system_maintenance.py
+      - greenco_agent_tester.py
+      - greenco_system_maintenance.py
+      - internal_test_system.py
+      - requirements.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greenco-monthly-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: greenco_maintenance
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d greenco_maintenance"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Synthetic Clone identity is scoped to this disposable CI database only.
+      # No Render or managed Matrix credentials are present in this job.
+      RENDER_SERVICE_ID: srv-dc9j8jou01pc73a9sa10
+      RENDER_SERVICE_NAME: greenco-concierge-evolution-test
+      GREENCO_CLONE_DB_ISOLATED: "true"
+      GREENCO_CLONE_DATABASE_NAME: greenco_maintenance
+      GREENCO_CLONE_DATABASE_HOST: localhost
+      GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED: "true"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/greenco_maintenance
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project dependencies and audit tool
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pip-audit
+      - name: Run full-system maintenance discovery
+        run: python scripts/monthly_system_maintenance.py
+      - name: Upload maintenance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: greenco-monthly-maintenance-report
+          path: maintenance-reports/monthly-latest.json
+          if-no-files-found: warn
+          retention-days: 30

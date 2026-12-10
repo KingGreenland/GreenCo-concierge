@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -12,10 +13,45 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-def run(command):
-    result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+def summarize_test_output(stdout: str, stderr: str) -> dict:
+    """Retain every failed test identifier even when verbose output is truncated."""
+    combined = (stdout or "") + "\n" + (stderr or "")
+    lines = combined.splitlines()
+    failures = [
+        line.strip()[:500] for line in lines
+        if re.match(r"^(FAIL|ERROR):\s", line.strip())
+    ]
+    ran = next((line.strip() for line in reversed(lines)
+                if re.match(r"^Ran \d+ tests? in ", line.strip())), None)
+    summary = next((line.strip() for line in reversed(lines)
+                    if re.match(r"^(OK|FAILED)\b", line.strip())), None)
+    return {"failed_test_cases": failures, "ran_summary": ran, "result_summary": summary}
+
+
+def build_test_environment(base_env: dict[str, str], *, database_enabled: bool) -> dict[str, str]:
+    """Separate pure unit tests from DB integration tests using only disposable CI data."""
+    env = dict(base_env)
+    # Never let a local test suite inherit managed Matrix/asset-rights credentials.
+    for key in list(env):
+        if key.startswith(("GREENCO_CLONE_MATRIX_", "GREENCO_CLONE_ASSET_RIGHTS_")):
+            env.pop(key, None)
+    env.pop("RENDER_SERVICE_NAME", None)
+    if not database_enabled:
+        for key in (
+            "DATABASE_URL", "RENDER_SERVICE_ID", "COMPLAINT_DATA_ENCRYPTION_KEY", "GREENCO_CLONE_DB_ISOLATED",
+            "GREENCO_CLONE_DATABASE_NAME", "GREENCO_CLONE_DATABASE_HOST",
+            "GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED",
+        ):
+            env.pop(key, None)
+    return env
+
+
+def run(command, *, env=None):
+    result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, env=env)
+    summary = summarize_test_output(result.stdout, result.stderr)
     return {"command": command, "returncode": result.returncode,
-            "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
+            "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:],
+            **summary}
 
 
 def main():
@@ -27,7 +63,24 @@ def main():
 
     checks = {}
     checks["compile"] = run([sys.executable, "-m", "compileall", "-q", "."])
-    checks["unit_tests"] = run([sys.executable, "-m", "unittest", "discover", "-v"])
+    # Keep ordinary unit tests independent of database and Render identity.
+    # Run PostgreSQL integration tests separately with only the synthetic Clone
+    # identity and this workflow's disposable local PostgreSQL URL. The helper
+    # always strips Matrix and customer-rights credentials from both environments.
+    unit_test_env = build_test_environment(os.environ, database_enabled=False)
+    checks["unit_tests"] = run(
+        [sys.executable, "-m", "unittest", "discover", "-v"],
+        env=unit_test_env,
+    )
+    postgres_test_env = build_test_environment(os.environ, database_enabled=True)
+    # A fresh throwaway Fernet key is generated for this job only; it is never
+    # written to source, artifacts, Render, or the managed Matrix.
+    from cryptography.fernet import Fernet
+    postgres_test_env["COMPLAINT_DATA_ENCRYPTION_KEY"] = Fernet.generate_key().decode("ascii")
+    checks["postgres_integration_tests"] = run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "*_postgres.py", "-v"],
+        env=postgres_test_env,
+    )
     checks["dependency_consistency"] = run([sys.executable, "-m", "pip", "check"])
     checks["outdated_dependencies"] = run([
         sys.executable, "-m", "pip", "list", "--outdated", "--format=json"

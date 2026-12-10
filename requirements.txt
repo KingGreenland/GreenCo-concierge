@@ -1,6 +1,6 @@
 psycopg[binary]>=3.3.9,<4
 google-auth[requests]>=2.63.1,<3
 argon2-cffi>=23.1,<26
-cryptography>=43,<47
+cryptography>=50.0.0,<52
 render==1.13.0
 webauthn>=2.2,<3
