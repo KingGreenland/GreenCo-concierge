@@ -192,11 +192,10 @@ class DatabaseAccessGateTests(unittest.TestCase):
                     return Cursor({"database_name": "greenco_clone_matrix"})
                 if "FROM pg_class c" in sql:
                     rows = [
-                        {"schema_name": "public", "object_name": table,
+                        {"schema_name": schema, "object_name": table,
                          "object_kind": "r", "is_owner": False,
                          "can_select": True, "can_write": False}
-                        for table in ("knowledge_sources", "knowledge_documents",
-                                      "knowledge_chunks", "knowledge_jurisdictions")
+                        for schema, table in database.MATRIX_READ_TABLES
                     ]
                     if self.extra_table:
                         rows.append({"schema_name": "public", "object_name": "member_accounts",
