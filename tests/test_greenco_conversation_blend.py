@@ -44,14 +44,17 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
                 conversation=[],
                 response=dict(self.response),
             )
-        # The conversation layer performs one bounded Concierge retrieval.
-        # The symbolic reasoner obtains its own context through the agent facade,
-        # not by issuing a second direct Librarian-client request here.
-        self.assertEqual(draw.call_count, 1)
+        # The conversation layer retrieves for the Concierge and the symbolic
+        # reasoner independently retrieves under its own agent identity.
+        self.assertEqual(draw.call_count, 2)
         self.assertEqual(draw.call_args_list[0].args[:2], (
             "greenco-concierge-evolution-test", "Find the network administration reference"
         ))
         self.assertEqual(draw.call_args_list[0].kwargs, {"limit": 3, "queue_gaps": True})
+        self.assertEqual(draw.call_args_list[1].args[:2], (
+            "greenco-reasoning-core", "Find the network administration reference"
+        ))
+        self.assertEqual(draw.call_args_list[1].kwargs, {"limit": 5, "queue_gaps": False})
         self.assertEqual(len(result["knowledge_sources"]), 2)
         self.assertEqual(result["knowledge_sources"][0]["title"], "English language foundation")
         report = result["intelligence_blend"]
@@ -103,8 +106,9 @@ class ConversationBlendKnowledgeTests(unittest.TestCase):
                 conversation=[],
                 response=dict(self.response),
             )
-        self.assertEqual(draw.call_count, 1)
+        self.assertEqual(draw.call_count, 2)
         self.assertEqual(draw.call_args_list[0].kwargs["queue_gaps"], True)
+        self.assertEqual(draw.call_args_list[1].kwargs["queue_gaps"], False)
         report = result["intelligence_blend"]
         self.assertEqual(report["knowledge_gap_request"], gap)
         self.assertIn("librarian_research_gap_pipeline", report["active_layers"])
