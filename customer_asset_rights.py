@@ -67,6 +67,29 @@ _SCHEMA = [
           CHECK (identity_status IN ('active','suspended','closed')),
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )""",
+    """CREATE TABLE IF NOT EXISTS customer_asset_rights_evidence (
+        evidence_id UUID PRIMARY KEY,
+        tenant_id UUID NOT NULL REFERENCES customer_asset_identities(tenant_id) ON DELETE RESTRICT,
+        evidence_type VARCHAR(32) NOT NULL
+          CHECK (evidence_type IN ('creator_declaration','license','assignment','joint_ownership','court_order','delegation','other')),
+        evidence_ref VARCHAR(500) NOT NULL,
+        evidence_sha256 CHAR(64),
+        created_by VARCHAR(200) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (tenant_id, evidence_id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS customer_asset_rights_evidence_reviews (
+        review_id UUID PRIMARY KEY,
+        tenant_id UUID NOT NULL,
+        evidence_id UUID NOT NULL,
+        reviewer_ref VARCHAR(200) NOT NULL,
+        review_status VARCHAR(16) NOT NULL
+          CHECK (review_status IN ('verified','rejected','withdrawn')),
+        review_note VARCHAR(1000),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        FOREIGN KEY (tenant_id, evidence_id)
+          REFERENCES customer_asset_rights_evidence(tenant_id, evidence_id) ON DELETE RESTRICT
+    )""",
     """CREATE TABLE IF NOT EXISTS customer_asset_memberships (
         tenant_id UUID NOT NULL REFERENCES customer_asset_identities(tenant_id) ON DELETE RESTRICT,
         principal_ref VARCHAR(200) NOT NULL,
@@ -111,7 +134,7 @@ _SCHEMA = [
         right_role VARCHAR(24) NOT NULL
           CHECK (right_role IN ('creator','legal_owner','joint_owner','licensee','administrator')),
         scopes TEXT[] NOT NULL DEFAULT ARRAY['read']::text[],
-        evidence_ref VARCHAR(240) NOT NULL,
+        evidence_id UUID NOT NULL,
         valid_from TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         valid_until TIMESTAMPTZ,
         right_status VARCHAR(16) NOT NULL DEFAULT 'active'
@@ -120,7 +143,9 @@ _SCHEMA = [
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         FOREIGN KEY (tenant_id, asset_id)
           REFERENCES customer_created_assets(tenant_id, asset_id) ON DELETE RESTRICT,
-        UNIQUE (tenant_id, asset_id, party_ref, right_role, evidence_ref)
+        FOREIGN KEY (tenant_id, evidence_id)
+          REFERENCES customer_asset_rights_evidence(tenant_id, evidence_id) ON DELETE RESTRICT,
+        UNIQUE (tenant_id, asset_id, party_ref, right_role, evidence_id)
     )""",
     """CREATE TABLE IF NOT EXISTS customer_asset_versions (
         version_id UUID PRIMARY KEY,
@@ -156,19 +181,6 @@ _SCHEMA = [
           REFERENCES customer_created_assets(tenant_id, asset_id) ON DELETE RESTRICT,
         UNIQUE (tenant_id, parent_asset_id, child_asset_id, relationship)
     )""",
-    """CREATE TABLE IF NOT EXISTS customer_asset_rights_evidence (
-        evidence_id UUID PRIMARY KEY,
-        tenant_id UUID NOT NULL REFERENCES customer_asset_identities(tenant_id) ON DELETE RESTRICT,
-        evidence_type VARCHAR(32) NOT NULL
-          CHECK (evidence_type IN ('creator_declaration','license','assignment','joint_ownership','court_order','delegation','other')),
-        evidence_ref VARCHAR(500) NOT NULL,
-        evidence_sha256 CHAR(64),
-        verified_by VARCHAR(200),
-        verification_status VARCHAR(16) NOT NULL DEFAULT 'pending'
-          CHECK (verification_status IN ('pending','verified','rejected','withdrawn')),
-        created_by VARCHAR(200) NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )""",
     """CREATE TABLE IF NOT EXISTS customer_asset_rights_events (
         event_id UUID PRIMARY KEY,
         tenant_id UUID NOT NULL REFERENCES customer_asset_identities(tenant_id) ON DELETE RESTRICT,
@@ -199,6 +211,7 @@ _SCHEMA = [
     )""",
     "CREATE INDEX IF NOT EXISTS customer_asset_membership_principal_idx ON customer_asset_memberships(principal_ref, tenant_id)",
     "CREATE INDEX IF NOT EXISTS customer_asset_rights_lookup_idx ON customer_asset_party_rights(tenant_id, asset_id, party_ref, right_status)",
+    "CREATE INDEX IF NOT EXISTS customer_asset_rights_evidence_review_idx ON customer_asset_rights_evidence_reviews(tenant_id, evidence_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS customer_asset_versions_lookup_idx ON customer_asset_versions(tenant_id, asset_id, created_at DESC)",
     """CREATE OR REPLACE FUNCTION customer_asset_append_only_guard() RETURNS trigger
        LANGUAGE plpgsql AS $$ BEGIN
@@ -220,6 +233,11 @@ _SCHEMA = [
          BEFORE UPDATE OR DELETE ON customer_asset_rights_evidence
          FOR EACH ROW EXECUTE FUNCTION customer_asset_append_only_guard();
        END IF;
+       IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='customer_asset_rights_evidence_reviews_append_only') THEN
+         CREATE TRIGGER customer_asset_rights_evidence_reviews_append_only
+         BEFORE UPDATE OR DELETE ON customer_asset_rights_evidence_reviews
+         FOR EACH ROW EXECUTE FUNCTION customer_asset_append_only_guard();
+       END IF;
     END $$""",
 ]
 
@@ -234,7 +252,7 @@ def apply_schema() -> dict:
     with database.connection() as conn:
         for statement in _SCHEMA:
             conn.execute(statement)
-    return {"schema_version": SCHEMA_VERSION, "tables": 10, "applied": True}
+    return {"schema_version": SCHEMA_VERSION, "tables": 11, "applied": True}
 
 
 def authorize_asset_action(*, principal: AssetPrincipal, asset_id: str,
@@ -249,7 +267,7 @@ def authorize_asset_action(*, principal: AssetPrincipal, asset_id: str,
     asset_id = _clean_ref(asset_id, "asset_id")
     if action not in ACTIONS or action == TRANSFER_ACTION:
         return {"allowed": False, "reason": "action_requires_separate_approval"}
-    with database.read_only_connection() as conn:
+    with database.matrix_asset_rights_read_only_connection() as conn:
         row = conn.execute(
             """SELECT a.asset_status, m.membership_status, m.membership_role,
                       r.right_role, r.scopes
@@ -260,6 +278,12 @@ def authorize_asset_action(*, principal: AssetPrincipal, asset_id: str,
                  ON r.tenant_id=a.tenant_id AND r.asset_id=a.asset_id
                 AND r.party_ref=%s AND r.right_status='active'
                 AND r.valid_from<=NOW() AND (r.valid_until IS NULL OR r.valid_until>NOW())
+               JOIN LATERAL (
+                 SELECT er.review_status
+                 FROM customer_asset_rights_evidence_reviews er
+                 WHERE er.tenant_id=r.tenant_id AND er.evidence_id=r.evidence_id
+                 ORDER BY er.created_at DESC LIMIT 1
+               ) evidence_review ON evidence_review.review_status='verified'
                WHERE a.tenant_id=%s::uuid AND a.asset_id=%s::uuid
                  AND a.asset_status='active' AND m.membership_status='active'
                  AND EXISTS (
