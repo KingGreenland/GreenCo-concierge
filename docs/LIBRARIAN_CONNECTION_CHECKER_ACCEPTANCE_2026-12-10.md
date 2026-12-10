@@ -52,8 +52,17 @@
 - Deployed that commit to isolated Clone service `srv-dc9j8jou01pc73a9sa10`; deploy `dep-dccv4gjm8hqs73c2q9ug` reached **live** at 2026-12-10 00:30:35Z.
 - New instance startup logs show five loopback health requests passed, all 12 Clone operational-log chains verified, and Master-directed worker/shared auto-connect remained disabled.
 - Read-only DB diagnostics remain blocked by the existing Clone database isolation gate; no live DB query/write/migration was attempted.
-- The new Connection Checker route is now deployed. Independent outside smoke is being triggered against this revision; results will be recorded separately.
-- ClamAV is still not configured/reachable. A route/authentication pass will not be misreported as gate readiness.
+- Independent outside smoke run: https://github.com/KingGreenland/GreenCo-concierge/actions/runs/48440407214
+  - Homepage HTTP 200.
+  - `/api/status`: local Clone readiness true; status label `degraded`.
+  - Local conversation engine available.
+  - Unauthenticated admin endpoint: HTTP 401.
+  - Unauthenticated Connection Checker endpoint: HTTP 401, confirming the new route is deployed and not public.
+  - Outside smoke correctly exited nonzero because ClamAV was not configured/reachable.
+  - Reported gate blocker: `ClamAV scanner must be configured and reachable before gate activation`.
+- New instance startup also reported all 12 Clone operational-log chains verified and five loopback health requests passed. Its read-only database diagnostic could not confirm PostgreSQL retrieval because the Clone database identity guard blocked it; no successful DB query, DDL, write, or Matrix mutation occurred.
+- The database health ping remains suppressed until Clone database isolation is attested. The environment-key listing does not show direct isolation attestation keys; linked environment groups are not included in that listing, so the live identity remains unverified.
+- ClamAV is still not configured/reachable. The outside route/authentication pass is not a gate-readiness pass.
 
 A missing scanner or missing database-isolation attestation remains a failed gate prerequisite, not a waiver.
 
@@ -75,9 +84,9 @@ A missing scanner or missing database-isolation attestation remains a failed gat
 - [x] Pass full internal regression suite.
 - [x] Pass disposable PostgreSQL lifecycle and audit acceptance.
 - [x] Pass real outbound HTTPS fetch test from independent GitHub-hosted runner; gate auto-closed in disposable CI.
-- [ ] Fast-forward the Clone's configured feature branch to this tested current-base commit.
-- [ ] Deploy this commit to the isolated Clone service only.
-- [ ] Run the independent outside smoke against the updated Render Clone.
+- [x] Fast-forward the Clone's configured feature branch to the tested current-base commit.
+- [x] Deploy this commit to the isolated Clone service only; deploy `dep-dccv4gjm8hqs73c2q9ug` is live.
+- [x] Run the independent outside smoke against the updated Render Clone; core liveness/auth checks passed and the gate correctly failed closed on scanner readiness.
 - [ ] Provide a private ClamAV endpoint and pass the live scanner self-test.
 - [ ] Verify Clone-vs-Master DB isolation and backup/restore; then apply the reviewed Checker migration.
 - [ ] Run the live Librarian gate end-to-end on Render and verify automatic closure.
@@ -86,7 +95,8 @@ A missing scanner or missing database-isolation attestation remains a failed gat
 
 **Internal code and disposable-PostgreSQL acceptance: PASS.**
 **Real outbound HTTPS from CI: PASS.**
-**Render outside acceptance: PENDING.**
+**Render outside liveness/auth acceptance: PASS.**
+**Render gate readiness: BLOCKED (ClamAV not configured; database isolation unverified).**
 **Live gate activation: BLOCKED by scanner and Clone database-isolation prerequisites.**
 
 The gate was opened and automatically closed in the disposable CI PostgreSQL test. The Render Clone gate was not opened.
