@@ -136,6 +136,7 @@ def capabilities() -> dict:
             "allowlisted_source_read",
             "static_project_review",
             "hash_pinned_change_proposals",
+            "portable_bundle_integrity_verification",
             "unified_diff_generation",
         ],
         "not_available": [
