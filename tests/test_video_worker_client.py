@@ -95,7 +95,7 @@ class VideoWorkerClientTests(unittest.TestCase):
             with self.assertRaises(client.VideoWorkerError):
                 client.dispatch_video_job({
                     "work_order_id": "11111111-1111-4111-8111-111111111111",
-                    "payload": {"project_id": "p", "scenes": [{}], "external_processing_approved": True, "data_sensitivity": "synthetic"},
+                    "payload": {"project_id": "p", "scenes": [{"image_path": "scene.ppm", "duration_seconds": 2, "usage_rights_confirmed": True}], "external_processing_approved": True, "data_sensitivity": "synthetic"},
                 })
 
     def test_insecure_worker_url_is_rejected(self):
@@ -143,6 +143,35 @@ class VideoWorkerClientTests(unittest.TestCase):
                                      external_processing_approved=False)
             with self.assertRaisesRegex(client.VideoWorkerError, "Explicit approval"):
                 client.dispatch_video_job(denied)
+        open_url.assert_not_called()
+
+
+    def test_worker_manifest_rejects_record_payloads_paths_and_urls(self):
+        base = {
+            "work_order_id": "11111111-1111-4111-8111-111111111111",
+            "payload": {
+                "project_id": "project-1",
+                "scenes": [{"image_path": "scene.ppm", "duration_seconds": 2,
+                            "usage_rights_confirmed": True}],
+                "external_processing_approved": True,
+                "data_sensitivity": "public",
+            },
+        }
+        unsafe_scenes = [
+            [{"image_path": "scene.ppm", "duration_seconds": 2,
+              "usage_rights_confirmed": True, "customer_record": "private"}],
+            [{"image_path": "../private-record.png", "duration_seconds": 2,
+              "usage_rights_confirmed": True}],
+            [{"image_path": "https://example.invalid/private.png", "duration_seconds": 2,
+              "usage_rights_confirmed": True}],
+            [{"image_path": "scene.ppm", "duration_seconds": 2,
+              "usage_rights_confirmed": False}],
+        ]
+        with patch("video_worker_client.urllib.request.urlopen") as open_url:
+            for scenes in unsafe_scenes:
+                job = dict(base, payload=dict(base["payload"], scenes=scenes))
+                with self.subTest(scenes=scenes), self.assertRaises(client.VideoWorkerError):
+                    client.dispatch_video_job(job)
         open_url.assert_not_called()
 
 
