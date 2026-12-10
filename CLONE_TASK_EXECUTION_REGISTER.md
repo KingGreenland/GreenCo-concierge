@@ -1595,3 +1595,26 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 **Section behavior:** seeded science sections are active when the Librarian schema is initialized. New sections created through the catalog remain proposals until owner-approved work-order evidence exists. "Delete" is implemented as non-destructive retirement only; physical deletion is intentionally not exposed, preserving source and audit history.
 
 **Current boundary:** topic registry, taxonomy, section-open code, worker routing, tests, and documentation are committed. This does not prove the live Matrix has been initialized or populated. The existing database identity warning blocks all Matrix writes; no Render connection, Matrix write, gate opening, Master change, merge, deployment, external action, or spending occurred.
+
+
+## 2026-12-10 — Corrected Librarian / Scientist separation and complete library operations
+
+**Correction to prior scope:** the Librarian is an independent Clone service, not a function of the Scientist. The existing stable Librarian identity is `greenco-filing-system-clone`; the independent science identity is `greenco-knowledge-research-worker`. No new AI identity was created.
+
+- [x] Rename the Librarian's display/registration name to **GreenCo Clone Librarian**, preserving its stable service ID.
+- [x] Expand the Librarian's knowledge draw point to cover every Matrix topic, with whole-library taxonomy, indexing, source governance, section management, duplicate review, maintenance, and agent-access queries.
+- [x] Narrow the Science Research Worker's draw profile to science, mathematics, scientific methods, critical thinking, and scientific programming; remove catalog administration and general Librarian responsibilities.
+- [x] Update the Librarian's self-report and work-order capability contract to include section management, provenance, duplicate review, and agent access.
+- [x] Add a dedicated catalog-schema verification check that uses the least-privilege Matrix reader.
+- [x] Route catalog tree browsing, section opening, subcategory discovery, maintenance reporting, and catalog search through the read-only Matrix connection; no schema DDL or database audit write is performed by those read operations.
+- [x] Restrict section opening and full-text catalog search to active documents, approved sources, and rights-cleared storage states (`approved_storage`, `public_domain`, `internal`).
+- [x] Strengthen duplicate review: a hash only nominates candidates; byte length and byte-for-byte comparison must confirm an exact duplicate. Hash mismatches and unreadable files are flagged; no source file is deleted or merged.
+- [x] Add regression coverage for independent role separation, complete Librarian topic coverage, source-rights filters, and exact duplicate confirmation.
+- [x] Add `docs/CLONE_LIBRARIAN_OPERATING_MODEL.md` as the authoritative operating model.
+- [ ] Verify the dedicated read-only database role has SELECT permission on every required Matrix and catalog table.
+- [ ] Run full regression and CodeQL on the newest branch head and remediate any failures.
+- [ ] Verify Clone-vs-Master database resource separation and backup/restore before any live database writes.
+- [ ] Run Clone-only library indexing; verify all indexed volumes, section placement, and read-after-write retrieval.
+- [ ] Verify every active Clone agent can read authorized sections and is denied unauthorized write, retire, source-approval, and administration actions.
+
+**Live state:** code-level separation and read paths are committed to the isolated Clone branch. No live Matrix write, external source acquisition, Render environment change, Master change, merge, deployment, or spend occurred. The database identity warning remains a hard gate for writes; runtime access is not claimed until the read-only role and Clone resource identity are independently verified.
