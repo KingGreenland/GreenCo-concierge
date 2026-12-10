@@ -1573,3 +1573,25 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [ ] Keep high-impact work behind qualified human review and explicit execution approvals.
 
 **Boundary:** this is one broad science/research worker profile. It is not a claim that the AI holds scientific credentials, that every discipline is already deeply populated, or that Matrix is currently ingested. No Master changes, merge, deployment, Render connection, Matrix write, external action, or spend.
+
+
+## 2026-12-10 — Science volume and Librarian section operations
+
+**Scope:** isolated Clone branch `feat/clone-sitewide-capability-coverage`. No Master or production access.
+
+- [x] Reconcile Science Worker draw-point topics with the Matrix topic registry.
+- [x] Add scientific domain roots to the Matrix topic registry: mathematics, physics, astronomy/astrophysics, space/planetary science, chemistry, biology, genetics/genomics, neuroscience, health sciences, earth/climate sciences, oceanography, ecology, computer science, engineering, materials, agriculture/food, social/behavioral sciences, interdisciplinary research, scientific programming, statistics, research methods, and critical thinking.
+- [x] Add Librarian classification rules and seeded category/subcategory sections for every Matrix topic.
+- [x] Add `open_section` to return approved, active documents linked to the selected section and its active descendants, including canonical source links and provenance metadata.
+- [x] Route `open_section` through the Clone Matrix worker operation allowlist.
+- [x] Add tests for scientific taxonomy coverage, section opening, unknown-section rejection, and worker routing.
+- [x] Document section lifecycle and operational acceptance gates in `docs/LIBRARIAN_SECTION_OPERATIONS.md`.
+- [ ] Confirm the latest full regression workflow passes against the latest branch head.
+- [ ] Confirm CodeQL completes successfully against the latest branch head.
+- [ ] Run Clone-only local library indexing and verify K-022/K-023 read-after-write retrieval.
+- [ ] Verify each active agent's section read access and negative tests for unauthorized write/retire/admin actions.
+- [ ] Verify database resource identity separation and backup/restore before any Matrix write.
+
+**Section behavior:** seeded science sections are active when the Librarian schema is initialized. New sections created through the catalog remain proposals until owner-approved work-order evidence exists. "Delete" is implemented as non-destructive retirement only; physical deletion is intentionally not exposed, preserving source and audit history.
+
+**Current boundary:** topic registry, taxonomy, section-open code, worker routing, tests, and documentation are committed. This does not prove the live Matrix has been initialized or populated. The existing database identity warning blocks all Matrix writes; no Render connection, Matrix write, gate opening, Master change, merge, deployment, external action, or spending occurred.
