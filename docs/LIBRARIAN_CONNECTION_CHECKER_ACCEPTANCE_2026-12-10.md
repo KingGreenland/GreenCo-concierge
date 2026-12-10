@@ -63,6 +63,9 @@
 - New instance startup also reported all 12 Clone operational-log chains verified and five loopback health requests passed. Its read-only database diagnostic could not confirm PostgreSQL retrieval because the Clone database identity guard blocked it; no successful DB query, DDL, write, or Matrix mutation occurred.
 - The database health ping remains suppressed until Clone database isolation is attested. The environment-key listing does not show direct isolation attestation keys; linked environment groups are not included in that listing, so the live identity remains unverified.
 - ClamAV is still not configured/reachable. The outside route/authentication pass is not a gate-readiness pass.
+- Read-only Render environment-key inventory (names only) does not show direct `CLAMD_HOST`, `GREENCO_CLONE_DB_ISOLATED`, `GREENCO_CLONE_DATABASE_NAME`, `GREENCO_CLONE_DATABASE_HOST`, or `GREENCO_CLONE_DATABASE_SERVICE_ID` keys. Linked environment-group keys are not included in this inventory; no environment values or secrets were read.
+- Clone startup's read-only protected diagnostic passed its five loopback health requests but failed the database-readiness portion with a `RuntimeError`; the Evolver-to-Librarian PostgreSQL retrieval diagnostic also reported `postgres_not_verified`. No database write, DDL, or Matrix mutation was reported.
+- The operational-log audit passed all 12 Clone chains. Coordinator worker remains disabled, and Master-directed worker/shared auto-connect remains held disabled.
 
 A missing scanner or missing database-isolation attestation remains a failed gate prerequisite, not a waiver.
 
