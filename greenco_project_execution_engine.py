@@ -22,7 +22,7 @@ DOMAIN_RULES = {
     "software": ("software", "app", "application", "program", "api", "database", "game", "code"),
     "web": ("website", "web site", "web page", "gui", "interface", "portal", "dashboard"),
     "manufacturing": ("factory", "manufactur", "production line", "assembly", "plant", "robotics", "recycling"),
-    "engineering": ("engineering", "structural", "electrical", "mechanical", "civil", "chemical", "materials"),
+    "engineering": ("engineering", "structural", "electrical", "mechanical", "civil", "chemical", "materials", "robotics", "industrial"),
     "research": ("research", "experiment", "scientific", "study", "hypothesis", "laboratory"),
     "commerce": ("marketplace", "storefront", "sell", "sales", "vendor", "supply chain", "inventory"),
 }
