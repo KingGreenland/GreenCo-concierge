@@ -36,6 +36,20 @@ class FinanceDataTests(unittest.TestCase):
         self.assertEqual(result["rate_date"], "2026-12-02")
         self.assertEqual(result["rate"], "0.9")
 
+    def test_fx_opener_disables_proxy_and_redirect_following(self):
+        captured = {}
+        class FakeOpener:
+            def open(self, request, timeout):
+                return FakeResponse(b'{"date":"2026-12-02","rate":0.9}')
+        def build(*handlers):
+            captured["handlers"] = handlers
+            return FakeOpener()
+        with patch.object(finance_data, "build_opener", side_effect=build):
+            finance_data.get_reference_rate("USD", "EUR")
+        self.assertTrue(any(isinstance(h, finance_data.ProxyHandler) and h.proxies == {} for h in captured["handlers"]))
+        self.assertTrue(any(isinstance(h, finance_data._RejectRedirects) for h in captured["handlers"]))
+        self.assertTrue(any(isinstance(h, finance_data.HTTPSHandler) for h in captured["handlers"]))
+
     def test_fx_redirect_handler_refuses_redirects(self):
         handler = finance_data._RejectRedirects()
         request = finance_data.Request("https://api.frankfurter.dev/v2/rate/USD/EUR")

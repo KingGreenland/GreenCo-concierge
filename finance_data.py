@@ -49,7 +49,7 @@ def get_reference_rate(base, quote_currency, *, timeout=8, opener=None):
         cached = _FX_CACHE.get(key)
         if cached and now - cached[0] < _FX_TTL_SECONDS:
             return dict(cached[1])
-    url = "https://api.frankfurter.dev/v2/rate/" + quote(base, safe="") + "/" + quote(quote_currency, safe="")
+    url = "https://" + _FX_PROVIDER_HOST + "/v2/rate/" + quote(base, safe="") + "/" + quote(quote_currency, safe="")
     request = Request(url, headers={"Accept": "application/json", "User-Agent": "GreenCo-Concierge-FX/1.0"})
     client = opener or build_opener(
         ProxyHandler({}),

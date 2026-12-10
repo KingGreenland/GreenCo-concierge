@@ -38,12 +38,13 @@ def _worker_origin() -> str:
         parsed = urlsplit(raw_url)
         host = (parsed.hostname or "").encode("idna").decode("ascii").lower().rstrip(".")
         port = parsed.port
+    except (ValueError, UnicodeError, AttributeError):
+        raise VideoWorkerError("The configured video worker destination is invalid.") from None
+    try:
         ipaddress.ip_address(host)
         is_ip_literal = True
     except ValueError:
         is_ip_literal = False
-    except (UnicodeError, AttributeError):
-        raise VideoWorkerError("The configured video worker destination is invalid.") from None
     if is_ip_literal:
         raise VideoWorkerError("Video worker destinations must use an approved DNS hostname.")
     try:

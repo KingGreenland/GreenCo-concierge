@@ -126,11 +126,18 @@ class VideoWorkerClientTests(unittest.TestCase):
             "https://user:pass@video-worker.example",
             "https://video-worker.example:444",
             "https://video-worker.example?token=bad",
+            "https://video-worker.example:invalid",
             "https://127.0.0.1",
+            "https://video-worker.example.internal",
         ):
             with self.subTest(url=url), patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_URL": url}):
                 with self.assertRaises(client.VideoWorkerError):
                     client._worker_origin()
+
+    def test_worker_host_approval_is_mandatory(self):
+        with patch.dict(os.environ, {"GREENCO_VIDEO_WORKER_ALLOWED_HOST": ""}):
+            with self.assertRaises(client.VideoWorkerError):
+                client._worker_origin()
 
     def test_worker_redirect_handler_refuses_redirects(self):
         handler = client._RejectRedirects()
@@ -202,7 +209,7 @@ class VideoWorkerClientTests(unittest.TestCase):
             [{"image_path": "scene.ppm", "duration_seconds": 2,
               "usage_rights_confirmed": False}],
         ]
-        with patch("video_worker_client.urllib.request.urlopen") as open_url:
+        with patch("video_worker_client.urllib.request.build_opener") as open_url:
             for scenes in unsafe_scenes:
                 job = dict(base, payload=dict(base["payload"], scenes=scenes))
                 with self.subTest(scenes=scenes), self.assertRaises(client.VideoWorkerError):
