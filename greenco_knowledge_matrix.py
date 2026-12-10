@@ -95,13 +95,7 @@ def require_matrix_writer() -> None:
                         WHERE n.nspname NOT LIKE 'pg_%'
                           AND n.nspname <> 'information_schema'
                           AND s.relkind='S'
-                          AND s.relname NOT IN (
-                            'knowledge_topics_id_seq','knowledge_jurisdictions_id_seq',
-                            'knowledge_sources_id_seq','knowledge_documents_id_seq',
-                            'knowledge_chunks_id_seq','knowledge_reviews_id_seq',
-                            'knowledge_research_tasks_id_seq','knowledge_ingestion_runs_id_seq',
-                            'knowledge_access_audit_audit_id_seq','knowledge_test_cases_id_seq'
-                          )
+                          AND s.relname NOT IN ('knowledge_access_audit_audit_id_seq')
                           AND (
                             has_sequence_privilege(current_user,s.oid,'USAGE')
                             OR has_sequence_privilege(current_user,s.oid,'UPDATE')
@@ -165,8 +159,9 @@ def require_matrix_reader() -> dict:
                           )
                       ) AS can_write_sequences"""
         ).fetchone()
-    if not row:
-        raise KnowledgeMatrixError("Matrix reader role could not be verified")
+    expected_role = os.environ.get("GREENCO_MATRIX_READER_ROLE", "greenco_matrix_reader").strip()
+    if not row or row.get("role_name") != expected_role:
+        raise KnowledgeMatrixError("Active database role does not match the dedicated Matrix reader role")
     unsafe = any(row.get(key) is True for key in (
         "is_superuser", "can_create_database", "can_create_roles",
         "can_create_schema", "can_write_objects", "can_write_sequences",
