@@ -22,6 +22,12 @@ def _load_documents() -> list[dict]:
     if not KNOWLEDGE_DIR.exists():
         return docs
     for path in sorted(KNOWLEDGE_DIR.glob("*.md")):
+        # Operational logs are audit records, not reference knowledge. Never
+        # surface them as answer material through the local fallback index.
+        if "operations-log" in path.stem.casefold() or path.stem.casefold() in {
+            "development_log", "clone_master_completion_ledger"
+        }:
+            continue
         try:
             body = path.read_text(encoding="utf-8")
         except OSError:
