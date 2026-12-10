@@ -21,7 +21,8 @@ def _database():
 
 def _require_clone_registry_write_ready(*, verify_connection=True):
     database = _database()
-    if os.environ.get("RENDER_SERVICE_ID", "").strip() != database.CLONE_SERVICE_ID:
+    clone_service_id = getattr(database, "CLONE_SERVICE_ID", None)
+    if not clone_service_id or os.environ.get("RENDER_SERVICE_ID", "").strip() != clone_service_id:
         return
     if not database.database_writes_enabled():
         raise AIRegistryError("clone_database_write_gate_closed")
