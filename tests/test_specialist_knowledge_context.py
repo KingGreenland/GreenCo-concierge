@@ -147,5 +147,28 @@ class SharedKnowledgeContextTests(unittest.TestCase):
         self.assertEqual(draw.call_count, 4)
 
 
+    @patch.dict("os.environ", {"RENDER_SERVICE_ID": "srv-dc9j8jou01pc73a9sa10",
+                               "GREENCO_CLONE_MATRIX_ENABLED": "false",
+                               "GREENCO_CLONE_MATRIX_ISOLATED": "false"})
+    def test_all_registered_agents_can_retrieve_site_wide_capability_coverage(self):
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+
+        query = (
+            "site-wide capability coverage user workspace tenant isolation "
+            "commerce payments engineering research production backup restore"
+        )
+        for ai_id in SERVICE_TESTER_PROFILES:
+            with self.subTest(ai_id=ai_id):
+                result = greenco_agent_knowledge.draw_for_agent(ai_id, query)
+                self.assertEqual(result["knowledge_state"], "available")
+                self.assertEqual(result["retrieval_mode"], "bundled_local_reference")
+                self.assertEqual(result["authority"], "reference_only")
+                self.assertTrue(any(
+                    item.get("source") == "knowledge/developer/site-wide-capability-coverage.md"
+                    for item in result.get("results", [])
+                ))
+                self.assertEqual(result["knowledge_write_state"]["status"], "blocked")
+
+
 if __name__ == "__main__":
     unittest.main()
