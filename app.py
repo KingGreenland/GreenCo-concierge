@@ -720,6 +720,13 @@ def register_runtime_ai_status():
                         "host": video_worker_host,
                         "payload_policy": "explicit_approval_public_or_synthetic_minimal_manifest",
                     },
+                    "clone_self_api": {
+                        "host": "greenco-concierge-evolution-test.onrender.com",
+                        "scope": "clone_own_service_endpoint_not_third_party_provider",
+                        "interface_token_configured": bool(os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN")),
+                        "mcp_bridge_token_configured": bool(os.environ.get("GREENCO_MCP_BRIDGE_TOKEN")),
+                        "master_fallback": False,
+                    },
                     "model_provider": {
                         "credentials_configured": bool(os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_MODEL")),
                         "usage_enabled": os.environ.get("MODEL_USAGE_ENABLED", "").strip().lower() == "true",
