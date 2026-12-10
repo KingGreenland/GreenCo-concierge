@@ -27,6 +27,31 @@ class DatabaseAccessGateTests(unittest.TestCase):
         }, clear=True):
             self.assertTrue(database.database_writes_enabled())
 
+    def test_ci_override_only_allows_named_localhost_disposable_database(self):
+        allowed = {
+            "GITHUB_ACTIONS": "true",
+            "GREENCO_TEST_DATABASE_ISOLATED": "true",
+            "RENDER_SERVICE_ID": "greenco-ci-unit-tests",
+            "GREENCO_CLONE_DATABASE_NAME": "greenco_maintenance",
+            "GREENCO_CLONE_DATABASE_HOST": "localhost",
+            "DATABASE_URL": "postgresql://postgres:postgres@localhost:5432/greenco_maintenance",
+        }
+        with patch.dict(os.environ, allowed, clear=True):
+            self.assertTrue(database.database_writes_enabled())
+            self.assertFalse(database.protected_diagnostics_enabled())
+
+        for override in (
+            {"GITHUB_ACTIONS": "false"},
+            {"GREENCO_TEST_DATABASE_ISOLATED": "false"},
+            {"GREENCO_CLONE_DATABASE_NAME": "another_database"},
+            {"GREENCO_CLONE_DATABASE_HOST": "remote.example"},
+            {"DATABASE_URL": "postgresql://postgres:postgres@remote.example/greenco_maintenance"},
+        ):
+            env = dict(allowed)
+            env.update(override)
+            with self.subTest(override=override), patch.dict(os.environ, env, clear=True):
+                self.assertFalse(database.database_writes_enabled())
+
     def test_normal_database_connection_is_blocked_without_clone_isolation(self):
         for service_id, enabled in (("srv-not-clone", "true"), (database.CLONE_SERVICE_ID, "false")):
             with self.subTest(service_id=service_id, enabled=enabled), patch.dict(os.environ, {
