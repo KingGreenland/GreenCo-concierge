@@ -94,5 +94,48 @@ class CloneHeartbeatGateTests(unittest.TestCase):
         self.assertTrue(fake_thread.started)
 
 
+    def test_registry_registration_defers_with_explicit_closed_gate_reason(self):
+        database = FakeDatabase(False)
+        item = {
+            "ai_id": "greenco-concierge-evolution-test",
+            "name": "Clone Concierge",
+            "role": "Isolated Clone Concierge",
+            "working_as": "Development concierge",
+        }
+        with (
+            patch.dict(os.environ, {"RENDER_SERVICE_ID": CLONE_SERVICE_ID}),
+            patch.object(greenco_ai_registry, "_database", return_value=database),
+        ):
+            with self.assertRaises(greenco_ai_registry.AIRegistryError) as raised:
+                greenco_ai_registry.register_ai(item)
+
+        self.assertEqual(str(raised.exception), "clone_database_write_gate_closed")
+        self.assertEqual(greenco_ai_registry.safe_error_code(raised.exception),
+                         "clone_database_write_gate_closed")
+
+    def test_self_report_defers_with_explicit_closed_gate_reason(self):
+        database = FakeDatabase(False)
+        report = {
+            "operational_state": "idle",
+            "evolution_state": "new",
+            "implementation_state": "partially_functional",
+            "current_location": "Clone runtime",
+            "current_activity": "Awaiting database verification",
+            "working_as": "Isolated development concierge",
+        }
+        with (
+            patch.dict(os.environ, {"RENDER_SERVICE_ID": CLONE_SERVICE_ID}),
+            patch.object(greenco_ai_registry, "_database", return_value=database),
+        ):
+            with self.assertRaises(greenco_ai_registry.AIRegistryError) as raised:
+                greenco_ai_registry.report_self_status(
+                    "greenco-concierge-evolution-test", report
+                )
+
+        self.assertEqual(str(raised.exception), "clone_database_write_gate_closed")
+        self.assertEqual(greenco_ai_registry.safe_error_code(raised.exception),
+                         "clone_database_write_gate_closed")
+
+
 if __name__ == "__main__":
     unittest.main()
