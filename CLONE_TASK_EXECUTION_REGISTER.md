@@ -1727,3 +1727,21 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [x] Add `greenco_archive_key_provider.py` as a fail-closed adapter contract used by Librarian archive/restore operations.
 - [x] Add tests proving no key is returned and no fallback is used when a managed provider is absent.
 - [ ] Connect an approved managed KMS/secret-provider implementation and verify Clone service authorization, key rotation/version references, retrieval, and audit. The current adapter deliberately reports unconfigured and disables archive create/retrieve/restore through worker operations.
+
+
+### Final verification update — shared Matrix/Librarian archive foundation
+
+**Verified code head:** `b124ac9095fa126853a8a3f5a20ab1063cf73ab7` on `feat/clone-librarian-lifecycle-asset-rights-2026-12-10`.
+
+- [x] Exact-head regression/compile: 1,724 tests passed, 41 skipped (run `48490519992`).
+- [x] Exact-head disposable PostgreSQL acceptance passed (run `48490519972`), including the Matrix archive integration test: create approved archive, retrieve the full document/chunks by immutable version, restore to a fresh directory, and confirm original live Matrix rows remain intact.
+- [x] Integration test proves the existing nine-table core reader and the separate eleven-table archive reader work with distinct dynamically credentialed roles/URLs.
+- [x] Exact-head CodeQL completed successfully (run `48490519968`); preserved SARIF artifact `16375245373` contains zero results.
+- [x] Register Matrix archive and archive-key management as explicit internal-test-system components.
+- [x] Add fail-closed `greenco_archive_key_provider.py` interface and tests; no fallback key, environment key, work-order key, or source-controlled key is accepted.
+- [x] Fix integration-test SQL parameter ordering and generated reader credentials; fix internal test inventory classification for the new archive/key modules.
+- [x] PR #183 remains draft and unmerged; branch remains isolated Clone feature branch.
+
+**Still open / no live claims:** actual managed KMS provider connection; persistent Clone archive/restore storage mounts; verified live Clone DB identity and exact grants; live read-only storage measurement; cold-data compaction plus transparent searchable hydration; recovery/rollback tests against a live isolated Clone database. Archive creation currently creates verified encrypted copies and preserves all live Matrix rows; it does not yet reclaim Matrix database space.
+
+**Safety boundary maintained:** no Master access, production/Render operation, live Matrix migration/write, deployment, merge, external acquisition, destructive cleanup, external message, paid action or spend.
