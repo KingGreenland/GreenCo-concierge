@@ -191,6 +191,32 @@ class MatrixArchivePostgresTests(unittest.TestCase):
                    VALUES (%s::uuid,%s::uuid,%s::uuid,%s,'creator',ARRAY['read','edit']::text[],%s::uuid,'ci-owner')""",
                 (str(uuid.uuid4()), tenant_a, asset_id, creator, evidence_id),
             )
+            owner_ref, owner_evidence = "asset-legal-owner-a", str(uuid.uuid4())
+            conn.execute(
+                """INSERT INTO customer_asset_memberships
+                   (tenant_id,principal_ref,membership_role,granted_by)
+                   VALUES (%s::uuid,%s,'member','ci-owner')""",
+                (tenant_a, owner_ref),
+            )
+            conn.execute(
+                """INSERT INTO customer_asset_rights_evidence
+                   (evidence_id,tenant_id,evidence_type,evidence_ref,created_by)
+                   VALUES (%s::uuid,%s::uuid,'assignment','ci://evidence/legal-owner-a','ci-owner')""",
+                (owner_evidence, tenant_a),
+            )
+            conn.execute(
+                """INSERT INTO customer_asset_rights_evidence_reviews
+                   (review_id,tenant_id,evidence_id,reviewer_ref,review_status,review_note)
+                   VALUES (%s::uuid,%s::uuid,%s::uuid,'independent-reviewer','verified','Disposable CI owner evidence')""",
+                (str(uuid.uuid4()), tenant_a, owner_evidence),
+            )
+            conn.execute(
+                """INSERT INTO customer_asset_party_rights
+                   (right_id,tenant_id,asset_id,party_ref,right_role,scopes,evidence_id,created_by)
+                   VALUES (%s::uuid,%s::uuid,%s::uuid,%s,'legal_owner',
+                           ARRAY['read','edit','manage_rights','index']::text[],%s::uuid,'ci-owner')""",
+                (str(uuid.uuid4()), tenant_a, asset_id, owner_ref, owner_evidence),
+            )
 
         self.assertTrue(database.matrix_asset_rights_read_only_enabled())
         with database.matrix_asset_rights_read_only_connection() as conn:
@@ -223,6 +249,18 @@ class MatrixArchivePostgresTests(unittest.TestCase):
         self.assertFalse(asset_rights.authorize_asset_action(
             principal=principal_a, asset_id=asset_id, action="transfer"
         )["allowed"])
+        self.assertEqual(
+            asset_rights.authorize_customer_asset_indexing(
+                principal=principal_a, asset_id=asset_id
+            )["decision"],
+            "DENY",
+        )
+        owner_principal = asset_rights.AssetPrincipal(principal_ref=owner_ref, tenant_id=tenant_a)
+        index_gate = asset_rights.authorize_customer_asset_indexing(
+            principal=owner_principal, asset_id=asset_id
+        )
+        self.assertEqual(index_gate["decision"], "HUMAN_REVIEW_REQUIRED")
+        self.assertFalse(index_gate["indexed"])
 
     def test_matrix_archive_pack_retrieve_restore_and_storage_report(self):
         # Prove the original nine-table reader still works independently from
