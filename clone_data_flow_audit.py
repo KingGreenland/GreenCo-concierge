@@ -79,6 +79,10 @@ def scan_source_text(source: str, path: str = "<memory>") -> dict:
                 arg = node.args[0]
                 if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                     env_keys.add(arg.value)
+        elif isinstance(node, ast.Subscript) and _dotted_name(node.value) == "os.environ":
+            key_node = node.slice
+            if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
+                env_keys.add(key_node.value)
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             host = _safe_host(node.value)
             if host:
