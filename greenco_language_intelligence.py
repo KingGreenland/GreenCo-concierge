@@ -359,6 +359,8 @@ class LanguageService:
                     receipt = self.delivery_adapter.deliver(agent_id, asdict(pkg))
                     verified = (
                         isinstance(receipt, dict)
+                        and isinstance(receipt.get("receipt_id"), str)
+                        and bool(receipt.get("receipt_id").strip())
                         and self.delivery_adapter.verify_receipt(
                             receipt, agent_id=agent_id, language_id=language_id, version=version
                         ) is True
