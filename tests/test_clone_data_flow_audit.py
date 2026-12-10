@@ -85,7 +85,7 @@ RenderAsync()
         expected = {
             "connection_checker_fetch.py", "central_concierge_connector.py",
             "email_service.py", "finance_data.py", "model_gateway.py",
-            "sandbox_runner.py", "video_worker_client.py",
+            "sandbox_runner.py", "scripts/postgres_backup.py", "video_worker_client.py",
             "greenco_clone_interface_client.py", "greenco_clone_mcp_bridge.py",
         }
         self.assertTrue(expected.issubset(paths), sorted(expected - paths))

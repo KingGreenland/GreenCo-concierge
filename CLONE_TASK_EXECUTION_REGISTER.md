@@ -1786,3 +1786,9 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Fix:** the pre-connect target check now requires the exact owner-configured hostname, database name, and port (`GREENCO_CLONE_DATABASE_PORT`, default PostgreSQL port 5432). Both the normal Clone connection and dedicated Matrix reader URL use this exact-target check; invalid configured ports fail closed.
 - **Tests:** added wrong-port, wrong-database-path, and invalid-owner-port rejection cases. Existing post-connect `current_database()` verification and Matrix read-only role/table/privilege checks remain.
 - **Safety:** no live DB connection or migration was performed.
+
+
+### 2026-12-10 — Add backup/restore subprocess to the outbound surface map
+
+- Added the Clone-only PostgreSQL backup/restore helper to the full source inventory regression and outbound-egress map. It invokes `pg_dump`/`pg_restore` subprocesses against an exact owner-approved Clone source or separate non-production target.
+- No backup archive was created and no restore target was contacted.
