@@ -188,8 +188,14 @@ class KnowledgeMatrixUnitTests(unittest.TestCase):
     def test_non_owner_schema_check_is_read_only(self):
         class Cursor:
             def fetchone(self):
-                return {"sources": "knowledge_sources", "documents": "knowledge_documents",
-                        "chunks": "knowledge_chunks", "research_tasks": "knowledge_research_tasks"}
+                return {
+                    "topics": "knowledge_topics", "jurisdictions": "knowledge_jurisdictions",
+                    "sources": "knowledge_sources", "documents": "knowledge_documents",
+                    "chunks": "knowledge_chunks", "source_topics": "knowledge_source_topics",
+                    "research_tasks": "knowledge_research_tasks", "access_audit": "knowledge_access_audit",
+                    "ingestion_runs": "knowledge_ingestion_runs", "test_cases": "knowledge_test_cases",
+                    "ownership": "knowledge_matrix_ownership",
+                }
         class Connection:
             def execute(self, sql, args=None):
                 self.sql = sql
