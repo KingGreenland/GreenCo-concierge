@@ -42,17 +42,19 @@ class CloneAgentRouterTests(unittest.TestCase):
                     recipient="greenco-conversation-ai", message="hello",
                     conversation=[{"role":"user","content":"x"}] * 9)
 
-    def test_unimplemented_specialist_fails_honestly_without_fake_delivery(self):
+    def test_unimplemented_side_effecting_specialists_fail_honestly(self):
         with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}):
-            result = router.dispatch_message(sender="greenco-concierge-evolution-test",
-                recipient="greenco-video-evolution-ai", message="hello")
-        self.assertEqual(result["status"], "unavailable")
-        self.assertEqual(result["delivery"], "not_delivered")
-        self.assertFalse(result["master_routed"])
+            for recipient in ("greenco-program-evolution-ai", "greenco-clone-control"):
+                with self.subTest(recipient=recipient):
+                    result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                        recipient=recipient, message="hello")
+                    self.assertEqual(result["status"], "unavailable")
+                    self.assertEqual(result["delivery"], "not_delivered")
+                    self.assertFalse(result["master_routed"])
 
     def test_reasoning_agent_returns_correlated_reply(self):
         fake = {"status":"reasoned","message":"Reasoning reply","execution_performed":False}
-        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \\
              patch("greenco_reasoning_core.analyze", return_value=fake):
             result = router.dispatch_message(sender="greenco-concierge-evolution-test",
                 recipient="greenco-reasoning-core", message="analyze this")
@@ -62,6 +64,77 @@ class CloneAgentRouterTests(unittest.TestCase):
         self.assertFalse(result["master_routed"])
         self.assertFalse(result["persistent"])
         self.assertTrue(result["request_id"])
+
+    def test_knowledge_agents_use_only_read_only_search(self):
+        fake = [{"title":"English language volume","source":"matrix"}]
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \\
+             patch("greenco_knowledge_retrieval.search", return_value=fake) as search:
+            for recipient in ("greenco-knowledge-research-worker", "greenco-filing-system-clone"):
+                result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                    recipient=recipient, message="English vocabulary")
+                self.assertEqual(result["status"], "delivered")
+                self.assertEqual(result["adapter_kind"], "read_only_knowledge_search")
+                self.assertFalse(result["worker_started"])
+                self.assertFalse(result["persistent"])
+            self.assertEqual(search.call_count, 2)
+
+    def test_program_creation_is_review_only(self):
+        fake = {"status":"draft_for_review","execution_enabled":False,"deployment_enabled":False}
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \\
+             patch("program_creation_ai.create_program_plan", return_value=fake) as create:
+            result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                recipient="greenco-program-creation-ai", message="Create a small inventory app")
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(result["adapter_kind"], "review_only_program_plan")
+        self.assertIn("review-only plan", result["reply"])
+        create.assert_called_once()
+
+    def test_fix_coding_is_static_review_only(self):
+        fake = {"status":"static_review_passed","controls":{"execution":False,"source_modified":False}}
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \\
+             patch("fix_coding_ai.review_source", return_value=fake) as review:
+            result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                recipient="greenco-fix-coding-ai", message="print('hello')")
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(result["adapter_kind"], "static_source_review")
+        review.assert_called_once()
+
+    def test_creator_agent_is_review_only(self):
+        fake = {"status":"draft_for_review","capability_status":{"sandbox_execution":False,"production_deployment":False}}
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \\
+             patch("creator_agent.create_creator_plan", return_value=fake) as create:
+            result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                recipient="greenco-creator-agent", message="Design a simple storage box")
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(result["adapter_kind"], "review_only_creator_plan")
+        create.assert_called_once()
+
+    def test_video_agent_is_plan_only(self):
+        fake = {"status":"production_plan_only","production":{"rendering_enabled":False,"publishing_enabled":False}}
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \\
+             patch("video_evolution.create_video_project", return_value=fake) as create:
+            result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                recipient="greenco-video-evolution-ai", message="Create a short educational video")
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(result["adapter_kind"], "review_only_video_plan")
+        create.assert_called_once()
+
+    def test_integration_agent_validates_metadata_only(self):
+        fake = [{"component_id":"site","version":"1","interface":"HTTP","capabilities":["read"],"evidence_ref":"test"}]
+        message = '{"components":[{"component_id":"site","version":"1","interface":"HTTP","capabilities":["read"],"evidence_ref":"test"}]}'
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}), \\
+             patch("integration_deployment_ai.validate_component_contracts", return_value=fake) as validate:
+            result = router.dispatch_message(sender="greenco-concierge-evolution-test",
+                recipient="greenco-integration-deployment-ai", message=message)
+        self.assertEqual(result["status"], "delivered")
+        self.assertEqual(result["adapter_kind"], "metadata_contract_validation")
+        validate.assert_called_once_with(fake)
+
+    def test_integration_agent_requires_structured_components(self):
+        with patch.dict(os.environ, {"RENDER_SERVICE_ID": router.CLONE_SERVICE_ID}):
+            with self.assertRaisesRegex(router.AgentMessageError, "components array"):
+                router.dispatch_message(sender="greenco-concierge-evolution-test",
+                    recipient="greenco-integration-deployment-ai", message="validate my site")
 
 
 if __name__ == "__main__":
