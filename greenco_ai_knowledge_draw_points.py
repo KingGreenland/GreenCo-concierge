@@ -8,14 +8,15 @@ from __future__ import annotations
 import re
 import os
 
-LANGUAGE_FOUNDATION_QUERY = "English grammar spelling sentence structure reading comprehension writing vocabulary dictionary definitions slang idioms speech pronunciation language identification multilingual translation localization"
-LANGUAGE_FOUNDATION_TITLES = {
-    "english-language-foundation",
-    "english-vocabulary-starter-glossary",
-    "english-slang-and-idiom-starter-guide",
-    "vocabulary-writing-and-communication-foundations",
-    "matrix-language-intelligence-and-adaptation-service",
-}
+LANGUAGE_FOUNDATION_QUERIES = (
+    ("english-language-foundation", "roots prefixes suffixes parts of speech"),
+    ("english-vocabulary-starter-glossary", "accurate allocate"),
+    ("english-slang-and-idiom-starter-guide", "break ice"),
+    ("vocabulary-writing-and-communication-foundations", "collocations archaic"),
+    ("matrix-language-intelligence-and-adaptation-service", "language identification"),
+)
+LANGUAGE_FOUNDATION_QUERY = LANGUAGE_FOUNDATION_QUERIES[0][1]
+LANGUAGE_FOUNDATION_TITLES = {title for title, _query in LANGUAGE_FOUNDATION_QUERIES}
 
 AGENT_DRAW_POINTS = {
     "greenco-concierge-evolution-test": {
@@ -199,17 +200,28 @@ def get_agent_knowledge(ai_id: str, task: str, *, limit: int = 5,
             }
         diagnostics["postgres_attempted"] = True
         import greenco_knowledge_matrix
-        language_rows = greenco_knowledge_matrix.search(
-            LANGUAGE_FOUNDATION_QUERY, limit=20, jurisdiction_code=None
-        )
         def _language_title_key(value):
             return re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")
 
+        # Search each authored volume with a short, discriminating query. A
+        # single giant plainto_tsquery behaves like an AND across every term
+        # and can hide valid volumes or starve lower-ranked volumes.
+        language_by_title = {}
+        for expected_title, language_query in LANGUAGE_FOUNDATION_QUERIES:
+            language_rows = greenco_knowledge_matrix.search(
+                language_query, limit=20, jurisdiction_code=None
+            )
+            for item in language_rows or []:
+                if not isinstance(item, dict):
+                    continue
+                title_key = _language_title_key(item.get("title"))
+                if title_key == expected_title and expected_title not in language_by_title:
+                    language_by_title[expected_title] = item
         language_foundation = [
-            item for item in (language_rows or [])
-            if isinstance(item, dict)
-            and _language_title_key(item.get("title")) in LANGUAGE_FOUNDATION_TITLES
-        ][:5]
+            language_by_title[title]
+            for title, _query in LANGUAGE_FOUNDATION_QUERIES
+            if title in language_by_title
+        ]
         diagnostics["language_foundation_available"] = bool(language_foundation)
         for query in queries:
             rows = greenco_knowledge_matrix.search(
