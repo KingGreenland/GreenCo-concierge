@@ -15,7 +15,7 @@ import greenco_knowledge_matrix as matrix
 
 SCHEMA_VERSION = "customer-asset-rights/1.0.0"
 ACTIONS = frozenset({
-    "read", "edit", "export", "share", "manage_rights", "archive", "transfer",
+    "read", "edit", "export", "share", "index", "manage_rights", "archive", "transfer",
 })
 ROLES = frozenset({
     "creator", "legal_owner", "joint_owner", "licensee", "administrator",
@@ -319,3 +319,21 @@ def require_asset_permission(*, principal: AssetPrincipal, asset_id: str,
     if not result["allowed"]:
         raise PermissionError(result["reason"])
     return result
+
+
+def authorize_customer_asset_indexing(*, principal: AssetPrincipal, asset_id: str) -> dict:
+    """Check explicit customer index permission; never performs indexing.
+
+    Even an allowed index scope is only the rights gate. Librarian admission,
+    sanitization, provenance review, and human approval remain separate gates.
+    """
+    result = authorize_asset_action(principal=principal, asset_id=asset_id, action="index")
+    if not result["allowed"]:
+        return {"decision": "DENY", "reason": result["reason"], "indexed": False}
+    return {
+        "decision": "HUMAN_REVIEW_REQUIRED",
+        "reason": "explicit_customer_index_scope_present",
+        "permission_found": True,
+        "indexed": False,
+        "next_gate": "librarian_admission_and_human_approval",
+    }
