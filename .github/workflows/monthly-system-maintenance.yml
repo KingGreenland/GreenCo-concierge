@@ -49,6 +49,7 @@ jobs:
       GREENCO_CLONE_DATABASE_NAME: greenco_maintenance
       GREENCO_CLONE_DATABASE_HOST: localhost
       GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED: "true"
+      GREENCO_TEST_DATABASE_ISOLATED: "true"
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/greenco_maintenance
     steps:
       - name: Check out source
