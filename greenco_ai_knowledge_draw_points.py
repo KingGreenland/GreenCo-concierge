@@ -115,21 +115,14 @@ AGENT_DRAW_POINTS = {
                             "reproducible release pipeline dependency and secret scanning",
                             "database migration validation rollback strategy health checks"],
     },
-    "greenco-genetics-knowledge-reviewer": {
-        "name": "GreenCo Genetics and Genomics Knowledge Reviewer",
-        "topics": ["research_science", "safety_quality_environment", "records_cataloging",
-                   "database_information", "writing_communication"],
-        "starter_queries": ["genetics genomics DNA RNA inheritance concept definitions",
-                            "genetic privacy consent evidence quality scientific uncertainty",
-                            "bioinformatics reproducibility source provenance educational genetics"],
-    },
     "greenco-knowledge-research-worker": {
         "name": "GreenCo Knowledge Research Worker",
         "topics": ["research_science", "records_cataloging", "database_information",
                    "software_engineering", "security_privacy", "writing_communication"],
         "starter_queries": ["source provenance authority review status content rights",
                             "research task triage evidence quality duplicate detection",
-                            "knowledge taxonomy metadata freshness citation retrieval"],
+                            "knowledge taxonomy metadata freshness citation retrieval",
+                            "genetics genomics DNA RNA inheritance concepts and source quality"],
     },
 }
 
