@@ -101,3 +101,35 @@ Correction:
 - CI/disposable database: latest earlier revision passed; the concurrency correction awaits fresh CI confirmation.
 - Live Clone service: remains on its previously verified healthy deployment. The new concurrency correction is source-only until separately authorized and deployed.
 - Live DB identity/registry persistence and ClamAV remain blocked by the previously recorded prerequisites. The temporary Connection Checker gate has not been activated.
+
+
+## Final CI and outside-smoke evidence — 2026-12-10 01:18 UTC
+
+### Connection-history reliability correction verified
+- The first corrected revision passed the full regression suite (1,635 tests, 40 skipped, zero failures), including the new single-initialization test, and passed component auto-connect and disposable PostgreSQL acceptance.
+- Review of transaction behavior found one additional durability edge case: a caller rollback could undo the first-use DDL after the worker cached the schema as ready. The schema setup now commits its own one-time DDL transaction before setting the readiness flag. The fake connection test asserts that commit occurs exactly once.
+- Final source/test revision: 0f093dacb1b60bb13f5f571651b12a71596eca6a.
+- Final regression run 48446999825: **success**, 1,635 tests run, 40 skipped, zero failures; the new concurrency/readiness test is explicitly `ok`.
+- Final component auto-connect run 48447097467: **success**.
+- Final disposable PostgreSQL acceptance run 48447097348: **success**; all six test groups completed successfully (10 + 3 + 5 + 5 + 4 + 2 tests). Its PostgreSQL logs contain no matching deadlock-detected or statement-timeout messages from the connection-history DDL path.
+- The KJV acceptance job was skipped because this is the Clone fix branch, not the KJV feature branch.
+
+### Independent outside smoke result
+- Explicitly triggered outside smoke run 48446999691 against the live Clone URL.
+- Core outside liveness checks all passed: homepage HTTP 200, Clone readiness, local conversation engine, admin API unauthenticated 401, and Connection Checker unauthenticated access blocked with 401.
+- The smoke correctly reports Clone readiness label `degraded`, not fully ready. It does not attest the database because the database ping is suppressed until database isolation is verified.
+- The run failed the gate-readiness assertion for one specific blocker: **ClamAV scanner must be configured and reachable before gate activation**. No gate session was opened. This is a genuine external test result, not a skipped run.
+
+### Updated status
+- Component mapping correction: source fixed; deployed on the previously verified Clone build; CI remains green.
+- Telemetry DDL concurrency/readiness: source and regression fix complete; latest full CI and disposable PostgreSQL acceptance green; not yet deployed to live Clone.
+- Independent outside liveness: passed; Connection Checker gate readiness: blocked by missing private ClamAV scanner.
+- Live Clone database identity, registry persistence, and 13-agent live tester rerun remain unverified because the exact database isolation configuration has not been applied/attested and the internal bearer-authenticated route cannot be invoked from the available Render inspection tools without its credential. No secret was retrieved or exposed.
+- Render Blueprint plan exe-dccvp6jl550s73deqjbg remains pending owner approval. It proposes only four environment variables on the existing Clone service, keeps GREENCO_CLONE_DB_ISOLATED=false, and does not touch Master or enable database writes. It has not been applied.
+- No Master changes, paid infrastructure, database allowlist changes, DB writes, Matrix writes, external ingestion, or Connection Checker gate activation occurred.
+
+## Remaining items that cannot be marked complete
+1. Owner approval to apply the reviewed Clone-only Render configuration plan, followed by deployment and read-only identity attestation.
+2. Safe authenticated rerun of all 13 live Clone agent testers and persistent registry verification after separate database-write authorization.
+3. Private ClamAV scanner provisioning/configuration and EICAR self-test; this must not be bypassed and no paid service may be created without explicit spending approval.
+4. Librarian-owned bounded Connection Checker gate test only after the database and scanner prerequisites pass; verify transfer completion, registration/audit, automatic sealing, and closed session.
