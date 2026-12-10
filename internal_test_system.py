@@ -37,6 +37,8 @@ COMPONENTS = (
     {"id":"runtime_surface_inventory","module":"internal_runtime_surface_inventory.py","domain":"testing","dependencies":["app.py","internal_test_system.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"internal_test_result_ledger","module":"internal_test_result_ledger.py","domain":"testing","dependencies":["greenco_operational_log.py"],"safe_tests":["static","synthetic"],"protected_tests":[]},
     {"id":"clone_qualification_campaign","module":"clone_qualification_campaign.py","domain":"testing","dependencies":["docs/CLONE_PROGRAM_CREATION_EVOLUTION_100_CASE_QUALIFICATION.md"],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"knowledge_accuracy_simulator","module":"greenco_knowledge_accuracy_simulator.py","domain":"knowledge_quality","dependencies":[],"safe_tests":["static","synthetic"],"protected_tests":[]},
+    {"id":"project_execution_blueprint","module":"greenco_project_execution_engine.py","domain":"project_planning","dependencies":[],"safe_tests":["static","synthetic"],"protected_tests":[]},
 )
 
 TEST_MODES = {
@@ -140,6 +142,8 @@ SOURCE_DOMAIN_OVERRIDES = {
     "internal_runtime_surface_inventory.py": "testing",
     "internal_test_result_ledger.py": "testing",
     "clone_qualification_campaign.py": "testing",
+    "greenco_knowledge_accuracy_simulator.py": "knowledge_quality",
+    "greenco_project_execution_engine.py": "project_planning",
     "internal_test_system.py": "testing",
     "scripts/postgres_backup.py": "backup_security",
     "scripts/seed_kjv_knowledge.py": "knowledge_ingestion",
