@@ -404,20 +404,22 @@
     "core_application_source_included": true,
     "provider_adapters_separated": true,
     "clean_install_test": "pending",
-    "full_test_suite": "passed: 1688 tests, 0 failures, 40 skipped; GitHub Actions regression run 48457510907 on candidate head fce1f2424f7d2f30b228870b6f046f679bf0e69b",
+    "full_test_suite": "passed",
     "runtime_acceptance": "pending",
-    "note": "Source-only bundle. Regression suite and CodeQL are recorded from the cited candidate CI runs. Clean install and deployed runtime acceptance remain pending. No credentials, user data, database contents, paid provider resources, or deployed runtime are included.",
+    "note": "Source-only bundle. The full regression suite and CodeQL have passed on the cited candidate source revision. Clean install and deployed runtime acceptance remain pending. Evidence references are repository-relative files. No credentials, user data, database contents, paid provider resources, or deployed runtime are included.",
     "evidence_refs": {
       "clean_install_test": [],
       "full_test_suite": [
-        "https://github.com/KingGreenland/GreenCo-concierge/actions/runs/48457510907"
+        "CLONE_TASK_EXECUTION_REGISTER.md"
       ],
       "runtime_acceptance": [],
       "codeql_static_analysis": [
         "https://github.com/KingGreenland/GreenCo-concierge/actions/runs/48457510955"
       ]
     },
-    "codeql_static_analysis": "passed: GitHub Actions CodeQL run 48457510955 on candidate head fce1f2424f7d2f30b228870b6f046f679bf0e69b"
+    "codeql_static_analysis": "passed",
+    "full_test_suite_details": "1,688 tests passed, 0 failures, 40 skipped; GitHub Actions run 48457510907 on candidate source head fce1f2424f7d2f30b228870b6f046f679bf0e69b. The evidence record is in CLONE_TASK_EXECUTION_REGISTER.md.",
+    "codeql_evidence": "GitHub Actions CodeQL run 48457510955 on candidate source head fce1f2424f7d2f30b228870b6f046f679bf0e69b; recorded in CLONE_TASK_EXECUTION_REGISTER.md."
   },
   "required_dependency_pins": {
     "render": "1.13.0"
