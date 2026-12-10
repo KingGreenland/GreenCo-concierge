@@ -69,6 +69,8 @@ class AgentTester:
         self._state_lock = threading.Lock()
         self._state = READY
         self._last_run = None
+        self._audit_log_state = "not_attempted"
+        self._audit_log_error_type = None
 
     @property
     def state(self) -> str:
@@ -93,10 +95,24 @@ class AgentTester:
             self._checks[name] = check
             if self._state == DEGRADED and self._checks:
                 self._state = READY
-        operational_log.record_event(
-            self.ai_id, "tester.check_registered",
-            metadata={"check_name": name, "profile": self.profile},
-        )
+        # Tester capability installation is an in-memory operation. A gated or
+        # unavailable audit sink must not roll back a successful local registration.
+        try:
+            audit = operational_log.record_event(
+                self.ai_id, "tester.check_registered",
+                metadata={"check_name": name, "profile": self.profile},
+            )
+            self._audit_log_state = (
+                "recorded" if isinstance(audit, dict) and audit.get("recorded") is True
+                else "unavailable"
+            )
+            self._audit_log_error_type = (
+                None if self._audit_log_state == "recorded"
+                else (audit.get("error_code") if isinstance(audit, dict) else "audit_result_unavailable")
+            )
+        except Exception as exc:
+            self._audit_log_state = "unavailable"
+            self._audit_log_error_type = type(exc).__name__
 
     def set_offline(self, note: str = "tester disabled") -> None:
         with self._state_lock:
@@ -228,6 +244,8 @@ class AgentTester:
                 "check_count": len(self._checks),
                 "last_run": deepcopy(self._last_run),
                 "history_count": len(self._history),
+                "audit_log_state": self._audit_log_state,
+                "audit_log_error_type": self._audit_log_error_type,
             }
 
     def history(self) -> list[dict[str, Any]]:
