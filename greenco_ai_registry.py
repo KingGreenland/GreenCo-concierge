@@ -110,12 +110,12 @@ _SCHEMA_ADVISORY_KEY = 741092813
 
 
 def ensure_schema():
-    _require_clone_registry_write_ready(verify_connection=False)
     """Create/migrate the AI register once per database URL in this process.
 
     A transaction-scoped advisory lock also serializes first-time DDL across
     multiple app instances. Failed setup is not cached, so the next report retries.
     """
+    _require_clone_registry_write_ready
     global _SCHEMA_READY_DATABASE_URL
     database = _database()
     current_url = database.database_url()
@@ -182,8 +182,8 @@ def ensure_schema():
 
 
 def register_ai(item):
-    _require_clone_registry_write_ready()
     """Register a newly created AI; repeated IDs update details without duplicating creation."""
+    _require_clone_registry_write_ready
     if not isinstance(item, dict):
         raise AIRegistryError("AI registration must be an object.")
     ai_id = _scope_ai_id(item.get("ai_id"))
@@ -233,8 +233,8 @@ def register_ai(item):
 
 
 def update_availability(ai_id, availability, note=None):
-    _require_clone_registry_write_ready()
     """Change availability and append an audit event; never starts or stops an AI."""
+    _require_clone_registry_write_ready
     ai_id = _scope_ai_id(ai_id)
     availability = _availability(availability)
     note = _text(note, "note", 500, required=False)
@@ -262,6 +262,7 @@ def update_availability(ai_id, availability, note=None):
 
 def record_heartbeat(ai_id, note=None, presence=None):
     """Record an observed heartbeat and optional bounded discovery metadata."""
+    _require_clone_registry_write_ready(verify_connection=False)
     _require_clone_registry_write_ready(verify_connection=False)
     ai_id = _scope_ai_id(ai_id)
     note = _text(note, "note", 500, required=False)
@@ -362,8 +363,8 @@ def start_presence_heartbeat(ai_id, *, service_id, current_location, capabilitie
 
 
 def report_self_status(ai_id, report):
-    _require_clone_registry_write_ready()
     """Persist a component's own bounded lifecycle/status report and audit event."""
+    _require_clone_registry_write_ready
     ai_id = _scope_ai_id(ai_id)
     if not isinstance(report, dict):
         raise AIRegistryError("Self-report must be an object.")
