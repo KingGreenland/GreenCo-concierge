@@ -423,27 +423,47 @@ def register_builtin_language_catalog(service: LanguageService, catalog_path: st
     if not isinstance(packages, list) or not 1 <= len(packages) <= 40:
         raise LanguageServiceError("Built-in catalog must contain 1 to 40 packages.")
     created, existing = [], []
-    for item in packages:
-        if not isinstance(item, dict):
-            raise LanguageServiceError("Every built-in language package must be an object.")
-        language_id, version = item.get("language_id"), item.get("version")
-        if (language_id, version) in service.repo.packages:
-            existing.append(f"{language_id}@{version}")
-            continue
-        status = service.create_package(
-            language_id=language_id,
-            version=version,
-            kind=item.get("kind"),
-            display_name=item.get("display_name"),
-            specification=item.get("specification"),
-            examples=item.get("examples"),
-            conformance_tests=item.get("conformance_tests"),
-            provenance=item.get("provenance"),
-            rights_status=item.get("rights_status", "internal"),
-            compatibility=item.get("compatibility", {}),
-            actor="greenco-curated-language-library",
-        )
-        created.append(f"{status['language_id']}@{status['version']}")
+    repository = service.repo
+    previous_auto_persist = getattr(repository, "auto_persist", None)
+    if previous_auto_persist is not None:
+        repository.auto_persist = False
+    try:
+        for item in packages:
+            if not isinstance(item, dict):
+                raise LanguageServiceError("Every built-in language package must be an object.")
+            language_id, version = item.get("language_id"), item.get("version")
+            if (language_id, version) in repository.packages:
+                existing.append(f"{language_id}@{version}")
+                continue
+            status = service.create_package(
+                language_id=language_id,
+                version=version,
+                kind=item.get("kind"),
+                display_name=item.get("display_name"),
+                specification=item.get("specification"),
+                examples=item.get("examples"),
+                conformance_tests=item.get("conformance_tests"),
+                provenance=item.get("provenance"),
+                rights_status=item.get("rights_status", "internal"),
+                compatibility=item.get("compatibility", {}),
+                actor="greenco-curated-language-library",
+            )
+            created.append(f"{status['language_id']}@{status['version']}")
+        if previous_auto_persist:
+            repository.persist()
+    except Exception:
+        if previous_auto_persist is not None:
+            try:
+                repository.reload()
+            except Exception:
+                repository.packages.clear()
+                repository.agents.clear()
+                repository.rollouts.clear()
+                repository.audit.clear()
+        raise
+    finally:
+        if previous_auto_persist is not None:
+            repository.auto_persist = previous_auto_persist
     return {
         "catalog_version": payload.get("catalog_version", "unspecified"),
         "packages_seen": len(packages),
