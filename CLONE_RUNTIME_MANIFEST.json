@@ -242,6 +242,7 @@
     "tests/test_database_access_gate.py",
     "tests/test_greenco_librarian_archive.py",
     "tests/test_greenco_matrix_archive.py",
+    "tests/test_greenco_matrix_archive_postgres.py",
     "tests/test_greenco_program_workbench.py",
     "tests/test_independent_agent_testers.py",
     "tests/test_internal_test_access.py",
