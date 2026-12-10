@@ -174,3 +174,23 @@ A source file or package existing in the repository is not proof that agents hav
 ## Resume check-in — 2026-12-08
 
 The active assignment remains the Clone-only completion of writing, language, communication, knowledge-library access, readable memory summaries, optional speech, and independent operating logs for all 11 Clone-owned agents. PR #162 contains staged source work; it is not deployed or fully accepted. The latest exact-head CI status observed at this check-in was pending for CodeQL, browser smoke, and regression workflows. Resume by refreshing those checks, reconciling PR #160, then resolving the Clone database-identity gate before any deployment. After authorized deployment, run live acceptance for all 11 agent logs, writing/language/library retrieval, readable memory summaries, and speech/typed fallback. Master remains suspended and out of scope. Do not delete or overwrite project history, operating logs, or this checkpoint. Status: IN PROGRESS; no completion claim.
+
+
+## Follow-up — 2026-12-10: Clone-only retrieval and database safety gates
+
+- Ported English Language Volume 1, its rights/provenance manifest, operations log, and static acceptance test into this writing/language branch. The volume is staged for local retrieval; it is not live-indexed in Matrix.
+- Confirmed the 36-profile language catalog remains draft-only: 29 human-language locale profiles and 7 programming/markup/data profiles. The language registry is still an in-memory prototype; no durable Matrix package registry or per-agent install acknowledgement is claimed.
+- The Clone conversation blend now uses a bounded, read-only local Markdown fallback when Matrix is disabled. It reads checked-in reference files only, performs no database connection, no gap-queue write, no external model request, and no persistent memory write. Operational logs and development ledgers are excluded from local reference retrieval.
+- Knowledge draw routing now accepts only the eleven Clone-owned agent IDs. Master Concierge, Master Control, and Coordinator identities were removed from the Clone knowledge draw-point catalog; domain defaults now route to Clone-owned agents only. Librarian work requests and draw operations reject Master-bound identities.
+- Added separate connection credentials with no fallback to the general `DATABASE_URL`:
+  - `GREENCO_MATRIX_READER_DATABASE_URL` — read-only Matrix reader.
+  - `GREENCO_MATRIX_WRITER_DATABASE_URL` — narrow Matrix writer.
+  - `GREENCO_CLONE_LOG_READER_DATABASE_URL` — read-only Clone operational-log reader.
+  - `GREENCO_CLONE_LOG_WRITER_DATABASE_URL` — append-only Clone operational-log writer.
+  - `GREENCO_APPROVAL_AUDIT_READER_DATABASE_URL` — separate read-only approval audit lookup for category retirement.
+- Matrix and catalog code now use only the dedicated reader/writer connections. The reader checks effective privileges, role escalation, and visibility outside Matrix. The writer checks the exact role identity, Clone service ownership, explicit enablement, public-schema object allowlists, and append-only audit permissions. Runtime Matrix/catalog DDL and ownership transfer are disabled; schema must be provisioned by a reviewed owner-controlled migration.
+- The operational log no longer creates tables, triggers, or indexes at runtime. Durable writes require a separately configured Clone log writer, explicit owner enablement, and a one-table append-only grant; reads require a separate read-only log role. Until those credentials exist, self-report events are not claimed durable.
+- Research worker and maintenance startup now require both verified Matrix reader and writer roles. No worker is started merely because a feature flag is enabled.
+- Category retirement now reads its approval evidence through a separate read-only approval-audit credential. The Matrix writer is not granted access to coordinator/approval tables.
+- Added tests for dedicated connection non-fallback, Matrix role privilege boundaries, writer grant allowlists, role escalation, catalog read gates, local fallback scope, Clone-only routing, operational log DDL deferral, and English volume staging. These tests are committed but have not run in CI.
+- No new database URL, secret, grant, schema, index, or deployment was created or changed. All new database features fail closed because the required dedicated credentials are not yet configured and the actual Clone database boundary remains unverified.
