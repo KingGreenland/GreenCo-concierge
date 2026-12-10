@@ -314,6 +314,20 @@ def build_worker_adapter():
                 "result": {"byte_count": len(raw), "content_sha256": hashlib.sha256(raw).hexdigest()},
                 "evidence_ref": "matrix-archive-member:" + payload["archive_id"],
             }
+        if operation == "archive_restore_test":
+            import greenco_matrix_archive as archive
+            from greenco_archive_key_provider import get_archive_key
+            result = archive.restore_archive_to_new_directory(
+                archive_id=_clean(payload.get("archive_id"), "archive_id", 64),
+                approved_by=_clean(payload.get("approved_by"), "approved_by", 160),
+                approval_ref=_clean(payload.get("approval_ref"), "approval_ref", 64),
+                key_provider=get_archive_key,
+            )
+            return {
+                "verified": bool(result.get("verified")),
+                "completion_kind": "matrix_archive_restore_test",
+                "result": result, "evidence_ref": "matrix-archive-restore:" + result["archive_id"],
+            }
         if operation == "completion_draw":
             ai_id = _clean(payload.get("ai_id", "greenco-concierge-evolution-test"), "ai_id", 120)
             task = _clean(payload.get("task"), "task", MAX_OBJECTIVE_CHARS)
