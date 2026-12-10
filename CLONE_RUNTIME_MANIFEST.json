@@ -111,6 +111,7 @@
     "greenco_knowledge_research_worker.py",
     "greenco_knowledge_retrieval.py",
     "greenco_language_intelligence.py",
+    "greenco_librarian_admission.py",
     "greenco_librarian_archive.py",
     "greenco_logic_system.py",
     "greenco_logic_training.py",
