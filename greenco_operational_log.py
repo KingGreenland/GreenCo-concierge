@@ -95,78 +95,134 @@ def _validate_system_id(system_id: str) -> str:
     return system_id.strip()
 
 
+def require_log_reader() -> dict:
+    """Verify a dedicated read-only Clone log reader with no role escalation."""
+    if not database.clone_log_reader_database_url():
+        raise OperationalLogError("GREENCO_CLONE_LOG_READER_DATABASE_URL is not configured")
+    with database.clone_log_reader_connection() as conn:
+        row = conn.execute(
+            """SELECT current_user AS role_name,
+                      COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user), TRUE) AS is_superuser,
+                      COALESCE((SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_database,
+                      COALESCE((SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_roles,
+                      EXISTS (SELECT 1 FROM pg_auth_members
+                              WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+                                AND set_option) AS can_assume_other_roles,
+                      EXISTS (SELECT 1 FROM pg_namespace n
+                              WHERE n.nspname NOT LIKE 'pg_%'
+                                AND n.nspname <> 'information_schema'
+                                AND has_schema_privilege(current_user,n.oid,'CREATE')) AS can_create_schema,
+                      EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace
+                              WHERE n.nspname NOT LIKE 'pg_%'
+                                AND n.nspname <> 'information_schema'
+                                AND (n.nspname <> 'public' OR t.relname <> 'greenco_operational_events')
+                                AND t.relkind IN ('r','p','v','m','f')
+                                AND has_table_privilege(current_user,t.oid,'SELECT')) AS can_read_outside_log,
+                      EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace
+                              WHERE n.nspname NOT LIKE 'pg_%'
+                                AND n.nspname <> 'information_schema'
+                                AND t.relkind IN ('r','p','v','m','f')
+                                AND (has_table_privilege(current_user,t.oid,'INSERT')
+                                  OR has_table_privilege(current_user,t.oid,'UPDATE')
+                                  OR has_table_privilege(current_user,t.oid,'DELETE')
+                                  OR has_table_privilege(current_user,t.oid,'TRUNCATE')
+                                  OR has_table_privilege(current_user,t.oid,'REFERENCES')
+                                  OR has_table_privilege(current_user,t.oid,'TRIGGER'))) AS can_write_any_table,
+                      EXISTS (SELECT 1 FROM pg_class s JOIN pg_namespace n ON n.oid=s.relnamespace
+                              WHERE n.nspname NOT LIKE 'pg_%'
+                                AND n.nspname <> 'information_schema'
+                                AND s.relkind='S'
+                                AND (has_sequence_privilege(current_user,s.oid,'USAGE')
+                                  OR has_sequence_privilege(current_user,s.oid,'UPDATE'))) AS can_use_sequences"""
+        ).fetchone()
+    expected = os.environ.get("GREENCO_CLONE_LOG_READER_ROLE", "greenco_clone_log_reader").strip()
+    if not row or row.get("role_name") != expected:
+        raise OperationalLogError("Active database role does not match the dedicated Clone log reader.")
+    if any(row.get(key) is True for key in (
+        "is_superuser", "can_create_database", "can_create_roles",
+        "can_assume_other_roles", "can_create_schema", "can_read_outside_log",
+        "can_write_any_table", "can_use_sequences",
+    )):
+        raise OperationalLogError("Clone log reader role exceeds its read-only grant boundary.")
+    return {"verified": True, "role_name": expected, "read_only": True}
+
+
+def require_log_writer() -> dict:
+    """Verify an append-only Clone log writer with INSERT and SELECT on one table."""
+    if os.environ.get("RENDER_SERVICE_ID", "").strip() != "srv-dc9j8jou01pc73a9sa10":
+        raise OperationalLogError("Operational log writes are restricted to the isolated Clone service.")
+    if os.environ.get("GREENCO_CLONE_OPERATIONAL_LOG_WRITES_ENABLED", "").strip().lower() != "true":
+        raise OperationalLogError("Clone operational-log writes are disabled pending owner approval.")
+    if not database.clone_log_writer_database_url():
+        raise OperationalLogError("GREENCO_CLONE_LOG_WRITER_DATABASE_URL is not configured")
+    with database.clone_log_writer_connection() as conn:
+        row = conn.execute(
+            """SELECT current_user AS role_name,
+                      COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user), TRUE) AS is_superuser,
+                      COALESCE((SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_database,
+                      COALESCE((SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user), TRUE) AS can_create_roles,
+                      EXISTS (SELECT 1 FROM pg_auth_members
+                              WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+                                AND set_option) AS can_assume_other_roles,
+                      EXISTS (SELECT 1 FROM pg_namespace n
+                              WHERE n.nspname NOT LIKE 'pg_%'
+                                AND n.nspname <> 'information_schema'
+                                AND has_schema_privilege(current_user,n.oid,'CREATE')) AS can_create_schema,
+                      has_table_privilege(current_user,'public.greenco_operational_events','SELECT') AS can_read_events,
+                      has_table_privilege(current_user,'public.greenco_operational_events','INSERT') AS can_insert_events,
+                      (has_table_privilege(current_user,'public.greenco_operational_events','UPDATE')
+                       OR has_table_privilege(current_user,'public.greenco_operational_events','DELETE')
+                       OR has_table_privilege(current_user,'public.greenco_operational_events','TRUNCATE')
+                       OR has_table_privilege(current_user,'public.greenco_operational_events','REFERENCES')
+                       OR has_table_privilege(current_user,'public.greenco_operational_events','TRIGGER')) AS can_mutate_events,
+                      EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace
+                              WHERE n.nspname NOT LIKE 'pg_%'
+                                AND n.nspname <> 'information_schema'
+                                AND (n.nspname <> 'public' OR t.relname <> 'greenco_operational_events')
+                                AND t.relkind IN ('r','p','v','m','f')
+                                AND (has_table_privilege(current_user,t.oid,'SELECT')
+                                  OR has_table_privilege(current_user,t.oid,'INSERT')
+                                  OR has_table_privilege(current_user,t.oid,'UPDATE')
+                                  OR has_table_privilege(current_user,t.oid,'DELETE')
+                                  OR has_table_privilege(current_user,t.oid,'TRUNCATE')
+                                  OR has_table_privilege(current_user,t.oid,'REFERENCES')
+                                  OR has_table_privilege(current_user,t.oid,'TRIGGER'))) AS can_access_other_tables,
+                      EXISTS (SELECT 1 FROM pg_class s JOIN pg_namespace n ON n.oid=s.relnamespace
+                              WHERE n.nspname NOT LIKE 'pg_%'
+                                AND n.nspname <> 'information_schema'
+                                AND s.relkind='S'
+                                AND (n.nspname <> 'public' OR s.relname <> 'greenco_operational_events_event_seq_seq'
+                                  OR has_sequence_privilege(current_user,s.oid,'UPDATE'))
+                                AND (has_sequence_privilege(current_user,s.oid,'USAGE')
+                                  OR has_sequence_privilege(current_user,s.oid,'UPDATE'))) AS unsafe_sequence_grants"""
+        ).fetchone()
+    expected = os.environ.get("GREENCO_CLONE_LOG_WRITER_ROLE", "greenco_clone_log_writer").strip()
+    if not row or row.get("role_name") != expected:
+        raise OperationalLogError("Active database role does not match the dedicated Clone log writer.")
+    if any(row.get(key) is True for key in (
+        "is_superuser", "can_create_database", "can_create_roles",
+        "can_assume_other_roles", "can_create_schema", "can_mutate_events",
+        "can_access_other_tables", "unsafe_sequence_grants",
+    )) or row.get("can_read_events") is not True or row.get("can_insert_events") is not True:
+        raise OperationalLogError("Clone log writer role exceeds its append-only one-table grant boundary.")
+    return {"verified": True, "role_name": expected, "append_only": True}
+
+
 def ensure_schema() -> None:
-    """Create the durable event store and central stream index once per DB URL."""
-    url = database.database_url()
-    if not url:
-        raise RuntimeError("DATABASE_URL is not configured")
+    """Verify a pre-provisioned append-only log table; never create runtime DDL."""
+    require_log_reader()
+    url = database.clone_log_reader_database_url()
     if url in _SCHEMA_READY:
         return
-    with _SCHEMA_LOCK:
-        if url in _SCHEMA_READY:
-            return
-        with database.connection() as conn:
-            conn.execute("SELECT pg_advisory_xact_lock(%s)", (741092816,))
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS greenco_operational_events (
-                    event_seq BIGSERIAL UNIQUE,
-                    event_id UUID PRIMARY KEY,
-                    system_id VARCHAR(120) NOT NULL,
-                    occurred_at TIMESTAMPTZ NOT NULL,
-                    event_type VARCHAR(80) NOT NULL,
-                    severity VARCHAR(12) NOT NULL CHECK (severity IN ('info','warning','error','critical')),
-                    actor_id VARCHAR(120),
-                    correlation_id VARCHAR(120),
-                    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-                    previous_hash CHAR(64),
-                    event_hash CHAR(64) NOT NULL UNIQUE,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                )
-            """)
-            conn.execute("ALTER TABLE greenco_operational_events ADD COLUMN IF NOT EXISTS event_seq BIGSERIAL")
-            conn.execute("""
-                CREATE UNIQUE INDEX IF NOT EXISTS greenco_operational_events_seq_unique
-                ON greenco_operational_events(event_seq)
-            """)
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS greenco_operational_events_system_time_idx
-                ON greenco_operational_events(system_id, occurred_at DESC, event_id)
-            """)
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS greenco_operational_events_system_seq_idx
-                ON greenco_operational_events(system_id, event_seq DESC)
-            """)
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS greenco_operational_events_type_time_idx
-                ON greenco_operational_events(event_type, occurred_at DESC)
-            """)
-            conn.execute("""
-                CREATE OR REPLACE FUNCTION greenco_reject_operational_event_mutation()
-                RETURNS trigger AS $$
-                BEGIN
-                    RAISE EXCEPTION 'GreenCo operational events are append-only';
-                END;
-                $$ LANGUAGE plpgsql
-            """)
-            conn.execute("""
-                DROP TRIGGER IF EXISTS greenco_operational_events_immutable
-                ON greenco_operational_events
-            """)
-            conn.execute("""
-                CREATE TRIGGER greenco_operational_events_immutable
-                BEFORE UPDATE OR DELETE ON greenco_operational_events
-                FOR EACH ROW EXECUTE FUNCTION greenco_reject_operational_event_mutation()
-            """)
-            conn.execute("""
-                DROP TRIGGER IF EXISTS greenco_operational_events_no_truncate
-                ON greenco_operational_events
-            """)
-            conn.execute("""
-                CREATE TRIGGER greenco_operational_events_no_truncate
-                BEFORE TRUNCATE ON greenco_operational_events
-                FOR EACH STATEMENT EXECUTE FUNCTION greenco_reject_operational_event_mutation()
-            """)
-        _SCHEMA_READY.add(url)
+    with database.clone_log_reader_connection() as conn:
+        row = conn.execute(
+            "SELECT to_regclass('public.greenco_operational_events') AS events"
+        ).fetchone()
+    if not row or not row.get("events"):
+        raise OperationalLogError(
+            "Clone operational-log schema is not initialized; runtime DDL is disabled."
+        )
+    _SCHEMA_READY.add(url)
 
 
 def _canonical_event(event_id, system_id, occurred_at, event_type, severity,
@@ -199,8 +255,9 @@ def record_event(system_id: str, event_type: str, *, severity: str = "info",
     actor_id = str(actor_id)[:120] if actor_id else None
     correlation_id = str(correlation_id)[:120] if correlation_id else None
     try:
+        require_log_writer()
         ensure_schema()
-        with database.connection() as conn:
+        with database.clone_log_writer_connection() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (system_id,))
             previous = conn.execute(
                 "SELECT event_hash FROM greenco_operational_events "
@@ -258,8 +315,9 @@ def read_events(system_id: str, *, limit: int = 100,
     system_id = _validate_system_id(system_id)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise OperationalLogError("limit must be between 1 and 500")
+    require_log_reader()
     ensure_schema()
-    with database.connection() as conn:
+    with database.clone_log_reader_connection() as conn:
         if before_event_id:
             rows = conn.execute("""
                 SELECT event_seq,event_id::text AS event_id,system_id,occurred_at,event_type,
