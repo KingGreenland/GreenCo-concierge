@@ -5295,6 +5295,39 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self.member_json_response(503, {"error": "Personal profile service is temporarily unavailable"})
             return
+        if path == "/api/clone-interface/agents/message":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Clone agent messaging is unavailable on this service"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_authorized():
+                self.json_response(401, {"error": "Clone interface authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="clone-agent-message", maximum=20):
+                self.json_response(429, {"error": "Please pause briefly before trying another request."})
+                return
+            try:
+                payload = self.read_json(12000)
+                if not isinstance(payload, dict):
+                    raise ValueError("Send a bounded agent message object.")
+                import greenco_clone_agent_router
+                result = greenco_clone_agent_router.dispatch_message(
+                    sender="greenco-concierge-evolution-test",
+                    recipient=payload.get("recipient"),
+                    message=payload.get("message"),
+                    conversation=payload.get("conversation", []),
+                )
+                self.json_response(200, decorate_clone_interface_result(result))
+            except greenco_clone_agent_router.AgentMessageError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except ValueError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception as exc:
+                print("GREENCO_CLONE_AGENT_MESSAGE_FAIL: %s" % type(exc).__name__, flush=True)
+                self.json_response(503, {"error": "The Clone agent could not complete the message."})
+            return
         if path in ("/api/concierge/command", "/api/clone-interface/command"):
             # The public clone widget uses the clone-only route; the legacy route remains for existing clients.
             if path == "/api/clone-interface/command" and not is_clone_deployment():
