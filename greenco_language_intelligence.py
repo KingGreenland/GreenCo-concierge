@@ -517,5 +517,10 @@ def register_builtin_language_catalog(service: LanguageService, catalog_path: st
         "packages_already_present": existing,
         "released": 0,
         "rollouts_started": 0,
-        "storage_mode": "in_memory_unless_durable_repository_injected",
+        "storage_mode": (
+            "matrix_durable" if isinstance(repository, MatrixLanguageRepository)
+            else "durable_repository" if callable(getattr(repository, "persist", None))
+            else "in_memory"
+        ),
+        "delivery_adapter_configured": service.delivery_adapter is not None,
     }
