@@ -7,7 +7,9 @@ import librarian_orchestrator as librarian
 class LibrarianOrchestratorTests(unittest.TestCase):
     def test_librarian_and_science_worker_are_separate_registered_roles(self):
         from greenco_ai_knowledge_draw_points import AGENT_DRAW_POINTS, draw_point_for
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
         matrix_topics = {key for key, _title in librarian.matrix.TOPICS}
+        self.assertEqual(set(AGENT_DRAW_POINTS), set(SERVICE_TESTER_PROFILES))
         librarian_profile = AGENT_DRAW_POINTS["greenco-filing-system-clone"]
         scientist_profile = AGENT_DRAW_POINTS["greenco-knowledge-research-worker"]
         self.assertEqual(librarian_profile["name"], "GreenCo Clone Librarian")
