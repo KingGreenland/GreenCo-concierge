@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import tempfile
+import stat
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -40,6 +41,7 @@ class PostgresBackupTests(unittest.TestCase):
             plain.write_bytes(b"database contents for test")
             backup_tool._encrypt(plain, encrypted, b"k" * 32)
             self.assertTrue(encrypted.read_bytes().startswith(backup_tool.MAGIC))
+            self.assertEqual(stat.S_IMODE(encrypted.stat().st_mode), 0o600)
             backup_tool._decrypt(encrypted, recovered, b"k" * 32)
             self.assertEqual(recovered.read_bytes(), plain.read_bytes())
             tampered = bytearray(encrypted.read_bytes())
@@ -47,6 +49,24 @@ class PostgresBackupTests(unittest.TestCase):
             encrypted.write_bytes(tampered)
             with self.assertRaises(backup_tool.BackupError):
                 backup_tool._decrypt(encrypted, Path(temp) / "bad", b"k" * 32)
+
+
+    def test_postgres_child_environment_excludes_backup_key_and_database_url(self):
+        with patch.dict(os.environ, {
+            "BACKUP_ENCRYPTION_KEY": self.key,
+            "DATABASE_URL": "postgresql://private:secret@db.example/source",
+            "PGSSLMODE": "verify-full",
+            "PGSSLROOTCERT": "/secure/root.crt",
+            "PATH": "/usr/bin",
+        }, clear=True):
+            env = backup_tool._pg_env({
+                "password": "db-password",
+            })
+        self.assertEqual(env["PGPASSWORD"], "db-password")
+        self.assertEqual(env["PGSSLMODE"], "verify-full")
+        self.assertEqual(env["PGSSLROOTCERT"], "/secure/root.crt")
+        self.assertNotIn("BACKUP_ENCRYPTION_KEY", env)
+        self.assertNotIn("DATABASE_URL", env)
 
     def test_backup_runs_custom_dump_and_archive_verification(self):
         with tempfile.TemporaryDirectory() as temp:

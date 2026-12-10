@@ -108,10 +108,22 @@ def _require_exact_database(url: str, prefix: str) -> dict:
     return parts
 
 def _pg_env(parts: dict) -> dict:
-    env = os.environ.copy()
-    env["PGPASSWORD"] = parts["password"]
-    env["PGSSLMODE"] = os.environ.get("PGSSLMODE", "require")
-    env["PGCONNECT_TIMEOUT"] = "10"
+    # Pass only PostgreSQL connection settings to pg_dump/pg_restore. In
+    # particular, never leak DATABASE_URL or BACKUP_ENCRYPTION_KEY to child tools.
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "PGPASSWORD": parts["password"],
+        "PGSSLMODE": os.environ.get("PGSSLMODE", "require"),
+        "PGCONNECT_TIMEOUT": "10",
+    }
+    for key in (
+        "HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL",
+        "PGSSLROOTCERT", "PGSSLCERT", "PGSSLKEY", "PGSSLCRL", "PGSSLCRLDIR",
+        "PGAPPNAME",
+    ):
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
     return env
 
 
@@ -149,7 +161,8 @@ def _verify_archive(path: Path) -> None:
 def _encrypt(plaintext: Path, destination: Path, key: bytes) -> None:
     nonce = os.urandom(NONCE_BYTES)
     encryptor = Cipher(algorithms.AES(key), modes.GCM(nonce)).encryptor()
-    with plaintext.open("rb") as source, destination.open("xb") as target:
+    fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with plaintext.open("rb") as source, os.fdopen(fd, "wb") as target:
         target.write(MAGIC + nonce)
         while chunk := source.read(CHUNK_BYTES):
             target.write(encryptor.update(chunk))

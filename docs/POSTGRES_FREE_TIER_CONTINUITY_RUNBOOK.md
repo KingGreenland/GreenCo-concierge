@@ -1,4 +1,6 @@
 # GreenCo PostgreSQL continuity runbook (Free Render database)
+
+> **Historical record / not current authorization:** this runbook describes a previously reported Render database. It does not establish that the database is the isolated Clone database. Do not open its IP allowlist, copy its external URL, run the manual `pg_dump` steps, or restore any data unless the owner separately authorizes that exact database and target. The current Clone backup helper is restricted to owner-attested Clone source/target host, name, and port values; no live backup or restore has been authorized or performed.
 Date: 2026-12-04
 Database: greenco-concierge-db
 Database ID: dpg-dc8464h5efls73a8u210-a

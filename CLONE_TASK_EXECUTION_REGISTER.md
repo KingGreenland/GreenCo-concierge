@@ -1770,3 +1770,11 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Runbook:** clarified that the historical Render free-tier continuity runbook is not authorization for any live backup or restore.
 - **Safety:** no database URL was contacted, no backup was made, no restore occurred, and no production/Master database was accessed.
 - **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Harden backup artifact permissions and subprocess secret scope
+
+- **Finding:** encrypted backup files were created with the process umask and only chmodded to `0600` after encryption; the PostgreSQL child process inherited the full environment, including `DATABASE_URL` and `BACKUP_ENCRYPTION_KEY`, which it did not need.
+- **Fix:** encrypted output files are now created with mode `0600` from the first open. `pg_dump`/`pg_restore` receive a minimal environment containing only required PostgreSQL credentials, TLS settings, and basic runtime variables; the database URL and backup encryption key are excluded.
+- **Tests:** assert restrictive file mode and that child environments exclude the backup key and URL while preserving required password/TLS settings.
+- **Runbook:** marked the historical free-tier export procedure as non-authorizing and not proof of Clone database identity.
