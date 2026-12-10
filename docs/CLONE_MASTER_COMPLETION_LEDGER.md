@@ -813,3 +813,30 @@ Final PR #162 source head after allowlist cleanup: `c69275b516bf1972424150eccc3b
 
 
 Final language branch head confirmation: PR #162 is at `29fcbad6c647c3f3ffc03f9c898331475e45bbe3`; base SHA remains `4009065f004503c7d48378057c1e27c969363c2d`, mergeability false, and exact-head CI absent. Issue #187 tracks migration review/application and authenticated delivery implementation.
+
+
+## 2026-12-10 — consolidated two-day acceptance reconciliation
+
+The release-gate issue #184 now contains the current per-PR and cross-project status. This ledger records the evidence-based dispositions:
+
+| Work item | Current evidence | Disposition |
+|---|---|---|
+| PR #139 Librarian retrieval/gap gating | Current head `5a9398a47def73926d9a929464fa7e7306d41717`: regression, disposable PostgreSQL, component auto-connect pass; external smoke skipped | **CI passed; branch integration and external smoke open** |
+| PR #145 Librarian admission/ingestion | Head `b75b0e4bc7e811982542b5d584a3a594849bf6bf`: regression pass; PR draft, mergeable, based on independent-agent-testers branch | **Source CI passed; review/integration open** |
+| PR #150 English Language Volume 1 | CodeQL pass; regression failed: 1,374 tests, 8 failures, 5 errors, 37 skipped | **Failed; reconcile base and fix tests/defects** |
+| PR #151 source classification/monthly maintenance | CodeQL pass; regression failed with same broad failure family as #150 | **Failed; reconcile base and fix tests/defects** |
+| PR #162 writing/language/Matrix | Current head `9c95a9c7ca3b9f8016feaf0545485a2704e5f188`; exact-head CI absent; stale base; unmergeable | **Source implemented; unverified and blocked** |
+| PR #170 internal testing/evolution bundle | Regression, CodeQL, disposable PostgreSQL pass at head `b861e53847a90f456425d98276c5f72439cbbf0a` | **Source/CI passed; runtime/release acceptance open** |
+| PR #182 site-wide capabilities | Regression and CodeQL pass; draft blueprint | **Source/CI passed; not a live dispatcher** |
+| PR #183 archive/compression | Regression, CodeQL, disposable PostgreSQL pass; draft dependent on #182 | **Source/CI passed; live archive/restore and rights acceptance open** |
+
+### Cross-project blockers re-confirmed
+- Matrix database role is not least-privilege: the last protected diagnostic reported 75 writable objects and schema-create privilege; a dedicated Clone reader is not verified. Evolver retrieval failed. No further DB access, migration, writes, or indexing until dedicated Clone-only identity/grants are independently verified.
+- PR #150/#151 and #162 are based on stale base SHA `4009065f004503c7d48378057c1e27c969363c2d`. Do not merge or deploy while base reconciliation and exact-head acceptance are unresolved.
+- Language migration remains draft; no dedicated Matrix credentials or authenticated agent delivery transport. The 36 language profiles remain draft; no agent installation or translation/speech engine is claimed.
+- Internal testing bundle still lacks generated-program qualification and clean-install/live runtime acceptance; archive candidate lacks live persistent storage/key/restore/rights acceptance.
+- Render ingress remains `0.0.0.0/0`; no approved fixed CIDR/VPN is established. Do not guess a lockout-prone restriction.
+- Backup/restore, owner login/OAuth, true ChatGPT MCP round-trip, external smoke, Coordinator/research worker operation, speech, translation, billing, and autonomous dispatch remain open or deferred.
+- No Master/main/production changes, deployment, DB mutation, paid commitment, or external provider test was made in this reconciliation.
+
+The detailed work package list, exact CI evidence, and blockers are recorded in issue #184. Nothing is marked complete solely because its source branch or checklist exists.
