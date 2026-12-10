@@ -163,14 +163,6 @@ def build_project_blueprint(payload: dict[str, Any]) -> dict[str, Any]:
     ))
     tasks[2]["depends_on"] = ["P01", "P01A"]
 
-    if "manufacturing" in domains or "engineering" in domains:
-        tasks.insert(-1, _task(
-            "SPECIAL-SAFETY", "verification",
-            "Obtain qualified discipline review, current standards, site-specific evidence, and required permits.",
-            "qualified_engineer_and_safety_reviewer", ("P05",),
-            "Mandatory human approval before construction, energizing, manufacture, or use.",
-            ("Applicable standards and permits are identified.", "Qualified review is recorded.")
-        ))
     if any(term in brief.casefold() for term in HIGH_IMPACT_TERMS):
         tasks.insert(2, _task(
             "SPECIAL-HUMAN-REVIEW", "feasibility",
@@ -179,6 +171,18 @@ def build_project_blueprint(payload: dict[str, Any]) -> dict[str, Any]:
             "Mandatory qualified human review before implementation.",
             ("Review scope, credentials, findings, and sign-off are recorded.")
         ))
+        # The design/feasibility phase cannot proceed past this review gate.
+        tasks[3]["depends_on"] = ["P01", "P01A", "SPECIAL-HUMAN-REVIEW"]
+    if "manufacturing" in domains or "engineering" in domains:
+        tasks.insert(4, _task(
+            "SPECIAL-SAFETY", "verification",
+            "Obtain qualified discipline review, current standards, site-specific evidence, and required permits.",
+            "qualified_engineer_and_safety_reviewer", ("P04",),
+            "Mandatory human approval before construction, energizing, manufacture, or use.",
+            ("Applicable standards and permits are identified.", "Qualified review is recorded.")
+        ))
+        # Physical implementation is blocked until the qualified safety review passes.
+        tasks[5]["depends_on"] = ["P04", "SPECIAL-SAFETY"]
     if any(term in brief.casefold() for term in EXTERNAL_ACTION_TERMS):
         tasks[0]["acceptance_checks"].append("External actions remain disabled until separately approved.")
 
