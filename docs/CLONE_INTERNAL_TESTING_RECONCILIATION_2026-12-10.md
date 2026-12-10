@@ -44,11 +44,11 @@ Correction:
 1. **Live database identity/isolation:** direct Clone environment-key inventory does not show the exact isolation attestation keys. The live database external allowlist is empty, and Render's external read-only query tool was denied. Do not open the allowlist or set `GREENCO_CLONE_DB_ISOLATED` merely to clear a test. Verify the actual Clone database identity and Master separation from within the approved protected Clone path first.
 2. **Registry persistence:** current registry registration and heartbeat fail because the runtime database path is not verified/available. Keep the registry in a safe degraded state until the approved database identity/read-only diagnostics pass and a separate write authorization is established.
 3. **ClamAV:** the Connection Checker correctly refuses gate activation until a private scanner is reachable and passes its EICAR self-test. Do not bypass or stub this in the live environment.
-4. **Fresh CI run for the two mapping commits:** not yet evidenced in the Actions results retrieved during this reconciliation. The external-smoke workflow triggered but was skipped by its commit-message condition. Do not mark the new regression test as CI-passed until a run for the new commits is visible.
+4. **Fresh CI run for the mapping fix:** passed on commit `d93d48b4c6fcb48ce2d15a6be87b42dda97bbe36`. Regression run `48444833940` completed successfully: 1,634 tests run, 40 skipped, zero failures; both new mapping regression tests are explicitly shown as `ok`. Disposable PostgreSQL acceptance run `48444833844` completed successfully, including the five Connection Checker/Librarian lifecycle tests and AI registry persistence tests. Component auto-connect run `48444833919` also passed. The external-smoke workflow was skipped by its commit-message condition; the prior outside smoke result remains the latest outside evidence.
 5. **Filing tester live confirmation:** rerun the Clone's 13-agent tester suite after the corrected source is deployed to the Clone candidate. Render auto-deploy is disabled; no deployment was authorized or performed here.
 
 ## Next safe sequence
-1. Obtain a fresh regression and disposable-PostgreSQL CI result for the exact mapping-fix commit.
+1. **Complete:** regression, disposable-PostgreSQL acceptance, and component auto-connect CI passed for the mapping-fix commit.
 2. Use the existing Clone bearer-authenticated internal test interface to run offline, per-agent, and protected read-only diagnostics. Do not read or export the bearer token.
 3. Confirm all 13 testers pass and all Clone operating-log chains verify.
 4. Resolve database identity/isolation from inside the Clone without changing the external database allowlist.
@@ -56,7 +56,7 @@ Correction:
 6. Keep deployment/release approval separate from test approval.
 
 ## Status
-- Filing tester mapping defect: **fixed in source; source-level verification passed; CI and live-runtime confirmation pending**.
+- Filing tester mapping defect: **fixed in source; 1,634-test regression CI and disposable-PostgreSQL CI passed; live-runtime confirmation pending**.
 - Internal offline/fake simulation: **latest recorded run passed**.
 - Per-agent suite: **12/13 latest recorded; one mapping defect fixed in source, rerun pending**.
 - Protected DB diagnostics: **failed / blocked; no mutation**.
