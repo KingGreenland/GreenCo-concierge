@@ -410,7 +410,7 @@
     "clean_install_test": "pending",
     "full_test_suite": "passed",
     "runtime_acceptance": "pending",
-    "note": "Source-only bundle. The full regression suite and CodeQL have passed on the cited candidate source revision. Clean install and deployed runtime acceptance remain pending. Evidence references are repository-relative files. No credentials, user data, database contents, paid provider resources, or deployed runtime are included.",
+    "note": "Source-only bundle. Exact candidate regression, CodeQL, extracted-bundle smoke, and disposable PostgreSQL acceptance have passed on the cited candidate revision. Clean dependency installation and live Clone runtime acceptance remain pending. Evidence references are repository-relative files. No credentials, user data, live database contents, paid provider resources, or deployed runtime are included.",
     "evidence_refs": {
       "clean_install_test": [],
       "full_test_suite": [
@@ -418,12 +418,12 @@
       ],
       "runtime_acceptance": [],
       "codeql_static_analysis": [
-        "https://github.com/KingGreenland/GreenCo-concierge/actions/runs/48457510955"
+        "https://github.com/KingGreenland/GreenCo-concierge/actions/runs/48460435353"
       ]
     },
     "codeql_static_analysis": "passed",
-    "full_test_suite_details": "1,689 tests passed, 0 failures, 40 skipped; extracted-bundle smoke suite 30 tests passed. GitHub Actions regression and bundle run 48458841848 on candidate head ee272c2114ed6117758852eb5f83f6ed8f74b9aa. Evidence record: CLONE_TASK_EXECUTION_REGISTER.md.",
-    "codeql_evidence": "GitHub Actions CodeQL run 48458830203 on candidate head ee272c2114ed6117758852eb5f83f6ed8f74b9aa; evidence record: CLONE_TASK_EXECUTION_REGISTER.md."
+    "full_test_suite_details": "1,690 tests passed, 0 failures, 41 skipped; extracted-bundle smoke suite 30 tests passed. GitHub Actions regression and bundle run 48460435512 on candidate head c73109103d66c9b923f1365fb2292e81d92e7ac6. Disposable PostgreSQL acceptance run 48460435680 passed, including 22-volume local-library indexing, all five English-language foundation volumes retrieved through the dedicated read-only Matrix role for every registered agent draw point, and durable evidence-ledger hash-chain verification. Evidence record: CLONE_TASK_EXECUTION_REGISTER.md.",
+    "codeql_evidence": "GitHub Actions CodeQL run 48460435353 passed on candidate head c73109103d66c9b923f1365fb2292e81d92e7ac6; evidence record: CLONE_TASK_EXECUTION_REGISTER.md."
   },
   "required_dependency_pins": {
     "render": "1.13.0"
