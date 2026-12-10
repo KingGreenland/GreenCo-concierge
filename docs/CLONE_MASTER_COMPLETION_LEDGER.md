@@ -840,3 +840,28 @@ The release-gate issue #184 now contains the current per-PR and cross-project st
 - No Master/main/production changes, deployment, DB mutation, paid commitment, or external provider test was made in this reconciliation.
 
 The detailed work package list, exact CI evidence, and blockers are recorded in issue #184. Nothing is marked complete solely because its source branch or checklist exists.
+
+
+## 2026-12-10 continuation — after last interruption
+
+### Source integration completed
+- English Language Volume 1 merged to the active Clone branch through PR #190, squash commit `8ad7fd9f63f94e77ab2915469f0d7679efef3980`. Contents: 2,689 whitespace-delimited words, provenance/rights manifest, operations record, and structural tests. Exact-head regression and CodeQL passed. Status: **SOURCE-INTEGRATED / NOT MATRIX-INDEXED / NOT AGENT-DELIVERED**.
+- PR #139 closed as a stale merge target; its branch remains the active Clone development branch and is configured on the isolated Render service. No merge into the old coordinator branch was performed.
+
+### Monthly maintenance workflow and dependency patch
+- PR #192 is the current clean port of PR #151's monthly maintenance workflow/documentation. The obsolete PR #151 internal test-system code was not copied because current Clone base already has the newer v0.4.2 system.
+- First exact workflow run: compile passed; full unit suite 1,651 tests with 3 failures and 24 errors because CI lacked the synthetic Clone identity needed for its own disposable Postgres; dependency audit found seven advisories in cryptography 46.0.7.
+- PR #192 sets Clone identity and expected DB name/host only inside the job and points DATABASE_URL to its ephemeral local Postgres. It raises cryptography floor to 50.0.0, bounded below 52. Exact-head general regression passed; corrected maintenance workflow and CodeQL are pending/in progress. Do not merge until both pass.
+
+### Render runtime observation (read-only)
+- Clone service `srv-dc9j8jou01pc73a9sa10` remains on branch `fix/librarian-retrieval-observability-and-gap-gating`; auto-deploy is OFF. Latest deployment remains `dep-dcd339c0916s73b6gpeg`, commit `ca0608a9e22b355ec9364984e4420c058c2dabe5`.
+- Since that deployment, no error-level logs and no `registry_operation_failed` messages were found. Startup logs report eight Clone agent presence registrations deferred because registry persistence is gated. This proves safe deferral, not active registry persistence or live agent heartbeats.
+- Ingress remains open to `0.0.0.0/0`; no change without verified owner CIDR/VPN and rollback plan. No external/public smoke was run.
+
+### Remaining open gates
+- Dedicated least-privilege Clone Matrix reader/writer roles and effective-grant proof; owner-approved migration; live Matrix indexing/retrieval; authenticated agent delivery and acknowledgements.
+- PR #162 writing/language integration remains stale and untested. Proposed roster uses `greenco-librarian` while active runtime draw-point uses `greenco-filing-system-clone`; reconcile canonical identity before porting. Do not merge or copy its broad branch wholesale.
+- PR #150 language source is superseded by #190. PR #151 maintenance source is superseded by #192 pending acceptance.
+- Archive/compression/customer ownership, encryption-key provider, persistent restore, cold-data reclamation, specialist dispatch, external integration/deployment AI, and generated-code sandbox qualification remain open until tested and installed.
+
+No Render deployment, Matrix write, migration, credential/role change, secret change, ingress change, external provider call, or paid resource activation occurred in this continuation.
