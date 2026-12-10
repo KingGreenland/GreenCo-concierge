@@ -51,12 +51,19 @@ def _safe_name(name: str) -> str:
 
 def _read_source(root: Path, relative: str) -> bytes:
     name = _safe_name(relative)
-    candidate = root.joinpath(*PurePosixPath(name).parts)
+    candidate = root
+    parts = PurePosixPath(name).parts
     try:
-        info = candidate.lstat()
+        for index, part in enumerate(parts):
+            candidate = candidate / part
+            info = candidate.lstat()
+            if stat.S_ISLNK(info.st_mode):
+                raise ArchiveError("source path contains a symlink")
+            if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+                raise ArchiveError("source path parent is not a directory")
     except OSError as exc:
         raise ArchiveError("source member missing or unreadable") from exc
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+    if not stat.S_ISREG(info.st_mode):
         raise ArchiveError("source member must be a regular non-symlink file")
     if info.st_size <= 0 or info.st_size > MAX_MEMBER_BYTES:
         raise ArchiveError("source member size outside allowed bounds")
@@ -72,13 +79,15 @@ def _read_source(root: Path, relative: str) -> bytes:
 
 
 def pack_archive(*, source_root: str | os.PathLike, members: list[dict[str, str]],
-                 output_path: str | os.PathLike, key: bytes, archive_id: str) -> dict[str, Any]:
+                 output_path: str | os.PathLike, key: bytes, key_ref: str,\n                 archive_id: str) -> dict[str, Any]:
     """Pack approved files into an authenticated encrypted archive.
 
     Each descriptor requires path, document_id and version_id. The caller must
     supply only Librarian-approved content. The output path must not exist.
     """
     _key_ok(key)
+    if not isinstance(key_ref, str) or not key_ref.strip() or len(key_ref) > 240:
+        raise ArchiveError("managed encryption key reference is required")
     if not isinstance(archive_id, str) or not archive_id.strip() or len(archive_id) > 160:
         raise ArchiveError("archive_id is required")
     if not isinstance(members, list) or not 1 <= len(members) <= MAX_MEMBERS:
@@ -112,13 +121,18 @@ def pack_archive(*, source_root: str | os.PathLike, members: list[dict[str, str]
             raise ArchiveError("total uncompressed size exceeds limit")
         manifest_members.append({
             "path": name, "document_id": document_id, "version_id": version_id,
+            "source_id": item.get("source_id"),
+            "retention_class": item.get("retention_class", "knowledge"),
             "size": len(raw), "sha256": hashlib.sha256(raw).hexdigest()
         })
         payloads.append((name, raw))
 
     manifest = {
         "format": "greenco-librarian-archive", "format_version": 1,
-        "archive_id": archive_id, "member_count": len(payloads),
+        "archive_id": archive_id, "compression": "ZIP_DEFLATED",
+        "encryption": "AES-256-GCM", "key_ref": key_ref,
+        "archive_created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "member_count": len(payloads),
         "total_uncompressed_bytes": total, "members": manifest_members
     }
     buffer = io.BytesIO()
