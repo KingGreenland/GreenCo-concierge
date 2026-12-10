@@ -73,6 +73,10 @@ def main():
         env=unit_test_env,
     )
     postgres_test_env = build_test_environment(os.environ, database_enabled=True)
+    # A fresh throwaway Fernet key is generated for this job only; it is never
+    # written to source, artifacts, Render, or the managed Matrix.
+    from cryptography.fernet import Fernet
+    postgres_test_env["COMPLAINT_DATA_ENCRYPTION_KEY"] = Fernet.generate_key().decode("ascii")
     checks["postgres_integration_tests"] = run(
         [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "*_postgres.py", "-v"],
         env=postgres_test_env,
