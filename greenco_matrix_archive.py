@@ -92,7 +92,7 @@ def preview_archive_candidates(*, limit: int = 100) -> dict:
         raise ValueError("limit must be from 1 to 100.")
     import greenco_knowledge_matrix as matrix
     matrix.require_clone_owner()
-    with database.matrix_read_only_connection() as conn:
+    with database.matrix_archive_read_only_connection() as conn:
         rows = conn.execute(CANDIDATE_SQL, (MAX_MEMBER_BYTES, limit)).fetchall()
         totals = conn.execute(
             """SELECT COUNT(*) AS indexed_files, COALESCE(SUM(size_bytes),0) AS indexed_bytes
@@ -253,7 +253,7 @@ def retrieve_member(*, archive_id: str, member_path: str,
         archive_id = str(uuid.UUID(archive_id))
     except (ValueError, TypeError, AttributeError):
         raise ValueError("Invalid archive ID.") from None
-    with database.matrix_read_only_connection() as conn:
+    with database.matrix_archive_read_only_connection() as conn:
         row = conn.execute(
             """SELECT a.archive_path,a.key_ref,a.archive_status,m.document_id::text AS document_id,
                       d.document_status,s.review_status,s.license_status
@@ -282,7 +282,7 @@ def storage_report() -> dict:
     """Return Matrix file/archive byte totals without modifying records."""
     import greenco_knowledge_matrix as matrix
     matrix.require_clone_owner()
-    with database.matrix_read_only_connection() as conn:
+    with database.matrix_archive_read_only_connection() as conn:
         files = conn.execute(
             """SELECT COUNT(*) AS file_count, COALESCE(SUM(size_bytes),0) AS file_bytes,
                       COUNT(*) FILTER (WHERE file_status='duplicate') AS duplicate_count
