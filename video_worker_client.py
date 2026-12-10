@@ -27,6 +27,10 @@ def dispatch_video_job(job: dict) -> dict:
     if not isinstance(job, dict) or not isinstance(job.get("payload"), dict):
         raise VideoWorkerError("Invalid video work order.")
     payload = job["payload"]
+    if payload.get("external_processing_approved") is not True:
+        raise VideoWorkerError("Explicit approval for sending this render manifest to the separate worker is required.")
+    if payload.get("data_sensitivity") not in {"synthetic", "public"}:
+        raise VideoWorkerError("Only synthetic or explicitly public render inputs may leave the Clone service.")
     project_id = payload.get("project_id")
     scenes = payload.get("scenes")
     profile = payload.get("profile", "preview")
@@ -102,5 +106,7 @@ def run_connection_smoke_test() -> dict:
                  "usage_rights_confirmed": True},
             ],
             "profile": "preview",
+            "external_processing_approved": True,
+            "data_sensitivity": "synthetic",
         },
     })
