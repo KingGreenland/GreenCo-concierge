@@ -308,3 +308,12 @@ Correction:
 - Clone and video-worker inbound IP allowlists still show `0.0.0.0/0`; sensitive routes must continue to enforce authentication. No Render allowlist mutation tool is available in this connection.
 - Master is suspended and untouched. The Clone's PostgreSQL target is attested by host/name, but the available Render service metadata does not disclose whether Master uses the same database resource. Do not enable Matrix reads or writes until that sharing question is resolved and the role-privilege diagnostic passes.
 - The latest code now checks the existing database login's PostgreSQL role flags, readable tables, writable privileges, object ownership, and schema CREATE rights. Its new live result will be recorded after the next Clone deployment; until then the dedicated Matrix reader remains required.
+
+
+## Post-deployment external privacy smoke — 2026-12-10 02:12 UTC
+
+- External smoke run on the live Clone: **success** as a read-only, fail-closed test.
+- Passed: homepage HTTP 200, local Clone status/readiness, local conversation engine, Connection Checker unauthenticated access blocked (401), all 18 sensitive GET routes blocked/not found or returned only their exact generic unavailable error, and all 7 sensitive POST routes blocked or returned only their exact generic unavailable error.
+- No authentication credentials were sent; no user/member record was returned. Member routes returned generic 503 responses because their database-backed services are unavailable behind the disabled Clone write gate. The smoke validates the exact error body and rejects any extra fields or unexpected error text.
+- Connection Checker state: `blocked_fail_closed`; `gate_activated=false`; prerequisites **not** passed. Blockers remain database identity/isolation attestation for the gate and missing private ClamAV scanner. This is a passing fail-closed security test, **not** a gate-readiness pass.
+- Clone readiness label remains `degraded`; do not mark the Clone release-ready.
