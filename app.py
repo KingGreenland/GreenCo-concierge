@@ -1292,6 +1292,58 @@ class Handler(BaseHTTPRequestHandler):
             if not greenco_clone_control.coordination_route_allowed("GET", path):
                 self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
                 return
+        if path == "/api/admin/connection-checker":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            try:
+                import connection_checker_fetch
+                import connection_checker_store
+                import librarian_connection_checker
+                import greenco_knowledge_matrix
+                scanner = connection_checker_fetch.malware_scanner_readiness()
+                try:
+                    isolation = librarian_connection_checker.verify_clone_database_isolation()
+                except librarian_connection_checker.LibrarianCheckerError as exc:
+                    self.json_response(200, {
+                        "mode": "librarian_controlled_clone_gate",
+                        "database_isolation_attested": False,
+                        "malware_scanner": scanner,
+                        "gate_activation_allowed": False,
+                        "gate_open": False,
+                        "blockers": [str(exc)],
+                        "sessions": [],
+                        "quarantine": [],
+                    })
+                    return
+                connection_checker_store.verify_schema()
+                matrix_schema = greenco_knowledge_matrix.verify_schema()
+                blockers = []
+                if scanner.get("ready") is not True:
+                    blockers.append("private ClamAV scanner self-test is not ready")
+                gate_ready = not blockers
+                self.json_response(200, {
+                    "version": connection_checker_store.VERSION,
+                    "mode": "librarian_controlled_clone_gate",
+                    "database_isolation_attested": isolation["isolation_attested"],
+                    "matrix_schema": matrix_schema,
+                    "malware_scanner": scanner,
+                    "gate_activation_allowed": gate_ready,
+                    "gate_open": any(x.get("status") == "active" for x in connection_checker_store.recent()),
+                    "blockers": blockers,
+                    "sessions": connection_checker_store.recent(),
+                    "quarantine": connection_checker_fetch.list_quarantine(),
+                    "admin_control": "emergency_close_only",
+                })
+            except Exception:
+                self.json_response(503, {"error": "Connection Checker status unavailable"})
+            return
         if path == "/api/clone-interface/status":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone interface is available only on the isolated clone service"})
@@ -2757,6 +2809,73 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/connection-checker":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="connection-checker-admin", maximum=5):
+                self.json_response(429, {"error": "Connection Checker control rate limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or payload.get("action") != "close":
+                self.json_response(403, {"error": "Administrator control is emergency-close only; Librarian owns gate activation"})
+                return
+            try:
+                import connection_checker_store
+                import librarian_connection_checker
+                librarian_connection_checker.verify_clone_database_isolation()
+                connection_checker_store.verify_schema()
+                result = connection_checker_store.close(
+                    payload.get("session_id"), self.authenticated_email() or "owner-admin"
+                )
+                self.json_response(200, {"checker": result, "closed_by": "emergency_admin"})
+            except Exception:
+                self.json_response(503, {"error": "Connection Checker emergency close unavailable"})
+            return
+        if path == "/api/admin/filing/research-candidate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Librarian research is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Administrator authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="librarian-research-candidate", maximum=5):
+                self.json_response(429, {"error": "Librarian research request limit reached"})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict) or set(payload) - {"url"}:
+                self.json_response(400, {"error": "Only one allowlisted source URL may be submitted"})
+                return
+            try:
+                import librarian_connection_checker
+                librarian_connection_checker.verify_clone_database_isolation()
+                import librarian_orchestrator
+                result = librarian_orchestrator.submit_research_candidate(
+                    url=payload.get("url"), requested_by=self.authenticated_email() or "administrator"
+                )
+                self.json_response(202, {
+                    "request": result,
+                    "message": "Librarian work queued. The Librarian opens the bounded gate only after database isolation, schema, and malware-scanner checks pass; external content remains pending rights review.",
+                })
+            except Exception as exc:
+                self.json_response(503, {"error": "Librarian research could not be queued",
+                                         "reason": type(exc).__name__})
+            return
         if path in {
             "/api/clone-interface/internal-testing/run-offline",
             "/api/clone-interface/internal-testing/run-agent-tests",
