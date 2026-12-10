@@ -1711,3 +1711,10 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - **Tests:** added a test proving the runner remains disabled without the separate external-processing approval; the existing configured-path test now supplies the explicit flag while using only mocked SDK calls.
 - **Safety:** no Render sandbox was created, no code was uploaded, and no external execution occurred.
 - **Verification:** exact-head regression, disposable PostgreSQL, and CodeQL required.
+
+
+### 2026-12-10 — Exact-head regression corrections for explicit external-processing gates
+
+- The first regression run after adding coordination-package and external Render sandbox gates found two fixture incompatibilities: the prior coordination-package tests did not simulate package-level public classification/export approval. Test fixtures now explicitly model both approvals; production remains fail-closed for unclassified packages.
+- The Render sandbox fake-execution tests now provide the new separate external-processing approval in their test-only environment. A dedicated negative test proves execution is blocked without that flag.
+- No production safety gate was weakened. Fresh exact-head CI is required.

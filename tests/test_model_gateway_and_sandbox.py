@@ -105,11 +105,15 @@ class ModelGatewayTests(unittest.TestCase):
             "Research the reported issue.",
             [{"role": "user", "content": "It began yesterday."}]
         )
+        package["data_sensitivity"] = "public"
+        package["external_processing_approved"] = True
+        payload = self.concierge_payload()
+        payload["coordination_package_processing_approved"] = True
         opener = _Opener({"status": "completed", "output": [{
             "type": "message", "content": [{"type": "output_text", "text": "I will assess the evidence."}]
         }]})
         result = model_gateway.generate_concierge_reply(
-            self.concierge_payload(), coordination_package=package, opener=opener
+            payload, coordination_package=package, opener=opener
         )
         body = json.loads(opener.request.data.decode("utf-8"))
         self.assertIn("COORDINATION AI HANDOFF", body["instructions"])
@@ -122,12 +126,16 @@ class ModelGatewayTests(unittest.TestCase):
             "kind": "greenco_clone_concierge_intelligence_package",
             "package_id": "clone-package-1",
             "evidence": "Clone-owned advisory evidence only.",
+            "data_sensitivity": "public",
+            "external_processing_approved": True,
         }
+        payload = self.concierge_payload()
+        payload["coordination_package_processing_approved"] = True
         opener = _Opener({"status": "completed", "output": [{
             "type": "message", "content": [{"type": "output_text", "text": "I will assess the evidence."}]
         }]})
         result = model_gateway.generate_concierge_reply(
-            self.concierge_payload(), coordination_package=package, opener=opener
+            payload, coordination_package=package, opener=opener
         )
         body = json.loads(opener.request.data.decode("utf-8"))
         self.assertIn("Clone Concierge retains final synthesis", body["instructions"])
@@ -436,7 +444,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test", "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('hello')", on_created=lambda sandbox_id: calls.update(persisted=sandbox_id))
 
@@ -495,7 +503,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), \
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test", "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true"}, clear=False), \
              patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             with self.assertRaises(sandbox_runner.SandboxExecutionError):
                 sandbox_runner.execute_python("raise RuntimeError('fail')")
@@ -556,7 +564,7 @@ class SandboxRunnerTests(unittest.TestCase):
         sandbox_module.NetworkPolicy = FakeNetworkPolicy
 
         with patch.object(sandbox_runner, "status", return_value={"enabled": True}), \
-             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test"}, clear=False), patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
+             patch.dict(os.environ, {"RENDER_SANDBOX_GROUP_ID": "sg_test", "GREENCO_RENDER_SANDBOX_EXTERNAL_APPROVED": "true"}, clear=False), patch.dict(sys.modules, {"render": render_module, "render.sandbox": sandbox_module}):
             result = sandbox_runner.execute_python("print('never run')", should_cancel=lambda: True)
 
         self.assertEqual(result["status"], "cancelled")
