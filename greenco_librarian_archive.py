@@ -143,7 +143,9 @@ def pack_archive(*, source_root: str | os.PathLike, members: list[dict[str, str]
             stream.write(envelope)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temp_name, output)
+        # Hard-link publication is atomic and refuses to overwrite a path created concurrently.
+        os.link(temp_name, output)
+        os.unlink(temp_name)
     except Exception:
         try:
             os.unlink(temp_name)
@@ -192,9 +194,8 @@ def _decode_archive(archive_path: str | os.PathLike, key: bytes) -> tuple[dict, 
                 if entry.filename != MANIFEST_NAME:
                     _safe_name(entry.filename)
                 mode = (entry.external_attr >> 16) & 0xFFFF
-                if stat.S_ISLNK(mode) or (mode and not (
-                    stat.S_ISREG(mode) or stat.S_ISDIR(mode)
-                )):
+                file_type = stat.S_IFMT(mode)
+                if stat.S_ISLNK(mode) or file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
                     raise ArchiveError("archive contains a link or special file")
                 if entry.file_size > MAX_MEMBER_BYTES or entry.file_size > max(
                     1, entry.compress_size
