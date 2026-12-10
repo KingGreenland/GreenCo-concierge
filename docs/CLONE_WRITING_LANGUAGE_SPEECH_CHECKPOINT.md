@@ -194,3 +194,14 @@ The active assignment remains the Clone-only completion of writing, language, co
 - Category retirement now reads its approval evidence through a separate read-only approval-audit credential. The Matrix writer is not granted access to coordinator/approval tables.
 - Added tests for dedicated connection non-fallback, Matrix role privilege boundaries, writer grant allowlists, role escalation, catalog read gates, local fallback scope, Clone-only routing, operational log DDL deferral, and English volume staging. These tests are committed but have not run in CI.
 - No new database URL, secret, grant, schema, index, or deployment was created or changed. All new database features fail closed because the required dedicated credentials are not yet configured and the actual Clone database boundary remains unverified.
+
+
+### 2026-12-10 follow-up — separate credentials and local language fallback
+
+- Matrix now uses only `GREENCO_MATRIX_READER_DATABASE_URL` and `GREENCO_MATRIX_WRITER_DATABASE_URL`; neither path falls back to the general application `DATABASE_URL`. Reader connections start read-only; writer connections are limited by an exact role/grant check. Matrix and catalog runtime schema DDL are disabled.
+- Clone operational logs use separate `GREENCO_CLONE_LOG_READER_DATABASE_URL` and `GREENCO_CLONE_LOG_WRITER_DATABASE_URL`. Runtime log DDL is disabled. The reader is read-only; the writer is append-only on the single event table; both are restricted to the eleven Clone agent IDs.
+- Category retirement checks approval through `GREENCO_APPROVAL_AUDIT_READER_DATABASE_URL`, separate from the Matrix writer. Without this credential, retirement fails closed.
+- The English volume and the checked-in language guide collection are available through a bounded local Markdown fallback while Matrix is unverified. It excludes operational logs and development ledgers and performs no DB, gap queue, external provider, or memory writes.
+- All knowledge draw points and Librarian request paths are Clone-only. Master and Coordinator IDs are rejected.
+- The 36 language profiles remain draft-only (29 human, 3 programming, 3 markup, 1 data). The language package registry is still in-memory; persistent Matrix package status and per-agent delivery acknowledgements remain open.
+- The current PR head is `a4e1425eb66d536a64dd74219333c5279b11501d`; exact-head GitHub Actions returned no pull-request or push runs. Source presence was checked, but Python compilation, full regression, browser smoke, live Matrix retrieval, durable logs, and physical-device speech remain unverified.
