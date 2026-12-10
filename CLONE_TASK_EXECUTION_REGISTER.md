@@ -1745,3 +1745,12 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 - The full source inventory was also traversing the dedicated `browser_tests` fixture directory. Added it to the explicit test/acceptance exclusions so runtime surface counts do not conflate test harness requests with deployed application code.
 - Extended the temporary-repository test to verify both `tests/` and `browser_tests/` are excluded.
+
+
+### 2026-12-10 — Outbound egress map and privacy-boundary review
+
+- Added `docs/CLONE_OUTBOUND_EGRESS_MAP_2026-12-10.md` with a source-by-source destination/data/control/state map covering the Connection Checker, seeders, model provider, Matrix references, artifact repair, coordination packages, FX, video worker, SMTP, Clone interface/MCP bridge, federation, browser automation, Render Sandbox, and GitHub Actions.
+- The map explicitly distinguishes application controls from a network-level egress firewall. Global runtime egress denial is not proven and remains a release blocker.
+- The map records that CI uploads repository-scoped source/test artifacts to GitHub Actions but uses only synthetic test data and disposable PostgreSQL; no live Render/Matrix database or customer/member records were accessed.
+- Current candidate `4f5ad04df34a9ae9c57bd843dbc38a72bdd79ed8` passed exact-head regression (1,719 tests, 0 failures, 42 database-gated skips; all covered by separate PostgreSQL acceptance), 30 extracted-bundle smoke tests, disposable PostgreSQL acceptance, and CodeQL. A documentation/register-only follow-up commit will receive fresh exact-head CI before final evidence closure.
+- No Render deployment, live Matrix write, external provider call, SMTP send, video dispatch, external source download, generated-code execution, Master change, or spending occurred.
