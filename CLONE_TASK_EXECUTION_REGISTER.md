@@ -1587,7 +1587,7 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [x] Add tests for scientific taxonomy coverage, section opening, unknown-section rejection, and worker routing.
 - [x] Document section lifecycle and operational acceptance gates in `docs/LIBRARIAN_SECTION_OPERATIONS.md`.
 - [x] Confirm the full regression workflow passes at source commit `2882372da1fcf8d8f5ba468a39c195cf1bf437fd`: 1,700 tests passed, 40 skipped; workflow run `48482408542`.
-- [ ] Confirm CodeQL completes successfully at source commit `2882372da1fcf8d8f5ba468a39c195cf1bf437fd`; workflow run `48482408535` was still in progress at last check.
+- [x] Confirm CodeQL completes successfully at source commit `2882372da1fcf8d8f5ba468a39c195cf1bf437fd`; workflow run `48482408535` concluded success.
 - [ ] Run Clone-only local library indexing and verify K-022/K-023 read-after-write retrieval.
 - [ ] Verify each active agent's section read access and negative tests for unauthorized write/retire/admin actions.
 - [ ] Verify database resource identity separation and backup/restore before any Matrix write.
