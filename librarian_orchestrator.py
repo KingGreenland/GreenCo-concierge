@@ -267,10 +267,10 @@ def build_worker_adapter():
                                      "requested_by", 160),
             )
             return {
-                "verified": True,
+                "verified": result.get("status") in {"registered_pending_review", "already_in_matrix"},
                 "completion_kind": "librarian_research_candidate",
                 "result": result,
-                "evidence_ref": "librarian-research-candidate:" + job["work_order_id"],
+                "evidence_ref": result.get("gate_session") or ("librarian-research-candidate:" + job["work_order_id"]),
             }
         if operation == "completion_draw":
             ai_id = _clean(payload.get("ai_id", "greenco-concierge-evolution-test"), "ai_id", 120)
