@@ -402,6 +402,28 @@ def _register_clone_site_acceptance_checks():
             passed = bool(python_doc.get("content", "").strip() and english_doc.get("content", "").strip())
             return {"passed": passed, "detail": "English and programming knowledge volumes are readable through the Clone workbench." if passed else "Developer knowledge volume is unavailable.", "evidence": {"python_sha256": python_doc.get("sha256"), "english_sha256": english_doc.get("sha256")}}
 
+        def check_agent_knowledge_retrieval(context):
+            missing = []
+            query = "English language grammar vocabulary spelling reading writing"
+            for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
+                try:
+                    result = facade.draw_knowledge(query, limit=5)
+                    rows = result.get("results", [])
+                    english_found = any(
+                        isinstance(row, dict)
+                        and row.get("source") == "knowledge/developer/english-language-foundation.md"
+                        for row in rows
+                    )
+                    if result.get("knowledge_state") != "available" or not english_found:
+                        missing.append(ai_id)
+                except Exception:
+                    missing.append(ai_id)
+            return {
+                "passed": not missing,
+                "detail": "All Clone agents retrieved the English foundation through the governed local/Matrix reader." if not missing else "English foundation retrieval failed for: " + ",".join(sorted(missing)[:20]),
+                "evidence": {"agent_count": len(CLONE_AGENT_TEST_ACCESS), "retrieval_mode": "bounded_reference_only"},
+            }
+
         def check_portable_bundle(context):
             from scripts.verify_clone_bundle import verify_bundle
             report = verify_bundle(context["repository_root"])
@@ -450,6 +472,7 @@ def _register_clone_site_acceptance_checks():
             ("workbench_access", check_workbench_access),
             ("agent_knowledge_access", check_agent_knowledge_access),
             ("developer_knowledge", check_developer_knowledge),
+            ("agent_knowledge_retrieval", check_agent_knowledge_retrieval),
             ("portable_bundle_integrity", check_portable_bundle),
             ("offline_static_synthetic_suite", check_offline_suite),
             ("component_catalog", check_component_catalog),
@@ -479,17 +502,23 @@ def run_clone_site_acceptance():
         {"service_id": os.environ.get("RENDER_SERVICE_ID", "").strip()},
     )
     print("GREENCO_CLONE_AGENT_TEST_SUITE: " + json.dumps(agent_suite, sort_keys=True), flush=True)
-    operational_log.record_event(
-        "greenco-clone-agent-test-suite", "agent_test_suite.completed",
-        metadata={key: agent_suite[key] for key in ("status", "tester_count", "passed", "failed", "network_accessed", "database_writes_performed")},
-    )
+    try:
+        operational_log.record_event(
+            "greenco-clone-agent-test-suite", "agent_test_suite.completed",
+            metadata={key: agent_suite[key] for key in ("status", "tester_count", "passed", "failed", "network_accessed", "database_writes_performed")},
+        )
+    except Exception as exc:
+        print("Clone agent-suite event log deferred: " + type(exc).__name__, flush=True)
+    print("GREENCO_CLONE_SITE_ACCEPTANCE: registering_checks", flush=True)
     _register_clone_site_acceptance_checks()
     context = {
         "service_id": os.environ.get("RENDER_SERVICE_ID", "").strip(),
         "master_concierge_connected": False,
         "repository_root": Path(__file__).resolve().parent,
     }
+    print("GREENCO_CLONE_SITE_ACCEPTANCE: checks_started", flush=True)
     report = CLONE_SITE_ACCEPTANCE_TESTER.run(context)
+    print("GREENCO_CLONE_SITE_ACCEPTANCE: checks_finished", flush=True)
     report["agent_tester_suite"] = {key: agent_suite[key] for key in ("status", "tester_count", "passed", "failed", "network_accessed", "database_writes_performed", "results")}
     failed_checks = [
         {"check_id": row.get("check_id"), "status": row.get("status"), "detail": row.get("detail")}
@@ -501,11 +530,14 @@ def run_clone_site_acceptance():
         "failed_checks": failed_checks,
         "agent_tester_suite": report["agent_tester_suite"],
     }, sort_keys=True), flush=True)
-    operational_log.record_event(
-        "greenco-clone-site-acceptance", "site_acceptance.completed",
-        metadata={"accepted": report.get("accepted"), "summary": report.get("summary"),
-                  "failed_checks": failed_checks},
-    )
+    try:
+        operational_log.record_event(
+            "greenco-clone-site-acceptance", "site_acceptance.completed",
+            metadata={"accepted": report.get("accepted"), "summary": report.get("summary"),
+                      "failed_checks": failed_checks},
+        )
+    except Exception as exc:
+        print("Clone site-acceptance event log deferred: " + type(exc).__name__, flush=True)
     return report
 
 
