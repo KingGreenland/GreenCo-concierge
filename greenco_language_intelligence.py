@@ -212,14 +212,31 @@ class MatrixLanguageRepository:
             records.append(("rollout", rollout_id, payload, self._digest(payload)))
         with database.matrix_writer_connection() as conn:
             for record_type, record_key, payload, content_hash in records:
-                conn.execute(
-                    """INSERT INTO knowledge_language_registry
-                         (record_type,record_key,payload,content_hash)
-                       VALUES (%s,%s,%s::jsonb,%s)
-                       ON CONFLICT (record_type,record_key) DO UPDATE
-                       SET payload=EXCLUDED.payload,content_hash=EXCLUDED.content_hash,updated_at=NOW()""",
-                    (record_type, record_key, json.dumps(payload, sort_keys=True, ensure_ascii=False), content_hash),
-                )
+                encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+                if record_type == "package":
+                    cursor = conn.execute(
+                        """INSERT INTO knowledge_language_registry
+                             (record_type,record_key,payload,content_hash)
+                           VALUES (%s,%s,%s::jsonb,%s)
+                           ON CONFLICT (record_type,record_key) DO UPDATE
+                           SET payload=EXCLUDED.payload,updated_at=NOW()
+                           WHERE knowledge_language_registry.content_hash=EXCLUDED.content_hash
+                           RETURNING record_key""",
+                        (record_type, record_key, encoded, content_hash),
+                    )
+                    if not cursor.fetchone():
+                        raise LanguageServiceError(
+                            "Immutable language package version conflicts with an existing content hash."
+                        )
+                else:
+                    conn.execute(
+                        """INSERT INTO knowledge_language_registry
+                             (record_type,record_key,payload,content_hash)
+                           VALUES (%s,%s,%s::jsonb,%s)
+                           ON CONFLICT (record_type,record_key) DO UPDATE
+                           SET payload=EXCLUDED.payload,content_hash=EXCLUDED.content_hash,updated_at=NOW()""",
+                        (record_type, record_key, encoded, content_hash),
+                    )
             for event in self.audit[self._persisted_audit_count:]:
                 conn.execute(
                     """INSERT INTO knowledge_language_audit
