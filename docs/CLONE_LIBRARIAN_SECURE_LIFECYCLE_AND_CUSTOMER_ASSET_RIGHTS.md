@@ -108,3 +108,7 @@ Until those gates pass, live Matrix writes/migrations, unrestricted Internet acc
 ## 10. Current evidence boundary
 
 Previously reviewed source showed a knowledge catalog, source/rights filters, exact-duplicate confirmation, non-destructive section retirement and a quarantined file status. Separate open review work covers Librarian admission and Connection Checker acquisition. These are not proof that the complete lifecycle or production malware scanning is active. The task register also records an unresolved Clone-vs-Master database identity warning. No live database access or write is authorized by this specification.
+
+## Implementation checkpoint — 2026-12-10
+
+The Clone integration candidate now includes `customer_asset_rights.py` (restored from the dedicated lifecycle/rights feature branch) alongside the updated database connection boundary and Librarian admission integration. The rights service remains a source candidate only: its exact-head regression, CodeQL, disposable-PostgreSQL, tenant-isolation and adversarial authorization acceptance must pass before merge. No managed database schema has been applied and no customer records have been created or migrated.
