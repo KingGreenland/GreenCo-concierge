@@ -8,9 +8,8 @@ import os
 import time
 import uuid
 import hmac
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
 
 CLONE_ID = "greenco-concierge-evolution-test"
 CLONE_SERVICE_ID = "srv-dc9j8jou01pc73a9sa10"
@@ -49,6 +48,13 @@ def _json_result(value):
             "structuredContent": value, "isError": False}
 
 
+class _RejectRedirects(HTTPRedirectHandler):
+    """Do not forward Clone credentials or request data to a redirected host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _request(path, method="GET", payload=None):
     token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
     if not token:
@@ -60,7 +66,7 @@ def _request(path, method="GET", payload=None):
         "Accept": "application/json",
         "User-Agent": "GreenCo-Clone-MCP/1.0",
     })
-    with urlopen(req, timeout=18) as response:
+    with build_opener(_RejectRedirects()).open(req, timeout=18) as response:
         raw = response.read(128001)
         if len(raw) > 128000:
             raise RuntimeError("Clone response exceeded the bridge limit")

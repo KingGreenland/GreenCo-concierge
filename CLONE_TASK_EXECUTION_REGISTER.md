@@ -1642,3 +1642,11 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - Restored `ALLOWED_HOSTS` as a host-policy constant only; the business seed module still has no network fetch function or network library import. Removed the KJV script's `urllib.parse` dependency as well; book URL fragments are now encoded using the known-safe space replacement for canonical book names.
 - Added a repository audit regression test that statically scans both legacy seeders and fails if either imports a network library or contains an outbound network sink. This guards the actual security requirement rather than only checking that a named helper is absent.
 - Disposable PostgreSQL acceptance passed on the prior candidate (run `48463868921`); the regression workflow failed with 4 errors / 1,694 tests because of the missing allowlist constant. CodeQL was still running at the checkpoint. The repaired candidate must receive fresh exact-head regression, PostgreSQL, and CodeQL verification before closure.
+
+
+### 2026-12-10 — Fixed-host MCP bridge redirect hardening
+
+- **Finding:** the Clone MCP bridge called its fixed Render Clone endpoint using the default `urllib.request.urlopen` opener, which follows redirects by default. A redirect could cause the bridge to continue a request outside the configured Clone host.
+- **Fix:** replaced the default opener with a redirect-rejecting opener. The bridge still targets only its hard-coded Clone host, requires the bearer token, and does not accept caller-supplied URLs. Redirect responses now fail closed rather than being followed.
+- **Tests:** added checks that the bridge constructs the redirect-rejecting opener and that its redirect handler refuses an external redirect target.
+- **Verification:** pending fresh exact-head regression, disposable PostgreSQL, and CodeQL.

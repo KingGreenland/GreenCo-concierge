@@ -127,3 +127,8 @@ The first exact-head regression run found four compatibility errors because `lib
 Other outbound integrations remain distinct from Librarian knowledge acquisition and are not claimed to be intercepted by the Librarian gate: Frankfurter FX reference-rate lookup (currency codes only; no user records), OpenAI model gateway (explicit per-request provider-processing and cost approvals; public/non-sensitive data only; `store=false`), and fixed-host Clone interface/service transports. The static source inventory is not a network firewall and does not prove runtime traffic. These integrations remain subject to their own authorization, data-minimization, fixed-destination, and runtime verification controls. Global outbound-egress enforcement is **not established**.
 
 The corrected candidate is pending fresh exact-head CI. No external source was fetched by the seeders; no Render deploy, live Matrix write, Master change, generated-code execution, or spending occurred.
+
+
+## Update — fixed-host MCP bridge redirect control
+
+A further outbound-path review found that the Clone MCP bridge used Python's default URL opener for its fixed Clone Render endpoint, which follows redirects. The bridge now uses a redirect-rejecting opener so its bearer-authenticated requests cannot be forwarded to a redirected host. Regression tests assert the rejecting opener is used and the redirect handler refuses a different host. Exact-head CI is required before this correction is closed.
