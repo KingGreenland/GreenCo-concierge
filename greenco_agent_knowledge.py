@@ -151,14 +151,31 @@ def draw_for_agent(ai_id: str, task: str, *, limit: int = 5) -> dict:
         result = greenco_knowledge_client.retrieve_for_agent(
             ai_id, task[:2000], limit=max(1, min(int(limit), 5)), queue_gaps=False
         )
+        matrix_results = result.get("results", [])
+        if not matrix_results and os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID:
+            fallback = _bundled_local_library_draw(
+                ai_id, task, limit=limit, write_capabilities=write_capabilities
+            )
+            if fallback.get("results"):
+                fallback["matrix_state"] = "matrix_query_returned_no_results"
+                fallback["matrix_knowledge_state"] = result.get("knowledge_state", "unknown")
+                return fallback
         return {
             **result,
-            "results": result.get("results", [])[:5],
+            "results": matrix_results[:5],
             "result_count": min(int(result.get("result_count", 0)), 5),
             "authority": "reference_only",
             "knowledge_write_capabilities": knowledge_write_capabilities(ai_id),
         }
     except Exception as exc:
+        if os.environ.get("RENDER_SERVICE_ID", "").strip() == CLONE_SERVICE_ID:
+            fallback = _bundled_local_library_draw(
+                ai_id, task, limit=limit, write_capabilities=write_capabilities
+            )
+            if fallback.get("results"):
+                fallback["matrix_state"] = "read_only_matrix_unavailable"
+                fallback["matrix_error_code"] = type(exc).__name__
+                return fallback
         return {
             "ai_id": ai_id,
             "knowledge_state": "unavailable",
