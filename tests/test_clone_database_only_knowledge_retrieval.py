@@ -37,6 +37,26 @@ class CloneDatabaseOnlyRetrievalTests(unittest.TestCase):
 
     @patch.dict("os.environ", CLONE_ENV, clear=True)
     @patch("database.matrix_read_only_enabled", return_value=True)
+    @patch("greenco_knowledge_matrix.search", return_value=[{
+        "title": "Shared Clone knowledge",
+        "source": "greenco://clone/library/knowledge/shared.md",
+        "source_id": "shared-source",
+        "excerpt": "Authorized read-only library evidence",
+    }])
+    def test_every_registered_clone_agent_can_retrieve_shared_library_evidence(
+        self, search, matrix_reader
+    ):
+        from greenco_agent_tester import SERVICE_TESTER_PROFILES
+        for ai_id in SERVICE_TESTER_PROFILES:
+            with self.subTest(ai_id=ai_id):
+                result = draws.get_agent_knowledge(ai_id, "shared library access test", limit=3)
+                self.assertEqual(result["retrieval_mode"], "clone_postgres_full_text")
+                self.assertEqual(result["result_count"], 1)
+                self.assertEqual(result["results"][0]["source_id"], "shared-source")
+        self.assertTrue(search.called)
+
+    @patch.dict("os.environ", CLONE_ENV, clear=True)
+    @patch("database.matrix_read_only_enabled", return_value=True)
     @patch("greenco_knowledge_matrix.search", side_effect=RuntimeError("reader_role_rejected"))
     def test_database_unavailable_returns_explicit_unavailable_without_fallback(
         self, search, matrix_reader
@@ -56,6 +76,15 @@ class CloneDatabaseOnlyRetrievalTests(unittest.TestCase):
             import os
             os.environ.pop("GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL", None)
             self.assertFalse(__import__("database").matrix_read_only_enabled())
+
+    def test_existing_research_worker_can_query_genetics_knowledge(self):
+        point = draws.draw_point_for("greenco-knowledge-research-worker")
+        self.assertIn("research_science", point["topics"])
+        self.assertTrue(any("genetics" in query for query in point["starter_queries"]))
+        self.assertIn("physics", point["topics"])
+        self.assertIn("astronomy_astrophysics", point["topics"])
+        self.assertIn("critical_thinking", point["topics"])
+        self.assertTrue(any("falsifiability" in query for query in point["starter_queries"]))
 
     def test_unregistered_master_identity_has_no_knowledge_draw(self):
         with self.assertRaises(draws.UnknownAgentDrawPoint):
