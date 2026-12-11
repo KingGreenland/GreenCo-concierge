@@ -295,5 +295,57 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertFalse(event["details"]["physical_actuator_commanded"])
 
 
+    def test_program_bypass_holds_while_override_is_active(self):
+        self.prepare_outside_closed()
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
+        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+            actor="owner", authorized=True, reason="approved visitor access")
+        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            command_id=command["command_id"], observed_state="OPEN",
+            interlocks_verified=True, controller_id="SIMULATOR:test")
+        result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            program_id="access-program", function_id="visitor-entry")
+        self.assertEqual(result["decision"], "HOLD")
+        self.assertEqual(result["hold_reason"], "administrative_override_active")
+        self.assertFalse(result["operational_authorization"])
+
+    def test_program_bypass_resumes_only_after_verified_handback(self):
+        self.prepare_outside_closed()
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
+        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+            actor="owner", authorized=True, reason="approved visitor access")
+        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            command_id=command["command_id"], observed_state="OPEN",
+            interlocks_verified=True, controller_id="SIMULATOR:test")
+        self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
+        result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            program_id="access-program", function_id="visitor-entry")
+        self.assertEqual(result["decision"], "ALLOW_SIMULATED_FUNCTION")
+        self.assertTrue(result["allowed_in_simulation"])
+        self.assertFalse(result["operational_authorization"])
+        self.assertFalse(result["physical_actuation_performed"])
+
+    def test_program_bypass_holds_closed_or_unknown_gate(self):
+        result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            program_id="access-program", function_id="visitor-entry")
+        self.assertEqual(result["decision"], "HOLD")
+        self.assertEqual(result["hold_reason"], "associated_program_identity_mismatch")
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
+        result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            program_id="access-program", function_id="visitor-entry")
+        self.assertEqual(result["decision"], "HOLD")
+        self.assertEqual(result["hold_reason"], "gate_not_verified_open")
+
+    def test_program_bypass_requires_exact_associated_program(self):
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID].update({
+            "program_id": "access-program", "observed_state": "OPEN",
+            "interlocks_verified": True,
+        })
+        result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            program_id="different-program", function_id="visitor-entry")
+        self.assertEqual(result["decision"], "HOLD")
+        self.assertEqual(result["hold_reason"], "associated_program_identity_mismatch")
+
+
 if __name__ == "__main__":
     unittest.main()
