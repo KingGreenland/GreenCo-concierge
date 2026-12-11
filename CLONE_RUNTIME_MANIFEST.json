@@ -297,7 +297,8 @@
     "tests/test_clone_supervisor_store.py",
     "tests/test_concierge_gate_contract.py",
     "tests/test_librarian_owner_gate_actuator.py",
-    "tests/test_connection_checker_store.py"
+    "tests/test_connection_checker_store.py",
+    "greenco_file_access.py"
   ],
   "excluded_paths": [
     ".git/",
