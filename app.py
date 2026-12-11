@@ -1585,14 +1585,12 @@ class Handler(BaseHTTPRequestHandler):
                     and hmac.compare_digest(supplied[7:], expected))
 
     def clone_interface_authorized(self):
-        expected = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
-        supplied = self.headers.get("Authorization", "")
-        if expected and supplied.startswith("Bearer "):
-            if hmac.compare_digest(supplied[7:], expected):
-                return True
-        origin = self.headers.get("Origin")
-        host = self.headers.get("Host", "")
-        return bool(origin) and origin in ("https://" + host, "http://" + host)
+        # Same-origin is a CSRF boundary, not proof of identity. Browser access
+        # requires a signed GreenCo owner session; trusted service callers may
+        # use the separate high-entropy interface token.
+        return self.clone_interface_token_authorized() or (
+            self.authorized() and self.same_origin_request()
+        )
 
     def secure_transport_request(self):
         """Trust TLS termination only at the configured HTTPS reverse proxy."""
@@ -2539,6 +2537,12 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.respond(500, "text/plain", "Owner app icon unavailable", no_store=True)
         elif path == "/phone-concierge":
+            if not self.authorized():
+                self.send_response(303)
+                self.send_header("Location", "/auth/login")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             try:
                 page = (ROOT / "phone-concierge.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
