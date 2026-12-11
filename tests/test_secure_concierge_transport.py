@@ -238,6 +238,16 @@ class SecureConciergeTransportTests(unittest.TestCase):
                                   "33333333-3333-4333-8333-333333333333", {})
 
 
+    def test_federation_get_route_uses_non_mutating_listing(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        methods = [node for node in __import__("ast").walk(tree) if isinstance(node, __import__("ast").FunctionDef)]
+        get_method = max((node for node in methods if node.name == "do_GET"), key=lambda node: node.lineno)
+        get_source = __import__("ast").get_source_segment(source, get_method)
+        self.assertIn("secure_concierge_transport.list_outbound(", get_source)
+        self.assertNotIn("secure_concierge_transport.poll_outbound(", get_source)
+
     def test_get_outbound_listing_does_not_mark_messages_delivered(self):
         conn = MagicMock()
         conn.execute.return_value.fetchall.return_value = [{
