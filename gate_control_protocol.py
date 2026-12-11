@@ -12,8 +12,11 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-BASELINE_GATE_IDS = tuple(f"GATE-{number:04d}" for number in range(1, 38))
-OUTSIDE_ACCESS_GATE_ID = "OUTSIDE-ACCESS-CONTROL"
+# The Concierge Station control plane owns the canonical physical gate IDs.
+from clone_gate_control_plane import (
+    PHYSICAL_BASELINE_GATE_IDS as BASELINE_GATE_IDS,
+    OUTSIDE_ACCESS_GATE_ID,
+)
 CLONE_ID = "greenco-concierge-evolution-test"
 MAX_TEST_WINDOW_SECONDS = 2 * 60 * 60
 
