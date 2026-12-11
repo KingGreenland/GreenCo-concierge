@@ -300,7 +300,7 @@ def owner_actuate_connection_checker(*, action: str, actor: str, purpose: str = 
 
     # Seal first so no new downloads can enter while existing transfers drain.
     if not observed.get("sealed"):
-        checker.seal(session_id, "owner:" + actor)
+        checker.request_owner_close(session_id, "owner:" + actor)
         observed = checker.status(session_id)
     if observed.get("status") == "active":
         pending = [item for item in observed.get("transfers", [])
