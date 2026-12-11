@@ -65,7 +65,11 @@ def parse_trusted_proxy_networks(value: str) -> tuple:
         for item in value.split(","):
             entry = item.strip()
             if entry:
-                networks.append(ip_network(entry, strict=False))
+                network = ip_network(entry, strict=False)
+                minimum_prefix = 16 if network.version == 4 else 32
+                if network.prefixlen < minimum_prefix:
+                    raise ProxyTrustError("trusted_proxy_cidr_too_broad")
+                networks.append(network)
     except ValueError as exc:
         raise ProxyTrustError("trusted_proxy_cidr_invalid") from exc
     if not networks:
@@ -102,6 +106,7 @@ def build_trusted_forward_headers(*, inbound_headers, peer_ip: str,
     """Validate Render's edge peer and create signed context for the child."""
     try:
         peer = ip_address(peer_ip)
+        peer = getattr(peer, "ipv4_mapped", None) or peer
     except ValueError as exc:
         raise ProxyTrustError("proxy_peer_ip_invalid") from exc
     networks = parse_trusted_proxy_networks(trusted_proxy_cidrs)
@@ -130,6 +135,7 @@ def verify_signed_proxy_request(*, headers, peer_ip: str, method: str,
     """Verify parent-proxy HMAC, loopback peer, freshness and replay protection."""
     try:
         peer = ip_address(peer_ip)
+        peer = getattr(peer, "ipv4_mapped", None) or peer
     except ValueError as exc:
         raise ProxyTrustError("child_proxy_peer_invalid") from exc
     if not peer.is_loopback:
