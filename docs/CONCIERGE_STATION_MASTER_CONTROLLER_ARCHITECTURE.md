@@ -111,3 +111,12 @@ G. Add deterministic three-state, authorization, entitlement, dependency, revoca
 H. Run exact-head CI and independent isolated acceptance; keep every unverified runtime dependency explicitly blocked.
 
 **Disposition:** Replanned architecture recorded. Existing controller and licensing code are foundations, not proof that the integrated Station is complete.
+
+## 11. Verification checkpoint — 2026-12-11
+
+- Station facade, owner console wiring, and license read/write delegation are present on the isolated branch.
+- Exact tested source head: `e619901e2adb91b2c26caacad4ddf1c3196f8a6e`.
+- GitHub Actions run #9949 (run ID `48852204783`) completed SUCCESS: Python compile passed; full regression `1,676 tests`, `0 failures`, `40 skipped`.
+- A prior run #9948 exposed a stale source-contract assertion that still expected the old direct license endpoints. The test was corrected to require the new central Station facade. The corrected exact-head run #9949 passed.
+- This is source/CI verification only. The UI has not been deployed or exercised against a live Clone session; no member license was issued, no gate was opened, and no production or Master action occurred.
+- The standardized three-state actuator transitions, evidence-backed base/optional classification, entitlement propagation, and incident-containment acceptance remain open.
