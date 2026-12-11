@@ -54,7 +54,7 @@ class DatabaseReadOnlySchemaTests(unittest.TestCase):
         put_method = max((node for node in methods if node.name == "do_PUT"), key=lambda node: node.lineno)
         self.assertLess(get_method.lineno, put_method.lineno)
         get_source = ast.get_source_segment(source, get_method)
-        self.assertIn("verify_schema_read_only()", get_source)
+        self.assertIn("verify_tables_read_only(", get_source)
         self.assertNotIn(".initialize()", get_source)
         self.assertNotIn("member_commercial.ensure_member(member_id)", get_source)
         self.assertNotIn("greenco_ai_registry.ensure_schema()", get_source)
