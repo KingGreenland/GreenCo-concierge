@@ -19,16 +19,13 @@ def verify_schema() -> dict:
     with database.application_read_only_connection() as conn:
         row = conn.execute(
             """SELECT to_regclass('clone_gate_states') AS states,
-                      to_regclass('clone_gate_protocol_states') AS protocol_states,
                       to_regclass('clone_gate_events') AS events,
                       to_regclass('clone_gate_events_gate_idx') AS gate_index"""
         ).fetchone()
-    if (not row or not row.get("states") or not row.get("protocol_states")
-            or not row.get("events") or not row.get("gate_index")):
+    if not row or not row.get("states") or not row.get("events") or not row.get("gate_index"):
         raise GateStateStoreError("clone_gate_state_schema_unavailable")
-    return {"ready": True, "tables": [
-                "clone_gate_states", "clone_gate_protocol_states", "clone_gate_events",
-            ], "schema_creation": "not_performed"}
+    return {"ready": True, "tables": ["clone_gate_states", "clone_gate_events"],
+            "schema_creation": "not_performed"}
 
 
 def verify_protocol_schema() -> dict:
