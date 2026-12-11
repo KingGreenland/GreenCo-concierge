@@ -87,6 +87,10 @@ class GateControlPlaneTests(unittest.TestCase):
                         "startInternalWindow", "endInternalWindow",
                         "refreshGates", "gateInventory", "gateStatusRows"):
             self.assertIn('id="' + control + '"', html)
+        self.assertIn("/api/admin/concierge-station?member_id=", html)
+        self.assertIn("/api/admin/concierge-station/action", html)
+        self.assertIn('kind:"license_grant"', html)
+        self.assertIn('kind:"license_status"', html)
         self.assertIn('gate_id:"librarian_connection_checker",action:"open"', html)
         self.assertIn('gate_id:"clone_internal_test_window",action:"start"', html)
         self.assertIn('gate_id:"clone_internal_test_window",action:"end"', html)
@@ -99,9 +103,10 @@ class GateControlPlaneTests(unittest.TestCase):
                         "stationAgreementRef", "stationApprovalRef", "issueStationLicense",
                         "stationLicenseId", "stationLicenseStatus", "changeStationLicenseStatus"):
             self.assertIn('id="' + control + '"', html)
-        self.assertIn("/api/admin/members/\"+encodeURIComponent(id)+\"/commercial", html)
-        self.assertIn("/api/admin/members/\"+encodeURIComponent(id)+\"/licenses", html)
-        self.assertIn('method:"PUT"', html)
+        self.assertIn("/api/admin/concierge-station?member_id=", html)
+        self.assertIn("/api/admin/concierge-station/action", html)
+        self.assertIn('kind:"license_grant"', html)
+        self.assertIn('kind:"license_status"', html)
         self.assertIn("approval_ref", html)
         self.assertIn("permissions", html)
         self.assertIn("payments", html.lower())
