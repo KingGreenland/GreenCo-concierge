@@ -15,6 +15,13 @@ from app import Handler, rate_limited
 class ConciergeHTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # HTTP route fixtures mock component stores; schema readiness is a separate
+        # production preflight and must be explicitly stubbed in these unit tests.
+        cls._schema_preflight = patch.object(
+            app.database, "verify_tables_read_only",
+            return_value={"ready": True, "tables_checked": [], "schema_creation": "not_performed"},
+        )
+        cls._schema_preflight.start()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -22,6 +29,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls._schema_preflight.stop()
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
