@@ -268,6 +268,13 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertIn("selectedGate", source)
         self.assertNotIn("PLC", source.upper().replace("NO PHYSICAL", ""))
 
+    def test_main_owner_console_links_to_gate_control(self):
+        from pathlib import Path
+        page = Path(__file__).resolve().parents[1] / "owner-console.html"
+        if not page.is_file():
+            self.skipTest("owner-console.html is not present in the focused temporary test fixture")
+        self.assertIn('href="/gate-control"', page.read_text(encoding="utf-8"))
+
     def test_events_are_audited_and_never_claim_hardware_actuation(self):
         self.prepare_outside_closed()
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
