@@ -48,9 +48,39 @@ def load_gate_states() -> dict[str, dict]:
 def persist_event(event: dict, gate_state: dict | None = None) -> None:
     if not isinstance(event, dict) or not event.get("event_id") or not event.get("event"):
         raise GateStateStoreError("invalid_gate_event")
-    gate_id = gate_state.get("gate_id") if isinstance(gate_state, dict) else None
-    if gate_state is not None and (not isinstance(gate_id, str) or not gate_id):
-        raise GateStateStoreError("invalid_gate_state")
+    try:
+        event_id = str(uuid.UUID(str(event["event_id"])))
+    except (ValueError, TypeError, AttributeError):
+        raise GateStateStoreError("invalid_gate_event_id") from None
+    event_type = event.get("event")
+    actor = event.get("actor", "system")
+    occurred_at = event.get("timestamp")
+    details = event.get("details") or {}
+    if not isinstance(event_type, str) or not event_type.strip() or len(event_type) > 80:
+        raise GateStateStoreError("invalid_gate_event_type")
+    if not isinstance(actor, str) or not actor.strip():
+        raise GateStateStoreError("invalid_gate_actor")
+    if not isinstance(occurred_at, str) or not occurred_at.strip():
+        raise GateStateStoreError("invalid_gate_event_timestamp")
+    if not isinstance(details, dict):
+        raise GateStateStoreError("invalid_gate_event_details")
+    try:
+        details_json = json.dumps(details, sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        raise GateStateStoreError("invalid_gate_event_details") from None
+    gate_id = None
+    state_json = None
+    if gate_state is not None:
+        gate_id = gate_state.get("gate_id") if isinstance(gate_state, dict) else None
+        state_value = gate_state.get("state") if isinstance(gate_state, dict) else None
+        if not isinstance(gate_id, str) or not gate_id or state_value not in {
+            "NORMAL_OPERATIONAL", "OPEN", "CLOSED",
+        }:
+            raise GateStateStoreError("invalid_gate_state")
+        try:
+            state_json = json.dumps(gate_state, sort_keys=True, default=str)
+        except (TypeError, ValueError):
+            raise GateStateStoreError("invalid_gate_state") from None
     verify_schema()
     with database.connection() as conn:
         if gate_state is not None:
@@ -59,15 +89,11 @@ def persist_event(event: dict, gate_state: dict | None = None) -> None:
                    VALUES(%s,%s::jsonb,NOW())
                    ON CONFLICT(gate_id) DO UPDATE
                    SET state=EXCLUDED.state,updated_at=NOW()""",
-                (gate_id, json.dumps(gate_state, sort_keys=True, default=str)),
+                (gate_id, state_json),
             )
         conn.execute(
             """INSERT INTO clone_gate_events
                (event_id,gate_id,actor,event_type,details,occurred_at)
                VALUES(%s::uuid,%s,%s,%s,%s::jsonb,%s)""",
-            (str(uuid.UUID(str(event["event_id"]))), gate_id,
-             str(event.get("actor", "system"))[:120],
-             str(event["event"])[:80],
-             json.dumps(event.get("details") or {}, sort_keys=True, default=str),
-             event.get("timestamp")),
+            (event_id, gate_id, actor[:120], event_type[:80], details_json, occurred_at),
         )
