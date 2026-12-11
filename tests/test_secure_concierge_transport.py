@@ -238,5 +238,24 @@ class SecureConciergeTransportTests(unittest.TestCase):
                                   "33333333-3333-4333-8333-333333333333", {})
 
 
+    def test_get_outbound_listing_does_not_mark_messages_delivered(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchall.return_value = [{
+            "message_id": "00000000-0000-4000-8000-000000000001",
+            "status": "queued", "message_type": "update",
+        }]
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch.object(transport, "_verify_and_record_nonce"), \
+             patch.object(transport.database, "application_read_only_connection", return_value=manager):
+            result = transport.list_outbound(
+                COMPANY, {"authorization": "signed"}, "GET", PATH,
+            )
+        self.assertEqual(result[0]["status"], "queued")
+        sql = conn.execute.call_args.args[0]
+        self.assertIn("SELECT message_id", sql)
+        self.assertNotIn("UPDATE secure_concierge_messages", sql)
+
+
 if __name__ == "__main__":
     unittest.main()
