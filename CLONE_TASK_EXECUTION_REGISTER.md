@@ -1880,3 +1880,25 @@ Current known disposition:
 - Next action: after approved isolated Clone deployment, install from HTTPS on owner's phone and test typed exchange, microphone permission, speech transcript, read-aloud, network failure fallback, and confirmation Master remains disconnected.
 
 **Release boundary:** PR #213 is draft/open/unmerged. No production/Master action, no deployment, no database/Matrix changes, no paid model activation, and no secret values committed.
+
+## CLONE-TASK-OWNER-ACCESS-01 — verification update (2026-12-10)
+
+**Status: SOURCE AND AUTOMATED CI ACCEPTANCE PASSED; HOST CONFIGURATION AND LIVE ACCEPTANCE BLOCKED.**
+
+- Branch/PR: `feature/clone-founder-access-phone-concierge-voice`, draft PR #213; verified head `6cf9ba1901dfa197b8cdb22b2efd512c0e51b7c4`.
+- Password-only first-party owner authentication is implemented; no Google Cloud dependency. `OWNER_PASSWORD` must be configured as a secret on the isolated Clone host (minimum 16 characters). Do not share it in chat or source. `OWNER_EMAILS` still requires owner-side exact-value verification.
+- `/admin` and `/owner-app` redirect unauthenticated visitors to `/auth/login`; authenticated owner-session tests pass.
+- Exact-head CI: regression/security 1,804 passed, 41 skipped; CodeQL workflow passed; disposable PostgreSQL acceptance passed; disposable member acceptance passed (38 tests across seven groups); browser smoke passed (19 tests). KJV job skipped by trigger condition. CodeQL alert triage not performed.
+- Live login, session persistence/logout on hosted Clone, and owner allowlist configuration are not verified. No deployment or secret change occurred.
+
+## CLONE-TASK-PHONE-CONCIERGE-01 — verification update (2026-12-10)
+
+**Status: SOURCE AND AUTOMATED CI ACCEPTANCE PASSED; DEPLOYMENT AND DEVICE ACCEPTANCE BLOCKED.**
+
+- Installable mobile-first Phone Concierge source and manifest are present on PR #213. Speech input/output are optional browser capabilities; typed fallback is provided.
+- `/phone-concierge` now requires a valid owner session. Clone messaging requires owner session plus same-origin validation, or the separate trusted service token; same-origin alone is not accepted as identity.
+- Exact-head CI: regression/security 1,804 passed, 41 skipped; browser smoke 19 passed; disposable PostgreSQL acceptance passed; disposable member acceptance passed (38 tests across seven groups); CodeQL workflow passed. KJV-specific job skipped by PR-event trigger condition.
+- The browser smoke run verifies the non-Clone website fails closed and a compact 320px homepage has no horizontal overflow. It is not a live Clone chat round-trip.
+- No hosted deployment, PWA installation, real iPhone microphone permission, speech recognition, spoken response, or model-backed conversation was tested. Owner password configuration and existing Clone database/ingress/Matrix release gates remain blockers.
+
+**Safety boundary:** PR #213 remains draft/open/unmerged. No Render access or deployment, no Master/main change, no Matrix/database write, no spending, no paid model activation, and no production release occurred.
