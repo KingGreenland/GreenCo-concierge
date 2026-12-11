@@ -263,7 +263,7 @@
     "tests/test_knowledge_bootstrap.py",
     "tests/test_knowledge_matrix.py",
     "tests/test_operational_log.py",
-    "tests/test_owner_password_auth.py",
+    "tests/test_owner_signin.py",
     "tests/test_phone_concierge.py",
     "tests/test_piggyback_command.py",
     "tests/test_project_execution_engine.py",
