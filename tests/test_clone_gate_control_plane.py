@@ -15,6 +15,8 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertEqual(gates["malware_scanner"]["actions"], ())
         self.assertEqual(gates["network_egress_enforcement"]["control_class"], "enforcement")
         self.assertEqual(gates["network_egress_enforcement"]["actions"], ())
+        self.assertEqual(gates["supervisor_recovery_principal"]["control_class"], "readiness_preflight")
+        self.assertEqual(gates["supervisor_recovery_principal"]["actions"], ())
 
     def test_librarian_actuation_delegates_to_authoritative_module(self):
         expected = {"state": "open", "verified": True}
