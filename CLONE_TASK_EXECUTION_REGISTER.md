@@ -1949,3 +1949,11 @@ Current known disposition:
 - Removed the automatic business corpus ingestion from this CI job; retained its source-parser tests and disposable Matrix indexing of the repository's authored business and KJV ethics guides.
 - Corrected the local business-guide retrieval assertion to match the current authored volume filename.
 - The workflow does not download full KJV or business corpora. It tests local knowledge-library indexing and retrieval only. Exact-head rerun pending.
+
+
+### KJV disposable Matrix identity-gate repair (2026-12-10)
+
+- Exact-head regression/security suite passed after correcting the KJV policy assertion and 24-volume expectations.
+- The KJV disposable PostgreSQL job reached local-library indexing but failed closed because its CI environment omitted the Clone database identity/isolation attestation variables. The ordinary PostgreSQL acceptance job passed.
+- Added the same explicit disposable-Clone identity contract to the KJV test database job, with its own database name `greenco_kjv_acceptance` and CI-only service identifier. This does not grant access to any hosted/live database.
+- Exact-head rerun pending; KJV policy Matrix read-after-write acceptance remains open until the disposable job passes.
