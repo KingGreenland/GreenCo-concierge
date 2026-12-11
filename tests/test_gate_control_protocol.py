@@ -187,6 +187,22 @@ class GateControlProtocolTests(unittest.TestCase):
         handed = self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
         self.assertEqual(handed["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
 
+    def test_handoff_rejects_conflicting_desired_and_observed_states(self):
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID].update({
+            "program_id": "access-program", "observed_state": "OPEN",
+            "desired_state": "CLOSED", "interlocks_verified": True,
+            "override_active": True, "pending_command_id": None,
+        })
+        with self.assertRaisesRegex(
+            GateControlError, "desired_and_observed_state_must_match_before_handoff"
+        ):
+            self.g.release_override(
+                gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True,
+            )
+        gate = self.g.snapshot()["gates"][-1]
+        self.assertEqual(gate["control_status"], "HOLD_STATE_CONFLICT")
+        self.assertTrue(gate["override_active"])
+
     def test_handoff_requires_verified_associated_program_identity(self):
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
             actor="owner", authorized=True, reason="close after access")
