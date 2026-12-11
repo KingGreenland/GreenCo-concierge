@@ -1,0 +1,51 @@
+import unittest
+from unittest.mock import patch
+
+import clone_gate_control_plane as plane
+
+
+class GateControlPlaneTests(unittest.TestCase):
+    def test_inventory_classifies_actuators_separately_from_preflights(self):
+        gates = {item["gate_id"]: item for item in plane.inventory()}
+        self.assertEqual(gates["librarian_connection_checker"]["control_class"], "owner_actuator")
+        self.assertEqual(gates["librarian_connection_checker"]["actions"], ("open", "close"))
+        self.assertEqual(gates["malware_scanner"]["control_class"], "readiness_preflight")
+        self.assertEqual(gates["malware_scanner"]["actions"], ())
+        self.assertEqual(gates["network_egress_enforcement"]["control_class"], "enforcement")
+        self.assertEqual(gates["network_egress_enforcement"]["actions"], ())
+
+    def test_librarian_actuation_delegates_to_authoritative_module(self):
+        expected = {"state": "open", "verified": True}
+        with patch("librarian_connection_checker.owner_actuate_connection_checker",
+                   return_value=expected) as actuator:
+            result = plane.actuate(
+                gate_id="librarian_connection_checker", action="open",
+                actor="owner@example.test", purpose="bounded test",
+            )
+        self.assertEqual(result, expected)
+        actuator.assert_called_once_with(
+            action="open", actor="owner@example.test",
+            purpose="bounded test", session_id=None,
+        )
+
+    def test_preflight_cannot_be_operated_as_a_gate(self):
+        with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
+            plane.actuate(
+                gate_id="malware_scanner", action="disable",
+                actor="owner@example.test",
+            )
+
+    def test_supervisor_actuator_fails_closed_until_durable_adapter_exists(self):
+        with self.assertRaisesRegex(plane.GateControlPlaneError, "backend_not_implemented"):
+            plane.actuate(
+                gate_id="clone_internal_test_window", action="start",
+                actor="owner@example.test",
+            )
+
+    def test_unknown_gate_is_not_operable(self):
+        with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
+            plane.actuate(gate_id="invented", action="open", actor="owner@example.test")
+
+
+if __name__ == "__main__":
+    unittest.main()
