@@ -3,6 +3,9 @@
 Only exact email addresses in OWNER_EMAILS can receive a session. Password login
 does not depend on Google or a third-party identity provider. No bearer-token
 fallback is provided for administrator routes.
+
+The owner password is read only from a mounted secret file. Its contents are
+never copied into process environment variables, logged, or returned by an API.
 """
 import base64
 import binascii
@@ -22,15 +25,31 @@ SESSION_TTL_SECONDS = 8 * 60 * 60
 STATE_TTL_SECONDS = 10 * 60
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+DEFAULT_OWNER_PASSWORD_FILE = "/etc/secrets/OWNER_PASSWORD"
+MAX_OWNER_PASSWORD_FILE_BYTES = 4096
+
+
 def allowed_emails():
     configured = os.environ.get("OWNER_EMAILS", "")
     return {item.strip().lower() for item in configured.split(",") if item.strip()}
 
 
+def _owner_password():
+    """Read the password from the mounted secret file; never fall back to env."""
+    path = os.environ.get("OWNER_PASSWORD_FILE", DEFAULT_OWNER_PASSWORD_FILE)
+    try:
+        with open(path, "r", encoding="utf-8") as secret_file:
+            value = secret_file.read(MAX_OWNER_PASSWORD_FILE_BYTES + 1)
+    except (OSError, UnicodeError):
+        return ""
+    if len(value.encode("utf-8")) > MAX_OWNER_PASSWORD_FILE_BYTES:
+        return ""
+    # Secret files commonly end with one newline; preserve all other characters.
+    return value.rstrip("\r\n")
+
+
 def password_login_configured():
-    # The founder can authenticate without a Google account or Google Cloud.
-    # OWNER_PASSWORD is stored only in the hosting provider's secret environment.
-    return bool(allowed_emails() and len(os.environ.get("OWNER_PASSWORD", "")) >= 16)
+    return bool(allowed_emails() and len(_owner_password()) >= 16)
 
 
 def google_login_configured():
@@ -50,20 +69,17 @@ def configured():
 def verify_owner_password(email, password):
     email = str(email or "").strip().lower()
     candidate = str(password or "")
-    expected = os.environ.get("OWNER_PASSWORD", "")
-    if not password_login_configured() or email not in allowed_emails():
-        # Perform a constant-time comparison even for an unknown owner address.
+    expected = _owner_password()
+    if not expected or len(expected) < 16 or email not in allowed_emails():
         hmac.compare_digest(candidate.encode("utf-8"), b"invalid-owner-password")
         return False
     return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
 
 
 def _secret():
-    password = os.environ.get("OWNER_PASSWORD", "")
+    password = _owner_password()
     value = os.environ.get("OWNER_SESSION_SECRET", "")
     if len(password) >= 16:
-        # Bind the signing key to the password so rotation invalidates sessions.
-        # An optional independent secret adds a second server-side key factor.
         pepper = value.encode("utf-8") if len(value) >= 32 else b"greenco-owner-session-default-pepper-v1"
         return hmac.new(
             pepper,
@@ -72,7 +88,7 @@ def _secret():
         ).digest()
     if len(value) >= 32:
         return value.encode("utf-8")
-    raise RuntimeError("Owner session signing secret or owner password is not configured")
+    raise RuntimeError("Owner session signing secret or owner password file is not configured")
 
 
 def _b64(data):
