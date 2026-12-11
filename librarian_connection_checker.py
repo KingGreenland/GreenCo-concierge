@@ -99,7 +99,7 @@ def _extract_text(body: bytes, content_type: str) -> str:
     except UnicodeDecodeError as exc:
         raise LibrarianCheckerError("source_content_is_not_valid_utf8") from exc
     if content_type == "text/html":
-        value = re.sub(r"(?is)<(script|style).*?>.*?</\\1>", " ", value)
+        value = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", value)
         value = re.sub(r"(?s)<[^>]+>", " ", value)
         value = html.unescape(value)
     value = re.sub(r"[ \\t]+", " ", value)
