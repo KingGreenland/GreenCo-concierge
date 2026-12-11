@@ -63,3 +63,8 @@ Record the observed physical/virtual location, label, associated program identif
 ## Acceptance
 
 A gate is verified only when its associated program reports a complete, unambiguous mapping; the switch can address only its assigned gate; the actuator identity and feedback are consistent; invalid or missing associations fail closed; no neighboring gate is affected; and the approved isolated commissioning test passes. Physical operation requires a qualified, approved site procedure and verified hardware safety controls. Software records or simulated tests do not certify real equipment.
+
+
+## Outside access-control gate — special commissioning rule
+
+The outside access-control gate is a separately controlled boundary and is **physically CLOSED by default** throughout individual gate visitation, per-gate diagnostics, wiring checks, repairs, and routine testing. It must not be opened as part of ordinary internal gate commissioning. It may be opened only during a specifically scheduled and authorized final full-system exploration/route-mapping test window, under an approved site-specific safe commissioning plan with qualified personnel, verified interlocks and recovery arrangements, and a defined closeout. At the end of the window, return it to CLOSED, verify actual state, and record the evidence. If prerequisites are not met, keep it closed and hold the test. Do not assign it one of GATE-0001–GATE-0037 until its actual identity is established.
