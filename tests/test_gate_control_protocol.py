@@ -346,7 +346,7 @@ class GateControlProtocolTests(unittest.TestCase):
         })
         command = self.g.request_override(
             gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
-            reason="approved visitor access", function_id="visitor-entry",
+            reason="approved visitor access", function_id="access",
         )
         self.g.record_simulated_feedback(
             gate_id=gate_id, command_id=command["command_id"],
@@ -415,16 +415,14 @@ class GateControlProtocolTests(unittest.TestCase):
 
     def test_program_bypass_holds_closed_or_unknown_gate(self):
         result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
-            program_id="access-program", function_id="visitor-entry")
+            program_id="access-program", function_id="access")
         self.assertEqual(result["decision"], "HOLD")
         self.assertEqual(result["hold_reason"], "associated_program_identity_mismatch")
-        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
-        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
         self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
         self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
-        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["last_override_function"] = "visitor-entry"
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["last_override_function"] = "access"
         result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
-            program_id="access-program", function_id="visitor-entry")
+            program_id="access-program", function_id="access")
         self.assertEqual(result["decision"], "HOLD")
         self.assertEqual(result["hold_reason"], "gate_not_verified_open")
 
