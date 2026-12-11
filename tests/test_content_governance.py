@@ -31,6 +31,11 @@ class ContentGovernanceTests(unittest.TestCase):
             "Write a fictional horror game about a haunted cult and a supernatural villain."
         ))
 
+    def test_does_not_block_other_religious_practice(self):
+        self.assertFalse(policy.is_prohibited_worship_request(
+            "Explain how to worship in a Christian church."
+        ))
+
     def test_sanitizes_nested_public_payload(self):
         result = policy.sanitize_public_payload({
             "title": "A Satanic horror game",
