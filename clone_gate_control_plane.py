@@ -45,7 +45,7 @@ GATES = (
         "Read-only Matrix schema verification; no control-plane DDL.",
     ),
     GateDefinition(
-        "physical_gate_state_store", "Physical gate state and audit store",
+        "gate_state_audit_store", "Gate state and audit store",
         "clone_gate_state_store.py", "readiness_preflight", (),
         "Dedicated Clone gate state/audit schema; migration-only creation and read-only runtime verification.",
     ),
@@ -302,11 +302,11 @@ def status() -> dict:
         try:
             import clone_gate_state_store
             gate_store = clone_gate_state_store.verify_schema()
-            states["physical_gate_state_store"].update(
+            states["gate_state_audit_store"].update(
                 state="ready", ready=True, evidence=gate_store,
             )
         except Exception as exc:
-            states["physical_gate_state_store"].update(
+            states["gate_state_audit_store"].update(
                 state="blocked", blockers=[type(exc).__name__],
             )
     else:
@@ -316,7 +316,7 @@ def status() -> dict:
         states["matrix_schema"].update(
             state="blocked", blockers=["clone_database_isolation_not_attested"],
         )
-        states["physical_gate_state_store"].update(
+        states["gate_state_audit_store"].update(
             state="blocked", blockers=["clone_database_isolation_not_attested"],
         )
 
