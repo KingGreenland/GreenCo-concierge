@@ -13,6 +13,8 @@ import ssl
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+import content_governance
+
 MAX_PROMPT_CHARS = 12_000
 MAX_OUTPUT_CHARS = 100_000
 MAX_RESPONSE_BYTES = 160_000
@@ -65,6 +67,9 @@ def generate_source(payload: dict, *, opener=None) -> dict:
     """Generate source code only after explicit data-processing consent."""
     if not isinstance(payload, dict):
         raise ModelGatewayError("A program-generation request is required.")
+    policy_decision = content_governance.enforce_request(json.dumps(payload, ensure_ascii=False))
+    if not policy_decision["allowed"]:
+        raise PermissionError(policy_decision["reason"])
     if payload.get("provider_processing_approved") is not True:
         raise PermissionError("Explicit approval for external model processing is required.")
     if payload.get("model_usage_cost_approved") is not True:
@@ -181,7 +186,7 @@ def generate_source(payload: dict, *, opener=None) -> dict:
         raise ModelGatewayError("The model provider response was not in the expected format.") from None
     if not content:
         raise ModelGatewayError("The model provider returned no source text.")
-    source = _clean_code(content)
+    source = content_governance.redact_restricted_name(_clean_code(content))
     return {
         "title": title,
         "language": language,
@@ -198,6 +203,9 @@ def generate_concierge_reply(payload: dict, *, coordination_package=None, opener
     """Return one non-persistent concierge reply after per-request privacy and cost consent."""
     if not isinstance(payload, dict):
         raise ModelGatewayError("A concierge message is required.")
+    policy_decision = content_governance.enforce_request(json.dumps(payload, ensure_ascii=False))
+    if not policy_decision["allowed"]:
+        raise PermissionError(policy_decision["reason"])
     if payload.get("provider_processing_approved") is not True:
         raise PermissionError("Explicit approval for external model processing is required.")
     if payload.get("model_usage_cost_approved") is not True:
@@ -307,6 +315,7 @@ def generate_concierge_reply(payload: dict, *, coordination_package=None, opener
         raise ModelGatewayError("The model provider response was not in the expected format.") from None
     if not answer or len(answer) > 12_000:
         raise ModelGatewayError("The model provider returned an empty or oversized concierge reply.")
+    answer = content_governance.redact_restricted_name(answer)
     return {
         "reply": answer,
         "provider": "openai",
