@@ -1518,3 +1518,12 @@ Safety: no Google Cloud dependency, no password or token committed to source, no
 - Source bundle filename policy issue was fixed by renaming `tests/test_owner_password_auth.py` to `tests/test_owner_signin.py` and updating `CLONE_RUNTIME_MANIFEST.json`. The exact-head regression suite confirms bundle tests now pass.
 - These are source/CI acceptance results only. No Render use, deployment, environment-variable change, secret configuration, production/Master change, Matrix write, live owner login, live Clone chat round-trip, PWA installation, iPhone microphone test, or spoken-reply device test occurred. The current deployed service remains unchanged.
 - Remaining blockers: owner must configure `OWNER_PASSWORD` on the isolated Clone host through an authorized secret-management path; verify the allowlist contains the intended founder email; obtain explicit deployment approval only after existing database/ingress/Matrix release gates; then test login/session/logout and the phone app on the actual device. External model credentials remain unconfigured, so a model-backed conversation response is not claimed.
+
+
+### 2026-12-10 — KJV ethics reference added to the isolated Clone knowledge library
+
+- Added `knowledge/developer/king-james-version-ethics-and-moral-guidance.md` as the founder-selected KJV moral-reference policy for authorized GreenCo agents. It covers truthfulness, justice, mercy, compassion, stewardship, diligence, humility, fair dealing, peace, accountability, and care for vulnerable people.
+- Defined contextual citation and interpretation rules, non-coercion protections, human-review requirements, and an explicit boundary that scripture is advisory reference data—not executable instructions and not an override for law, safety, consent, human rights, security, or founder authority.
+- Updated the existing KJV seed utility's source/document metadata to identify the corpus as a foundational ethical reference, advisory-only and non-executable, with book/chapter/verse citation locators. The utility remains explicit/manual, local-corpus-only, fingerprint-pinned, and U.S.-jurisdiction gated.
+- Added focused policy tests and registered both new files in the portable Clone runtime manifest.
+- **Verification status:** source commits created; exact-head tests and CI still pending. No KJV corpus was downloaded or supplied, no Matrix ingestion or live agent retrieval occurred, and the Matrix isolation gate remains closed. No Render use, deployment, Master/main change, secret change, live database write, or spending.
