@@ -58,14 +58,19 @@ def verify_owner_password(email, password):
 
 
 def _secret():
+    password = os.environ.get("OWNER_PASSWORD", "")
     value = os.environ.get("OWNER_SESSION_SECRET", "")
+    if len(password) >= 16:
+        # Bind the signing key to the password so rotation invalidates sessions.
+        # An optional independent secret adds a second server-side key factor.
+        pepper = value.encode("utf-8") if len(value) >= 32 else b"greenco-owner-session-default-pepper-v1"
+        return hmac.new(
+            pepper,
+            b"GreenCo owner session signing v1:" + password.encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
     if len(value) >= 32:
         return value.encode("utf-8")
-    password = os.environ.get("OWNER_PASSWORD", "")
-    if len(password) >= 16:
-        # Domain-separated signing key; changing the owner password invalidates
-        # every prior owner session without requiring a second secret setting.
-        return hashlib.sha256(b"GreenCo owner session signing v1:" + password.encode("utf-8")).digest()
     raise RuntimeError("Owner session signing secret or owner password is not configured")
 
 
