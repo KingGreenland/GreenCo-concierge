@@ -31,6 +31,21 @@ def verify_schema() -> dict:
             ], "schema_creation": "not_performed"}
 
 
+def verify_protocol_schema() -> dict:
+    with database.application_read_only_connection() as conn:
+        row = conn.execute(
+            """SELECT to_regclass('clone_gate_protocol_states') AS protocol_states,
+                      to_regclass('clone_gate_events') AS events,
+                      to_regclass('clone_gate_events_gate_idx') AS gate_index"""
+        ).fetchone()
+    if (not row or not row.get("protocol_states") or not row.get("events")
+            or not row.get("gate_index")):
+        raise GateStateStoreError("clone_gate_protocol_schema_unavailable")
+    return {"ready": True, "tables": [
+                "clone_gate_protocol_states", "clone_gate_events",
+            ], "schema_creation": "not_performed"}
+
+
 def load_gate_states() -> dict[str, dict]:
     verify_schema()
     with database.application_read_only_connection() as conn:
@@ -106,7 +121,7 @@ def persist_event(event: dict, gate_state: dict | None = None) -> None:
 
 def load_protocol_gate_states() -> dict[str, dict]:
     """Load only the simulation protocol's observed-state records."""
-    verify_schema()
+    verify_protocol_schema()
     with database.application_read_only_connection() as conn:
         rows = conn.execute(
             "SELECT gate_id, state FROM clone_gate_protocol_states ORDER BY gate_id"
@@ -155,7 +170,7 @@ def persist_protocol_event(event: dict, gate_state: dict | None = None) -> None:
                 raise GateStateStoreError("invalid_protocol_gate_state")
         state_json = json.dumps(gate_state, sort_keys=True, default=str)
     details_json = json.dumps(details, sort_keys=True, default=str)
-    verify_schema()
+    verify_protocol_schema()
     with database.connection() as conn:
         if gate_state is not None:
             conn.execute(
