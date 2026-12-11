@@ -1,0 +1,15 @@
+{
+  "id": "/phone-concierge",
+  "name": "GreenCo Phone Concierge",
+  "short_name": "GreenCo Concierge",
+  "description": "A voice-enabled mobile interface for the isolated GreenCo Clone Concierge.",
+  "start_url": "/phone-concierge",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09140e",
+  "theme_color": "#09140e",
+  "icons": [
+    {"src": "/owner-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
