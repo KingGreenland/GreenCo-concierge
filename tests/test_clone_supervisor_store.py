@@ -79,6 +79,40 @@ class SupervisorStoreTests(unittest.TestCase):
         with patch.object(store.database, "connection", return_value=conn):
             self.assertFalse(store.reserve_window(window))
 
+    def test_finish_window_preserves_internal_open_on_restore_failure(self):
+        conn = Connection([
+            Result({"windows":"clone_supervisor_windows","events":"clone_supervisor_events",
+                    "active_window_index":"clone_supervisor_one_active_window_idx"}),
+            Result({"window_id":"w1"}),
+            Result({}),
+        ])
+        with patch.object(store.database, "connection", return_value=conn):
+            store.finish_window(
+                "w1", status="restore_failed",
+                finished_at="2026-12-11T12:30:00+00:00",
+                actor="owner@example.test", reason="restore_failed",
+            )
+        update = conn.queries[1][0]
+        self.assertIn("CASE", update)
+        self.assertIn("ELSE internal_open", update)
+        self.assertNotIn("internal_open=FALSE", update)
+
+    def test_finish_window_clears_internal_open_only_for_verified_closed_states(self):
+        conn = Connection([
+            Result({"windows":"clone_supervisor_windows","events":"clone_supervisor_events",
+                    "active_window_index":"clone_supervisor_one_active_window_idx"}),
+            Result({"window_id":"w1"}),
+            Result({}),
+        ])
+        with patch.object(store.database, "connection", return_value=conn):
+            store.finish_window(
+                "w1", status="closed_and_restored",
+                finished_at="2026-12-11T12:30:00+00:00",
+                actor="owner@example.test", reason="verified",
+            )
+        self.assertIn("CASE", conn.queries[1][0])
+        self.assertEqual(conn.queries[1][1][1], "closed_and_restored")
+
     def test_database_timestamps_are_normalized_for_expiry_recovery(self):
         stamp = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
         row = {
