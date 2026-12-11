@@ -1823,3 +1823,20 @@ The task remains open until Station UI and backend integration are implemented, 
 
 ### Acceptance boundary
 The reusable controller framework can now accept gate adapters one by one. This task can be closed after exact-head compile/regression passes and the source review confirms the universal controls remain fail-closed. Operational acceptance of each individual gate remains a separate gate-identification and adapter-installation task.
+
+
+### CLONE-TASK-051 verification closeout — 2026-12-11
+
+**Status: SHARED CONTROLLER FRAMEWORK SOURCE-ACCEPTED.** Gate-by-gate adapter installation remains the next phase.
+
+- Tested source head: `8757b160710523ea5b3297ba8de567cf129672bf`.
+- GitHub Actions run #9973 / `48856046125`: **SUCCESS**.
+- Python compile: PASS.
+- Full regression: **1,691 tests, 0 failures, 40 skipped**.
+- Added test verifies concurrent state changes are serialized per gate.
+- Added test verifies each OPEN request cannot exceed the registered gate's own maximum duration.
+- The Station control panel fails closed and disables stale controls when status cannot be refreshed.
+- No live adapter is registered yet. The Librarian and internal test-window legacy controls remain explicitly marked `adapter_pending` for the standardized three-state contract.
+- No deployment, database migration, live gate action, Matrix write, credential change, Master or production action occurred.
+
+**Framework task outcome:** The common controller is now ready to receive actual gate adapters one at a time. Do not close the separate gate-identification/adapter tasks or claim the full gate system operational until each real subsystem passes its own three-state acceptance.
