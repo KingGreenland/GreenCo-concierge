@@ -1,0 +1,62 @@
+import ast
+import unittest
+from unittest.mock import patch
+
+import database
+
+
+class Result:
+    def __init__(self, row=None):
+        self.row = row
+    def fetchone(self):
+        return self.row
+
+
+class ReadOnlyConnection:
+    def __init__(self, missing=None):
+        self.missing = missing
+        self.queries = []
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def execute(self, query, args=()):
+        self.queries.append((query, args))
+        table = args[0].split(".", 1)[1]
+        return Result({"relation": None if table == self.missing else table})
+
+
+class DatabaseReadOnlySchemaTests(unittest.TestCase):
+    def test_core_schema_verification_uses_select_only_queries(self):
+        conn = ReadOnlyConnection()
+        with patch.object(database, "application_read_only_connection", return_value=conn):
+            result = database.verify_schema_read_only()
+        self.assertTrue(result["ready"])
+        self.assertEqual(len(result["tables_checked"]), len(database.CORE_SCHEMA_TABLES))
+        self.assertEqual(len(conn.queries), len(database.CORE_SCHEMA_TABLES))
+        for query, args in conn.queries:
+            self.assertIn("SELECT to_regclass", query)
+            self.assertNotRegex(query.upper(), r"CREATE|ALTER|DROP|DELETE|INSERT|UPDATE")
+            self.assertEqual(len(args), 1)
+
+    def test_core_schema_verification_fails_closed_on_missing_table(self):
+        conn = ReadOnlyConnection(missing="program_artifacts")
+        with patch.object(database, "application_read_only_connection", return_value=conn):
+            with self.assertRaisesRegex(RuntimeError, "program_artifacts"):
+                database.verify_schema_read_only()
+
+    def test_core_database_get_routes_do_not_call_schema_bootstrap(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        methods = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)]
+        get_method = max((node for node in methods if node.name == "do_GET"), key=lambda node: node.lineno)
+        put_method = max((node for node in methods if node.name == "do_PUT"), key=lambda node: node.lineno)
+        self.assertLess(get_method.lineno, put_method.lineno)
+        get_source = ast.get_source_segment(source, get_method)
+        self.assertIn("verify_schema_read_only()", get_source)
+        self.assertNotIn("database.initialize()", get_source)
+
+
+if __name__ == "__main__":
+    unittest.main()
