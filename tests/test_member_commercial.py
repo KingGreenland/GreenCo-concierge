@@ -115,8 +115,8 @@ class MemberCommercialTests(unittest.TestCase):
         insert.fetchone.return_value = {"event_id": "00000000-0000-0000-0000-000000000002"}
         conn.execute.side_effect = [insert]
         with patch("member_commercial.database.connection") as db, patch(
-            "member_identity.record_event"
-        ):
+            "member_identity.record_event_in_connection"
+        ) as audit:
             db.return_value.__enter__.return_value = conn
             member_commercial.record_commercial_event(
                 "00000000-0000-0000-0000-000000000001",
@@ -125,6 +125,8 @@ class MemberCommercialTests(unittest.TestCase):
                 currency="USD",
             )
         args = conn.execute.call_args.args[1]
+        audit.assert_called_once()
+        self.assertIs(audit.call_args.args[0], conn)
         self.assertEqual(args[9], 400)
         self.assertEqual(args[8], 8000)
         self.assertEqual(args[7], 10000)
