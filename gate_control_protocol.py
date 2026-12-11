@@ -393,7 +393,18 @@ class GateControlProtocol:
                 gate["control_status"] = "HOLD_FAIL_CLOSED"
                 raise GateControlError("state_and_interlocks_must_be_verified_before_handoff")
             if gate.get("desired_state") != gate.get("observed_state"):
+                prior_gate = deepcopy(gate)
                 gate["control_status"] = "HOLD_STATE_CONFLICT"
+                self._append_gate_event(
+                    gate_id, prior_gate, actor, "override_handoff_blocked_state_conflict", {
+                        "gate_id": gate_id,
+                        "desired_state": gate.get("desired_state"),
+                        "observed_state": gate.get("observed_state"),
+                        "interlocks_verified": gate.get("interlocks_verified") is True,
+                        "associated_program_id": gate.get("program_id"),
+                        "decision": "hold",
+                    },
+                )
                 raise GateControlError("desired_and_observed_state_must_match_before_handoff")
             if not isinstance(gate.get("program_id"), str) or not gate["program_id"].strip():
                 gate["control_status"] = "HOLD_PROGRAM_OWNERSHIP_UNVERIFIED"
