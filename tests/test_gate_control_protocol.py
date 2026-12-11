@@ -13,7 +13,7 @@ class GateControlProtocolTests(unittest.TestCase):
 
     def prepare_outside_closed(self):
         command = self.g.request_override(
-            gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE", actor="owner",
+            gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED", actor="owner",
             authorized=True, reason="verify default closed state in simulator")
         self.g.record_simulated_feedback(
             gate_id=OUTSIDE_ACCESS_GATE_ID, command_id=command["command_id"],
@@ -93,7 +93,7 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertFalse(snap["physical_actuation_enabled"])
 
     def test_open_request_rejected_when_closed_state_has_unverified_interlocks(self):
-        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
             actor="owner", authorized=True, reason="close for interlock test")
         self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
             command_id=command["command_id"], observed_state="CLOSED",
@@ -127,6 +127,11 @@ class GateControlProtocolTests(unittest.TestCase):
                 reason="verified second final exploration", duration_seconds=60)
         self.assertEqual(reopened["status"], "ACTIVE")
 
+    def test_legacy_close_alias_is_normalized_to_closed_state(self):
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+            actor="owner", authorized=True, reason="legacy close alias")
+        self.assertEqual(result["gate"]["desired_state"], "CLOSED")
+
     def test_malformed_action_rejected_as_validation_error(self):
         with self.assertRaisesRegex(GateControlError, "action_must_be"):
             self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action=[],
@@ -137,7 +142,7 @@ class GateControlProtocolTests(unittest.TestCase):
         self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved access")
         with self.assertRaisesRegex(GateControlError, "pending_command_blocks"):
-            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
                 actor="owner", authorized=True, reason="conflicting close")
 
     def test_non_simulator_feedback_rejected(self):
@@ -150,7 +155,7 @@ class GateControlProtocolTests(unittest.TestCase):
         with self.assertRaises(GateControlError):
             self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
         self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "TEST-OUTSIDE-ACCESS-PROGRAM"
-        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
             actor="owner", authorized=True, reason="close after access")
         self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
             command_id=result["command_id"], observed_state="CLOSED", interlocks_verified=True,
@@ -159,7 +164,7 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertEqual(handed["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
 
     def test_handoff_requires_verified_associated_program_identity(self):
-        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
             actor="owner", authorized=True, reason="close after access")
         self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
             command_id=result["command_id"], observed_state="CLOSED", interlocks_verified=True,
