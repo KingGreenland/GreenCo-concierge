@@ -48,10 +48,11 @@ class GateControlProtocol:
         }
         self._gates[OUTSIDE_ACCESS_GATE_ID] = {
             "gate_id": OUTSIDE_ACCESS_GATE_ID, "kind": "outside_access_boundary",
-            "observed_state": "CLOSED", "desired_state": "CLOSED",
+            "observed_state": "UNKNOWN", "desired_state": "CLOSED",
             "program_id": None, "switch_id": None, "actuator_id": None,
             "commissioning_status": "OPEN", "override_active": False,
-            "interlocks_verified": False, "last_feedback_at": _iso(),
+            "interlocks_verified": False, "last_feedback_at": None,
+            "control_status": "DEFAULT_CLOSED_UNVERIFIED",
             "pending_command_id": None,
         }
         self._test_window: dict[str, Any] | None = None
@@ -146,6 +147,14 @@ class GateControlProtocol:
         with self._lock:
             if self._window_active():
                 raise GateControlError("test_window_already_active")
+            outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
+            if (
+                outside.get("observed_state") != "CLOSED"
+                or outside.get("desired_state") != "CLOSED"
+                or outside.get("pending_command_id") is not None
+                or not outside.get("interlocks_verified")
+            ):
+                raise GateControlError("outside_gate_closed_state_and_interlocks_must_be_verified_before_test_window")
             now = _now()
             self._test_window = {
                 "window_id": str(uuid.uuid4()), "purpose": "final_full_system_exploration",
@@ -207,6 +216,8 @@ class GateControlProtocol:
                     raise GateControlError("outside_gate_open_requires_authorized_access_or_active_final_test_window")
             if gate["observed_state"] == "UNKNOWN" and action == "OPEN":
                 raise GateControlError("unknown_observed_state_fails_closed")
+            if action == "OPEN" and not gate.get("interlocks_verified"):
+                raise GateControlError("interlocks_must_be_verified_before_open_request")
             if gate.get("pending_command_id"):
                 raise GateControlError("pending_command_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
@@ -297,7 +308,10 @@ class GateControlProtocol:
                 "clone_id": CLONE_ID, "master_concierge_connected": False,
                 "mode": "SIMULATION_ONLY_NO_PHYSICAL_ACTUATION",
                 "physical_actuation_enabled": False,
-                "audit_persistence": self._audit_durable_count > 0,
+                "audit_persistence": (
+                    self._audit_attempt_count > 0
+                    and self._audit_durable_count == self._audit_attempt_count
+                ),
                 "audit_attempt_count": self._audit_attempt_count,
                 "audit_durable_event_count": self._audit_durable_count,
                 "audit_last_result": deepcopy(self._audit_last_result),
