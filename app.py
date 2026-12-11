@@ -1629,6 +1629,56 @@ class Handler(BaseHTTPRequestHandler):
             if not greenco_clone_control.coordination_route_allowed("GET", path):
                 self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
                 return
+        if path == "/api/admin/concierge-station":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Concierge Station is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(actor, bucket_name="concierge-station-read", maximum=30):
+                self.json_response(429, {"error": "Concierge Station request limit reached"})
+                return
+            member_id = (parse_qs(parsed.query).get("member_id") or [None])[0]
+            try:
+                import concierge_station_controller
+                self.json_response(200, concierge_station_controller.status(
+                    actor=actor, member_id=member_id
+                ))
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except Exception as exc:
+                if type(exc).__name__ == "ConciergeStationError":
+                    self.json_response(400, {"error": str(exc)})
+                else:
+                    self.json_response(503, {"error": "Concierge Station status unavailable",
+                                             "reason": type(exc).__name__})
+            return
+        if path == "/api/admin/gate-control-plane":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            actor = self.authenticated_email() or "owner-admin"
+            if rate_limited(actor, bucket_name="clone-gate-plane-read", maximum=30):
+                self.json_response(429, {"error": "Gate Control Plane status rate limit reached"})
+                return
+            try:
+                import clone_gate_control_plane
+                self.json_response(200, clone_gate_control_plane.status())
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone Gate Control Plane status unavailable",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
@@ -1676,7 +1726,7 @@ class Handler(BaseHTTPRequestHandler):
                     "blockers": blockers,
                     "sessions": connection_checker_store.recent(),
                     "quarantine": connection_checker_fetch.list_quarantine(),
-                    "admin_control": "emergency_close_only",
+                    "admin_control": "owner_actuator_open_close",
                 })
             except Exception:
                 self.json_response(503, {"error": "Connection Checker status unavailable"})
@@ -3197,6 +3247,89 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/concierge-station/action":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Concierge Station actions require POST"})
+                return
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Concierge Station is available only on the isolated Clone"})
+                return
+            if not self.headers.get("Origin") or not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(actor, bucket_name="concierge-station-action", maximum=5):
+                self.json_response(429, {"error": "Concierge Station action rate limit reached"})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid Concierge Station action is required"})
+                return
+            try:
+                import concierge_station_controller
+                result = concierge_station_controller.dispatch(actor=actor, payload=payload)
+                self.json_response(200, {"result": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except Exception as exc:
+                if type(exc).__name__ == "ConciergeStationError":
+                    self.json_response(400, {"error": str(exc)})
+                else:
+                    self.json_response(409, {"error": "Concierge Station action blocked",
+                                             "reason": type(exc).__name__})
+            return
+        if path == "/api/admin/gate-control-plane/actuate":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Gate actuator commands require POST"})
+                return
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.headers.get("Origin") or not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(actor, bucket_name="clone-gate-plane-action", maximum=5):
+                self.json_response(429, {"error": "Gate Control Plane action rate limit reached"})
+                return
+            payload = self.read_json(2000)
+            required = {"gate_id", "action"}
+            allowed = required | {"purpose", "session_id", "window_id", "duration_minutes", "reason"}
+            if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
+                self.json_response(400, {"error": "gate_id and action are required; unexpected fields are rejected"})
+                return
+            duration = payload.get("duration_minutes", 15)
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 30:
+                self.json_response(400, {"error": "duration_minutes must be an integer from 1 to 30"})
+                return
+            reason = payload.get("reason", "testing_window_complete")
+            if not isinstance(reason, str) or not reason.strip() or len(reason) > 160:
+                self.json_response(400, {"error": "reason must be 1 to 160 characters"})
+                return
+            try:
+                import clone_gate_control_plane
+                result = clone_gate_control_plane.actuate(
+                    gate_id=payload["gate_id"], action=payload["action"], actor=actor,
+                    purpose=payload.get("purpose", ""), session_id=payload.get("session_id"),
+                    window_id=payload.get("window_id"), duration_minutes=duration, reason=reason,
+                )
+                self.json_response(200, {"actuation": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except Exception as exc:
+                if type(exc).__name__ in {"GateControlPlaneError", "LibrarianCheckerError",
+                                          "GateControllerError", "SupervisorStoreError"}:
+                    self.json_response(409, {"error": "Gate action blocked", "reason": str(exc)})
+                else:
+                    self.json_response(503, {"error": "Gate actuator unavailable",
+                                             "reason": type(exc).__name__})
+            return
         if path == "/api/clone-interface/gates":
             if self.command != "POST":
                 self.json_response(405, {"error": "Gate-control commands require POST"})
@@ -3368,6 +3501,22 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 _initialize_clone_agent_testers()
                 if path.endswith("/run-protected-diagnostics"):
+                    try:
+                        import clone_supervisor_store
+                        if not clone_supervisor_store.internal_window_is_open():
+                            self.json_response(409, {
+                                "status": "blocked",
+                                "reason": "owner_supervisor_test_window_not_open",
+                                "master_included": False,
+                            })
+                            return
+                    except Exception:
+                        self.json_response(409, {
+                            "status": "blocked",
+                            "reason": "supervisor_window_state_unavailable",
+                            "master_included": False,
+                        })
+                        return
                     result = run_protected_clone_diagnostics()
                     status_code = 200 if result and result.get("passed") is True else 503
                     self.json_response(status_code, {
@@ -6716,6 +6865,12 @@ def run_protected_clone_diagnostics():
     """Run owner-approved, bounded read-only DB/network and loopback capacity checks."""
     if not is_clone_deployment():
         return {"status": "blocked", "reason": "not_clone"}
+    try:
+        import clone_supervisor_store
+        if not clone_supervisor_store.internal_window_is_open():
+            return {"status": "blocked", "reason": "owner_supervisor_test_window_not_open"}
+    except Exception:
+        return {"status": "blocked", "reason": "supervisor_window_state_unavailable"}
     if os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true":
         blocked = {"status": "blocked", "reason": "owner_approval_flag_not_set"}
         print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(blocked, sort_keys=True), flush=True)
@@ -6905,6 +7060,14 @@ if __name__ == "__main__":
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
         if is_clone_deployment():
+            try:
+                import clone_supervisor_runtime
+                if clone_supervisor_runtime.start_recovery_worker():
+                    print("Clone supervisor expiry recovery worker started with its dedicated service identity.", flush=True)
+                else:
+                    print("Clone supervisor expiry recovery remains disabled; dedicated recovery identity is not configured.", flush=True)
+            except Exception as _supervisor_recovery_start_error:
+                print("Clone supervisor expiry recovery startup deferred: " + type(_supervisor_recovery_start_error).__name__, flush=True)
             start_video_worker_connection_smoke_test()
             threading.Thread(
                 target=start_internal_test_audit_background,
