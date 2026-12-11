@@ -17,6 +17,7 @@ REQUIRED_PREFLIGHTS = (
     "data_and_agent_permission_boundaries",
     "safe_execution_and_quarantine",
     "audit_and_recovery_readiness",
+    "backup_restore_verified",
 )
 
 
