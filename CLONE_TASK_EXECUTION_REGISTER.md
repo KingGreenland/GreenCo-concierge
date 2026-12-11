@@ -1852,3 +1852,54 @@ Current known disposition:
 - No managed database or Matrix read/write/migration, no secret read/change, no worker activation, no egress/allowlist change, no paid provider, no spending, no Master/main action, and no production/customer data activity occurred.
 - Source repairs to #201 and #205 remain isolated on their PR branches until exact-head acceptance.
 - No source candidate has been installed on the hosted Clone during this checkpoint. The owner requested completed work be installed, but the standing no-Render restriction prevents that deployment route; keep installation as a blocked acceptance step rather than claiming completion.
+
+
+## Repair cross-reference — 2026-12-11
+
+### R-001 — Clone chat work-order objective length mismatch
+- **Mapped master task:** CLONE-TASK-014 (Concierge intake → Clone queue → specialist adapter → evidence → completion); supporting CLONE-TASK-010 (exact-candidate regression acceptance) and CLONE-TASK-009 (historical request reconciliation).
+- **Prior state:** CLONE-TASK-014 OPEN; CLONE-TASK-010 OPEN.
+- **Repair:** `greenco_clone_control.py` bounds queue objective to the durable 500-character contract and preserves the normalized request description separately (up to 1,800 characters). Added long/short request regression tests in `tests/test_clone_chat_routing.py`.
+- **Evidence:** commits `0a11f65c18646b4f3c850e7b2d95050880977585`, `d362bf079f2626235f6cf8d87002df2958963217`, `6d81740ea70e38f0648f62d2618233f0ecb5425c`; successful CI run `48829033959` on exact tested commit `6d81740...`; compile and regression steps passed. Initial run `48828098928` exposed one test-only whitespace normalization mismatch; corrected and retained in history.
+- **Status change:** the bounded objective defect is **CLOSED at source + CI regression level**. CLONE-TASK-010 remains OPEN because full browser/security/database/runtime acceptance is not complete. CLONE-TASK-014 remains OPEN because queue approval authority, worker dispatch, helper execution, worker-note/evidence readback and end-to-end Clone runtime acceptance are not yet verified.
+- **No deployment, merge, worker activation, live DB write, production change, spend or Master interaction occurred.**
+
+### R-002 — CI workflow branch filter omission
+- **Mapped master task:** CLONE-TASK-010 and CLONE-TASK-025 (register/reconciliation and truthful evidence).
+- **Repair:** added the Clone repair/audit branches to workflow pull-request/push filters; successful push workflow observed at run `48829033959`.
+- **Status:** CI trigger path is **VERIFIED WORKING** for this branch; keep the broader exact-head acceptance task open until all required suites/profiles are reconciled.
+
+### R-003 / R-004 — G-020 and G-022 activation/queue source audit
+- **Mapped master tasks:** CLONE-TASK-001, 002, 014, 015, 016, 018, 025.
+- **Finding:** source contains a separate Clone opt-in, Program Evolution opt-in, exact service identity and database-readiness eligibility check. Queue source enforces service scope, approval state, capabilities, same-scope completed dependencies, leases, retries and completion checkpoint evidence.
+- **Unresolved:** store-level `approve()` accepts a non-empty actor string; the authenticated owner/authority check must be confirmed in the API caller chain. Disposable DB integration, actual Clone queue-scope denial, worker heartbeat/restart and adapter evidence round-trip remain untested.
+- **Status:** source review recorded; no activation or DB mutation; CLONE-TASK-001/002/014/015/016/018 remain open.
+
+### Canonical register location recovered
+- This file, `CLONE_TASK_EXECUTION_REGISTER.md`, is the controlling master To-Do register. The earlier search missed it because code search was not returning file matches; the repository tree located it. Future repair records must be cross-referenced here, not only in the gate register.
+
+
+### R-004 authority caller trace — 2026-12-11
+- **Files inspected:** `app.py` (work-order approval route and auth helpers), `owner_auth.py`.
+- **Finding:** `/api/admin/coordination/work-orders/approve` requires same-origin validation, `self.authorized()`, a configured database, rate limiting, and a valid work-order ID before invoking the store. `self.authorized()` delegates to `authenticated_email()`, which delegates to `owner_auth.session_email()`. `owner_auth.session_email()` verifies the HMAC-signed, unexpired session and requires the email to remain in `OWNER_EMAILS`; session issuance itself also rejects emails outside that allowlist. Therefore the API caller does enforce configured owner allowlist authority before the store's actor-string parameter is populated.
+- **Additional confirmation:** worker-control endpoint is also same-origin + owner-session gated and, on Clone, refuses activation unless the explicit Clone worker flag is true and a database URL exists.
+- **Tests:** the successful exact-head CI run includes the repository regression suite; no live HTTP owner-session round-trip was performed in this session.
+- **Status:** the earlier authority concern is **CLOSED at source-review level**; G-022 remains OPEN for isolated DB integration and end-to-end queue/adapter evidence. G-020 remains OPEN for actual Clone DB readiness, heartbeat and restart evidence. No flags or credentials changed.
+
+
+### R-005 / R-006 gate audit cross-reference — 2026-12-11
+- **R-005:** Gate audit stale-status consistency repair. Verified successful CI run `48830359087`, job `150143003203`: 1,791 tests, 41 skipped, 0 failures. Source/CI evidence only; no runtime gate closed.
+- **R-006:** G-001/G-002 DB identity and write-enable source audit. Exact Clone service, explicit isolation, owner-configured DB name/host, pre-connect host validation, connected `current_database()` match, and separate owner-approved read-only diagnostics are enforced in source. Synthetic regression tests cover mismatches and fail-closed behavior. No defect established; no code change warranted. Live DB attestation remains blocked/unverified.
+- **Mapped tasks:** CLONE-TASK-001, 010, 016, 025. They remain OPEN/BLOCKED until live isolated DB and queue tests are possible.
+
+
+## R-007 cross-reference — Librarian ingestion parser and identity audit (2026-12-11)
+- Mapped to the G-006/G-007 gate repair record in `docs/clone/GATE_REGISTER_AND_AUDIT_2026-12-11.md`.
+- Corrected HTML script/style closing-tag backreference and added a focused regression test. Source/test commits: `23fe2d3ce36e4049a455c5d96dff70adad0cea33`, `1b9de46e3aa2e1b9d2615df7b37879d6c775b8cc`.
+- CI is pending; keep related knowledge-ingestion tasks open until exact-head test evidence is inspected.
+- Identity issue remains open: `GREENCO_CLONE_DATABASE_SERVICE_ID` is only checked for non-empty text, not independently validated against the actual database resource. No DB credentials or settings were changed.
+
+
+### R-007 verification update (2026-12-11)
+- Librarian HTML parser repair passed exact-head CI run `48832514784`: 1,793 tests, 41 skipped, zero failures. The first regex attempt's failing test was preserved and led to replacing regex extraction with HTMLParser; see gate audit R-007.
+- Parser task closed at source/CI level only. Operational Matrix round-trip and G-006/G-007 scanner/DB acceptance remain open. No live Clone database access, mutation, migration, scanner activation, or deployment performed.
