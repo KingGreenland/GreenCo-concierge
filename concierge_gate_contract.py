@@ -312,7 +312,7 @@ def _default_gate_audit(event: str, details: dict, actor: str, correlation_id: s
         "event_id": str(uuid4()), "event": event, "actor": actor,
         "timestamp": occurred_at,
         "details": {**details, "correlation_id": correlation_id},
-    }, gate_state=gate_state)
+    }, gate_state)
 
 
 def _default_registry() -> GateActuatorRegistry:
