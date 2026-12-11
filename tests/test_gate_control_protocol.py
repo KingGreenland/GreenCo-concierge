@@ -1,0 +1,101 @@
+import unittest
+
+from gate_control_protocol import (
+    BASELINE_GATE_IDS, OUTSIDE_ACCESS_GATE_ID, GateControlError, GateControlProtocol,
+)
+
+
+class GateControlProtocolTests(unittest.TestCase):
+    def setUp(self):
+        self.g = GateControlProtocol()
+
+    def test_baseline_inventory_and_outside_boundary_are_distinct(self):
+        snap = self.g.snapshot()
+        self.assertEqual(len(BASELINE_GATE_IDS), 37)
+        self.assertEqual(snap["gate_count"], 38)
+        self.assertNotIn(OUTSIDE_ACCESS_GATE_ID, BASELINE_GATE_IDS)
+        self.assertEqual(snap["outside_gate_observed_state"], "CLOSED")
+        self.assertFalse(snap["physical_actuation_enabled"])
+
+    def test_unauthorized_override_rejected(self):
+        with self.assertRaisesRegex(GateControlError, "owner_authorization_required"):
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+                                    actor="intruder", authorized=False, reason="access")
+
+    def test_outside_gate_open_denied_for_non_access_purpose_without_window(self):
+        with self.assertRaisesRegex(GateControlError, "outside_gate_open_requires"):
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+                actor="owner", authorized=True, reason="routine test", function_id="routine_test")
+
+    def test_authorized_access_can_request_open_but_does_not_actuate(self):
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+            actor="owner", authorized=True, reason="approved visitor access", function_id="access")
+        self.assertFalse(result["physical_actuator_commanded"])
+        self.assertEqual(result["gate"]["observed_state"], "CLOSED")
+        self.assertEqual(result["gate"]["desired_state"], "OPEN")
+
+    def test_final_test_window_is_authorized_and_time_limited(self):
+        with self.assertRaises(GateControlError):
+            self.g.open_final_test_window(actor="owner", authorized=False, reason="final test")
+        window = self.g.open_final_test_window(actor="owner", authorized=True,
+            reason="scheduled full system route mapping", duration_seconds=60)
+        self.assertEqual(window["status"], "ACTIVE")
+        self.assertTrue(self.g.snapshot()["test_window_active"])
+
+    def test_wrong_or_stale_feedback_fails_closed(self):
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+            actor="owner", authorized=True, reason="approved access")
+        with self.assertRaisesRegex(GateControlError, "stale_or_conflicting"):
+            self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+                command_id="wrong", observed_state="OPEN", interlocks_verified=True,
+                controller_id="SIMULATOR:test")
+        failed = self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            command_id=result["command_id"], observed_state="CLOSED",
+            interlocks_verified=False, controller_id="SIMULATOR:test")
+        self.assertEqual(failed["status"], "HOLD_FAIL_CLOSED")
+
+    def test_non_simulator_feedback_rejected(self):
+        with self.assertRaisesRegex(GateControlError, "only_explicit_simulator"):
+            self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+                command_id="x", observed_state="CLOSED", interlocks_verified=True,
+                controller_id="PLC-1")
+
+    def test_program_handoff_requires_verified_state_and_interlocks(self):
+        with self.assertRaises(GateControlError):
+            self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+            actor="owner", authorized=True, reason="close after access")
+        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            command_id=result["command_id"], observed_state="CLOSED", interlocks_verified=True,
+            controller_id="SIMULATOR:test")
+        handed = self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
+        self.assertEqual(handed["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
+
+    def test_internal_unknown_gate_fails_closed_for_open(self):
+        with self.assertRaisesRegex(GateControlError, "unknown_observed_state"):
+            self.g.request_override(gate_id="GATE-0001", action="OPEN",
+                actor="owner", authorized=True, reason="approved test")
+
+    def test_final_test_open_requires_active_window_and_explicit_function(self):
+        with self.assertRaisesRegex(GateControlError, "outside_gate_open_requires"):
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+                actor="owner", authorized=True, reason="test exploration",
+                function_id="final_full_system_exploration")
+        self.g.open_final_test_window(actor="owner", authorized=True,
+            reason="scheduled integrated exploration", duration_seconds=60)
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+            actor="owner", authorized=True, reason="scheduled final exploration",
+            function_id="final_full_system_exploration")
+        self.assertFalse(result["physical_actuator_commanded"])
+
+    def test_events_are_audited_and_never_claim_hardware_actuation(self):
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+            actor="owner", authorized=True, reason="approved access")
+        self.assertFalse(result["physical_actuator_commanded"])
+        event = self.g.snapshot()["recent_events"][-1]
+        self.assertEqual(event["event"], "override_requested")
+        self.assertFalse(event["details"]["physical_actuator_commanded"])
+
+
+if __name__ == "__main__":
+    unittest.main()
