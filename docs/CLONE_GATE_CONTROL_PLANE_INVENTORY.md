@@ -130,3 +130,8 @@ Do not conflate these assets with:
 - `clone_internal_test_window`: bounded internal software test-window supervisor.
 
 Physical gate visitation, wiring verification, interlock certification, hardware adapter design, and final route exploration remain open.
+
+
+## Outside access gate — final exploration only
+
+The physical outside gate remains desired CLOSED / actual UNKNOWN and has no registered hardware adapter. The shared contract now requires any future `OUTSIDE-ACCESS-CONTROL` adapter to declare `requires_exploration_window=True`; OPEN is denied by default unless a distinct physical final-exploration-window authority validates the Gate ID and approval reference. Neither the Librarian digital session gate nor the internal software test-window supervisor may authorize physical opening. Current default authorizer is deny-all; no physical open operation is possible.
