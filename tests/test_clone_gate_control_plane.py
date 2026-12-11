@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import clone_gate_control_plane as plane
+import concierge_station_controller as station
 
 
 class GateControlPlaneTests(unittest.TestCase):
@@ -104,6 +105,63 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertIn("approval_ref", html)
         self.assertIn("permissions", html)
         self.assertIn("payments", html.lower())
+
+    def test_station_controller_requires_configured_owner(self):
+        with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}):
+            with self.assertRaisesRegex(PermissionError, "configured_owner_required"):
+                station.status(actor="agent@example.test")
+
+    def test_station_license_grant_uses_commercial_authority_and_verifies_readback(self):
+        target = "00000000-0000-4000-8000-000000000001"
+        license_id = "00000000-0000-4000-8000-000000000002"
+        record = {"license_id": license_id, "status": "active", "permissions": ["concierge.basic"]}
+        payload = {
+            "kind": "license_grant", "member_id": target,
+            "license_code": "greenco.concierge.pro",
+            "permissions": ["concierge.basic"], "approval_ref": "approval-1",
+            "terms_version": "v1", "agreement_ref": "agreement-1",
+        }
+        with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
+             patch("member_accounts.initialize"), \
+             patch("member_accounts.get_member", return_value={"member_id": target}), \
+             patch("member_commercial.initialize"), \
+             patch("member_commercial.grant_license", return_value=license_id) as grant, \
+             patch("member_commercial.list_licenses", return_value=[record]):
+            result = station.dispatch(actor="owner@example.test", payload=payload)
+        self.assertTrue(result["assigned"] if "assigned" in result else result["result"]["assigned"])
+        grant.assert_called_once()
+
+    def test_station_gate_dispatch_delegates_and_requires_readback(self):
+        expected = {"state": "open", "verified": True}
+        with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
+             patch.object(plane, "actuate", return_value=expected) as actuator:
+            result = station.dispatch(actor="owner@example.test", payload={
+                "kind": "gate", "gate_id": "librarian_connection_checker",
+                "action": "open", "purpose": "approved test",
+            })
+        self.assertEqual(result["result"], expected)
+        actuator.assert_called_once()
+
+    def test_station_routes_are_clone_get_and_post_endpoints(self):
+        root = Path(__file__).resolve().parents[1]
+        tree = ast.parse((root / "app.py").read_text(encoding="utf-8"))
+        methods = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        get_method = max((node for node in methods if node.name == "do_GET"), key=lambda node: node.lineno)
+        post_method = max((node for node in methods if node.name == "do_POST"), key=lambda node: node.lineno)
+        get_strings = {node.value for node in ast.walk(get_method) if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+        post_strings = {node.value for node in ast.walk(post_method) if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+        self.assertIn("/api/admin/concierge-station", get_strings)
+        self.assertIn("/api/admin/concierge-station/action", post_strings)
+
+    def test_owner_console_uses_station_facade_for_gates_and_licensing(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "owner-console.html").read_text(encoding="utf-8")
+        self.assertIn('id="licensing"', html)
+        self.assertIn('id="issueStationLicense"', html)
+        self.assertIn('id="changeStationLicenseStatus"', html)
+        self.assertIn("/api/admin/concierge-station", html)
+        self.assertIn("/api/admin/concierge-station/action", html)
+        self.assertNotIn("/api/admin/gate-control-plane/actuate", html)
 
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
