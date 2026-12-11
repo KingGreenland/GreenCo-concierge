@@ -57,6 +57,7 @@ class DatabaseReadOnlySchemaTests(unittest.TestCase):
         self.assertIn("verify_schema_read_only()", get_source)
         self.assertNotIn(".initialize()", get_source)
         self.assertNotIn("member_commercial.ensure_member(member_id)", get_source)
+        self.assertNotIn("greenco_ai_registry.ensure_schema()", get_source)
 
 
 if __name__ == "__main__":
