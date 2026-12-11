@@ -488,6 +488,8 @@ class GateControlProtocol:
                 hold_reason = "gate_not_verified_open"
             elif gate.get("interlocks_verified") is not True:
                 hold_reason = "interlocks_not_verified"
+            elif gate.get("last_override_function") != function_id:
+                hold_reason = "override_function_mismatch"
             elif (
                 function_id not in set(gate.get("affected_functions") or [])
                 and not (gate_id == OUTSIDE_ACCESS_GATE_ID and function_id in {
@@ -495,8 +497,6 @@ class GateControlProtocol:
                 })
             ):
                 hold_reason = "affected_function_not_mapped"
-            elif gate.get("last_override_function") != function_id:
-                hold_reason = "override_function_mismatch"
             decision = "HOLD" if hold_reason else "ALLOW_SIMULATED_FUNCTION"
             self._append_event("system", "program_bypass_check", {
                 "gate_id": gate_id, "program_id": program_id,
