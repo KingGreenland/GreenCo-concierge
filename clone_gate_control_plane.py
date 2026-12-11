@@ -14,7 +14,7 @@ class GateDefinition:
     gate_id: str
     title: str
     authority: str
-    control_class: Literal["owner_actuator", "readiness_preflight", "evidence_admission", "enforcement"]
+    control_class: Literal["owner_actuator", "readiness_preflight", "evidence_admission", "permission_boundary", "enforcement"]
     actions: tuple[str, ...]
     description: str
 
@@ -59,6 +59,56 @@ GATES = (
         "network_egress_enforcement", "Network egress enforcement",
         "Render/network policy", "enforcement", (),
         "Independent deny enforcement and bypass proof; not inferred from a Checker session.",
+    ),
+    GateDefinition(
+        "database_access_boundary", "Clone database access boundary",
+        "database.py", "readiness_preflight", (),
+        "Exact Clone service, owner-configured database name/host and identity checks; no control-plane override.",
+    ),
+    GateDefinition(
+        "protected_diagnostics", "Protected read-only diagnostics",
+        "database.py / internal_test_database.py", "readiness_preflight", (),
+        "Clone-only read-only diagnostics require a separate owner approval flag and exact DB identity.",
+    ),
+    GateDefinition(
+        "member_external_access", "Member external-integration grants",
+        "access_boundary.py", "permission_boundary", ("revoke_member_grant",),
+        "Default-deny, member/resource/action-scoped grants with expiry, revocation and audit; connector enforcement is still pending.",
+    ),
+    GateDefinition(
+        "creator_file_access", "Creator-owned file access",
+        "greenco_file_access.py", "permission_boundary", (),
+        "Verified identity, account boundary, ACL, step-up verification and owner approval for privileged changes.",
+    ),
+    GateDefinition(
+        "librarian_content_admission", "Librarian content admission",
+        "greenco_librarian_admission.py", "evidence_admission", (),
+        "Scanner callback, safe file constraints, source quality and explicit human approval; no bypass action.",
+    ),
+    GateDefinition(
+        "ai_evolution_completion", "AI evolution completion evidence",
+        "greenco_ai_evolution_gate.py", "evidence_admission", (),
+        "Requires independently recorded passing evidence; syntax or assignment alone cannot pass.",
+    ),
+    GateDefinition(
+        "ip_clearance_release", "Creator IP clearance and release",
+        "database.py / ip_guard_service.py", "evidence_admission", (),
+        "Production release is blocked until rights, ownership, counsel, independent review and creator approval evidence pass.",
+    ),
+    GateDefinition(
+        "recovery_eligibility", "Recovery action eligibility",
+        "greenco_recovery.py / internal_recovery_controller.py", "evidence_admission", (),
+        "Evidence and isolation checks gate recovery; the decision layer does not execute recovery by itself.",
+    ),
+    GateDefinition(
+        "sandbox_execution", "Generated-code sandbox execution",
+        "sandbox_runner.py", "readiness_preflight", (),
+        "Disabled by default; explicit isolated group, deny-all egress, owner authentication and per-run approval.",
+    ),
+    GateDefinition(
+        "agent_work_order_approval", "Agent work-order approval",
+        "coordinator_work_orders.py / greenco_clone_control.py", "evidence_admission", (),
+        "Allow-listed Clone adapters and owner approval; queueing is not execution authority.",
     ),
 )
 
@@ -165,6 +215,62 @@ def status() -> dict:
     states["network_egress_enforcement"].update(
         state="unverified",
         blockers=["independent_network_policy_and_bypass_acceptance_required"],
+    )
+
+    import access_boundary
+    import database
+    import sandbox_runner
+    import greenco_file_access
+    states["database_access_boundary"].update(
+        state="configured" if database.database_writes_enabled() else "blocked",
+        ready=bool(database.database_writes_enabled()),
+        note="Configuration flags are not a substitute for the connected-database identity attestation above.",
+    )
+    states["protected_diagnostics"].update(
+        state="owner_approved" if database.protected_diagnostics_enabled() else "not_owner_approved",
+        ready=bool(database.protected_diagnostics_enabled()),
+    )
+    states["member_external_access"].update(
+        state="default_deny",
+        ready=True,
+        evidence=access_boundary.capability_report(),
+    )
+    states["creator_file_access"].update(
+        state="policy_available",
+        ready=True,
+        policy_version=greenco_file_access.VERSION,
+    )
+    states["librarian_content_admission"].update(
+        state="scanner_and_human_review_required",
+        ready=True,
+        note="Each admission requires its scanner callback and human approval; no global pass switch exists.",
+    )
+    states["ai_evolution_completion"].update(
+        state="independent_evidence_required",
+        ready=False,
+        blockers=["per_agent_completion_evidence_not_assessed"],
+    )
+    states["ip_clearance_release"].update(
+        state="case_scoped_evidence_gate",
+        ready=False,
+        blockers=["each_product_requires_complete_creator_and_independent_review_evidence"],
+    )
+    states["recovery_eligibility"].update(
+        state="case_scoped_evidence_gate",
+        ready=False,
+        blockers=["recovery_artifact_and_isolation_evidence_required_per_action"],
+    )
+    sandbox = sandbox_runner.status()
+    states["sandbox_execution"].update(
+        state="enabled" if sandbox.get("execution_enabled") else "disabled_or_not_ready",
+        ready=sandbox.get("execution_enabled") is True,
+        evidence=sandbox,
+        blockers=[] if sandbox.get("execution_enabled") else ["sandbox_not_enabled_and_verified"],
+    )
+    states["agent_work_order_approval"].update(
+        state="owner_approval_required",
+        ready=True,
+        note="Approval is scoped to allow-listed Clone work orders and does not authorize deployment or spending.",
     )
 
     return {
