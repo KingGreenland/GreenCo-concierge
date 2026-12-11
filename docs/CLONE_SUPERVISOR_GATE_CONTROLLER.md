@@ -77,3 +77,8 @@ No live Render or Matrix activation is part of source development. Do not apply 
 - [ ] Live Clone operational acceptance after explicit owner authorization.
 
 **Disposition: IN PROGRESS.** Source commits and authored tests are not a claim that the full control system is complete or operational.
+
+
+## Physical outside gate separation
+
+The supervisor owns only the bounded internal Clone software test window. It does not open or close the Librarian external-source session gate and does not operate the physical `OUTSIDE-ACCESS-CONTROL` gate. The Librarian gate remains owner-operated through its own subsystem actuator; the physical gate remains a separate inventory entry with desired CLOSED / actual UNKNOWN and no registered hardware adapter. The physical simulation harness is not evidence of physical state.
