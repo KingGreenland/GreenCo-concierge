@@ -1976,7 +1976,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Member file access is not included in your license"})
                     return
-                database.verify_tables_read_only(("member_artifacts", "member_artifact_audit"))
+                database.verify_tables_read_only(("member_accounts", "member_artifacts", "member_artifact_audit"))
                 if artifact_match:
                     item = member_artifacts.get_artifact(member_id, artifact_match.group(1))
                     if item is None:
@@ -2003,7 +2003,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
                 database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
-                database.verify_tables_read_only(("member_access_grants", "member_access_audit"))
+                database.verify_tables_read_only(("member_accounts", "member_access_grants", "member_access_audit"))
                 self.member_json_response(200, {"grants": access_boundary.list_grants(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
@@ -2019,8 +2019,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_accounts.get_member(target_member):
                     self.json_response(404, {"error": "Member account not found"})
                     return
-                database.verify_tables_read_only(("member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
-                database.verify_tables_read_only(("member_licenses", "member_commercial_events"))
+                database.verify_tables_read_only(("member_accounts", "member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
+                database.verify_tables_read_only(("member_accounts", "member_licenses", "member_commercial_events"))
                 self.json_response(200, {
                     "licenses": member_commercial.list_licenses(target_member),
                     "billing_events": member_commercial.list_commercial_events(target_member),
@@ -2173,7 +2173,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Your current license does not include project workspace access"})
                     return
-                database.verify_tables_read_only(("business_workspaces", "business_projects", "business_project_events"))
+                database.verify_tables_read_only(("member_accounts", "business_workspaces", "business_projects", "business_project_events"))
                 if business_project_match:
                     project = business_operations.get_project(member_id, business_project_match.group(1))
                     if project is None:
@@ -2192,7 +2192,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
         if federation_poll_match:
             try:
-                database.verify_tables_read_only(("secure_concierge_endpoints", "secure_concierge_messages", "secure_concierge_nonces"))
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "secure_concierge_endpoints", "secure_concierge_messages", "secure_concierge_nonces"))
                 limit_values = parse_qs(urlparse(self.path).query).get("limit", ["50"])
                 result = secure_concierge_transport.poll_outbound(
                     federation_poll_match.group(1), self.headers, "GET", path, b"",
@@ -2222,12 +2222,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_commercial.has_permission(member_id, "communications.read"):
                     self.member_json_response(403, {"error": "Your current license does not include Concierge message access"})
                     return
-                database.verify_tables_read_only(("business_matrices", "business_matrix_memberships"))
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "business_matrix_memberships"))
                 matrix = business_tenants.get_business(member_id, business_federation_messages.group(1))
                 if not matrix:
                     self.member_json_response(404, {"error": "Business matrix not found"})
                     return
-                database.verify_tables_read_only(("secure_concierge_endpoints", "secure_concierge_messages", "secure_concierge_nonces"))
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "secure_concierge_endpoints", "secure_concierge_messages", "secure_concierge_nonces"))
                 direction = parse_qs(urlparse(self.path).query).get("direction", ["inbound"])[0]
                 messages = secure_concierge_transport.list_company_messages(
                     member_id, matrix["company_id"], matrix["role"], direction
@@ -2257,7 +2257,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_commercial.has_permission(member_id, "business.matrix.read"):
                     self.member_json_response(403, {"error": "Your current license does not include business matrix access"})
                     return
-                database.verify_tables_read_only(("business_matrices", "business_matrix_memberships"))
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "business_matrix_memberships"))
                 if business_matrix_match:
                     matrix = business_tenants.get_business(member_id, business_matrix_match.group(1))
                     if matrix is None:
@@ -2358,7 +2358,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
-                database.verify_tables_read_only(("member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
+                database.verify_tables_read_only(("member_accounts", "member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
@@ -2389,7 +2389,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Project workspace access is not included in your license"})
                     return
-                database.verify_tables_read_only(("member_projects", "member_project_events"))
+                database.verify_tables_read_only(("member_accounts", "member_projects", "member_project_events"))
                 if member_project_match:
                     project = member_projects.get_project(member_id, member_project_match.group(1))
                     if project is None:
@@ -2417,7 +2417,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                database.verify_tables_read_only(("member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
+                database.verify_tables_read_only(("member_accounts", "member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
                 identity = member_identity.identity_summary(member_id)
                 commercial = {
                     "licenses": member_commercial.list_licenses(member_id),
