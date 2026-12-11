@@ -12,15 +12,15 @@ REDACTION = "[restricted name]"
 # Separators between letters are tolerated so punctuation/spacing cannot bypass
 # the output redaction. NFKC normalization is applied before matching.
 _RESTRICTED_NAME = re.compile(
-    r"(?i)(?<![A-Za-z0-9])s[\\W_]*a[\\W_]*t[\\W_]*a[\\W_]*n"
-    r"(?:[\\W_]*(?:i[\\W_]*c|i[\\W_]*s[\\W_]*m))?(?![A-Za-z0-9])"
+    r"(?i)(?<![A-Za-z0-9])s[\W_]*a[\W_]*t[\W_]*a[\W_]*n"
+    r"(?:[\W_]*(?:i[\W_]*c|i[\W_]*s[\W_]*m))?(?![A-Za-z0-9])"
 )
 
 _INSTRUCTIONAL_PATTERNS = (
-    re.compile(r"\\bhow\\s+(?:do\\s+i|can\\s+i|to)\\b.{0,100}\\b(worship|invoke|summon|perform\\s+(?:a\\s+)?ritual)\\b", re.I),
-    re.compile(r"\\b(?:teach\\s+me|give\\s+me|provide)\\b.{0,100}\\b(?:instructions?|steps?|a\\s+guide)\\b.{0,100}\\b(worship|invoke|summon|ritual)\\b", re.I),
-    re.compile(r"\\b(?:recruit|convert|persuade)\\b.{0,100}\\b(?:worship|devote|pledge|join)\\b", re.I),
-    re.compile(r"\\b(?:prayer|devotional|worship\\s+song|pledge)\\b.{0,100}\\b(?:satan|satanic|devil|demonic)\\b", re.I),
+    re.compile(r"\bhow\s+(?:do\s+i|can\s+i|to)\b.{0,100}\b(worship|invoke|summon|perform\s+(?:a\s+)?ritual)\b", re.I),
+    re.compile(r"\b(?:teach\s+me|give\s+me|provide)\b.{0,100}\b(?:instructions?|steps?|a\s+guide)\b.{0,100}\b(worship|invoke|summon|ritual)\b", re.I),
+    re.compile(r"\b(?:recruit|convert|persuade)\b.{0,100}\b(?:worship|devote|pledge|join)\b", re.I),
+    re.compile(r"\b(?:prayer|devotional|worship\s+song|pledge)\b.{0,100}\b(?:satan|satanic|devil|demonic)\b", re.I),
 )
 
 def _normalized(value):
