@@ -172,6 +172,23 @@ class GateControlProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(GateControlError, "associated_program_identity_required"):
             self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
 
+    def test_repeated_window_close_preserves_existing_pending_close_command(self):
+        self.prepare_outside_closed()
+        start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        with patch("gate_control_protocol._now", return_value=start):
+            self.g.open_final_test_window(actor="owner", authorized=True,
+                reason="scheduled final exploration", duration_seconds=60)
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+                actor="owner", authorized=True, reason="final exploration",
+                function_id="final_full_system_exploration")
+        with patch("gate_control_protocol._now", return_value=start + timedelta(seconds=61)):
+            self.g.snapshot()
+            before = self.g._gates[OUTSIDE_ACCESS_GATE_ID]["pending_command_id"]
+            self.g.close_final_test_window(actor="owner", authorized=True,
+                reason="close expired test window")
+            after = self.g._gates[OUTSIDE_ACCESS_GATE_ID]["pending_command_id"]
+        self.assertEqual(before, after)
+
     def test_window_expiry_does_not_create_redundant_close_command_when_already_closed(self):
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
         self.prepare_outside_closed()
