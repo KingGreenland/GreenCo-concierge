@@ -38,7 +38,7 @@ The supervisor's job is separate from the Librarian gate:
 
 The supervisor never opens or closes the Librarian gate. If it cannot verify that the Librarian gate is closed, it refuses to restore normal mode or report completion. Expiry recovery also waits for owner gate closure. A recovery identity cannot impersonate the owner or change the Librarian gate.
 
-The supervisor controller contract and fake-backend tests are present, but a durable atomic Clone-only backend, runtime adapters, startup recovery wiring and operational UI remain incomplete. The control plane reports the internal test-window actuator as not operational until those components are implemented and accepted.
+A PostgreSQL-backed Clone-only store, atomic single-active-window index, runtime adapter, owner-console controls, and protected-diagnostics enforcement are now authored. The migration is present but intentionally unapplied. The actuator remains not operational until the migration is approved/applied to a separately attested Clone database, exact-head tests pass, and the required preflights (including connector-boundary and backup/restore evidence) pass. A separate recovery principal is not configured; automatic expiry recovery therefore remains disabled and cannot impersonate the owner.
 
 ## Gate inventory
 
@@ -65,9 +65,13 @@ No live Render or Matrix activation is part of source development. Do not apply 
 - [x] Clone-only owner actuator HTTP endpoint; legacy emergency-close route delegates to Librarian.
 - [x] Supervisor scaffold changed to require owner-operated Librarian gate state; removed supervisor external-gate open/close calls.
 - [x] Focused tests authored for actuator delegation and sequencing.
-- [ ] Durable supervisor backend and startup/expiry recovery integration.
-- [ ] Full control-panel UI and gate-by-gate operational controls for remaining actual actuators.
-- [ ] Full regression and exact-head CI verification.
+- [x] Durable PostgreSQL store, atomic reservation index, append-only event records, read-back state and migration authored (migration not applied).
+- [x] Runtime adapter, owner-only start/end dispatch and protected-diagnostics window enforcement authored.
+- [ ] Apply migration only after separate Clone DB isolation and backup/restore authorization; then test against disposable PostgreSQL and the isolated Clone.
+- [ ] Configure a separately authenticated recovery principal and implement startup/expiry recovery; recovery remains fail-closed.
+- [x] Owner console controls for Librarian OPEN/CLOSE and internal test-window START/END.
+- [ ] Integrate any additional subsystem-owned actuators discovered in the full inventory; readiness/evidence gates remain non-toggleable.
+- [ ] Full regression and exact-head CI verification after the latest changes.
 - [ ] Independent DB isolation/backup-restore, private scanner and network-egress acceptance.
 - [ ] Live Clone operational acceptance after explicit owner authorization.
 
