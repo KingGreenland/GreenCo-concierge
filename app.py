@@ -1714,9 +1714,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Gate control panel unavailable"})
             return
         if path == "/api/clone-interface/gates":
-            if self.command != "POST":
-                self.json_response(405, {"error": "Gate-control commands require POST"})
-                return
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Gate control is available only on the isolated Clone"})
                 return
@@ -3201,6 +3198,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
         if path == "/api/clone-interface/gates":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Gate-control commands require POST"})
+                return
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Gate control is available only on the isolated Clone"})
                 return
