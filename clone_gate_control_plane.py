@@ -146,6 +146,7 @@ def status() -> dict:
             "gate_id": item.gate_id,
             "title": item.title,
             "authority": item.authority,
+            "description": item.description,
             "control_class": item.control_class,
             "allowed_actions": list(item.actions),
             "state": "unknown",
