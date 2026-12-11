@@ -13,10 +13,12 @@ Scope: isolated Clone/development branch only. This register distinguishes sourc
 | Durable actuator state/audit store | SOURCE IMPLEMENTED / FIXTURE-TESTED | `clone_gate_states` stores registered subsystem-actuator state; `clone_gate_events` stores audit events. |
 | Durable protocol state store | SOURCE IMPLEMENTED / FIXTURE-TESTED | `clone_gate_protocol_states` is separate from physical actuator state so simulator state cannot overwrite hardware state. Restart invalidates old feedback and pending commands and returns the protocol to UNKNOWN/HOLD. |
 | Clone owner API | SOURCE IMPLEMENTED / ROUTE TEST ADDED | HTTPS, same-origin, owner authentication and rate limits protect the Clone-only route. The bypass-check endpoint is decision-only and simulation-only. Current-head CI is required before acceptance. |
+| Trusted proxy HTTPS boundary | SOURCE IMPLEMENTED / FIXTURE-TESTED | Parent proxy rejects unlisted peers, strips all caller-supplied forwarding/proxy-auth headers, validates the edge scheme and signs method/path/peer/time/nonce. Child accepts only fresh, non-replayed HMAC context from loopback. Runtime trust remains unaccepted until CIDRs, shared secret, public host and single-ingress behavior are configured and independently verified. |
 | Bundle migration policy | SOURCE IMPLEMENTED / FIXTURE-TESTED | Only dated migration source files under `migrations/` are admitted; arbitrary SQL and dumps remain excluded. |
 | Database installation | BLOCKED / NOT INSTALLED | Both migration files are source-only. No database migration was executed. Clone database identity and backup/restore acceptance are not verified. |
 | Physical actuator driver | BLOCKED / NOT INSTALLED | No hardware driver or physical feedback attestation exists. |
 | Gate-to-program mapping | BLOCKED / UNKNOWN | No physical location, associated program, switch, actuator, feedback sensor or interlock mapping has been verified. |
+| Trusted proxy deployment configuration | BLOCKED / NOT CONFIGURED | `GREENCO_TRUSTED_PROXY_CIDRS` must contain only authoritative Render edge ranges; `GREENCO_PROXY_SHARED_SECRET` must be a secret of at least 32 bytes; `GREENCO_PUBLIC_HOST` is required when the Render hostname is not the public host. No Render environment changes were made. |
 
 ## Physical gate inventory
 
@@ -74,4 +76,4 @@ All 37 baseline physical gate entries remain inventory placeholders. Their actua
 
 ## Latest verified test baseline
 
-The latest confirmed full regression baseline before the newest namespace and route-integration changes was commit `1fe56643a044188645f0263565adec9d27c60230`: 1,926 tests passed, 41 skipped, zero failures. Newer commits require exact-head regression and CodeQL verification before this register can be promoted to a current acceptance record.
+The latest confirmed full regression run is commit `94eee419d0c30bfa3bde8920a9a0e97796186b80`: **1,938 tests passed, 41 skipped, zero failures**. CodeQL for that source revision is running; the current branch head `0eec02ca29b4a557cffae8e0a58bfaeaa4608fe9` contains a follow-up test-fixture adjustment and requires exact-head regression and CodeQL verification before this register can be promoted to a current acceptance record.
