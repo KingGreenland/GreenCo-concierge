@@ -169,6 +169,7 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertIn('self.same_origin_request()', route)
         self.assertIn('self.authorized()', route)
         self.assertIn('self.command != "POST"', route)
+        self.assertIn('rate_limited(self.authenticated_email() or "owner-admin"', route)
         self.assertIn('action == "record_simulated_feedback"', route)
 
     def test_operator_panel_is_explicitly_simulation_only_and_uses_clone_api(self):
