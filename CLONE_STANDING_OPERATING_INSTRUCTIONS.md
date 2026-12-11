@@ -101,3 +101,15 @@ The legacy root `render.yaml` is not a valid Clone deployment source: it points 
 
 
 The knowledge-research worker is not an exception: it has its own tester profile, component test plan, workbench facade and operating-log identity. The active Clone roster currently has 13 independent tester profiles; Master Control and Coordination AI remain excluded while their Master routing assumptions are unresolved.
+
+
+## Common build-literacy and reporting curriculum
+
+The canonical project purpose and ordered build direction are maintained in `docs/GREENCO_CLONE_BUILD_CHARTER.md`. The per-role training packet and report validator are implemented in `clone_agent_training.py` and are available through the Clone support adapter operations:
+
+- `build_agent_training_assignment` — requires `payload.ai_id`; returns the common build purpose, ordered phases, role mission, role competencies, authority boundaries and synthetic scenario.
+- `validate_agent_training_report` — requires `payload.ai_id`, the original `payload.assignment`, and the agent's `payload.report`; returns an independent structural/scope assessment.
+
+Both operations are Clone-only and non-privileged. They do not train model weights, execute code, change permissions or authorize protected work. Each of the 13 independent tester identities must complete the common build-literacy exercise and then separate role-specific technical exercises. A passing common report check is not proof of specialist technical competence, runtime availability or full training completion.
+
+All reports must follow `clone-work-report-v1`: work-order ID, agent identity, role, build stage, objective, status, summary, completed work, evidence, dependencies, risks, assumptions, unknowns, blockers, next safe action, handoff recipient, approval requirement and Clone/Master scope check. Use `completed` only when there are no unresolved blockers or material unknowns. Keep evidence and source references explicit.
