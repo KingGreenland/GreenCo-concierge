@@ -1927,3 +1927,10 @@ Current known disposition:
 - The disposable PostgreSQL job now runs the KJV ethics-policy tests, indexes the Clone's authored knowledge library, and checks Matrix retrieval for the new KJV ethics guide. Full Bible-corpus ingestion remains explicitly gated on a separately supplied fingerprint-verified local file and approved Matrix write gate.
 - Added the policy file to `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md` under K-020 (Safety/Ethics/Quality) and a test for its volume-index registration.
 - This is test-workflow/source acceptance only. It does not ingest the KJV corpus into the live Matrix or verify live agent access.
+
+
+### KJV policy regression repair (2026-12-10)
+
+- First exact-head regression run executed 1,811 tests and found one failure in the new policy test: the policy's role label was capitalized while the assertion expected lowercase text. This was a case-sensitive test assertion mismatch, not a missing policy requirement.
+- Corrected the assertion to normalize the document text to lowercase before checking the phrase.
+- The exact-head regression rerun is pending; do not mark the policy tests accepted until the rerun passes.
