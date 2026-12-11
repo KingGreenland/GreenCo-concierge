@@ -184,3 +184,8 @@ Keep three gate concepts distinct:
 3. **Clone internal test-window supervisor:** bounded software test window with durable state/migration and independent recovery. It does not open or control the Librarian or physical outside gate.
 
 No migration has been applied, no physical adapter has been registered, and no runtime/physical acceptance is claimed.
+
+
+## Outside access gate final-exploration lock
+
+The physical `OUTSIDE-ACCESS-CONTROL` gate is not allowed to use the Librarian Connection Checker session gate or the Clone internal supervisor test window as its authorization source. It remains desired CLOSED / actual UNKNOWN until its own qualified feedback and actuator adapter are commissioned. Any future actuator registration must set `requires_exploration_window=True`; the shared three-state contract rejects OPEN unless a separate, independent physical final-exploration-window authorizer approves the exact Gate ID and owner approval reference. The default authorizer is deny-all. No such physical window authority or hardware adapter is currently registered, so no physical OPEN command can succeed. The window must be time-bounded, owner-authorized, interlock-verified, and followed by CLOSED read-back before acceptance.
