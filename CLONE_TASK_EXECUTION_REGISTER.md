@@ -1918,3 +1918,12 @@ Current known disposition:
 - No Master/main changes, Render use, deployment, secret changes, live database/Matrix writes, external downloads, or spending.
 
 **Next acceptance:** run the focused policy and seed tests plus exact-head CI; then, only after the isolated database and rights gates are approved, ingest the fingerprint-verified corpus into the Clone Matrix and verify citations through the Librarian and each authorized agent.
+
+
+### KJV Matrix acceptance workflow correction (2026-12-10)
+
+- Corrected `.github/workflows/greenco-postgres-acceptance.yml` so KJV policy/knowledge acceptance runs for pull requests as well as feature-branch pushes.
+- Removed the obsolete CI command that attempted to run the local-only KJV seeder without its required `--corpus-file` argument.
+- The disposable PostgreSQL job now runs the KJV ethics-policy tests, indexes the Clone's authored knowledge library, and checks Matrix retrieval for the new KJV ethics guide. Full Bible-corpus ingestion remains explicitly gated on a separately supplied fingerprint-verified local file and approved Matrix write gate.
+- Added the policy file to `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md` under K-020 (Safety/Ethics/Quality) and a test for its volume-index registration.
+- This is test-workflow/source acceptance only. It does not ingest the KJV corpus into the live Matrix or verify live agent access.
