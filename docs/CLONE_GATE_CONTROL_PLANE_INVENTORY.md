@@ -135,3 +135,8 @@ Physical gate visitation, wiring verification, interlock certification, hardware
 ## Outside access gate — final exploration only
 
 The physical outside gate remains desired CLOSED / actual UNKNOWN and has no registered hardware adapter. The shared contract now requires any future `OUTSIDE-ACCESS-CONTROL` adapter to declare `requires_exploration_window=True`; OPEN is denied by default unless a distinct physical final-exploration-window authority validates the Gate ID and approval reference. Neither the Librarian digital session gate nor the internal software test-window supervisor may authorize physical opening. Current default authorizer is deny-all; no physical open operation is possible.
+
+
+## Durable state/audit readiness
+
+`clone_gate_state_store.py` is now the dedicated persistence adapter for gate state and events; it is registered in the Clone runtime manifest and internal test inventory. A future actuator must reconcile persisted state with actual read-back on registration. State transitions are audited; verified state is persisted in the same transaction as its event. An audit failure after a transition forces the adapter toward its declared safe state and requires read-back. The outside gate safe state is always CLOSED, its maximum OPEN duration is 30 minutes, and it requires a distinct final-exploration-window authorizer. The migration source is not applied, so the Station reports this preflight blocked and no hardware adapter is operable.
