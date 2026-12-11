@@ -5,6 +5,7 @@ on:
       - feature/concierge-evolution-coordinator
       - feature/knowledge-matrix-business-kjv-2026-12-06
       - 'fix/**'
+      - feature/clone-routing-repair-2026-12-11
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
