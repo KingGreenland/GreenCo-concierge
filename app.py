@@ -1481,7 +1481,7 @@ class Handler(BaseHTTPRequestHandler):
                 'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
                 '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
                 'style="display:none;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
-                'allow="clipboard-read; clipboard-write"></iframe>'
+                'allow="clipboard-read; clipboard-write; microphone"></iframe>'
                 '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";document.getElementById("greenco-concierge-launcher").querySelector("button").style.display="block";}});</script>'
                 "</body>"
             )
@@ -1499,7 +1499,7 @@ class Handler(BaseHTTPRequestHandler):
             "base-uri 'self'; form-action 'self' mailto:; "
             + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=()" if request_path in {"/concierge-widget", "/phone-concierge"} else ("camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()"))
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -2523,6 +2523,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "image/svg+xml", icon, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Owner app icon unavailable", no_store=True)
+        elif path == "/phone-concierge":
+            try:
+                page = (ROOT / "phone-concierge.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Phone Concierge unavailable", no_store=True)
+        elif path == "/phone-concierge.webmanifest":
+            try:
+                manifest = (ROOT / "phone-concierge.webmanifest").read_text(encoding="utf-8")
+                self.respond(200, "application/manifest+json", manifest, no_store=True)
+            except OSError:
+                self.respond(500, "application/json", '{"error":"Phone Concierge manifest unavailable"}', no_store=True)
         elif path == "/dev-workspace":
             if os.environ.get("GREENCO_DEV_WORKSPACE_ENABLED", "").strip().lower() != "true":
                 self.respond(404, "text/plain", "Development workspace is disabled", no_store=True)
