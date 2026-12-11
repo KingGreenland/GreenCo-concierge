@@ -78,6 +78,14 @@ class CloneBundleManifestTests(unittest.TestCase):
             with self.subTest(path=value):
                 self.assertIsNone(verifier._safe_relative_path(value))
 
+    def test_path_policy_allows_only_dated_migration_source_sql(self):
+        self.assertEqual(
+            verifier._safe_relative_path("migrations/20261211_clone_gate_state.sql"),
+            "migrations/20261211_clone_gate_state.sql",
+        )
+        self.assertIsNone(verifier._safe_relative_path("database_dump.sql"))
+        self.assertIsNone(verifier._safe_relative_path("migrations/schema.sql"))
+
     def test_path_policy_accepts_the_pinned_runtime_file(self):
         self.assertEqual(verifier._safe_relative_path(".python-version"), ".python-version")
 
