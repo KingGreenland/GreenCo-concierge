@@ -6,6 +6,9 @@ is observed read-only and remains operated only by its own owner actuator.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import os
+import threading
+import time
 
 import owner_auth
 import database
@@ -18,9 +21,10 @@ class PostgresCloneGateBackend:
         return isinstance(actor, str) and actor.strip().lower() in owner_auth.allowed_emails()
 
     def authorize_recovery(self, actor: str) -> bool:
-        # No recovery principal is configured yet. Expiry recovery must not
-        # impersonate the owner or reuse an old owner authorization.
-        return False
+        # This identity is used only by the private runtime recovery worker;
+        # no HTTP route accepts or forwards an actor value.
+        secret = os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")
+        return actor == "clone-supervisor-recovery" and len(secret) >= 32
 
     def reserve_window(self, window: dict) -> bool:
         return store.reserve_window(window)
@@ -33,6 +37,7 @@ class PostgresCloneGateBackend:
             "safe_execution_and_quarantine": False,
             "audit_and_recovery_readiness": False,
             "backup_restore_verified": False,
+            "recovery_principal_ready": len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32,
         }
         try:
             import librarian_connection_checker
@@ -166,8 +171,8 @@ def status() -> dict:
             "schema": schema,
             "active_window_count": len(windows),
             "active_windows": windows,
-            "recovery_principal_configured": False,
-            "blockers": ["separate_recovery_principal_not_configured"] if windows else [],
+            "recovery_principal_configured": len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32,
+            "blockers": [] if len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32 else ["separate_recovery_principal_not_configured"],
         }
     except Exception as exc:
         return {
@@ -176,8 +181,8 @@ def status() -> dict:
             "schema": {"ready": False},
             "active_window_count": None,
             "active_windows": [],
-            "recovery_principal_configured": False,
-            "blockers": [type(exc).__name__],
+            "recovery_principal_configured": len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32,
+            "blockers": [type(exc).__name__] + ([] if len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32 else ["separate_recovery_principal_not_configured"]),
         }
 
 
@@ -192,3 +197,37 @@ def actuate(*, action: str, actor: str, window_id: str | None = None,
             raise GateControllerError("test_window_id_required")
         return controller.end_test_window(actor=actor, window_id=window_id, reason=reason)
     raise GateControllerError("unsupported_supervisor_action")
+
+
+_RECOVERY_WORKER_LOCK = threading.Lock()
+_RECOVERY_WORKER_STARTED = False
+
+
+def _recovery_worker_loop() -> None:
+    while True:
+        try:
+            if os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "") and database.database_writes_enabled():
+                controller = CloneSupervisorGateController(PostgresCloneGateBackend())
+                controller.recover_expired_windows()
+        except Exception as exc:
+            # Never log tokens, connection strings, or exception messages.
+            print("Clone supervisor expiry recovery deferred: " + type(exc).__name__, flush=True)
+        time.sleep(30)
+
+
+def start_recovery_worker() -> bool:
+    """Start private expiry recovery only when a dedicated service secret exists."""
+    global _RECOVERY_WORKER_STARTED
+    if len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) < 32:
+        return False
+    with _RECOVERY_WORKER_LOCK:
+        if _RECOVERY_WORKER_STARTED:
+            return True
+        thread = threading.Thread(
+            target=_recovery_worker_loop,
+            name="greenco-clone-supervisor-recovery",
+            daemon=True,
+        )
+        thread.start()
+        _RECOVERY_WORKER_STARTED = True
+    return True
