@@ -74,7 +74,14 @@ class GateControlProtocol:
                     if gate_id not in self._gates or not isinstance(persisted, dict):
                         raise ValueError("persisted_gate_state_unknown")
                     gate = self._gates[gate_id]
-                    if set(persisted) - set(gate):
+                    allowed_fields = {
+                        "gate_id", "kind", "observed_state", "desired_state",
+                        "program_id", "switch_id", "actuator_id", "commissioning_status",
+                        "override_active", "interlocks_verified", "last_feedback_at",
+                        "pending_command_id", "control_status", "last_override_actor",
+                        "last_override_reason", "last_override_function",
+                    }
+                    if set(persisted) - allowed_fields:
                         raise ValueError("persisted_gate_state_fields_invalid")
                     if persisted.get("gate_id") != gate_id:
                         raise ValueError("persisted_gate_identity_mismatch")
@@ -84,6 +91,10 @@ class GateControlProtocol:
                         raise ValueError("persisted_gate_desired_state_invalid")
                     if not isinstance(persisted.get("override_active"), bool) or not isinstance(persisted.get("interlocks_verified"), bool):
                         raise ValueError("persisted_gate_safety_flags_invalid")
+                    if persisted.get("program_id") is not None and not isinstance(persisted.get("program_id"), str):
+                        raise ValueError("persisted_gate_program_identity_invalid")
+                    if persisted.get("pending_command_id") is not None and not isinstance(persisted.get("pending_command_id"), str):
+                        raise ValueError("persisted_gate_pending_command_invalid")
                     gate.update(deepcopy(persisted))
                     # A process restart invalidates old feedback and outstanding
                     # commands. Reconciliation must occur before any program resumes.
@@ -182,19 +193,26 @@ class GateControlProtocol:
                 or outside.get("pending_command_id") is not None
                 or outside.get("desired_state") != "CLOSED"
             )
+            prior_gate = deepcopy(outside)
+            prior_window = deepcopy(self._test_window)
             outside["desired_state"] = "CLOSED"
             close_command_id = None
             if needs_close:
                 close_command_id = str(uuid.uuid4())
                 outside["pending_command_id"] = close_command_id
                 outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
-            self._append_event("system", "final_test_window_expired_close_requested", {
-                "window_id": self._test_window["window_id"],
-                "outside_gate_observed_state": outside["observed_state"],
-                "close_command_id": close_command_id,
-                "close_feedback_required": needs_close,
-                "physical_close_performed": False,
-            }, gate_id=OUTSIDE_ACCESS_GATE_ID)
+            try:
+                self._append_event("system", "final_test_window_expired_close_requested", {
+                    "window_id": self._test_window["window_id"],
+                    "outside_gate_observed_state": outside["observed_state"],
+                    "close_command_id": close_command_id,
+                    "close_feedback_required": needs_close,
+                    "physical_close_performed": False,
+                }, gate_id=OUTSIDE_ACCESS_GATE_ID)
+            except Exception:
+                self._gates[OUTSIDE_ACCESS_GATE_ID] = prior_gate
+                self._test_window = prior_window
+                raise
         return False
 
     def open_final_test_window(self, *, actor: str, authorized: bool,
@@ -226,7 +244,11 @@ class GateControlProtocol:
                 "expires_at": _iso(now + timedelta(seconds=duration_seconds)),
                 "duration_seconds": duration_seconds,
             }
-            self._append_event(actor, "final_test_window_opened", self._test_window)
+            try:
+                self._append_event(actor, "final_test_window_opened", self._test_window)
+            except Exception:
+                self._test_window = None
+                raise
             return deepcopy(self._test_window)
 
     def close_final_test_window(self, *, actor: str, authorized: bool,
@@ -236,6 +258,8 @@ class GateControlProtocol:
         with self._lock:
             if not self._test_window:
                 raise GateControlError("no_test_window")
+            prior_window = deepcopy(self._test_window)
+            prior_gate = deepcopy(outside)
             self._test_window["status"] = "CLOSED"
             self._test_window["closed_at"] = _iso()
             self._test_window["closed_by"] = str(actor)[:120]
@@ -259,13 +283,18 @@ class GateControlProtocol:
                     close_command_id = str(uuid.uuid4())
                     outside["pending_command_id"] = close_command_id
                 outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
-            self._append_event(actor, "final_test_window_closed", {
-                "window_id": self._test_window["window_id"],
-                "outside_gate_observed_state": outside["observed_state"],
-                "close_command_id": close_command_id,
-                "close_feedback_required": needs_close_confirmation,
-                "physical_close_performed": False,
-            })
+            try:
+                self._append_event(actor, "final_test_window_closed", {
+                    "window_id": self._test_window["window_id"],
+                    "outside_gate_observed_state": outside["observed_state"],
+                    "close_command_id": close_command_id,
+                    "close_feedback_required": needs_close_confirmation,
+                    "physical_close_performed": False,
+                }, gate_id=OUTSIDE_ACCESS_GATE_ID)
+            except Exception:
+                self._gates[OUTSIDE_ACCESS_GATE_ID] = prior_gate
+                self._test_window = prior_window
+                raise
             return {"window": deepcopy(self._test_window),
                     "outside_gate": deepcopy(outside),
                     "physical_close_performed": False}
