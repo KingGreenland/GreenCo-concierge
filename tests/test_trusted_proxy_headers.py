@@ -27,6 +27,10 @@ class TrustedProxyHeadersTests(unittest.TestCase):
                 trusted_proxy_cidrs="203.0.113.0/24", secret=self.secret, now=1000,
             )
 
+    def test_overly_broad_proxy_network_is_rejected(self):
+        with self.assertRaisesRegex(proxy.ProxyTrustError, "trusted_proxy_cidr_too_broad"):
+            proxy.parse_trusted_proxy_networks("0.0.0.0/0")
+
     def test_missing_proxy_allowlist_fails_closed(self):
         with self.assertRaisesRegex(proxy.ProxyTrustError, "trusted_proxy_cidrs_not_configured"):
             proxy.build_trusted_forward_headers(
