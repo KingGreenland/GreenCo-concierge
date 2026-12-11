@@ -36,6 +36,14 @@ class GateControlPlaneTests(unittest.TestCase):
             purpose="bounded test", session_id=None,
         )
 
+    def test_gate_state_audit_store_is_a_readiness_preflight_not_a_physical_gate(self):
+        gates = {item["gate_id"]: item for item in plane.inventory()}
+        store = gates["gate_state_audit_store"]
+        self.assertEqual(store["control_class"], "readiness_preflight")
+        self.assertEqual(store["actions"], ())
+        self.assertIn("OUTSIDE-ACCESS-CONTROL", gates)
+        self.assertNotIn("gate_state_audit_store", [f"GATE-{n:04d}" for n in range(1, 38)])
+
     def test_preflight_cannot_be_operated_as_a_gate(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
             plane.actuate(
