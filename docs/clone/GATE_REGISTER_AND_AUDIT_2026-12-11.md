@@ -73,6 +73,30 @@ The second pass inspected the Clone runtime entrypoint, database access layer, s
 - GitHub PR history listing reviewed for recent Clone work. PR titles and timestamps are discovery leads, not proof of each gate's introducing commit. The current pass has not yet established first-introducing commit for every gate.
 - Full 355-file static scan, all call-site traces, test-to-gate mapping, and exact live runtime reconciliation remain open.
 
+
+## Test inventory cross-reference — source presence, not a fresh test run
+
+The inspected branch contains focused test modules for the following gate families:
+- Database identity, isolation, write enablement and read-only diagnostics: `tests/test_database_access_gate.py` (13 named test cases).
+- Coordinator auto-start prerequisites: `tests/test_coordinator_auto_start.py` (6 named test cases).
+- AI registry heartbeat deferral and write-gate behavior: `tests/test_ai_registry_heartbeat_gate.py` (5 named test cases).
+- Model provider consent, cost approval, data sensitivity, knowledge-rights, sandbox enablement, deny-all egress and termination: `tests/test_model_gateway_and_sandbox.py` (30+ named cases).
+- Model content-policy blocks: `tests/test_model_gateway_content_policy.py` (4 named cases).
+- Connection Checker quarantine-to-registration transition: `tests/test_connection_checker_librarian_registration.py` (3 named cases).
+- Founder console route wiring/auth contract: `tests/test_owner_app.py` (8 named cases).
+- Recovery export/inspection API contract: `tests/test_concierge_recovery_api_contract.py` (2 named cases).
+
+These test names establish that test coverage was authored; they do **not** establish that the current branch's tests were run in this audit or passed. A fresh exact-commit workflow run and inspection of the relevant job results are still required. Some test modules cover only API contracts or mocks, not live runtime dependencies.
+
+## Findings that need a decision, not an automatic unlock
+- The Matrix multi-prerequisite gate: verify whether the intended operating mode is read-only while the Librarian remains paused, or whether a dedicated isolated reader can be configured without enabling writes.
+- Coordinator worker and Program Evolution switches: determine whether both are intentionally off during the first-generation controlled lab phase or whether a missing database readiness prerequisite is accidentally holding the coordinator down.
+- Federation egress and federation worker switches: keep closed unless a deliberate, approved Clone-to-peer test is scheduled.
+- PDF extraction disabled: decide whether PDF support is in current scope; if yes, implement bounded extraction with quarantine/scanning and tests; if not, label it explicitly as a deferred capability rather than a mysterious gate.
+- Founder command queue: connect the consumer only after a separate reviewed design and isolated tests; until then, the UI/API must describe commands as queued/pending, not executed.
+- Work-order owner review: inspect the full route and worker lifecycle to ensure approval can be granted, is durable/audited, and actually releases only the intended queued job.
+- Operational log fallback: verify local hash-chain continuity, persistence across restart, and safe reconciliation before treating it as an equivalent substitute for database-backed logs.
+
 ## Gate classification rules
 - **SECURITY:** protects data, execution, identity, network, or recovery integrity. Keep unless a reviewed replacement provides equivalent protection.
 - **CONFIGURATION:** capability is blocked by missing credentials, service, URL, identity attestation, or environment configuration. Repair dependency; do not label as code defect.
