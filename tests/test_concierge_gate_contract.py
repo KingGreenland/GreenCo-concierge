@@ -123,6 +123,76 @@ class GateContractTests(unittest.TestCase):
             )
         self.assertTrue(any(event[0] == "gate_state_failed" for event in self.events))
 
+    def test_failed_open_attempt_is_compensated_to_closed_and_verified(self):
+        class OpensThenRaises(FakeActuator):
+            def set_state(self, state, *, actor, purpose, expires_at, approval_ref):
+                if state == GateState.OPEN:
+                    self.state = GateState.OPEN
+                    raise RuntimeError("simulated partial open")
+                super().set_state(
+                    state, actor=actor, purpose=purpose,
+                    expires_at=expires_at, approval_ref=approval_ref,
+                )
+
+        actuator = OpensThenRaises()
+        registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: actor == "owner@example.test",
+            audit=lambda event, details, actor, correlation_id:
+                self.events.append((event, details, actor, correlation_id)),
+        )
+        registry.register(
+            GateSpec(gate_id="partial_open", authority="fixture"),
+            actuator,
+        )
+        with self.assertRaisesRegex(GateActuatorError, "gate_actuation_failed"):
+            registry.set_state(
+                gate_id="partial_open", state="OPEN",
+                actor="owner@example.test", purpose="bounded test",
+                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                approval_ref="approval-partial-open",
+            )
+        self.assertEqual(actuator.get_state(), GateState.CLOSED)
+        self.assertTrue(any(event[0] == "gate_state_compensated_closed" for event in self.events))
+        failed = [event for event in self.events if event[0] == "gate_state_failed"][-1]
+        self.assertEqual(failed[1]["compensation"], "closed_and_verified")
+        self.assertEqual(failed[1]["actual_state"], "CLOSED")
+
+    def test_failed_open_compensation_is_audited_as_unresolved(self):
+        class CannotCloseAfterPartialOpen(FakeActuator):
+            def set_state(self, state, *, actor, purpose, expires_at, approval_ref):
+                if state == GateState.OPEN:
+                    self.state = GateState.OPEN
+                    raise RuntimeError("simulated partial open")
+                if state == GateState.CLOSED:
+                    raise RuntimeError("simulated close failure")
+                super().set_state(
+                    state, actor=actor, purpose=purpose,
+                    expires_at=expires_at, approval_ref=approval_ref,
+                )
+
+        actuator = CannotCloseAfterPartialOpen()
+        registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: actor == "owner@example.test",
+            audit=lambda event, details, actor, correlation_id:
+                self.events.append((event, details, actor, correlation_id)),
+        )
+        registry.register(
+            GateSpec(gate_id="unresolved_open", authority="fixture"),
+            actuator,
+        )
+        with self.assertRaisesRegex(GateActuatorError, "gate_actuation_failed"):
+            registry.set_state(
+                gate_id="unresolved_open", state="OPEN",
+                actor="owner@example.test", purpose="bounded test",
+                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                approval_ref="approval-unresolved-open",
+            )
+        self.assertEqual(actuator.get_state(), GateState.OPEN)
+        self.assertTrue(any(event[0] == "gate_state_compensation_failed" for event in self.events))
+        failed = [event for event in self.events if event[0] == "gate_state_failed"][-1]
+        self.assertEqual(failed[1]["compensation"], "failed")
+        self.assertEqual(failed[1]["actual_state"], "OPEN")
+
     def test_concurrent_state_changes_are_serialized_per_gate(self):
         class SlowActuator(FakeActuator):
             def __init__(self):
