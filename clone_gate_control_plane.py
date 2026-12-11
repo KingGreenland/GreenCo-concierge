@@ -273,11 +273,15 @@ def status() -> dict:
         blockers=["recovery_artifact_and_isolation_evidence_required_per_action"],
     )
     sandbox = sandbox_runner.status()
+    sandbox_safe = (
+        sandbox.get("network_policy") == "deny-all"
+        and sandbox.get("guest_receives_render_api_key") is False
+    )
     states["sandbox_execution"].update(
-        state="enabled" if sandbox.get("execution_enabled") else "disabled_or_not_ready",
-        ready=sandbox.get("execution_enabled") is True,
+        state="enabled" if sandbox.get("execution_enabled") else "disabled_safe",
+        ready=sandbox_safe,
         evidence=sandbox,
-        blockers=[] if sandbox.get("execution_enabled") else ["sandbox_not_enabled_and_verified"],
+        blockers=[] if sandbox_safe else ["sandbox_deny_all_policy_not_verified"],
     )
     states["agent_work_order_approval"].update(
         state="owner_approval_required",
