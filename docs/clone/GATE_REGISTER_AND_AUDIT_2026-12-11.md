@@ -207,3 +207,13 @@ These test names establish that test coverage was authored; they do **not** esta
 - **Defect found in this review:** none established in the inspected source/tests. No speculative code change made.
 - **Status:** **SOURCE + MOCKED REGRESSION REVIEW COMPLETE; LIVE ATTESTATION OPEN/BLOCKED**. No DB URL, secret, environment setting, schema or data was read/changed by this audit. No DB query was issued.
 - **Mapped master tasks:** CLONE-TASK-001 (Clone-only DB/queue scope), CLONE-TASK-010 (acceptance suite), CLONE-TASK-016 (durable queue integration), CLONE-TASK-025 (master register/reconciliation).
+
+
+## R-007 — Librarian HTML active-content stripping defect (G-006/G-007)
+- **Finding:** `librarian_connection_checker._extract_text()` used a doubled backslash in the raw regular expression intended to match closing `script`/`style` tags. The expression therefore did not use the intended capture-group backreference, so script/style bodies could survive HTML stripping and enter extracted research text. This is a concrete parser defect, not a missing configuration gate.
+- **Repair:** corrected the closing-tag backreference to a single regex backreference. Added a regression test proving visible page text remains while script and style contents are removed.
+- **Scope:** isolated branch only; no external fetch, database access, Matrix mutation, scanner activation, or deployment.
+- **Verification:** source and test commits recorded below. **CI verification pending**; do not mark this repair closed until the exact branch-head workflow passes and its test log is inspected.
+- **Related finding:** the Librarian DB identity helper also requires `GREENCO_CLONE_DATABASE_SERVICE_ID` but currently only checks that it is non-empty and returns it; it does not compare it with an independently verified database resource identity. This is not a valid service-identity attestation by itself. Keep G-001/G-004 and the Librarian batch blocked until a trustworthy Clone DB resource-ID source is established; do not invent or infer one from the hostname.
+- **Commits:** source `23fe2d3ce36e4049a455c5d96dff70adad0cea33`; regression test `1b9de46e3aa2e1b9d2615df7b37879d6c775b8cc`.
+- **Master tasks:** CLONE-TASK-004, CLONE-TASK-005, CLONE-TASK-008, CLONE-TASK-010, CLONE-TASK-018, CLONE-TASK-025, CLONE-TASK-026.
