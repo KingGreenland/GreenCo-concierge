@@ -1536,3 +1536,10 @@ Safety: no Google Cloud dependency, no password or token committed to source, no
 - Corrected the disposable PostgreSQL acceptance workflow to run KJV policy acceptance on pull requests and feature pushes, index the authored library, and verify retrieval of the new ethics guide.
 - Removed the stale automatic KJV seeder invocation. Full-text ingestion now remains deliberately gated on a locally supplied, fingerprint-verified corpus file; CI does not download or silently ingest the Bible.
 - Exact-head CI for this correction is pending. Disposable CI Matrix retrieval is the target acceptance; live Clone Matrix ingestion and agent access remain unverified.
+
+
+### 2026-12-10 — KJV ethics policy test assertion repair
+
+- The first exact-head regression run executed 1,811 tests and found one failure: a case-sensitive assertion did not account for the capitalized first word in the policy's role metadata.
+- Corrected the new test to compare normalized lowercase text. No policy content or runtime behavior was weakened.
+- Exact-head CI rerun pending.
