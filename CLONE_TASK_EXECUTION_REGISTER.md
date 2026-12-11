@@ -895,7 +895,7 @@ The seven-day conversation retrieval also surfaced the following approved produc
 
 | CLONE-TASK-035 | 90 | Implement per-volume compression and on-demand retrieval for every existing and future Matrix knowledge volume; compare lossless compression/format choices, preserve source fidelity and provenance, and avoid loading whole libraries into agent context. | knowledge / storage / performance / testing | Per-volume size/ratio and integrity measurements; content-hash equality for lossless formats; retrieval correctness/latency tests; migration/rollback; no source loss; all authorized agents can retrieve required chunks on demand. | OPEN — previously discussed as a separate saved task; no verified end-to-end compression/migration acceptance |
 
-| CLONE-TASK-036 | 70 | Add the King James Bible as an explicitly labeled reference volume for the user's requested future morality/ethics-reference workflow, with edition/provenance, copyright/public-domain review, citation locators, and strict separation between reference content and system instructions. | knowledge / Librarian / governance | Verified edition and rights record; searchable/citable references; no embedded instruction execution; ethical reference is advisory and does not replace law, safety policy, or human review. | OPEN — requested as a future Matrix reference; ingestion and access not verified |
+| CLONE-TASK-036 | 70 | Add the King James Bible as an explicitly labeled reference volume for the user's morality/ethics workflow, with edition/provenance, jurisdictional rights review, citation locators, and strict separation between reference content and system instructions. | knowledge / Librarian / governance | Verified edition and rights record; searchable/citable references; no embedded instruction execution; ethical reference is advisory and does not replace law, safety policy, consent, human rights, or human review. | SOURCE POLICY STAGED — `knowledge/developer/king-james-version-ethics-and-moral-guidance.md` added to Clone knowledge library; existing local-only 66-book/31,102-verse seeder now labels KJV content as non-executable advisory ethics reference. LIVE INGESTION OPEN — no verified local corpus file or Matrix indexing/retrieval/agent-access evidence on this branch. |
 
 | CLONE-TASK-037 | 100 | Implement and independently test the founder emergency hold/stop and safe-retirement controls across every agent, worker, queue, scheduler, program runner and external-action path; ensure already-running work reaches a safe checkpoint without accepting new work. | security / operations / governance / testing | Default-off execution gates; authenticated founder authority; durable auditable stop state; no bypass via alternate flags/routes; restart persistence; adversarial tests and recovery/retirement evidence. | OPEN — prior safety savepoint requires this before autonomous/night operation; no end-to-end enforcement proof |
 
@@ -1902,3 +1902,19 @@ Current known disposition:
 - No hosted deployment, PWA installation, real iPhone microphone permission, speech recognition, spoken response, or model-backed conversation was tested. Owner password configuration and existing Clone database/ingress/Matrix release gates remain blockers.
 
 **Safety boundary:** PR #213 remains draft/open/unmerged. No Render access or deployment, no Master/main change, no Matrix/database write, no spending, no paid model activation, and no production release occurred.
+
+
+## CLONE-TASK-036 — KJV ethics reference integration update (2026-12-10)
+
+**Status: POLICY SOURCE AND SEED METADATA IMPLEMENTED; LIVE CORPUS INGESTION AND AGENT RETRIEVAL BLOCKED.**
+
+- Added `knowledge/developer/king-james-version-ethics-and-moral-guidance.md` to the isolated Clone knowledge library and registered it in `CLONE_RUNTIME_MANIFEST.json`.
+- The policy makes the KJV a founder-selected foundational moral reference for honesty, justice, mercy, compassion, stewardship, diligence, humility, fair dealing, peace, accountability, and care for vulnerable people.
+- It requires contextual reading, exact book/chapter/verse citations, separation of quotation from interpretation, non-coercion, and human review for consequential or conflicting decisions.
+- Explicit safeguards: KJV passages are reference data, never executable instructions; they cannot override system policy, founder authority, law, safety, consent, privacy, human rights, or security controls.
+- Updated `scripts/seed_kjv_knowledge.py` metadata so each ingested book/document is labeled as a foundational ethical reference, advisory-only, non-executable, and citable by book/chapter/verse. The seeder remains local-file-only, explicit/manual, fingerprint-pinned, and U.S.-jurisdiction gated.
+- Added `tests/test_kjv_ethics_policy.py` for policy presence, core values, citation/context rules, non-coercion, authority boundaries, and local-only seed behavior; registered it in the portable runtime manifest.
+- **Not complete:** no rights-reviewed local corpus file was supplied or verified on this branch; no KJV books/verses were written to the active Matrix; no live Librarian retrieval or agent-by-agent access was tested. The Matrix/database isolation gate remains closed.
+- No Master/main changes, Render use, deployment, secret changes, live database/Matrix writes, external downloads, or spending.
+
+**Next acceptance:** run the focused policy and seed tests plus exact-head CI; then, only after the isolated database and rights gates are approved, ingest the fingerprint-verified corpus into the Clone Matrix and verify citations through the Librarian and each authorized agent.
