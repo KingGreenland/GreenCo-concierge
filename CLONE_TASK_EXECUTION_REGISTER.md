@@ -1538,11 +1538,15 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 
 ## 2026-12-11 — CLONE-TASK-048: Simplify and complete supervisory test-window control
 
+**Classification: TESTING FEATURE (Clone internal testing only; not a production feature).**
+
 **Status: IN PROGRESS — design repair committed for review; runtime implementation and acceptance remain open.**  
 **Scope:** Clone-only feature branch. Master and production remain untouched.  
 **Related review:** Draft PR #215, feature/clone-supervisor-gate-controller.
 
 ### Owner direction
+
+Owner explicitly classified this work as a **testing feature**. Keep it documented and operated as an isolated Clone testing capability; do not expose it as normal customer functionality or treat it as production-ready.
 Owner requested a review of the proposed gate architecture, removal of unnecessary gates, repair of defects found during review, and inclusion of the remaining work in this controlling register for review.
 
 ### Design review and correction
