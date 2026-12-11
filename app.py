@@ -1292,6 +1292,34 @@ class Handler(BaseHTTPRequestHandler):
             if not greenco_clone_control.coordination_route_allowed("GET", path):
                 self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
                 return
+        if path == "/api/admin/concierge-station":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Concierge Station is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="concierge-station-read", maximum=30):
+                self.json_response(429, {"error": "Concierge Station request limit reached"})
+                return
+            member_id = (parse_qs(parsed.query).get("member_id") or [None])[0]
+            try:
+                import concierge_station_controller
+                self.json_response(200, concierge_station_controller.status(
+                    actor=actor, member_id=member_id
+                ))
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except concierge_station_controller.ConciergeStationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Concierge Station status unavailable",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/gate-control-plane":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
@@ -2826,6 +2854,36 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/concierge-station/action":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Concierge Station is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="concierge-station-action", maximum=5):
+                self.json_response(429, {"error": "Concierge Station action rate limit reached"})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid Concierge Station action is required"})
+                return
+            try:
+                import concierge_station_controller
+                result = concierge_station_controller.dispatch(actor=actor, payload=payload)
+                self.json_response(200, {"result": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except concierge_station_controller.ConciergeStationError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(409, {"error": "Concierge Station action blocked",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/gate-control-plane/actuate":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
