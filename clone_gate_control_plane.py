@@ -163,8 +163,17 @@ class GateControlPlaneError(RuntimeError):
     pass
 
 
+def _registered_state_adapters() -> set[str]:
+    try:
+        import concierge_gate_contract
+        return {item["gate_id"] for item in concierge_gate_contract.gate_actuator_inventory()}
+    except Exception:
+        return set()
+
+
 def inventory() -> list[dict]:
     """Return the canonical inventory; definitions are not claims of readiness."""
+    registered = _registered_state_adapters()
     items = []
     for gate in GATES:
         item = asdict(gate)
@@ -173,8 +182,8 @@ def inventory() -> list[dict]:
             if gate.control_class == "owner_actuator" else []
         )
         item["state_contract_status"] = (
-            "adapter_pending" if gate.control_class == "owner_actuator"
-            else "not_an_operator_actuator"
+            ("registered" if gate.gate_id in registered else "adapter_pending")
+            if gate.control_class == "owner_actuator" else "not_an_operator_actuator"
         )
         item["capability_class"] = "UNCLASSIFIED"
         item["classification_status"] = "evidence_collection_pending"
@@ -191,6 +200,7 @@ def status() -> dict:
     import librarian_connection_checker
     import greenco_knowledge_matrix
 
+    registered_adapters = _registered_state_adapters()
     states = {
         item.gate_id: {
             "gate_id": item.gate_id,
@@ -204,8 +214,8 @@ def status() -> dict:
                 if item.control_class == "owner_actuator" else []
             ),
             "state_contract_status": (
-                "adapter_pending" if item.control_class == "owner_actuator"
-                else "not_an_operator_actuator"
+                ("registered" if item.gate_id in registered_adapters else "adapter_pending")
+                if item.control_class == "owner_actuator" else "not_an_operator_actuator"
             ),
             "capability_class": "UNCLASSIFIED",
             "classification_status": "evidence_collection_pending",
