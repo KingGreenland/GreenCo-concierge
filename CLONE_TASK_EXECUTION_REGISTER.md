@@ -1754,3 +1754,22 @@ Replan and reprogram the master controller to operate from the Concierge Station
 
 ### Acceptance
 The task remains open until Station UI and backend integration are implemented, each exposed action passes authorization and read-back, three-state actuator behavior is tested, base-vs-optional classification has evidence, revocation/containment is verified, exact-head CI passes, and isolated Clone acceptance is independently recorded. Source presence or mocked tests alone are not completion.
+
+
+### 2026-12-11 — CLONE-TASK-050 implementation checkpoint: Concierge Station integration
+
+**Status: SOURCE INTEGRATION AUTHORED; latest exact-head CI pending; runtime acceptance open.**
+
+- [x] Added `concierge_station_controller.py` as the Clone-only orchestration facade for gate and license workflows.
+- [x] Added GET `/api/admin/concierge-station` for consolidated gate status and optional member commercial/identity records.
+- [x] Added POST `/api/admin/concierge-station/action` for strict gate, license-grant and license-status dispatch.
+- [x] Facade independently verifies the configured owner allowlist, delegates gate actions to the existing gate control plane, delegates license writes to `member_commercial`, and verifies read-back.
+- [x] Both Station endpoints require isolated Clone deployment, same-origin HTTPS, authenticated owner, and request rate limits.
+- [x] Reworked owner-console gate and licensing UI requests to use the Concierge Station facade rather than calling the subsystem APIs directly.
+- [x] Added the Station controller and architecture document to the Clone runtime manifest.
+- [x] Added regression coverage for owner denial, gate delegation/read-back, license issuance/read-back, route placement and Station UI wiring.
+- [x] Latest source change committed at `387f821bc8dbd4e75f255f2c723e0f7ed4ab80a3`; GitHub Actions run #9946 (run ID 48851835570) was pending at this checkpoint.
+
+**Not yet implemented or accepted:** three-state NORMAL_OPERATIONAL/OPEN/CLOSED transitions for each real actuator; exhaustive base/optional/security classification; entitlement evaluation across every capability; revocation propagation to all session/token/agent/connector enforcement points; verified incident containment; independent runtime acceptance. These remain open and must not be inferred from the Station UI or controller facade.
+
+**No live actions:** no merge, deployment, migration, Matrix write, live gate operation, credential change, network-egress change, payment, paid service, Master or production action.
