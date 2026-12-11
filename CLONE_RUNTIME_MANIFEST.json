@@ -232,6 +232,7 @@
     "member_emergency_profile.py",
     "member_identity.py",
     "member_projects.py",
+    "migrations/20261211_clone_gate_protocol_state.sql",
     "migrations/20261211_clone_gate_state.sql",
     "migrations/20261211_clone_supervisor.sql",
     "model_gateway.py",
@@ -264,6 +265,7 @@
     "tests/test_clone_database_only_knowledge_retrieval.py",
     "tests/test_clone_external_smoke.py",
     "tests/test_clone_gate_control_plane.py",
+    "tests/test_clone_gate_state_store.py",
     "tests/test_clone_interface_speech.py",
     "tests/test_clone_mcp_bridge.py",
     "tests/test_clone_operating_cycle.py",
@@ -306,8 +308,7 @@
     "tests/test_video_worker_client.py",
     "video_evolution.py",
     "video_worker_client.py",
-    "workforce_role_adapter.py",
-    "tests/test_clone_gate_state_store.py"
+    "workforce_role_adapter.py"
   ],
   "excluded_paths": [
     ".git/",
