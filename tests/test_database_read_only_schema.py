@@ -45,6 +45,12 @@ class DatabaseReadOnlySchemaTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "program_artifacts"):
                 database.verify_schema_read_only()
 
+    def test_component_table_verifier_rejects_untrusted_identifiers_before_db_access(self):
+        with patch.object(database, "application_read_only_connection") as connect:
+            with self.assertRaises(ValueError):
+                database.verify_tables_read_only(["member_accounts; DROP TABLE member_accounts"])
+        connect.assert_not_called()
+
     def test_core_database_get_routes_do_not_call_schema_bootstrap(self):
         from pathlib import Path
         source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
@@ -57,6 +63,9 @@ class DatabaseReadOnlySchemaTests(unittest.TestCase):
         self.assertIn("verify_tables_read_only(", get_source)
         self.assertNotIn(".initialize()", get_source)
         self.assertNotIn("member_commercial.ensure_member(member_id)", get_source)
+        self.assertNotIn("member_identity.ensure_identity(", get_source)
+        self.assertNotIn("greenco_ai_registry.ensure_schema()", get_source)
+        self.assertNotIn("secure_concierge_transport.poll_outbound(", get_source)
         self.assertNotIn("greenco_ai_registry.ensure_schema()", get_source)
 
 
