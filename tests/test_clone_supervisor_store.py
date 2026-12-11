@@ -79,6 +79,32 @@ class SupervisorStoreTests(unittest.TestCase):
         with patch.object(store.database, "connection", return_value=conn):
             self.assertFalse(store.reserve_window(window))
 
+    def test_save_window_preserves_open_state_on_incomplete_rollback(self):
+        conn = Connection([
+            Result({"windows":"clone_supervisor_windows","events":"clone_supervisor_events",
+                    "active_window_index":"clone_supervisor_one_active_window_idx"}),
+            Result({"window_id":"w1"}),
+            Result({}),
+        ])
+        window = {"window_id":"w1","actor":"owner","status":"rollback_incomplete",
+                  "regular_mode_snapshot":{},"rollback_errors":["close_failed"]}
+        with patch.object(store.database, "connection", return_value=conn):
+            store.save_window(window)
+        update = conn.queries[1][0]
+        self.assertIn("ELSE internal_open", update)
+        self.assertNotIn("internal_open=%s", update)
+
+    def test_close_retry_accepts_already_closing_window(self):
+        conn = Connection([
+            Result({"windows":"clone_supervisor_windows","events":"clone_supervisor_events",
+                    "active_window_index":"clone_supervisor_one_active_window_idx"}),
+            Result({"window_id":"w1"}),
+            Result({}),
+        ])
+        with patch.object(store.database, "connection", return_value=conn):
+            store.mark_internal_closed("w1", "owner", "retry")
+        self.assertIn("'closing'", conn.queries[1][0])
+
     def test_finish_window_preserves_internal_open_on_restore_failure(self):
         conn = Connection([
             Result({"windows":"clone_supervisor_windows","events":"clone_supervisor_events",
