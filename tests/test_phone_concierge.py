@@ -1,0 +1,32 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class PhoneConciergeTests(unittest.TestCase):
+    def test_phone_page_uses_clone_only_routes(self):
+        source = (ROOT / "phone-concierge.html").read_text(encoding="utf-8")
+        self.assertIn("/api/clone-interface/availability", source)
+        self.assertIn("/api/clone-interface/command", source)
+        self.assertIn("greenco-concierge-evolution-test", source)
+        self.assertIn("master_concierge_connected===false", source)
+
+    def test_voice_input_and_read_aloud_are_optional(self):
+        source = (ROOT / "phone-concierge.html").read_text(encoding="utf-8")
+        self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", source)
+        self.assertIn("speechSynthesis", source)
+        self.assertIn("Review the transcript", source)
+
+    def test_phone_manifest_is_installable(self):
+        manifest = (ROOT / "phone-concierge.webmanifest").read_text(encoding="utf-8")
+        self.assertIn('"start_url": "/phone-concierge"', manifest)
+        self.assertIn('"display": "standalone"', manifest)
+
+    def test_server_allows_microphone_only_for_concierge_surfaces(self):
+        source = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('request_path in {"/concierge-widget", "/phone-concierge"}', source)
+        self.assertIn('allow="clipboard-read; clipboard-write; microphone"', source)
+        self.assertIn('path == "/phone-concierge"', source)
+
+if __name__ == "__main__":
+    unittest.main()
