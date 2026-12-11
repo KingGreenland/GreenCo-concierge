@@ -37,7 +37,7 @@ class FakeBackend:
         self.events.append(("close", gate_id, reason))
     def save_window(self, window): self.windows[window["window_id"]] = dict(window)
     def get_active_windows(self):
-        return [w for w in self.windows.values() if w["status"] in {"opening", "active", "rollback_incomplete"}]
+        return [w for w in self.windows.values() if w["status"] in {"opening", "active", "rollback_incomplete", "restore_failed"}]
     def finish_window(self, window_id, *, status, finished_at):
         self.windows[window_id]["status"] = status
         self.windows[window_id]["finished_at"] = finished_at
