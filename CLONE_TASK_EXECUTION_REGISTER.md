@@ -1562,6 +1562,8 @@ Subsystems retain their existing local authorization and safety checks. The supe
 - Added verification that the external-source gate is closed before and after the window.
 - Added regular-mode snapshot and restoration contract.
 - Added explicit failure state when restoration fails; no false success status.
+- Closed a second authorization flaw: closing a window now requires fresh backend authorization; recovery uses a separately authorized Clone recovery principal.
+- Added an atomic window-reservation requirement to prevent two simultaneous requests from opening overlapping test windows.
 - Added bounded window duration, active-window exclusion, expiry recovery and audit events.
 - Added fake-backend tests for owner denial, each failed preflight, external hard-deny, open rollback, restoration, expiry and invalid time input.
 
