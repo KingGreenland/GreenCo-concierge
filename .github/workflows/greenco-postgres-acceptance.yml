@@ -10,6 +10,7 @@ on:
     branches:
       - feature/concierge-evolution-coordinator
       - fix/librarian-retrieval-observability-and-gap-gating
+      - feature/clone-gate-audit-register-2026-12-11
       - 'fix/**'
       - 'integration/**'
 jobs:
