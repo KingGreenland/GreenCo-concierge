@@ -34,6 +34,10 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://greenco_test:greenco_test_password@127.0.0.1:5432/greenco_test
+      RENDER_SERVICE_ID: srv-dc9j8jou01pc73a9sa10
+      GREENCO_CLONE_DB_ISOLATED: 'true'
+      GREENCO_CLONE_DATABASE_NAME: greenco_test
+      GREENCO_CLONE_DATABASE_HOST: 127.0.0.1
       INTAKE_ENABLED: 'false'
       COMPLAINT_INTAKE_ENABLED: 'false'
       PARTICIPATION_INTAKE_ENABLED: 'false'
