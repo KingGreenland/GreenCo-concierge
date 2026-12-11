@@ -44,8 +44,8 @@ class GateControlProtocol:
             gate_id: {
                 "gate_id": gate_id, "kind": "internal_program_gate",
                 "observed_state": "UNKNOWN", "desired_state": None,
-                "program_id": None, "switch_id": None, "actuator_id": None,
-                "commissioning_status": "OPEN", "override_active": False,
+                "program_id": None, "affected_functions": [], "switch_id": None, "actuator_id": None,
+                "commissioning_status": "UNCOMMISSIONED", "override_active": False,
                 "interlocks_verified": False, "last_feedback_at": None,
                 "pending_command_id": None,
             }
@@ -54,8 +54,8 @@ class GateControlProtocol:
         self._gates[OUTSIDE_ACCESS_GATE_ID] = {
             "gate_id": OUTSIDE_ACCESS_GATE_ID, "kind": "outside_access_boundary",
             "observed_state": "UNKNOWN", "desired_state": "CLOSED",
-            "program_id": None, "switch_id": None, "actuator_id": None,
-            "commissioning_status": "OPEN", "override_active": False,
+            "program_id": None, "affected_functions": [], "switch_id": None, "actuator_id": None,
+            "commissioning_status": "UNCOMMISSIONED", "override_active": False,
             "interlocks_verified": False, "last_feedback_at": None,
             "control_status": "DEFAULT_CLOSED_UNVERIFIED",
             "pending_command_id": None,
@@ -76,7 +76,7 @@ class GateControlProtocol:
                     gate = self._gates[gate_id]
                     allowed_fields = {
                         "gate_id", "kind", "observed_state", "desired_state",
-                        "program_id", "switch_id", "actuator_id", "commissioning_status",
+                        "program_id", "affected_functions", "switch_id", "actuator_id", "commissioning_status",
                         "override_active", "interlocks_verified", "last_feedback_at",
                         "pending_command_id", "control_status", "last_override_actor",
                         "last_override_reason", "last_override_function",
@@ -95,6 +95,11 @@ class GateControlProtocol:
                         raise ValueError("persisted_gate_program_identity_invalid")
                     if persisted.get("pending_command_id") is not None and not isinstance(persisted.get("pending_command_id"), str):
                         raise ValueError("persisted_gate_pending_command_invalid")
+                    functions = persisted.get("affected_functions", [])
+                    if (not isinstance(functions, list) or len(functions) > 64
+                            or any(not isinstance(value, str) or not value.strip() or len(value) > 120
+                                   for value in functions)):
+                        raise ValueError("persisted_gate_function_mapping_invalid")
                     gate.update(deepcopy(persisted))
                     # A process restart invalidates old feedback and outstanding
                     # commands. Reconciliation must occur before any program resumes.
@@ -313,11 +318,16 @@ class GateControlProtocol:
             raise GateControlError("function_id_required")
         with self._lock:
             gate = self._require_gate(gate_id)
-            if target_state == "OPEN" and gate_id == OUTSIDE_ACCESS_GATE_ID:
-                final_test_open = self._window_active() and function_id == "final_full_system_exploration"
-                access_open = function_id == "access"
-                if not (final_test_open or access_open):
-                    raise GateControlError("outside_gate_open_requires_authorized_access_or_active_final_test_window")
+            if target_state == "OPEN":
+                mapped_functions = set(gate.get("affected_functions") or [])
+                outside_access = gate_id == OUTSIDE_ACCESS_GATE_ID and function_id == "access"
+                final_test_open = (
+                    gate_id == OUTSIDE_ACCESS_GATE_ID
+                    and function_id == "final_full_system_exploration"
+                    and self._window_active()
+                )
+                if function_id not in mapped_functions and not outside_access and not final_test_open:
+                    raise GateControlError("override_function_not_mapped_to_gate")
             if gate["observed_state"] == "UNKNOWN" and target_state == "OPEN":
                 raise GateControlError("unknown_observed_state_fails_closed")
             if target_state == "OPEN" and not gate.get("interlocks_verified"):
@@ -442,6 +452,13 @@ class GateControlProtocol:
                 hold_reason = "gate_not_verified_open"
             elif gate.get("interlocks_verified") is not True:
                 hold_reason = "interlocks_not_verified"
+            elif (
+                function_id not in set(gate.get("affected_functions") or [])
+                and not (gate_id == OUTSIDE_ACCESS_GATE_ID and function_id in {
+                    "access", "final_full_system_exploration",
+                })
+            ):
+                hold_reason = "affected_function_not_mapped"
             elif gate.get("last_override_function") != function_id:
                 hold_reason = "override_function_mismatch"
             decision = "HOLD" if hold_reason else "ALLOW_SIMULATED_FUNCTION"
