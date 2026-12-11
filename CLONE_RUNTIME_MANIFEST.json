@@ -306,7 +306,8 @@
     "tests/test_video_worker_client.py",
     "video_evolution.py",
     "video_worker_client.py",
-    "workforce_role_adapter.py"
+    "workforce_role_adapter.py",
+    "tests/test_clone_gate_state_store.py"
   ],
   "excluded_paths": [
     ".git/",
