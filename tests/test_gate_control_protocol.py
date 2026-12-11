@@ -199,9 +199,17 @@ class GateControlProtocolTests(unittest.TestCase):
             self.g.release_override(
                 gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True,
             )
-        gate = self.g.snapshot()["gates"][-1]
+        snapshot = self.g.snapshot()
+        gate = snapshot["gates"][-1]
         self.assertEqual(gate["control_status"], "HOLD_STATE_CONFLICT")
         self.assertTrue(gate["override_active"])
+        self.assertEqual(
+            snapshot["recent_events"][-1]["event"],
+            "override_handoff_blocked_state_conflict",
+        )
+        self.assertEqual(
+            snapshot["recent_events"][-1]["details"]["decision"], "hold",
+        )
 
     def test_handoff_requires_verified_associated_program_identity(self):
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
