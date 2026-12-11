@@ -1469,9 +1469,9 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, content_type, body, no_store=False, head_only=False):
+    def respond(self, status, content_type, body, no_store=False, head_only=False, extra_headers=None):
         request_path = urlparse(self.path).path
-        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app"}
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app", "/auth/login"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
@@ -1502,6 +1502,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=()" if request_path in {"/concierge-widget", "/phone-concierge"} else ("camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()"))
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
+        for header_name, header_value in (extra_headers or []):
+            self.send_header(header_name, header_value)
         self.end_headers()
         if not head_only:
             try:
@@ -1509,8 +1511,8 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 return
 
-    def json_response(self, status, payload):
-        self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
+    def json_response(self, status, payload, extra_headers=None):
+        self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True, extra_headers=extra_headers)
 
     def read_raw_body(self, max_bytes=16000):
         try:
@@ -2354,21 +2356,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
         if path == "/auth/login":
-            if not owner_auth.configured():
-                self.respond(503, "text/plain", "Owner sign-in is not configured. Contact the GreenCo administrator.", no_store=True)
+            if owner_auth.password_login_configured():
+                try:
+                    page = (ROOT / "owner-login.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(503, "text/plain", "GreenCo owner sign-in page is unavailable.", no_store=True)
                 return
-            try:
-                state, nonce = owner_auth.new_state()
-                location = owner_auth.login_url(state, nonce)
-                self.send_response(302)
-                self.send_header("Location", location)
-                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                return
-            except Exception:
-                self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
-                return
+            if owner_auth.google_login_configured():
+                try:
+                    state, nonce = owner_auth.new_state()
+                    location = owner_auth.login_url(state, nonce)
+                    self.send_response(302)
+                    self.send_header("Location", location)
+                    self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                except Exception:
+                    self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
+                    return
+            self.respond(503, "text/plain", "Founder sign-in is not configured. GreenCo owner password setup is required.", no_store=True)
+            return
         elif path == "/auth/callback":
             query = parse_qs(urlparse(self.path).query)
             state = (query.get("state") or [""])[0]
@@ -2506,6 +2515,12 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.respond(500, "text/plain", "Funding and Markets page unavailable")
         elif path == "/owner-app":
+            if not self.authorized():
+                self.send_response(303)
+                self.send_header("Location", "/auth/login")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             try:
                 page = (ROOT / "owner-console.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
@@ -2545,6 +2560,12 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     self.respond(500, "text/plain", "Development workspace unavailable", no_store=True)
         elif path == "/admin":
+            if not self.authorized():
+                self.send_response(303)
+                self.send_header("Location", "/auth/login")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             try:
                 page = (ROOT / "admin.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
@@ -3172,6 +3193,35 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/auth/login":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin sign-in rejected"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required for founder sign-in"})
+                return
+            if not owner_auth.password_login_configured():
+                self.json_response(503, {"error": "GreenCo owner password sign-in is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="owner-password-login", maximum=5):
+                self.json_response(429, {"error": "Too many sign-in attempts. Wait before trying again."})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Enter your GreenCo owner email and password"})
+                return
+            email = str(payload.get("email", "")).strip().lower()
+            password = payload.get("password", "")
+            if not isinstance(password, str) or not owner_auth.verify_owner_password(email, password):
+                self.json_response(401, {"error": "The owner email or password is incorrect"})
+                return
+            try:
+                session = owner_auth.make_session(email)
+                cookie = owner_auth.SESSION_COOKIE + "=" + session + "; Max-Age=" + str(owner_auth.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                self.json_response(200, {"authenticated": True, "email": email}, [("Set-Cookie", cookie)])
+            except Exception:
+                self.json_response(503, {"error": "Founder session could not be created"})
+            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
