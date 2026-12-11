@@ -70,6 +70,13 @@ class InternalTestSystemTests(unittest.TestCase):
         self.assertIn("execution_security", report["coverage_domains"])
 
 
+    def test_clone_gate_control_plane_has_its_own_test_plan(self):
+        report = testing.build_system_assessment(Path(__file__).resolve().parents[1])
+        self.assertIn("clone_gate_control_plane", report["component_test_plans"])
+        row = next(item for item in report["components"] if item["id"] == "clone_gate_control_plane")
+        self.assertIn("clone_gate_state_store.py", row["dependencies"])
+        self.assertIn("physical_control_safety", report["coverage_domains"])
+
     def test_source_inventory_has_explicit_domains_for_all_modules(self):
         report = testing.build_system_assessment(Path(__file__).resolve().parents[1])
         self.assertTrue(report["source_inventory_complete"],
