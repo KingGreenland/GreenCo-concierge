@@ -1,54 +1,74 @@
-# Clone supervisory test-window controller
+# Clone Supervisor Gate Controller
 
-**Scope:** isolated Clone Concierge only. Master and production are outside this controller's authority.
+**Classification:** Clone internal testing feature only.  
+**Scope:** isolated Clone feature branch; never Master or production.  
+**Authority:** owner-authenticated Clone control plane; subsystem-owned gates remain authoritative.
 
-## Simplified design decision
+## Operating model
 
-Use **one internal guarded-test window**, not a separate open/close gate for every subsystem. The following are preflight controls, not independent gates:
+There is one central Clone Gate Control Plane. It inventories controls, reports state, and dispatches only explicitly allowed actions to the subsystem that owns each gate. It does not bypass permissions or convert readiness checks into operator toggles.
 
-1. Clone owner identity and authorization.
-2. Clone service/database isolation plus Matrix/data and agent permission boundaries.
-3. Safe execution/quarantine readiness plus audit/recovery readiness.
+The central registry distinguishes:
+- **Owner actuators:** explicit actions delegated to an authoritative subsystem.
+- **Readiness preflights:** read-only checks; never manually overridden.
+- **Evidence/admission controls:** decisions based on source, scanner, provenance, rights and review evidence.
+- **Enforcement controls:** actual security enforcement points requiring independent verification.
 
-Each preflight must return a verified pass from the real Clone adapter. A missing, false, or unknown result blocks the window. Individual services retain their normal permissions and safety enforcement; the supervisor does not bypass them.
+## Owner-operated Librarian gate
 
-The **outside-in Internet source gate remains a separate hard-deny**. It is forced closed before opening, excluded from the test window, and checked again at close. The supervisor must never open it.
+The Librarian owns the existing Connection Checker session gate. The owner operates it through:
 
-## Window lifecycle
+- POST /api/admin/gate-control-plane/actuate
+- gate_id=librarian_connection_checker
+- action=open with a bounded purpose, or action=close with a session_id.
 
-- Owner authorization is checked by the backend, not by a caller-supplied boolean.
-- Default window: 15 minutes; hard maximum: 30 minutes.
-- A durable snapshot of regular Clone mode is recorded before opening.
-- The backend opens one guarded internal test window only after all preflights pass.
-- Any open failure triggers close, regular-mode restoration, and an external-source hard-close attempt.
-- Owner close or expiry closes the test window, restores regular Clone mode, and verifies the external-source gate remains closed.
-- Failed restoration is recorded as a failure and must not be described as a successful return to regular mode.
-- Startup/periodic recovery must reconcile expired or interrupted windows using durable records.
+The route is Clone-only, same-origin, HTTPS-only, rate-limited and requires a valid signed owner session. The Librarian module independently checks the exact configured owner allowlist. It then checks Clone database isolation and Checker schema. OPEN additionally requires malware scanner self-test and Matrix schema readiness. It delegates to the existing connection_checker_store lifecycle and reads back the resulting state before reporting success.
 
-## Required backend integration before runtime activation
+CLOSE first seals the session so new transfers cannot be added. Existing requested/transferring downloads must reach terminal states before the session can close. If transfers remain pending, the actuator reports a blocked close; it does not claim success. When all transfers are terminal, the Librarian store's existing auto-close logic may close the sealed session, and the owner can verify closed state through the control-plane status endpoint.
 
-- Durable, atomic Clone-only window/snapshot/audit storage.
-- Actual owner authentication and authorization; no agent self-elevation.
-- Real implementations for all five required preflight results in clone_supervisor_gate_controller.py.
-- Atomic open/close and regular-mode restoration, including worker/queue routing and test-only service permissions.
-- Hard deny on the outside-in Internet source at the actual network/egress enforcement point, not merely in this controller.
-- Startup and periodic expiry recovery, plus alerts for incomplete restoration.
-- Tests for each preflight pass/fail/unknown, owner denial, concurrent window denial, open failure, close failure, restart recovery, audit integrity, normal-mode restoration, and external-source bypass attempts.
+This session gate controls the Librarian's bounded acquisition workflow. It does not enable arbitrary network access or prove network egress is denied.
 
-## Current status
+## Internal Clone test window
 
-The feature branch now contains a simplified controller contract and fake-backend unit tests. The former separate auth, database, Matrix, agent, audit, worker, scanner, and Connection Checker gate list has been collapsed into grouped preflight controls behind one internal test-window control. The outside-in Internet source remains separately closed.
+The supervisor's job is separate from the Librarian gate:
+1. Owner opens the Librarian gate through the owner actuator.
+2. Supervisor verifies the Librarian gate is OPEN, runs every required preflight, takes a regular-mode snapshot and opens the bounded internal Clone test window.
+3. Owner closes the Librarian gate through the Librarian actuator.
+4. Supervisor verifies the Librarian gate is CLOSED before closing the internal test window and restoring regular mode.
 
-**Not yet complete:** durable backend, real gate/preflight adapters, actual owner authentication endpoint, egress-level hard deny verification, startup recovery, and CI/runtime acceptance. This is not active live gate control and must not be deployed or treated as complete.
+The supervisor never opens or closes the Librarian gate. If it cannot verify that the Librarian gate is closed, it refuses to restore normal mode or report completion. Expiry recovery also waits for owner gate closure. A recovery identity cannot impersonate the owner or change the Librarian gate.
 
+The supervisor controller contract and fake-backend tests are present, but a durable atomic Clone-only backend, runtime adapters, startup recovery wiring and operational UI remain incomplete. The control plane reports the internal test-window actuator as not operational until those components are implemented and accepted.
 
-## Owner operating note — manual external-gate sequence
+## Gate inventory
 
-**The outside-in external source gate is a manual owner-operated control, not a supervisor-operated gate.** For an approved test session:
+The canonical source inventory is in docs/CLONE_GATE_CONTROL_PLANE_INVENTORY.md and is exposed read-only through GET /api/admin/gate-control-plane. Current classes include owner identity, Clone DB isolation, Librarian Connection Checker, malware scanner, Matrix schema, quarantine/source-rights admission, internal test window, and network-egress enforcement.
 
-1. The owner manually opens the external source gate immediately before testing begins and before the internal guarded-test window is opened.
-2. The owner then starts the internal guarded-test window. The supervisor must not open, close, or otherwise control the external gate.
-3. Immediately when testing is finished, the owner manually closes the external source gate and returns it to its normal operating state. This close must happen directly after testing, not be deferred until later.
-4. The internal test window is then closed/restored and the system verifies normal Clone operation and that the external gate is closed. If the external gate cannot be confirmed closed, treat the session as failed/unsafe and keep further testing blocked.
+A control shown in the inventory is not automatically operational. The status endpoint distinguishes ready, blocked, unknown, not operational and unverified states. The overall readiness indicator fails closed.
 
-This sequence is a documented manual prerequisite and closeout requirement. It does not authorize unattended external access, automatic opening, or bypass of source-level controls. Record the owner, open/close timestamps, gate state evidence and any failure in the test audit. No live gate is opened by this documentation change.
+## Network egress is separate
+
+A closed Checker session is not a network firewall. Actual outside-in egress denial must be proven at the Render/network enforcement point, including bypass attempts. The current repository work does not prove that enforcement. It remains explicitly unverified and is not operator-toggleable through this control plane.
+
+## Audit and safety requirements
+
+Every state-changing actuator must preserve the subsystem's durable audit event and actor identity. The central control plane may add correlation and summary evidence, but cannot replace the subsystem's audit log. Unknown state, failed read-back, missing isolation, unavailable scanner, schema failure, pending transfers, concurrent active session, or failed restore blocks the dependent operation.
+
+No live Render or Matrix activation is part of source development. Do not apply migrations, alter environment variables, deploy, restart, enable egress, or operate Master/production as part of this feature without explicit separate approval.
+
+## Current implementation status
+
+- [x] Canonical gate inventory and typed classifications.
+- [x] Read-only central status endpoint and Clone-only route.
+- [x] Central dispatcher for explicitly allowed Librarian actuator actions.
+- [x] Librarian owner actuator for OPEN/CLOSE with preflight, audit and read-back.
+- [x] Clone-only owner actuator HTTP endpoint; legacy emergency-close route delegates to Librarian.
+- [x] Supervisor scaffold changed to require owner-operated Librarian gate state; removed supervisor external-gate open/close calls.
+- [x] Focused tests authored for actuator delegation and sequencing.
+- [ ] Durable supervisor backend and startup/expiry recovery integration.
+- [ ] Full control-panel UI and gate-by-gate operational controls for remaining actual actuators.
+- [ ] Full regression and exact-head CI verification.
+- [ ] Independent DB isolation/backup-restore, private scanner and network-egress acceptance.
+- [ ] Live Clone operational acceptance after explicit owner authorization.
+
+**Disposition: IN PROGRESS.** Source commits and authored tests are not a claim that the full control system is complete or operational.
