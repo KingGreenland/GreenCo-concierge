@@ -3204,8 +3204,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.secure_transport_request():
                 self.json_response(403, {"error": "HTTPS is required"})
                 return
-            if not self.same_origin_request():
-                self.json_response(403, {"error": "Cross-origin request rejected"})
+            if not self.headers.get("Origin") or not self.same_origin_request():
+                self.json_response(403, {"error": "A same-origin browser request is required"})
                 return
             if not self.authorized():
                 self.json_response(401, {"error": "Owner authentication required"})
