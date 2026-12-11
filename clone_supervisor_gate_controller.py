@@ -18,6 +18,7 @@ REQUIRED_PREFLIGHTS = (
     "safe_execution_and_quarantine",
     "audit_and_recovery_readiness",
     "backup_restore_verified",
+    "recovery_principal_ready",
 )
 
 
