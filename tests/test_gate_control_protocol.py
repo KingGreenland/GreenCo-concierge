@@ -57,6 +57,7 @@ class GateControlProtocolTests(unittest.TestCase):
             command_id=result["command_id"], observed_state="CLOSED",
             interlocks_verified=False, controller_id="SIMULATOR:test")
         self.assertEqual(failed["status"], "HOLD_FAIL_CLOSED")
+        self.assertFalse(failed["physical_actuator_commanded"])
 
     def test_expired_final_window_requests_close_and_never_claims_physical_close(self):
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
@@ -95,6 +96,7 @@ class GateControlProtocolTests(unittest.TestCase):
     def test_program_handoff_requires_verified_state_and_interlocks(self):
         with self.assertRaises(GateControlError):
             self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "TEST-OUTSIDE-ACCESS-PROGRAM"
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
             actor="owner", authorized=True, reason="close after access")
         self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
@@ -102,6 +104,38 @@ class GateControlProtocolTests(unittest.TestCase):
             controller_id="SIMULATOR:test")
         handed = self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
         self.assertEqual(handed["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
+
+    def test_handoff_requires_verified_associated_program_identity(self):
+        result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+            actor="owner", authorized=True, reason="close after access")
+        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            command_id=result["command_id"], observed_state="CLOSED", interlocks_verified=True,
+            controller_id="SIMULATOR:test")
+        with self.assertRaisesRegex(GateControlError, "associated_program_identity_required"):
+            self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
+
+    def test_window_expiry_does_not_create_redundant_close_command_when_already_closed(self):
+        start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        with patch("gate_control_protocol._now", return_value=start):
+            self.g.open_final_test_window(actor="owner", authorized=True,
+                reason="scheduled full system exploration", duration_seconds=60)
+        with patch("gate_control_protocol._now", return_value=start + timedelta(seconds=61)):
+            snap = self.g.snapshot()
+        outside = next(row for row in snap["gates"] if row["gate_id"] == OUTSIDE_ACCESS_GATE_ID)
+        self.assertEqual(outside["observed_state"], "CLOSED")
+        self.assertEqual(outside["desired_state"], "CLOSED")
+        self.assertIsNone(outside["pending_command_id"])
+
+    def test_durable_operational_audit_result_is_reported(self):
+        import greenco_operational_log
+        with patch.object(greenco_operational_log, "record_event", return_value={
+            "recorded": True, "durable": True, "event_id": "durable-test-event"
+        }):
+            self.g._append_event("owner", "test_durable_audit", {"gate_id": OUTSIDE_ACCESS_GATE_ID})
+        snap = self.g.snapshot()
+        self.assertTrue(snap["audit_persistence"])
+        self.assertGreaterEqual(snap["audit_durable_event_count"], 1)
+        self.assertTrue(snap["recent_events"][-1]["audit"]["durable"])
 
     def test_internal_unknown_gate_fails_closed_for_open(self):
         with self.assertRaisesRegex(GateControlError, "unknown_observed_state"):
@@ -134,6 +168,8 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertIn('self.clone_interface_token_authorized()', route)
         self.assertIn('self.same_origin_request()', route)
         self.assertIn('self.authorized()', route)
+        self.assertIn('self.command != "POST"', route)
+        self.assertIn('action == "record_simulated_feedback"', route)
 
     def test_operator_panel_is_explicitly_simulation_only_and_uses_clone_api(self):
         from pathlib import Path
