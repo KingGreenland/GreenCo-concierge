@@ -36,14 +36,20 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 ## Completion checklist
 
 - [x] Clone-only state-machine source added.
-- [x] Master-panel request API added behind owner authentication and Clone identity checks.
+- [x] Master-panel request API added behind owner authentication, explicit same-origin checks, rate limiting, and Clone identity checks.
+- [x] Owner-only simulation panel added at /gate-control.
 - [x] Outside access gate is distinct from the 37 baseline IDs and defaults to CLOSED in simulation.
 - [x] Final exploration window is owner-authorized and time-bounded.
 - [x] Stale/conflicting feedback and unsafe handback fail closed.
 - [x] Unit tests added for the simulation protocol.
-- [ ] Independent agent training evidence and proficiency sign-off.
+- [ ] Independent agent training evidence and proficiency sign-off (curriculum is written; no trainee has been certified).
 - [ ] Durable, access-controlled state/audit persistence with backup/restore tests.
 - [ ] Actual 37-gate inventory and per-gate program/switch/actuator/location reconciliation.
 - [ ] Approved non-Render runtime installation and exact-head CI evidence.
 - [ ] Qualified physical commissioning, interlock certification, and owner-approved hardware integration.
 - [ ] Final whole-system route exploration and mapping acceptance.
+
+
+## Verification record — source-only pass
+
+Focused local test run against the gate-control module and panel fixture: **15 passed, 1 skipped**. The skipped check reads the full app.py source and was skipped only because the focused temporary fixture did not include app.py; the same check is included in the repository suite and must run in full-repository CI. Python byte-compilation passed for the module and test file. No exact-head GitHub Actions run is currently available for this branch. No runtime installation, live route test, database persistence test, or physical commissioning was performed.
