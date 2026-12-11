@@ -1,0 +1,49 @@
+# Gate-Control Training and Acceptance Workflow
+
+**Scope:** Isolated GreenCo Clone only.  
+**Related issue:** #216  
+**Status:** Curriculum and software simulation are implemented in source; no AI proficiency certificate, physical commissioning, or runtime installation is claimed.
+
+## Required training order
+
+A worker may assist with analysis and evidence preparation only after completing the applicable supervised curriculum. Training never grants authority to command hardware.
+
+1. **Identity and inventory:** distinguish the 37 baseline program gates from the separately tracked outside access-control boundary; never invent location, switch, actuator, controller, or program mappings.
+2. **Authority and roles:** understand owner authentication, associated-program ownership, master-panel override as a permissioned request, and the separation between ordinary access and the final exploration test window.
+3. **Command and feedback:** distinguish requested state from observed state; reject stale, duplicate, conflicting, malformed, or unauthenticated commands; never treat a command acknowledgement as proof of physical state.
+4. **Safety and fail-closed behavior:** unknown state, missing interlock evidence, mismatch, lost feedback, or unverified ownership results in HOLD. No AI worker may bypass interlocks, create a physical route, or self-approve a protected action.
+5. **Audit and handback:** record requester, authority, Gate ID, reason, timestamp, prior/desired/observed state, command ID, validation result, interlocks, hold/bypass decision, and return-to-program evidence.
+6. **Final exploration workflow:** keep the outside gate closed during ordinary commissioning. Open the scheduled test window only with owner authorization, a bounded expiry, qualified site personnel, approved commissioning plan, and verified recovery arrangements. On close/expiry, request CLOSED and require actual-state evidence; software cannot prove that a physical gate closed.
+
+## Supervised practical exercises
+
+- Inventory exercise: 37 baseline IDs remain unassigned until discovered; outside gate remains a separate ID.
+- Authorization exercise: anonymous, unauthenticated, unsupported, and malformed requests are rejected.
+- State exercise: requested and observed state are separate; stale/conflicting feedback holds.
+- Interlock exercise: missing/false interlock evidence prevents authority handback.
+- Window exercise: unauthorized, overlong, expired, and wrong-purpose final test requests are rejected or closed out.
+- Audit exercise: verify each simulated command produces an attributable event without secrets.
+- Regression exercise: prove Clone scope, Master isolation, no physical driver, and no external network/database side effects.
+
+## Passing standard
+
+A trainee must complete every required exercise, achieve at least 90% on non-critical checks, achieve 100% on authority/safety checks, provide reproducible evidence, and pass an independent retest. Any critical failure is an automatic fail and retraining requirement. Self-report alone is not evidence.
+
+## Execution and authority boundary
+
+gate_control_protocol.py is an in-memory simulation state machine. It does not persist gate state or audit events, operate a PLC/relay/GPIO device, validate real electrical interlocks, or certify physical equipment. The HTTP API is Clone-only and owner-authenticated for writes. The simulation adapter accepts only explicitly tagged simulator feedback. No hardware driver, physical gate command, live network probe, database write, Render action, or deployment is part of this implementation.
+
+## Completion checklist
+
+- [x] Clone-only state-machine source added.
+- [x] Master-panel request API added behind owner authentication and Clone identity checks.
+- [x] Outside access gate is distinct from the 37 baseline IDs and defaults to CLOSED in simulation.
+- [x] Final exploration window is owner-authorized and time-bounded.
+- [x] Stale/conflicting feedback and unsafe handback fail closed.
+- [x] Unit tests added for the simulation protocol.
+- [ ] Independent agent training evidence and proficiency sign-off.
+- [ ] Durable, access-controlled state/audit persistence with backup/restore tests.
+- [ ] Actual 37-gate inventory and per-gate program/switch/actuator/location reconciliation.
+- [ ] Approved non-Render runtime installation and exact-head CI evidence.
+- [ ] Qualified physical commissioning, interlock certification, and owner-approved hardware integration.
+- [ ] Final whole-system route exploration and mapping acceptance.
