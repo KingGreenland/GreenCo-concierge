@@ -30,3 +30,8 @@ Each program diagnostic should return a structured result containing: Gate ID; p
 - `VERIFIED`: all stated checks pass with retrievable evidence and independent review where appropriate.
 
 A queued task, code change, self-reported success, label, or simulated test alone is not completion of physical gate commissioning.
+
+
+## Outside access-control gate exception
+
+The outside access-control gate remains **physically CLOSED** during all individual gate commissioning, internal diagnostics, wiring checks, repairs, and routine tests. It is not an ordinary internal gate and must not be opened during routine per-gate work. Opening is permitted only within a specifically scheduled and authorized window for the final full-system exploration, integrated route test, and mapping exercise, with an approved safe commissioning plan, qualified personnel, verified interlocks and recovery arrangements, and a defined closeout. At the end of that window, return the gate to CLOSED, verify its actual state, and record the evidence. If safe prerequisites are absent, keep it closed and hold the test. “Leave the gate open” in per-gate tracking means leave its **commissioning work record OPEN**, not leave physical equipment open or energized.
