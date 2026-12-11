@@ -29,14 +29,49 @@ Record every control that can prevent, delay, restrict, or require approval for 
 | G-016 | Generated-code execution boundary | Prevent generated source from running in web process | Use isolated sandbox only after sandbox readiness gate | Runtime release checklist. **PROTECTIVE ARCHITECTURE REQUIREMENT** |
 | G-017 | Connection Checker admin authentication | Prevent unauthenticated status/administrative access | Authenticated authorized request | Acceptance report outside smoke returned HTTP 401 for unauthenticated endpoint. **AUTH GATE VERIFIED IN OUTSIDE SMOKE** |
 
-## Important findings from the first scan
-1. The Connection Checker is not a network-wide egress firewall. The acceptance report identifies separate acquisition/transport paths in the two seed scripts, finance provider, model gateway, federation/bridge clients, and app internal-service calls. These require separate classification and policy; do not assume the Librarian gate controls them.
-2. The report explicitly says the legacy direct fetch function in the KJV and US-business seed scripts remains. Those acquisition paths must be migrated to the Checker or explicitly disabled before claiming all knowledge downloads are gate-controlled.
-3. A scanner verdict stub in CI is not proof that live ClamAV is provisioned or working.
-4. A passing outside authentication smoke test is not the same as passing the Connection Checker readiness gate.
-5. The database identity/isolation blocker and absent scanner are real external/configuration dependencies; bypassing them would remove protections rather than repair their prerequisites.
-6. Founder command submission is not equivalent to agent control: the runtime command consumer is missing.
-7. Source and CI evidence do not prove current deployed behavior unless the exact deployed commit and runtime configuration match.
+## Expanded source scan — additional controls found
+
+The second pass inspected the Clone runtime entrypoint, database access layer, scanner, Connection Checker fetch/store/orchestrator, AI registry, Clone control, coordinator startup/governance, federation worker, model gateway, owner authentication, video worker and component auto-connect. The following controls were not all separately represented in the initial 17-row inventory.
+
+| ID | Additional gate / control | Functions affected | Source evidence / current assessment |
+|---|---|---|---|
+| G-018 | Protected diagnostic approval gate | Read-only database diagnostics | `database.py` requires exact Clone service ID plus `GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED=true`. **OWNER-APPROVAL CONFIGURATION GATE** |
+| G-019 | Matrix read-only triple gate | Matrix read-only connections | Requires protected diagnostic approval, `GREENCO_CLONE_MATRIX_ENABLED=true`, `GREENCO_CLONE_MATRIX_ISOLATED=true`, and a dedicated read-only URL. This is stricter than merely having a database URL. **CONFIGURATION/APPROVAL GATE** |
+| G-020 | Coordinator worker activation gate | Background coordinator startup | `app.py` requires exact Clone service, `GREENCO_CLONE_COORDINATOR_WORKER_ENABLED=true`, and `GREENCO_PROGRAM_EVOLUTION_ENABLED=true`; database queue readiness is also passed into startup. **MULTI-PREREQUISITE WORKER GATE** |
+| G-021 | Coordinator training gate | Coordinator training actions | `greenco_clone_control.py` checks `GREENCO_COORDINATOR_TRAINING_ENABLED`. **FEATURE CONFIGURATION GATE; caller-level impact still needs full trace** |
+| G-022 | Work-order approval/dispatch gate | Clone agent assignment and work-order execution | Clone control queues work for owner review; approval endpoint and per-AI concurrency/lead checks exist. Assignment dispatch remains dependent on Clone queue/worker runtime verification. **APPROVAL + INTEGRATION GATE** |
+| G-023 | AI registry database gate | AI registration, heartbeat and registry persistence | `greenco_ai_registry.py` refuses Clone registry operations unless exact Clone identity and database write gate pass; it explicitly short-circuits retry loops when closed. **DEPENDENCY GATE** |
+| G-024 | Component auto-connect database identity gate | Managed component connections | `component_autoconnect.py` checks Clone service identity, exact configured database URL and database write-enable policy before opening Clone managed connections. **PROTECTIVE CONNECTION GATE** |
+| G-025 | Federation worker activation gate | Federation queue worker | Separate `GREENCO_FEDERATION_WORKER_ENABLED=true` required in addition to Clone egress switch and owner approval. **THREE-PART WORKER/EGRESS GATE** |
+| G-026 | Connection Checker emergency kill switch | All bounded Checker fetch entrypoints | `GREENCO_CONNECTION_CHECKER_KILL_SWITCH=true` rejects fetches immediately. **INTENTIONAL EMERGENCY STOP** |
+| G-027 | Quarantine approval/scanner callback gate | Release of quarantined external bytes | Approval is rejected unless a callable scanner is supplied; only approved/rejected decisions are accepted and review is one-time. **PROTECTIVE CONTENT GATE** |
+| G-028 | PDF text extraction capability gate | PDF research ingestion | Checker raises `pdf_text_extraction_not_enabled`. **CAPABILITY NOT ENABLED; exact user-facing impact and intended implementation need trace** |
+| G-029 | External model per-request approval gates | Program generation and concierge message processing | Each request requires provider-processing approval and model-usage-cost approval, in addition to server-side credentials and usage switch. **PER-REQUEST OWNER APPROVAL** |
+| G-030 | Knowledge license/review gate for external model context | Sending Library excerpts to model provider | Model gateway only accepts public-domain and Librarian-approved excerpts. **RIGHTS/PROVENANCE GATE** |
+| G-031 | Founder OAuth configuration gate | Founder sign-in and authority endpoints | Requires owner list, Google client ID/secret, HTTPS redirect URI and >=32-character session secret. **CONFIGURATION GATE; no secret values inspected** |
+| G-032 | AI evolution evidence gate | Declaring an AI evolved | `greenco_ai_evolution_gate.py` rejects curriculum assignment or syntax checks as sufficient evidence; only independently recorded passing evidence qualifies. **QUALITY/ACCEPTANCE GATE** |
+| G-033 | Recovery restore approval gate | Concierge recovery restore planning/application | `concierge_recovery.py` marks explicit restore approval as required. **OWNER APPROVAL; runtime apply path still needs end-to-end verification** |
+| G-034 | Clone work-order scope boundary | Local coordination APIs and dispatch | `greenco_clone_control.py` returns blocked for non-Clone scope; remote/Master routes fail closed. **ISOLATION GATE** |
+| G-035 | Capability activation/retirement work-order gate | Agent capability activation and retirement | `app.py` checks category capability policy flags requiring owner-approved work orders for activation and retirement. **OWNER APPROVAL GATE** |
+| G-036 | Sandbox deny-all readiness gate | Sandbox acceptance/startup | Runtime gate check expects network policy `deny-all` and execution disabled until separate owner approval. **SECURITY PRECONDITION** |
+| G-037 | Operational-log persistence gate | Database-backed operational log writes | Runtime check accepts approved Clone-only DB gate or local hash-chained files; DB synchronization follows database write readiness. **FALLBACK PATH EXISTS; durability/reconciliation needs test evidence** |
+
+### New findings and risks from the expanded pass
+1. The Matrix read-only path has multiple independent prerequisites: protected diagnostic approval, Matrix enabled, Matrix isolated, and dedicated reader URL. A single “Matrix enabled” label hides these dependencies.
+2. Coordinator startup is deliberately multi-gated. The coordinator may remain inactive even when its code imports successfully if either worker opt-in, Program Evolution opt-in, or database queue readiness is missing.
+3. Federation has distinct egress authorization and worker activation switches. A status display must report each separately; treating them as one switch would obscure why a queue is idle.
+4. The Connection Checker has an emergency kill switch plus quarantine review and scanner callback controls. These should remain independent: emergency stop must not be confused with scanner readiness.
+5. The model gateway has both service-level configuration and per-request approvals. It also independently refuses non-public-domain or unapproved Library excerpts.
+6. Founder login configuration and Founder command execution are separate gates. Even successful OAuth does not supply the missing command consumer.
+7. The source tree includes a PDF extraction-disabled branch. This may be a deliberately unimplemented capability, not an accidental security lock; confirm intended scope before treating it as an obsolete gate.
+8. AI evolution requires independent recorded evidence. This is a quality control, not a general feature toggle.
+9. The source scan was targeted, not yet a full static analysis of all 355 Python files and all 668 repository blobs. It found many gates but cannot honestly certify that all gates have been found.
+
+## Source scan coverage checkpoint
+- Repository tree enumerated: **668 tracked blobs**, including **355 Python files** and **278 Markdown/YAML/JSON documentation/configuration files** on the inspected Clone branch.
+- Detailed line-level scan completed on a targeted set of high-impact runtime modules (including `app.py` at 6,914 lines and `database.py` at 1,961 lines), plus control, registry, security, fetch, federation, model, recovery, and owner-auth modules.
+- GitHub PR history listing reviewed for recent Clone work. PR titles and timestamps are discovery leads, not proof of each gate's introducing commit. The current pass has not yet established first-introducing commit for every gate.
+- Full 355-file static scan, all call-site traces, test-to-gate mapping, and exact live runtime reconciliation remain open.
 
 ## Gate classification rules
 - **SECURITY:** protects data, execution, identity, network, or recovery integrity. Keep unless a reviewed replacement provides equivalent protection.
@@ -66,4 +101,4 @@ Record every control that can prevent, delay, restrict, or require approval for 
 - [ ] Complete historical attribution (first introducing commit/PR and rationale) for every gate where history is available.
 
 ## Current status
-**Initial inventory recorded; full scan remains OPEN.** No gates were opened, bypassed, deleted, or modified. No deployment, live database operation, Matrix mutation, secret access, or paid resource action occurred during this audit.
+**Expanded source inventory recorded; full scan remains OPEN.** No gates were opened, bypassed, deleted, or modified. No deployment, live database operation, Matrix mutation, secret access, or paid resource action occurred during this audit.
