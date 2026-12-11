@@ -112,6 +112,52 @@ class GateContractTests(unittest.TestCase):
                 approval_ref="a",
             )
 
+    def test_outside_access_gate_cannot_register_without_exploration_window_policy(self):
+        with self.assertRaisesRegex(GateActuatorError, "outside_gate_requires_exploration_window_policy"):
+            self.registry.register(
+                GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller"),
+                FakeActuator(),
+            )
+
+    def test_outside_access_gate_open_requires_independent_exploration_window(self):
+        expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        actuator = FakeActuator(initial=GateState.CLOSED)
+        denied = GateActuatorRegistry(
+            authorize_owner=lambda actor: actor == "owner@example.test",
+            audit=lambda *args: None,
+        )
+        denied.register(
+            GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller",
+                     requires_exploration_window=True),
+            actuator,
+        )
+        with self.assertRaisesRegex(GateActuatorError, "outside_gate_exploration_window_not_open"):
+            denied.set_state(
+                gate_id="OUTSIDE-ACCESS-CONTROL", state="OPEN",
+                actor="owner@example.test", purpose="final route exploration",
+                expires_at=expiry, approval_ref="window-approval",
+            )
+        self.assertEqual(actuator.state, GateState.CLOSED)
+
+        approved = GateActuatorRegistry(
+            authorize_owner=lambda actor: actor == "owner@example.test",
+            audit=lambda *args: None,
+            authorize_open_window=lambda gate_id, approval_ref: (
+                gate_id == "OUTSIDE-ACCESS-CONTROL" and approval_ref == "window-approval"
+            ),
+        )
+        approved.register(
+            GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller",
+                     requires_exploration_window=True),
+            actuator,
+        )
+        result = approved.set_state(
+            gate_id="OUTSIDE-ACCESS-CONTROL", state="OPEN",
+            actor="owner@example.test", purpose="final route exploration",
+            expires_at=expiry, approval_ref="window-approval",
+        )
+        self.assertTrue(result["verified"])
+
     def test_readback_mismatch_is_not_reported_as_success(self):
         self.actuator.mismatch = True
         with self.assertRaisesRegex(GateActuatorError, "gate_state_readback_mismatch"):
