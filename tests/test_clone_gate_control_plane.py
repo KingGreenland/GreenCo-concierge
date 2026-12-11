@@ -1,4 +1,6 @@
+import ast
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import clone_gate_control_plane as plane
@@ -47,6 +49,20 @@ class GateControlPlaneTests(unittest.TestCase):
             action="start", actor="owner@example.test", window_id=None,
             duration_minutes=5, reason="testing_window_complete",
         )
+
+    def test_owner_actuator_routes_are_in_post_handler_and_protected_probe_is_window_gated(self):
+        root = Path(__file__).resolve().parents[1]
+        tree = ast.parse((root / "app.py").read_text(encoding="utf-8"))
+        methods = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        get_method = max((node for node in methods if node.name == "do_GET"), key=lambda node: node.lineno)
+        post_method = max((node for node in methods if node.name == "do_POST"), key=lambda node: node.lineno)
+        get_strings = {node.value for node in ast.walk(get_method) if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+        post_strings = {node.value for node in ast.walk(post_method) if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+        self.assertIn("/api/admin/gate-control-plane", get_strings)
+        self.assertNotIn("/api/admin/gate-control-plane/actuate", get_strings)
+        self.assertIn("/api/admin/gate-control-plane/actuate", post_strings)
+        self.assertIn("owner_supervisor_test_window_not_open", post_strings)
+        self.assertIn("internal_window_is_open", post_strings)
 
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
