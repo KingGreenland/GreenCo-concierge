@@ -1568,4 +1568,4 @@ Exact-head GitHub Actions run 48872885405 at `e9304bd27727f9a5997cf9d2aa0d65fc26
 
 **Review handoff:** Draft PR #218 opened from this reconciliation branch to `feature/clone-gate-audit-register-2026-12-11`: https://github.com/KingGreenland/GreenCo-concierge/pull/218. GitHub reports mergeable=true, mergeable_state=unstable. It remains draft and was not merged.
 
-**Security analysis:** GitHub CodeQL run 48873475143 completed successfully on branch head `593434f23134b41ea16f8f8324152c7bd7ec82d0`. Uploaded SARIF was inspected: **0 CodeQL findings**. This is static-analysis evidence only; it does not replace runtime security, ingress, database, or physical commissioning acceptance.
+**Security analysis:** GitHub CodeQL run 48873475143 completed successfully on branch head `593434f23134b41ea16f8f8324152c7bd7ec82d0`. Uploaded SARIF was inspected: **0 CodeQL findings**. This is static-analysis evidence only; it does not replace runtime security, ingress, database, or physical commissioning acceptance.undefined
