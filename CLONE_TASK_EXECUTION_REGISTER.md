@@ -1534,3 +1534,46 @@ Render tool capability limitation: connected Render MCP supports service/deploy/
 - [ ] Run live Render Librarian open/acquire/scan/Matrix-register/close test and verify gate closure.
 
 **Current disposition:** internal regression and disposable PostgreSQL acceptance PASS; outbound HTTPS from CI PASS; Render outside acceptance PENDING; live Render gate BLOCKED because ClamAV is not configured and Clone DB isolation is not attested. No Render deployment, restart, environment change, live DB access/migration, live gate activation, paid action, or Master action occurred in this checkpoint. Full evidence: `docs/LIBRARIAN_CONNECTION_CHECKER_ACCEPTANCE_2026-12-10.md`.
+
+
+## 2026-12-11 — CLONE-TASK-048: Simplify and complete supervisory test-window control
+
+**Status: IN PROGRESS — design repair committed for review; runtime implementation and acceptance remain open.**  
+**Scope:** Clone-only feature branch. Master and production remain untouched.  
+**Related review:** Draft PR #215, feature/clone-supervisor-gate-controller.
+
+### Owner direction
+Owner requested a review of the proposed gate architecture, removal of unnecessary gates, repair of defects found during review, and inclusion of the remaining work in this controlling register for review.
+
+### Design review and correction
+The earlier scaffold modeled too many independent gates: authentication, database, Matrix, agent permissions, audit, queue/worker, malware scanner and Connection Checker. That is not a good supervisory design. These are enforcement controls or subsystem readiness checks, not all separate operator-controlled gates. Splitting them into many independently opened states increases coordination complexity and creates more opportunities for inconsistent state.
+
+The revised design uses:
+- **One internal Clone guarded-test window** controlled by the supervisor.
+- **Three grouped preflight areas:** (1) owner identity and authorization; (2) Clone service/database isolation plus Matrix/data/agent permission boundaries; (3) safe execution/quarantine plus audit/recovery readiness.
+- **One separate outside-in Internet source hard-deny**, never opened by the supervisor and forced closed before and after every test window.
+
+Subsystems retain their existing local authorization and safety checks. The supervisor coordinates the test window; it does not bypass local controls.
+
+### Defects found and repairs committed
+- Removed the separate independent-gate registry and replaced it with one internal test-window interface.
+- Removed the caller-supplied boolean authorization assertion; the backend must verify the actor.
+- Added fail-closed preflight requirements; missing, false or unknown preflight results block opening.
+- Added verification that the external-source gate is closed before and after the window.
+- Added regular-mode snapshot and restoration contract.
+- Added explicit failure state when restoration fails; no false success status.
+- Added bounded window duration, active-window exclusion, expiry recovery and audit events.
+- Added fake-backend tests for owner denial, each failed preflight, external hard-deny, open rollback, restoration, expiry and invalid time input.
+
+### Remaining completion requirements
+1. Implement the durable, atomic Clone-only backend and owner-authentication integration.
+2. Wire real preflight checks to the current Clone service/database, Matrix/data permissions, agent scopes, execution/quarantine, audit and recovery systems.
+3. Verify the outside-in Internet source deny at the actual network/egress enforcement point, including bypass attempts. Do not open this gate.
+4. Implement startup and periodic recovery for expired/interrupted windows.
+5. Test concurrent requests, close failures, restart recovery, audit integrity, regular-mode restoration and every preflight's pass/fail/unknown behavior.
+6. Run the focused unit tests and full regression suite on the exact branch head; capture CI run/job evidence.
+7. Keep live Render/Matrix acceptance blocked until Clone-vs-Master DB identity, backup/restore and private scanner readiness are independently verified.
+8. Update this task with exact commits, test results, runtime evidence and remaining blockers. Close only after implementation, tests and independent verification.
+
+### Evidence and boundaries
+Controller and test files were simplified on the feature branch; the design document was updated. The draft PR remains unmerged. No Render settings, live gates, DB/Matrix data, credentials, Master or production resources were changed. CI status for the revised controller is not yet verified. This task is not complete.
