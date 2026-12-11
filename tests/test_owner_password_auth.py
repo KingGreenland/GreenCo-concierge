@@ -10,6 +10,7 @@ class OwnerPasswordAuthenticationTests(unittest.TestCase):
         self.env = patch.dict(os.environ, {
             "OWNER_EMAILS": "greenlandcommunications@gmail.com",
             "OWNER_PASSWORD": "a-long-test-only-owner-password-987654",
+            "OWNER_SESSION_SECRET": "test-only-independent-session-pepper-987654321",
         }, clear=False)
         self.env.start()
 
