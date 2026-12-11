@@ -397,14 +397,14 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
                     "This idempotency key is already associated with different commercial event data."
                 )
             event_id = existing["event_id"]
-    if created:
-        try:
+        if created:
             import member_identity
-            member_identity.record_event(member_id, "business.transaction.associated",
-                                         "commercial_event", event_id,
-                                         {"event_type": event_type, "source_type": source_type})
-        except ImportError:
-            pass
+            # Commercial ledger entry and its identity audit must commit together.
+            member_identity.record_event_in_connection(
+                conn, member_id, "business.transaction.associated",
+                "commercial_event", event_id,
+                {"event_type": event_type, "source_type": source_type},
+            )
     return event_id
 
 
