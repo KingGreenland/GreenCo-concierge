@@ -183,10 +183,14 @@ class GateControlProtocol:
                 or outside.get("pending_command_id") is not None
                 or outside.get("desired_state") != "CLOSED"
             )
+            pending_close_already_exists = (
+                bool(outside.get("pending_command_id"))
+                and outside.get("desired_state") == "CLOSED"
+            )
             outside["desired_state"] = "CLOSED"
             close_command_id = None
             if needs_close_confirmation:
-                if outside.get("pending_command_id") and outside.get("desired_state") == "CLOSED":
+                if pending_close_already_exists:
                     close_command_id = outside["pending_command_id"]
                 else:
                     close_command_id = str(uuid.uuid4())
