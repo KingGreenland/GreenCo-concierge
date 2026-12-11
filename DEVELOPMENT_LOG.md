@@ -1577,3 +1577,6 @@ Exact-head GitHub Actions run 48872885405 at `e9304bd27727f9a5997cf9d2aa0d65fc26
 
 
 Additional GET scan found the federation message poll route updated outbound messages to `delivered` during GET. Replaced it with `list_outbound`, a Clone-attested read-only SELECT; message acknowledgement remains a separate explicit operation. HMAC nonce persistence remains an intentional replay-protection write. Added route and behavior tests; exact-head CI pending.
+
+
+Final gate-review verification checkpoint: four earlier fixes plus system-wide GET side-effect cleanup, non-mutating federation GET, dedicated persistent gate state/audit integration, and the outside gate CLOSED-safe/30-minute/exploration-window constraints are implemented. Exact-head regression run 48881366030 on source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`: **1,923 passed, 41 skipped, zero failures**. CodeQL pending. The migration sources are included in the portable Clone bundle but have not been applied; no DB/Matrix, Render, physical actuator, Master/production, or deployment operation occurred.
