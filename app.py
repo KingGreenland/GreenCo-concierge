@@ -2037,7 +2037,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
             try:
-                database.verify_schema_read_only()
+                database.verify_tables_read_only(("program_sandbox_runs",))
                 run = database.get_program_sandbox_run(sandbox_run_match.group(1), self.authenticated_email())
                 if run is None:
                     self.json_response(404, {"error": "Sandbox run not found"})
@@ -2052,7 +2052,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
             try:
-                database.verify_schema_read_only()
+                database.verify_tables_read_only(("program_artifacts",))
                 item = database.get_program_artifact(artifact_match.group(1), self.authenticated_email())
                 if item is None:
                     self.json_response(404, {"error": "Program artifact not found or expired"})
@@ -2279,7 +2279,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to view your Concierge tasks"})
                     return
-                database.verify_schema_read_only()
+                database.verify_tables_read_only(("concierge_tasks",))
                 self.member_json_response(200, {"tasks": database.list_concierge_tasks(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Your task list is temporarily unavailable"})
@@ -2690,7 +2690,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("participation_products", "participation_product_review_events", "participation_provider_mapping_events"))
                     self.json_response(200, {"products": database.list_participation_products()})
                 except Exception:
                     self.json_response(503, {"error": "Product registry is temporarily unavailable"})
@@ -2701,7 +2701,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("participation_agreements", "participation_agreement_events"))
                     self.json_response(200, {"agreements": database.list_participation_agreements()})
                 except Exception:
                     self.json_response(503, {"error": "Agreement records are temporarily unavailable"})
@@ -2712,7 +2712,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("participation_transactions",))
                     self.json_response(200, {"transactions": database.list_participation_transactions()})
                 except Exception:
                     self.json_response(503, {"error": "Transaction ledger is temporarily unavailable"})
@@ -2723,7 +2723,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("participation_transaction_adjustments",))
                     self.json_response(200, {"adjustments": database.list_participation_adjustments()})
                 except Exception:
                     self.json_response(503, {"error": "Transaction adjustments are temporarily unavailable"})
@@ -2734,7 +2734,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("participation_enrollments",))
                     rows = database.list_participation_enrollments()
                     self.json_response(200, {"enrollments": rows})
                 except Exception:
@@ -2755,7 +2755,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "IP clearance database is not configured"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                     cases = database.list_ip_clearance_cases()
                     self.json_response(200, {"cases": [case for case in cases if case["independent_review_status"] == "pending"]})
                 except Exception:
@@ -2767,7 +2767,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "IP clearance database is not configured"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                     self.json_response(200, {"cases": database.list_ip_clearance_cases()})
                 except Exception:
                     self.json_response(503, {"error": "IP clearance registry is temporarily unavailable"})
@@ -2782,7 +2782,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(400, {"error": "Invalid product reference"})
                 else:
                     try:
-                        database.verify_schema_read_only()
+                        database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                         self.json_response(200, {"events": database.list_ip_clearance_events(product_id)})
                     except Exception:
                         self.json_response(503, {"error": "IP audit history is temporarily unavailable"})
@@ -2797,7 +2797,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(400, {"error": "Invalid product reference"})
                 else:
                     try:
-                        database.verify_schema_read_only()
+                        database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                         self.json_response(200, {"product_id": product_id, "production_release": database.production_release_decision(product_id)})
                     except Exception:
                         self.json_response(503, {"error": "Production release check is temporarily unavailable"})
@@ -2812,7 +2812,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Inquiry storage is not enabled"})
             else:
                 try:
-                    database.verify_schema_read_only()
+                    database.verify_tables_read_only(("inquiries",))
                     rows = database.list_inquiries()
                     self.json_response(200, {"inquiries": rows})
                 except Exception:
