@@ -38,3 +38,10 @@
 ## Acceptance rule
 
 The gate-control software simulation may be called source/CI complete only when exact-head CI passes. Overall gate control remains OPEN until runtime authentication, durable state/audit, ingress isolation, actual gate mapping, qualified physical commissioning, and final route exploration have independent evidence. No software status may be represented as proof of physical gate position or interlock state.
+
+
+| AUD-GATE-012 | Critical | Outside gate state semantics | The initial outside-gate record displayed CLOSED as an observed state even though no sensor feedback had been received; a new test window could be opened without verified interlock feedback. | Actual state now begins UNKNOWN while desired/default remains CLOSED. OPEN requests require verified interlocks. Final test windows require verified CLOSED state, no pending command, and verified interlocks; an expired window cannot be reopened until close feedback is verified. | Regression tests added for unknown initial state, interlock hold, expiry close, and safe re-opening. Full CI pending. | SOURCE FIXED / CI PENDING |
+
+## Updated verification notes
+
+The gate audit stream now forwards every controller event to the existing hash-chained operational log. The `audit_persistence` flag is true only when every event attempt in the current process has a durable database result; local fallback does not count as durable. Gate state remains in memory and is still not durable. The parent proxy header trust finding remains open: source inspection shows caller-supplied forwarding headers are passed to the child, and the child trusts X-Forwarded-Proto for HTTPS determination. No live probe or Render access was performed.
