@@ -214,13 +214,13 @@ class GateActuatorRegistry:
             raise GateActuatorError("gate_actuator_not_registered")
         if not self._authorize_owner(actor):
             raise PermissionError("configured_owner_required")
-        if requested == GateState.OPEN and spec.requires_exploration_window:
-            if not self._authorize_open_window(gate_id, approval_ref):
-                raise GateActuatorError("outside_gate_exploration_window_not_open")
         if requested not in spec.supported_states:
             raise GateActuatorError("state_not_supported_by_owner_adapter")
         if not isinstance(approval_ref, str) or not approval_ref.strip() or len(approval_ref) > 180:
             raise GateActuatorError("approval_reference_required")
+        if requested == GateState.OPEN and spec.requires_exploration_window:
+            if not self._authorize_open_window(gate_id, approval_ref):
+                raise GateActuatorError("outside_gate_exploration_window_not_open")
         if requested == GateState.OPEN:
             if not isinstance(purpose, str) or not purpose.strip() or len(purpose) > 500:
                 raise GateActuatorError("bounded_open_purpose_required")
