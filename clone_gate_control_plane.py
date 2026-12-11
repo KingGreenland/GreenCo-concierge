@@ -306,7 +306,8 @@ def status() -> dict:
         "gates": list(states.values()),
         "overall_ready": all(
             item["ready"] for item in states.values()
-            if item["control_class"] in {"owner_actuator", "readiness_preflight", "permission_boundary"}
+            if (item["control_class"] in {"owner_actuator", "readiness_preflight", "permission_boundary"}
+            or item["gate_id"] == "backup_restore_verified")
         ),
     }
 
