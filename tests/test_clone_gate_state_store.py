@@ -64,6 +64,25 @@ class GateStateStoreTests(unittest.TestCase):
         self.assertIn("INSERT INTO clone_gate_states", conn.execute.call_args_list[0].args[0])
         self.assertIn("INSERT INTO clone_gate_events", conn.execute.call_args_list[1].args[0])
 
+    def test_invalid_event_uuid_is_rejected_before_schema_or_database_access(self):
+        with patch.object(store, "verify_schema") as verify:
+            with self.assertRaisesRegex(store.GateStateStoreError, "invalid_gate_event_id"):
+                store.persist_event({
+                    "event_id": "not-a-uuid", "event": "gate_state_verified",
+                    "actor": "owner", "timestamp": "2026-12-11T21:00:00Z",
+                })
+        verify.assert_not_called()
+
+    def test_invalid_gate_state_is_rejected_before_schema_or_database_access(self):
+        with patch.object(store, "verify_schema") as verify:
+            with self.assertRaisesRegex(store.GateStateStoreError, "invalid_gate_state"):
+                store.persist_event({
+                    "event_id": "11111111-1111-4111-8111-111111111111",
+                    "event": "gate_state_verified", "actor": "owner",
+                    "timestamp": "2026-12-11T21:00:00Z",
+                }, {"gate_id": "GATE-0001", "state": "FORCE_OPEN"})
+        verify.assert_not_called()
+
     def test_invalid_event_is_rejected_before_schema_or_database_access(self):
         with patch.object(store, "verify_schema") as verify:
             with self.assertRaisesRegex(store.GateStateStoreError, "invalid_gate_event"):
