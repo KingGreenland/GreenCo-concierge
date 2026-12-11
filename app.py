@@ -1622,7 +1622,10 @@ class Handler(BaseHTTPRequestHandler):
     def secure_transport_request(self):
         """Accept HTTPS only from the signed local proxy or a direct TLS socket."""
         if isinstance(self.connection, ssl.SSLSocket):
-            return True
+            try:
+                return __import__("ipaddress").ip_address(self.client_address[0]).is_loopback
+            except ValueError:
+                return False
         try:
             import trusted_proxy_headers
             trusted_proxy_headers.verify_signed_proxy_request(
