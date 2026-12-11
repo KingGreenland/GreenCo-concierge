@@ -78,7 +78,21 @@ class GateControlProtocol:
         if not self._test_window:
             return False
         expires = datetime.fromisoformat(self._test_window["expires_at"])
-        return _now() < expires and self._test_window.get("status") == "ACTIVE"
+        if _now() < expires and self._test_window.get("status") == "ACTIVE":
+            return True
+        if self._test_window.get("status") == "ACTIVE":
+            self._test_window["status"] = "EXPIRED"
+            self._test_window["expired_at"] = _iso()
+            outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
+            outside["desired_state"] = "CLOSED"
+            outside["pending_command_id"] = str(uuid.uuid4())
+            outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
+            self._append_event("system", "final_test_window_expired_close_requested", {
+                "window_id": self._test_window["window_id"],
+                "outside_gate_observed_state": outside["observed_state"],
+                "physical_close_performed": False,
+            })
+        return False
 
     def open_final_test_window(self, *, actor: str, authorized: bool,
                                reason: str, duration_seconds: int = 1800) -> dict:
@@ -149,6 +163,8 @@ class GateControlProtocol:
                     raise GateControlError("outside_gate_open_requires_authorized_access_or_active_final_test_window")
             if gate["observed_state"] == "UNKNOWN" and action == "OPEN":
                 raise GateControlError("unknown_observed_state_fails_closed")
+            if gate.get("pending_command_id"):
+                raise GateControlError("pending_command_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
             prior = gate["observed_state"]
             gate.update({
@@ -233,7 +249,8 @@ class GateControlProtocol:
                 "schema_version": "greenco.clone-gate-control.v1",
                 "clone_id": CLONE_ID, "master_concierge_connected": False,
                 "mode": "SIMULATION_ONLY_NO_PHYSICAL_ACTUATION",
-                "physical_actuation_enabled": False, "gate_count": len(self._gates),
+                "physical_actuation_enabled": False, "audit_persistence": False,
+                "state_persistence": False, "gate_count": len(self._gates),
                 "baseline_gate_ids": list(BASELINE_GATE_IDS),
                 "outside_access_gate_id": OUTSIDE_ACCESS_GATE_ID,
                 "outside_gate_default_state": "CLOSED",
