@@ -76,7 +76,7 @@ class OwnerGateActuatorTests(unittest.TestCase):
              patch.object(librarian, "verify_clone_database_isolation", return_value=self.isolation), \
              patch.object(librarian.checker, "verify_schema"), \
              patch.object(librarian.checker, "status", side_effect=[active, sealed]), \
-             patch.object(librarian.checker, "seal") as seal, \
+             patch.object(librarian.checker, "request_owner_close") as close_request, \
              patch.object(librarian.checker, "close") as close:
             with self.assertRaisesRegex(librarian.LibrarianCheckerError, "pending_transfers"):
                 librarian.owner_actuate_connection_checker(
