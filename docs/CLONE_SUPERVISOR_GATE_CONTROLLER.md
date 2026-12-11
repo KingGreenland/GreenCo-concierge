@@ -72,7 +72,7 @@ No live Render or Matrix activation is part of source development. Do not apply 
 - [ ] Configure the dedicated Clone recovery secret through the approved secure environment workflow; verify worker startup and expiry recovery on disposable PostgreSQL.
 - [x] Owner console controls for Librarian OPEN/CLOSE and internal test-window START/END.
 - [ ] Integrate any additional subsystem-owned actuators discovered in the full inventory; readiness/evidence gates remain non-toggleable.
-- [ ] Full regression and exact-head CI verification after the latest changes.
+- [x] Full regression and exact-head CI verification: run 48872885405 passed 1,874 tests, 41 skipped, zero failures.
 - [ ] Independent DB isolation/backup-restore, private scanner and network-egress acceptance.
 - [ ] Live Clone operational acceptance after explicit owner authorization.
 
