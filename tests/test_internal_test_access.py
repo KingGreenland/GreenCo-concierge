@@ -125,6 +125,32 @@ class SharedAgentTestAccessTests(unittest.TestCase):
         self.assertEqual(inside_a.internal_test_access.agent_id, "greenco-module-agent_a")
         self.assertFalse(hasattr(outside, "internal_test_access"))
 
+    def test_every_agent_facade_can_load_mandatory_clone_build_context(self):
+        root = Path(__file__).resolve().parents[1]
+        agent_ids = (
+            "greenco-concierge-evolution-test", "greenco-program-evolution-ai",
+            "greenco-fix-coding-ai", "greenco-program-creation-ai",
+            "greenco-filing-system-clone", "greenco-conversation-ai",
+            "greenco-reasoning-core", "greenco-conversation-blend",
+            "greenco-clone-control", "greenco-creator-agent",
+            "greenco-video-evolution-ai", "greenco-integration-deployment-ai",
+            "greenco-knowledge-research-worker",
+        )
+        for agent_id in agent_ids:
+            context = access.create_agent_access(agent_id).required_build_context(root)
+            self.assertEqual(context["status"], "available")
+            self.assertTrue(context["mandatory_before_work"])
+            self.assertEqual(context["agent_id"], agent_id)
+            self.assertEqual(context["scope"], "clone_only")
+            self.assertEqual(
+                [item["path"] for item in context["documents"]],
+                ["CLONE_STANDING_OPERATING_INSTRUCTIONS.md",
+                 "docs/GREENCO_CLONE_BUILD_CHARTER.md"],
+            )
+            self.assertTrue(all(item["sha256"] and item["content"].strip()
+                                for item in context["documents"]))
+            self.assertIn("cannot grant permissions", context["authority_boundary"])
+
     def test_agents_receive_program_workbench_access(self):
         agent = access.create_agent_access("greenco-program-creation-ai")
         caps = agent.program_workbench_capabilities()
