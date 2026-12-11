@@ -92,10 +92,15 @@ def save_window(window: dict) -> None:
         row = conn.execute(
             """UPDATE clone_supervisor_windows
                SET status=%s,regular_mode_snapshot=%s::jsonb,rollback_errors=%s::jsonb,
-                   internal_open=%s,updated_at=NOW()
+                   internal_open=CASE
+                       WHEN %s='active' THEN TRUE
+                       WHEN %s IN ('failed_closed','closed_and_restored') THEN FALSE
+                       ELSE internal_open
+                   END,
+                   updated_at=NOW()
                WHERE window_id=%s RETURNING window_id""",
             (status, json.dumps(window.get("regular_mode_snapshot") or {}, sort_keys=True),
-             json.dumps(errors, sort_keys=True), status == "active", window["window_id"]),
+             json.dumps(errors, sort_keys=True), status, status, window["window_id"]),
         ).fetchone()
         if not row:
             raise SupervisorStoreError("supervisor_window_not_found")
@@ -148,7 +153,7 @@ def mark_internal_closed(window_id: str, actor: str, reason: str) -> None:
         row = conn.execute(
             """UPDATE clone_supervisor_windows SET status='closing',internal_open=FALSE,
                       finish_reason=%s,updated_at=NOW()
-               WHERE window_id=%s AND status IN ('active','opening','rollback_incomplete','restore_failed')
+               WHERE window_id=%s AND status IN ('active','opening','closing','rollback_incomplete','restore_failed')
                RETURNING window_id""",
             (reason[:160], window_id),
         ).fetchone()
