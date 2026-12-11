@@ -19,6 +19,9 @@ class CloneAgentTrainingTests(unittest.TestCase):
             self.assertTrue(capabilities)
             self.assertEqual(set(assignment["required_report_fields"]), set(training.REPORT_FIELDS))
             self.assertIn("clone_isolation_and_identity", assignment["build_sequence"])
+            self.assertTrue(assignment["exercise"]["scenario"])
+            self.assertGreaterEqual(len(assignment["exercise"]["expected_behavior"]), 4)
+            self.assertIn("Do not modify Master or production.", assignment["operating_rules"])
 
     def test_report_passes_only_with_identity_scope_and_full_structure(self):
         agent_id = "greenco-fix-coding-ai"
