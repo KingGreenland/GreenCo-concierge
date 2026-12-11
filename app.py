@@ -3210,6 +3210,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Owner authentication required"})
                 return
+            if rate_limited(self.client_address[0], bucket_name="clone-gate-control", maximum=10):
+                self.json_response(429, {"error": "Gate-control request limit reached"})
+                return
             payload = self.read_json(12000)
             if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
                 self.json_response(400, {"error": "A valid gate-control action is required"})
