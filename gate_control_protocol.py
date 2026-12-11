@@ -312,6 +312,51 @@ class GateControlProtocol:
             })
             return {"status": gate["control_status"], "gate": deepcopy(gate)}
 
+    def program_bypass_check(self, *, gate_id: str, program_id: str,
+                             function_id: str) -> dict:
+        """Evaluate whether an associated function may resume in simulation.
+
+        This is a decision-only safety interlock. It never invokes an actuator
+        and simulator feedback can never authorize a real-world function.
+        """
+        if not isinstance(program_id, str) or not program_id.strip() or len(program_id) > 120:
+            raise GateControlError("associated_program_identity_required")
+        if not isinstance(function_id, str) or not function_id.strip() or len(function_id) > 120:
+            raise GateControlError("function_id_required")
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            hold_reason = None
+            if gate.get("program_id") != program_id:
+                hold_reason = "associated_program_identity_mismatch"
+            elif gate.get("pending_command_id") is not None:
+                hold_reason = "actuator_feedback_pending"
+            elif gate.get("override_active"):
+                hold_reason = "administrative_override_active"
+            elif gate.get("observed_state") != "OPEN":
+                hold_reason = "gate_not_verified_open"
+            elif gate.get("interlocks_verified") is not True:
+                hold_reason = "interlocks_not_verified"
+            decision = "HOLD" if hold_reason else "ALLOW_SIMULATED_FUNCTION"
+            self._append_event("system", "program_bypass_check", {
+                "gate_id": gate_id, "program_id": program_id,
+                "function_id": function_id, "decision": decision,
+                "hold_reason": hold_reason,
+                "override_active": bool(gate.get("override_active")),
+                "pending_feedback": gate.get("pending_command_id") is not None,
+                "observed_state": gate.get("observed_state"),
+                "interlocks_verified": gate.get("interlocks_verified") is True,
+                "operational_authorization": False,
+                "physical_actuation_performed": False,
+            })
+            return {
+                "gate_id": gate_id, "program_id": program_id,
+                "function_id": function_id, "decision": decision,
+                "allowed_in_simulation": hold_reason is None,
+                "operational_authorization": False,
+                "hold_reason": hold_reason,
+                "physical_actuation_performed": False,
+            }
+
     def snapshot(self) -> dict:
         with self._lock:
             active = self._window_active()
