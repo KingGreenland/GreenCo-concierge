@@ -89,7 +89,7 @@ A targeted source review of additional gate-bearing modules found these further 
 
 The control-plane status endpoint returns a row for each gate with its authority, classification, allowed actions, state, readiness flag and blockers. Readiness checks are not action buttons. Evidence/admission controls are reported as policy/evidence states and cannot be forced to PASS. Permission boundaries do not receive a central override.
 
-The member external-integration registry currently reports connector enforcement pending; this must remain blocked until every connector operation is shown to call the grant check immediately before use. The network-egress enforcement item remains unverified until a separate enforcement-point test proves deny-all behavior and bypass resistance. The internal test-window actuator remains non-operational until durable storage and runtime adapters are implemented.
+The member external-integration registry currently reports connector enforcement pending; this must remain blocked until every connector operation is shown to call the grant check immediately before use. The network-egress enforcement item remains unverified until a separate enforcement-point test proves deny-all behavior and bypass resistance. The internal test-window store, migration, runtime adapter and owner-console controls are now authored. It remains non-operational until the migration is explicitly approved and applied to the independently attested Clone database, disposable-PostgreSQL acceptance passes, and its preflight evidence passes. Backup/restore is currently unverified, the member connector enforcement boundary remains incomplete, and a separate recovery principal is not configured.
 
 ### Owner console
 
@@ -98,6 +98,17 @@ The Clone owner console now contains a Gate Control section:
 - displays the Librarian gate state and session list;
 - allows the authenticated owner to request OPEN with a bounded purpose;
 - allows the authenticated owner to request CLOSE for a selected session;
+- allows the owner to start a bounded 1–30 minute internal test window only after the Librarian gate is confirmed open and all preflights pass;
+- allows the owner to end the internal window only after the Librarian gate is confirmed closed;
 - displays blocked pending-transfer close outcomes without claiming closure.
 
 The console does not expose manual toggles for scanner, Matrix, DB isolation, IP, recovery, evolution, file-access, member permission, or network-enforcement gates. Those require evidence or their own authoritative workflows.
+
+
+## Supervisor persistence and migration boundary
+
+The Clone supervisor store uses two new tables and a partial unique index that atomically permits only one active/opening/closing/failed window at a time. State changes and actor-attributed events are durable. Runtime schema creation is disabled; the migration is source-only and must not be applied until the Clone database identity and backup/restore are independently verified and the owner separately authorizes the migration.
+
+The runtime adapter fails closed when the migration or unique index is absent. Protected read-only diagnostics now require an active supervisor test window both at the route and function boundary. Expiry recovery is intentionally disabled until a separately authenticated recovery principal exists; it cannot reuse the owner's identity.
+
+The test-window preflights include owner identity, Clone database and Matrix isolation, data/agent permission boundaries, scanner/quarantine and protected-diagnostics approval, audit readiness, and independent backup/restore verification. The backup/restore preflight currently blocks activation.
