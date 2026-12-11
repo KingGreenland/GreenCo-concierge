@@ -1952,7 +1952,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 import greenco_ai_registry
-                greenco_ai_registry.ensure_schema()
+                database.verify_tables_read_only(("greenco_ai_registry", "greenco_ai_registry_events"))
                 self.json_response(200, {
                     "ais": greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=200),
                     "events": greenco_ai_registry.list_events(limit=200),
