@@ -80,4 +80,4 @@ No physical location, existing panel/board, switch/channel label, owning control
 
 ## Latest verified test baseline
 
-The latest exact branch-head verification is commit `4fea9e71d62c19b4865ddb85965178d60fc83d9f`: **1,938 tests passed, 41 skipped, zero failures** (run 10231); Python compilation passed. CodeQL analysis also completed successfully on that commit (run 6009). These results validate the source and test suite only; they do not establish physical gate mapping, hardware actuation, database installation, deployment, or runtime commissioning.
+The latest verified source/test tree is commit `4fea9e71d62c19b4865ddb85965178d60fc83d9f`: **1,938 tests passed, 41 skipped, zero failures** (run 10231); Python compilation passed. CodeQL analysis completed successfully on that same commit (run 6009). Current branch head `a61484e6549b722f1a6a80c33fa8c02720157273` is a documentation-only update after those checks; no source or test files changed after the verified tree. These results validate source and tests only; they do not establish physical gate mapping, hardware actuation, database installation, deployment, or runtime commissioning.
