@@ -1,4 +1,6 @@
 import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from gate_control_protocol import (
     BASELINE_GATE_IDS, OUTSIDE_ACCESS_GATE_ID, GateControlError, GateControlProtocol,
@@ -56,6 +58,27 @@ class GateControlProtocolTests(unittest.TestCase):
             interlocks_verified=False, controller_id="SIMULATOR:test")
         self.assertEqual(failed["status"], "HOLD_FAIL_CLOSED")
 
+    def test_expired_final_window_requests_close_and_never_claims_physical_close(self):
+        start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        with patch("gate_control_protocol._now", return_value=start):
+            self.g.open_final_test_window(actor="owner", authorized=True,
+                reason="scheduled final exploration", duration_seconds=60)
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+                actor="owner", authorized=True, reason="final exploration",
+                function_id="final_full_system_exploration")
+        with patch("gate_control_protocol._now", return_value=start + timedelta(seconds=61)):
+            snap = self.g.snapshot()
+        self.assertEqual(snap["test_window"]["status"], "EXPIRED")
+        outside = next(row for row in snap["gates"] if row["gate_id"] == OUTSIDE_ACCESS_GATE_ID)
+        self.assertEqual(outside["desired_state"], "CLOSED")
+        self.assertEqual(outside["control_status"], "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED")
+        self.assertFalse(snap["physical_actuation_enabled"])
+
+    def test_malformed_action_rejected_as_validation_error(self):
+        with self.assertRaisesRegex(GateControlError, "action_must_be"):
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action=[],
+                actor="owner", authorized=True, reason="invalid action")
+
     def test_conflicting_command_rejected_while_feedback_pending(self):
         self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved access")
@@ -106,6 +129,7 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertIn('_CloneStartupHTTPServer(("127.0.0.1", _clone_child_port)', source)
         self.assertIn('_CloneHTTPServer(("0.0.0.0", _clone_public_port)', source)
         self.assertIn('path == "/api/clone-interface/gates"', source)
+        self.assertIn('path == "/gate-control"', source)
         route = source[source.index('path == "/api/clone-interface/gates"'):]
         self.assertIn('self.clone_interface_token_authorized()', route)
         self.assertIn('self.same_origin_request()', route)
