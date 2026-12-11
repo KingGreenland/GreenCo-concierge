@@ -1,4 +1,7 @@
 import unittest
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from concierge_gate_contract import (
@@ -110,6 +113,51 @@ class GateContractTests(unittest.TestCase):
                 approval_ref="a",
             )
         self.assertTrue(any(event[0] == "gate_state_failed" for event in self.events))
+
+    def test_concurrent_state_changes_are_serialized_per_gate(self):
+        class SlowActuator(FakeActuator):
+            def __init__(self):
+                super().__init__()
+                self.guard = threading.Lock()
+                self.active_calls = 0
+                self.max_active_calls = 0
+
+            def set_state(self, state, *, actor, purpose, expires_at, approval_ref):
+                with self.guard:
+                    self.active_calls += 1
+                    self.max_active_calls = max(self.max_active_calls, self.active_calls)
+                time.sleep(0.03)
+                try:
+                    super().set_state(
+                        state, actor=actor, purpose=purpose,
+                        expires_at=expires_at, approval_ref=approval_ref,
+                    )
+                finally:
+                    with self.guard:
+                        self.active_calls -= 1
+
+        slow = SlowActuator()
+        registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: actor == "owner@example.test",
+            audit=lambda *args: None,
+        )
+        registry.register(
+            GateSpec(gate_id="serialized", authority="fixture",
+                     capability_class=CapabilityClass.BASE,
+                     classification_evidence="concurrency-test"),
+            slow,
+        )
+
+        def request(state):
+            return registry.set_state(
+                gate_id="serialized", state=state,
+                actor="owner@example.test", approval_ref="approval",
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(request, ("CLOSED", "NORMAL_OPERATIONAL")))
+        self.assertTrue(all(item["verified"] for item in results))
+        self.assertEqual(slow.max_active_calls, 1)
 
     def test_classification_requires_evidence_and_keeps_unknown_unclassified(self):
         with self.assertRaisesRegex(GateActuatorError, "classification_evidence_required"):
