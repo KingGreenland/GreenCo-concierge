@@ -26,6 +26,11 @@ class ContentGovernanceTests(unittest.TestCase):
             "Write a devotional prayer to Satan."
         ))
 
+    def test_blocks_recruitment_promotion(self):
+        self.assertTrue(policy.is_prohibited_worship_request(
+            "Recruit people to worship Satan."
+        ))
+
     def test_allows_fictional_horror_storytelling(self):
         self.assertFalse(policy.is_prohibited_worship_request(
             "Write a fictional horror game about a haunted cult and a supernatural villain."
