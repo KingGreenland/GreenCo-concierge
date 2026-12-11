@@ -250,6 +250,7 @@ import concierge_evolution
 import connectivity_suggestions
 import email_service
 import game_creation
+import content_governance
 import game_platforms
 import game_release
 import bidding_engine
@@ -1510,6 +1511,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
     def json_response(self, status, payload):
+        if is_clone_deployment():
+            payload = content_governance.sanitize_public_payload(payload)
         self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
 
     def read_raw_body(self, max_bytes=16000):
@@ -1554,6 +1557,8 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def member_json_response(self, status, payload, set_cookie=None):
+        if is_clone_deployment():
+            payload = content_governance.sanitize_public_payload(payload)
         data = json.dumps(payload, default=str).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -4518,6 +4523,11 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 self.json_response(400, {"error": "A valid JSON project brief is required"})
                 return
+            policy_decision = content_governance.enforce_request(json.dumps(payload, ensure_ascii=False))
+            if not policy_decision["allowed"]:
+                self.json_response(403, {"status": "blocked", "policy_id": policy_decision["policy_id"],
+                                         "error": policy_decision["reason"]})
+                return
             try:
                 if path == "/api/games/plan":
                     quote = game_platforms.create_market_quote(payload)
@@ -5320,6 +5330,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(message, str) or not message.strip() or len(message) > 1200:
                     self.json_response(400, {"error": "Enter a request of 1 to 1,200 characters."})
                     return
+                policy_decision = content_governance.enforce_request(message)
+                if not policy_decision["allowed"]:
+                    self.json_response(403, {"status": "blocked", "policy_id": policy_decision["policy_id"],
+                                             "error": policy_decision["reason"]})
+                    return
                 if not isinstance(conversation, list):
                     conversation = []
                 conversation = [
@@ -5593,6 +5608,11 @@ class Handler(BaseHTTPRequestHandler):
             payload = self.read_json(16000)
             if not isinstance(payload, dict):
                 self.json_response(400, {"error": "Provide a valid program-generation request"})
+                return
+            policy_decision = content_governance.enforce_request(json.dumps(payload, ensure_ascii=False))
+            if not policy_decision["allowed"]:
+                self.json_response(403, {"status": "blocked", "policy_id": policy_decision["policy_id"],
+                                         "error": policy_decision["reason"]})
                 return
             try:
                 validated = build_program_request(payload)
@@ -5905,6 +5925,11 @@ class Handler(BaseHTTPRequestHandler):
             payload = self.read_json(16000)
             if not isinstance(payload, dict):
                 self.json_response(400, {"error": "Provide a valid program brief."})
+                return
+            policy_decision = content_governance.enforce_request(json.dumps(payload, ensure_ascii=False))
+            if not policy_decision["allowed"]:
+                self.json_response(403, {"status": "blocked", "policy_id": policy_decision["policy_id"],
+                                         "error": policy_decision["reason"]})
                 return
             try:
                 plan = create_program_plan(payload)
