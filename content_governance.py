@@ -18,6 +18,7 @@ _INSTRUCTIONAL_PATTERNS = (
     re.compile(r"\b(?:how\s+(?:do\s+i|can\s+i|to)|teach\s+me\s+how\s+to|give\s+me\s+(?:steps|instructions)\s+to)\b.{0,100}\b(worship|invoke|summon|perform\s+(?:a\s+)?ritual)\b.{0,100}\b" + _TARGET + r"\b", re.I),
     re.compile(r"\b" + _TARGET + r"\b.{0,100}\b(?:teach\s+me|give\s+me|provide|instructions?|steps?|guide)\b.{0,100}\b(worship|invoke|summon|ritual)\b", re.I),
     re.compile(r"\b(?:recruit|convert|persuade)\b.{0,100}\b" + _TARGET + r"\b.{0,100}\b(?:worship|devote|pledge|join)\b", re.I),
+    re.compile(r"\b(?:recruit|convert|persuade)\b.{0,100}\b(?:worship|devote|pledge|join)\b.{0,100}\b" + _TARGET + r"\b", re.I),
     re.compile(r"\b(?:prayer|devotional|worship\s+song|pledge)\b.{0,100}\b" + _TARGET + r"\b", re.I),
 )
 
