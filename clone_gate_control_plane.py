@@ -116,6 +116,11 @@ GATES = (
         "evidence_admission", (),
         "A verified Clone-only backup and successful restore drill are required before protected test-window activation.",
     ),
+    GateDefinition(
+        "supervisor_recovery_principal", "Supervisor expiry recovery identity",
+        "clone_supervisor_runtime.py", "readiness_preflight", (),
+        "A dedicated service secret authorizes internal expiry recovery; it cannot impersonate the owner or operate the Librarian gate.",
+    ),
 )
 
 
@@ -221,6 +226,12 @@ def status() -> dict:
         ready=supervisor.get("ready") is True,
         evidence=supervisor,
         blockers=supervisor.get("blockers", []),
+    )
+    recovery_ready = supervisor.get("recovery_principal_configured") is True
+    states["supervisor_recovery_principal"].update(
+        state="configured" if recovery_ready else "not_configured",
+        ready=recovery_ready,
+        blockers=[] if recovery_ready else ["dedicated_clone_recovery_secret_not_configured"],
     )
     states["network_egress_enforcement"].update(
         state="unverified",
