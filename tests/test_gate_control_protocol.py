@@ -341,8 +341,8 @@ class GateControlProtocolTests(unittest.TestCase):
     def test_program_bypass_holds_while_override_is_active(self):
         gate_id = "GATE-0001"
         self.g._gates[gate_id].update({
-            "program_id": "access-program", "observed_state": "CLOSED",
-            "desired_state": "CLOSED", "interlocks_verified": True,
+            "program_id": "access-program", "affected_functions": ["visitor-entry"],
+            "observed_state": "CLOSED", "desired_state": "CLOSED", "interlocks_verified": True,
         })
         command = self.g.request_override(
             gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
@@ -363,8 +363,8 @@ class GateControlProtocolTests(unittest.TestCase):
     def test_program_bypass_resumes_only_after_verified_handback(self):
         gate_id = "GATE-0001"
         self.g._gates[gate_id].update({
-            "program_id": "access-program", "observed_state": "CLOSED",
-            "desired_state": "CLOSED", "interlocks_verified": True,
+            "program_id": "access-program", "affected_functions": ["visitor-entry"],
+            "observed_state": "CLOSED", "desired_state": "CLOSED", "interlocks_verified": True,
         })
         command = self.g.request_override(
             gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
@@ -387,8 +387,8 @@ class GateControlProtocolTests(unittest.TestCase):
     def test_program_bypass_is_bound_to_the_function_named_in_the_override(self):
         gate_id = "GATE-0001"
         self.g._gates[gate_id].update({
-            "program_id": "access-program", "observed_state": "CLOSED",
-            "desired_state": "CLOSED", "interlocks_verified": True,
+            "program_id": "access-program", "affected_functions": ["visitor-entry", "maintenance-mode"],
+            "observed_state": "CLOSED", "desired_state": "CLOSED", "interlocks_verified": True,
         })
         command = self.g.request_override(
             gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
@@ -418,7 +418,6 @@ class GateControlProtocolTests(unittest.TestCase):
             program_id="access-program", function_id="visitor-entry")
         self.assertEqual(result["decision"], "HOLD")
         self.assertEqual(result["hold_reason"], "associated_program_identity_mismatch")
-        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
         self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
         self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
         self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
