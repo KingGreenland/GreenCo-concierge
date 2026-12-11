@@ -172,11 +172,18 @@ def finish_window(window_id: str, *, status: str, finished_at: str, actor: str,
         raise SupervisorStoreError("invalid_supervisor_finish_status")
     verify_schema()
     with database.connection() as conn:
+        # A failed close/restore must never overwrite an observed-open flag.
+        # Only a fully restored or explicitly failed-closed window can clear it.
         row = conn.execute(
-            """UPDATE clone_supervisor_windows SET status=%s,internal_open=FALSE,
-                      finished_at=%s,finish_reason=%s,updated_at=NOW()
+            """UPDATE clone_supervisor_windows
+               SET status=%s,
+                   internal_open=CASE
+                       WHEN %s IN ('closed_and_restored','failed_closed') THEN FALSE
+                       ELSE internal_open
+                   END,
+                   finished_at=%s,finish_reason=%s,updated_at=NOW()
                WHERE window_id=%s RETURNING window_id""",
-            (status, finished_at, reason[:160], window_id),
+            (status, status, finished_at, reason[:160], window_id),
         ).fetchone()
         if not row:
             raise SupervisorStoreError("supervisor_window_not_found")
