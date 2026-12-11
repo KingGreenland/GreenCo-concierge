@@ -648,6 +648,29 @@ def verify_schema_read_only():
             "schema_creation": "not_performed", "retention_cleanup": "not_performed"}
 
 
+def verify_tables_read_only(tables):
+    """Verify a component's pre-provisioned tables without running its initializer."""
+    if not isinstance(tables, (tuple, list)) or not tables:
+        raise ValueError("A non-empty table list is required.")
+    names = []
+    for table in tables:
+        if not isinstance(table, str) or not table.isidentifier():
+            raise ValueError("Invalid schema table identifier.")
+        if table not in names:
+            names.append(table)
+    with application_read_only_connection() as conn:
+        missing = []
+        for table in names:
+            row = conn.execute(
+                "SELECT to_regclass(%s) AS relation", ("public." + table,)
+            ).fetchone()
+            if not row or row.get("relation") is None:
+                missing.append(table)
+    if missing:
+        raise RuntimeError("Component schema is not pre-provisioned: " + ",".join(missing))
+    return {"ready": True, "tables_checked": names, "schema_creation": "not_performed"}
+
+
 @contextmanager
 def read_only_connection():
     """Open a bounded diagnostic-only read session after explicit owner approval."""
