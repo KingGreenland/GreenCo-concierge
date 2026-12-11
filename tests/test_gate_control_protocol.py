@@ -346,7 +346,7 @@ class GateControlProtocolTests(unittest.TestCase):
         })
         command = self.g.request_override(
             gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
-            reason="approved visitor access", function_id="access",
+            reason="approved visitor access", function_id="visitor-entry",
         )
         self.g.record_simulated_feedback(
             gate_id=gate_id, command_id=command["command_id"],
