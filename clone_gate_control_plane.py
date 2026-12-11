@@ -110,6 +110,12 @@ GATES = (
         "coordinator_work_orders.py / greenco_clone_control.py", "evidence_admission", (),
         "Allow-listed Clone adapters and owner approval; queueing is not execution authority.",
     ),
+    GateDefinition(
+        "backup_restore_verified", "Backup and restore acceptance",
+        "internal_recovery_controller.py / Render Postgres backup process",
+        "evidence_admission", (),
+        "A verified Clone-only backup and successful restore drill are required before protected test-window activation.",
+    ),
 )
 
 
@@ -278,6 +284,19 @@ def status() -> dict:
         ready=True,
         note="Approval is scoped to allow-listed Clone work orders and does not authorize deployment or spending.",
     )
+    try:
+        import internal_recovery_controller
+        recovery = internal_recovery_controller.recovery_manifest()
+        verified = recovery.get("operational_log_store", {}).get("backup_restore_verified") is True
+        states["backup_restore_verified"].update(
+            state="verified" if verified else "unverified",
+            ready=verified,
+            blockers=[] if verified else ["independent_backup_restore_drill_not_verified"],
+        )
+    except Exception as exc:
+        states["backup_restore_verified"].update(
+            state="unknown", blockers=[type(exc).__name__],
+        )
 
     return {
         "control_plane": "greenco_clone_gate_control_plane.v1",
@@ -287,7 +306,7 @@ def status() -> dict:
         "gates": list(states.values()),
         "overall_ready": all(
             item["ready"] for item in states.values()
-            if item["control_class"] in {"owner_actuator", "readiness_preflight"}
+            if item["control_class"] in {"owner_actuator", "readiness_preflight", "permission_boundary"}
         ),
     }
 
