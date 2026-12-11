@@ -83,6 +83,15 @@ class GateContractTests(unittest.TestCase):
                 gate_id="fixture_gate", state="CLOSED", actor="owner@example.test",
             )
 
+    def test_open_expiry_cannot_exceed_gate_specific_limit(self):
+        with self.assertRaisesRegex(GateActuatorError, "open_expiry_exceeds_gate_limit"):
+            self.registry.set_state(
+                gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
+                purpose="bounded test",
+                expires_at=(datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
+                approval_ref="approval",
+            )
+
     def test_non_owner_is_denied_before_actuator(self):
         with self.assertRaises(PermissionError):
             self.registry.set_state(
