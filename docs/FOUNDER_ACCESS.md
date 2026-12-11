@@ -24,3 +24,9 @@ Both owner pages redirect to sign-in unless a valid owner session is present. Th
 ## Safety
 
 Configure these secrets on the isolated Clone service, not the Master or production service. Do not enable public release or merge this branch until the separate database, ingress, Matrix, and runtime release gates have passed.
+
+## Private Phone Concierge
+
+- Phone Concierge: `/phone-concierge` (requires a valid GreenCo owner session and redirects to `/auth/login` otherwise).
+- The Clone messaging endpoint requires that owner session and a same-origin request, or the separate high-entropy `GREENCO_CLONE_INTERFACE_TOKEN` for a trusted service caller. Same-origin by itself is not authentication.
+- The phone page supports optional browser speech recognition and speech synthesis. Typed input remains available when speech APIs are unavailable. Real iPhone installation, microphone permission, and spoken-reply acceptance still require device testing after an approved isolated Clone release.
