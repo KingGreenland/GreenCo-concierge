@@ -81,7 +81,7 @@ class GateControlPlaneTests(unittest.TestCase):
         html = (root / "owner-console.html").read_text(encoding="utf-8")
         for control in ("openLibrarianGate", "closeLibrarianGate",
                         "startInternalWindow", "endInternalWindow",
-                        "refreshGates", "gateInventory"):
+                        "refreshGates", "gateInventory", "gateStatusRows"):
             self.assertIn('id="' + control + '"', html)
         self.assertIn('gate_id:"librarian_connection_checker",action:"open"', html)
         self.assertIn('gate_id:"clone_internal_test_window",action:"start"', html)
