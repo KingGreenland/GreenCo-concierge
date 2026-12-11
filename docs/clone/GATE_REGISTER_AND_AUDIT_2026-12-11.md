@@ -157,3 +157,24 @@ These test names establish that test coverage was authored; they do **not** esta
 - **Suite result:** 1,791 tests executed, 41 skipped, 0 failures (from the successful run's test output).
 - **Status:** the request-length mismatch and its regression test are **VERIFIED CLOSED at source/CI level**. The broader G-022 approval-to-worker execution lifecycle remains **OPEN** pending isolated integration/runtime proof; no live queue writes or worker activation were performed.
 - **Lifecycle source review:** approval transitions only `blocked_approval` to `queued` and writes an approver audit row; claim filters by service scope, approval state, declared domain/capabilities, dependencies and AI freshness; completion requires matching processing lease owner and writes completion checkpoint. These source controls were reviewed, not exercised against a disposable DB in this run.
+
+
+## G-020 / G-022 follow-through — coordinator activation and queue lifecycle source audit
+
+### R-003 — Activation policy review
+- **Files inspected:** `coordinator_auto_start.py`, `coordinator_work_orders.py`, `tests/test_coordinator_auto_start.py`.
+- **Confirmed:** auto-start is an eligibility decision only; it never starts a worker. It requires the exact Clone Render service ID, the Clone worker opt-in, Program Evolution opt-in, and database availability. It explicitly reports that production changes, spending, permission changes, and external actions are not authorized.
+- **Confirmed:** queue scope is derived from the Render service ID (`clone`, `master`, or `local`). Clone and Master use distinct worker-enable flags.
+- **Existing test coverage reviewed:** six auto-start policy tests cover eligible Clone opt-in, each principal disabled/mismatched condition, and absent Clone flag. These tests are included in the repository regression workflow, but this source review does not substitute for runtime verification.
+- **Decision:** retain the activation gate. It is a necessary isolation/safety boundary, not redundant. No environment flags changed and no worker started.
+- **Status:** **SOURCE REVIEW COMPLETE; RUNTIME OPEN** because the connected session has not established a disposable Clone DB and verified actual DB readiness/worker heartbeat.
+
+### R-004 — Work-order approval, claim, and completion source audit
+- **Files inspected:** `coordinator_work_orders.py`, `greenco_clone_control.py`.
+- **Confirmed:** approval moves only `blocked_approval` to `queued` within the current service scope and writes an approval audit row; claim filters by service scope, approval requirement, supported domain/capabilities, dependency completion in the same scope, and fresh AI registry presence; completion requires the matching processing lease owner and writes a runtime checkpoint; failures retry or dead-letter with recorded error codes.
+- **Important unresolved check:** store-level `approve()` validates a non-empty actor string but does not itself establish that the actor is the authenticated founder/authorized approver. The route/API caller must enforce that authority before invoking it. That caller chain and its tests still need tracing before G-022 can close.
+- **Decision:** do not weaken or remove approval, scope, dependency, or lease protections. Do not manually approve or dispatch work.
+- **Status:** **SOURCE REVIEW PARTIAL; AUTHORIZATION CALLER + INTEGRATION TEST OPEN**.
+
+### Master To-Do reconciliation checkpoint
+- Canonical master To-Do file remains unidentified in the connected repository search. This register remains the durable interim crosswalk. No master-list item is marked complete solely from source inspection.
