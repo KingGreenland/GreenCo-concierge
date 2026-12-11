@@ -120,6 +120,20 @@ class GateContractTests(unittest.TestCase):
                 FakeActuator(),
             )
 
+    def test_outside_access_gate_requires_closed_safe_state_and_bounded_duration(self):
+        with self.assertRaisesRegex(GateActuatorError, "outside_gate_safe_state_must_be_closed"):
+            self.registry.register(
+                GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller",
+                         requires_exploration_window=True, safe_state=GateState.OPEN),
+                FakeActuator(),
+            )
+        with self.assertRaisesRegex(GateActuatorError, "outside_gate_open_duration_limit_exceeded"):
+            self.registry.register(
+                GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller",
+                         requires_exploration_window=True, max_open_seconds=3600),
+                FakeActuator(),
+            )
+
     def test_outside_access_gate_open_requires_independent_exploration_window(self):
         expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
         actuator = FakeActuator(initial=GateState.CLOSED)
