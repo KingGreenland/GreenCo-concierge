@@ -337,6 +337,9 @@ def list_outbound(company_id, headers, method, path, raw_body=b"", limit=50):
 
 
 def poll_outbound(company_id, headers, method, path, raw_body=b"", limit=50):
+    """State-changing delivery transition; GET is never permitted."""
+    if method != "POST":
+        raise SecureCommunicationError("Outbound delivery transitions require POST.")
     company_id = _company_id(company_id)
     _verify_and_record_nonce(company_id, headers, method, path, raw_body)
     limit = max(1, min(int(limit), 100))
