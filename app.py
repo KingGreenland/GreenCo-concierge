@@ -1311,7 +1311,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             payload = self.read_json(2000)
             required = {"gate_id", "action"}
-            allowed = required | {"purpose", "session_id", "duration_minutes", "reason"}
+            allowed = required | {"purpose", "session_id", "window_id", "duration_minutes", "reason"}
             if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
                 self.json_response(400, {"error": "gate_id and action are required; unexpected fields are rejected"})
                 return
@@ -1328,13 +1328,15 @@ class Handler(BaseHTTPRequestHandler):
                 result = clone_gate_control_plane.actuate(
                     gate_id=payload["gate_id"], action=payload["action"], actor=actor,
                     purpose=payload.get("purpose", ""), session_id=payload.get("session_id"),
-                    duration_minutes=duration, reason=reason,
+                    window_id=payload.get("window_id"), duration_minutes=duration, reason=reason,
                 )
                 self.json_response(200, {"actuation": result})
             except PermissionError:
                 self.json_response(403, {"error": "Configured owner identity required"})
             except (clone_gate_control_plane.GateControlPlaneError,
-                    __import__("librarian_connection_checker").LibrarianCheckerError) as exc:
+                    __import__("librarian_connection_checker").LibrarianCheckerError,
+                    __import__("clone_supervisor_gate_controller").GateControllerError,
+                    __import__("clone_supervisor_store").SupervisorStoreError) as exc:
                 self.json_response(409, {"error": "Gate action blocked", "reason": str(exc)})
             except Exception as exc:
                 self.json_response(503, {"error": "Gate actuator unavailable",
