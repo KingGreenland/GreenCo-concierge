@@ -2194,7 +2194,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 database.verify_tables_read_only(("member_accounts", "business_matrices", "secure_concierge_endpoints", "secure_concierge_messages", "secure_concierge_nonces"))
                 limit_values = parse_qs(urlparse(self.path).query).get("limit", ["50"])
-                result = secure_concierge_transport.poll_outbound(
+                result = secure_concierge_transport.list_outbound(
                     federation_poll_match.group(1), self.headers, "GET", path, b"",
                     limit=int(limit_values[0])
                 )
