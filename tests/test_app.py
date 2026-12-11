@@ -1213,8 +1213,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.dict("os.environ", {
                 "OWNER_EMAILS": "greenlandcommunications@gmail.com",
-                "OWNER_PASSWORD": password,
             }),
+            patch.object(app.owner_auth, "_owner_password", return_value=password),
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "secure_transport_request", return_value=True),
             patch("app.rate_limited", return_value=False),
@@ -1237,8 +1237,8 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.dict("os.environ", {
                 "OWNER_EMAILS": "greenlandcommunications@gmail.com",
-                "OWNER_PASSWORD": "test-only-owner-password-never-use-in-production-2026",
             }),
+            patch.object(app.owner_auth, "_owner_password", return_value="test-only-owner-password-never-use-in-production-2026"),
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "secure_transport_request", return_value=True),
             patch("app.rate_limited", return_value=False),
