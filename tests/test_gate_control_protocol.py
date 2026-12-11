@@ -418,7 +418,12 @@ class GateControlProtocolTests(unittest.TestCase):
             program_id="access-program", function_id="visitor-entry")
         self.assertEqual(result["decision"], "HOLD")
         self.assertEqual(result["hold_reason"], "associated_program_identity_mismatch")
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
         self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["affected_functions"] = ["visitor-entry"]
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["last_override_function"] = "visitor-entry"
         result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
             program_id="access-program", function_id="visitor-entry")
         self.assertEqual(result["decision"], "HOLD")
