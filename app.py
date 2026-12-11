@@ -1292,6 +1292,48 @@ class Handler(BaseHTTPRequestHandler):
             if not greenco_clone_control.coordination_route_allowed("GET", path):
                 self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
                 return
+        if path == "/api/admin/connection-checker/actuate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="connection-checker-actuator", maximum=5):
+                self.json_response(429, {"error": "Connection Checker actuator rate limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or payload.get("action") not in {"open", "close"}:
+                self.json_response(400, {"error": "An explicit open or close action is required"})
+                return
+            action = payload["action"]
+            allowed = {"action", "purpose"} if action == "open" else {"action", "session_id"}
+            if set(payload) - allowed:
+                self.json_response(400, {"error": "Unexpected actuator fields"})
+                return
+            try:
+                import librarian_connection_checker
+                result = librarian_connection_checker.owner_actuate_connection_checker(
+                    action=action, actor=actor,
+                    purpose=payload.get("purpose", ""),
+                    session_id=payload.get("session_id"),
+                )
+                self.json_response(200, {"actuator": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except librarian_connection_checker.LibrarianCheckerError as exc:
+                self.json_response(409, {"error": "Librarian gate action blocked", "reason": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Librarian gate actuator unavailable",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
@@ -1339,7 +1381,7 @@ class Handler(BaseHTTPRequestHandler):
                     "blockers": blockers,
                     "sessions": connection_checker_store.recent(),
                     "quarantine": connection_checker_fetch.list_quarantine(),
-                    "admin_control": "emergency_close_only",
+                    "admin_control": "owner_actuator_open_close",
                 })
             except Exception:
                 self.json_response(503, {"error": "Connection Checker status unavailable"})
@@ -2830,14 +2872,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(403, {"error": "Administrator control is emergency-close only; Librarian owns gate activation"})
                 return
             try:
-                import connection_checker_store
                 import librarian_connection_checker
-                librarian_connection_checker.verify_clone_database_isolation()
-                connection_checker_store.verify_schema()
-                result = connection_checker_store.close(
-                    payload.get("session_id"), self.authenticated_email() or "owner-admin"
+                result = librarian_connection_checker.owner_actuate_connection_checker(
+                    action="close", session_id=payload.get("session_id"),
+                    actor=self.authenticated_email() or "",
                 )
-                self.json_response(200, {"checker": result, "closed_by": "emergency_admin"})
+                self.json_response(200, {"actuator": result})
             except Exception:
                 self.json_response(503, {"error": "Connection Checker emergency close unavailable"})
             return
