@@ -1977,4 +1977,4 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 
 - [x] FAIL-022: dedicated durable Clone gate state/audit store integrated into the three-state controller; adapter registration reconciles persisted and observed state, verified state is persisted with audit, and audit failure drives the declared safe state. Outside gate is CLOSED-safe, max 30-minute OPEN and exploration-window gated.
 
-**Latest evidence:** GitHub Actions run 48881366030 on source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`: **1,923 passed, 41 skipped, zero failures**. CodeQL is still running for that source/test SHA. Migration files are source-only and unapplied; no physical hardware adapter is registered.
+**Latest evidence:** GitHub Actions run 48881366030 on source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`: **1,923 passed, 41 skipped, zero failures**. CodeQL run 48881374483 completed successfully on that source/test SHA. Migration files are source-only and unapplied; no physical hardware adapter is registered.
