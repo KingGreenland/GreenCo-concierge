@@ -27,6 +27,9 @@ class PhoneConciergeTests(unittest.TestCase):
         self.assertIn('request_path in {"/concierge-widget", "/phone-concierge"}', source)
         self.assertIn('allow="clipboard-read; clipboard-write; microphone"', source)
         self.assertIn('path == "/phone-concierge"', source)
+        self.assertIn('elif path == "/phone-concierge":\n            if not self.authorized():', source)
+        self.assertIn('return self.clone_interface_token_authorized() or (', source)
+        self.assertIn('self.authorized() and self.same_origin_request()', source)
 
 if __name__ == "__main__":
     unittest.main()
