@@ -126,6 +126,8 @@ class CloneSupervisorGateController:
         except Exception as exc:
             # Roll back only gates this controller opened; never touch Master.
             failures = []
+            if self.backend.get_gate_state(EXTERNAL_SOURCE_GATE) != "closed":
+                failures.append("protected_external_source_gate_not_verified_closed")
             for gate_id in reversed(window["opened_gates"]):
                 try:
                     self.backend.close_gate(
