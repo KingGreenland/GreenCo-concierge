@@ -394,12 +394,14 @@ class GateControlProtocolTests(unittest.TestCase):
     def test_durable_write_failure_rolls_back_in_memory_override(self):
         store = MemoryGateStateStore(fail_writes=True)
         controller = GateControlProtocol(state_store=store)
-        gate = controller._gates[OUTSIDE_ACCESS_GATE_ID]
-        gate.update({"observed_state": "CLOSED", "desired_state": "CLOSED",
-                     "interlocks_verified": True})
+        controller._gates[OUTSIDE_ACCESS_GATE_ID].update({
+            "observed_state": "CLOSED", "desired_state": "CLOSED",
+            "interlocks_verified": True,
+        })
         with self.assertRaisesRegex(GateControlError, "durable_gate_state_write_failed"):
             controller.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
                 actor="owner", authorized=True, reason="approved visitor access")
+        gate = controller._gates[OUTSIDE_ACCESS_GATE_ID]
         self.assertEqual(gate["observed_state"], "CLOSED")
         self.assertEqual(gate["desired_state"], "CLOSED")
         self.assertFalse(gate["override_active"])
