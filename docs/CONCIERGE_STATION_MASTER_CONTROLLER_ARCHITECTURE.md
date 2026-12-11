@@ -84,8 +84,10 @@ For every discovered control:
 - `librarian_connection_checker.py` remains authoritative for the Librarian session gate.
 - `clone_supervisor_runtime.py` and `clone_supervisor_store.py` provide the in-progress internal test-window foundation; its migration remains unapplied and live acceptance remains blocked.
 - `member_commercial.py` already supports baseline license provisioning, license grant/status changes, permission lists and effective/expiry dates.
-- `app.py` already exposes owner-authenticated member commercial read and license grant/status endpoints.
-- `owner-console.html` currently exposes gate controls but does not yet provide an integrated member license/permission administration workspace.
+- `app.py` now exposes a Clone-only Concierge Station GET/action facade with same-origin HTTPS, authenticated owner, rate limits and strict dispatch.
+- `concierge_station_controller.py` coordinates gate and license requests, delegates to the existing subsystem authorities, and requires license/gate read-back.
+- `owner-console.html` now presents gate controls and member license/permission administration in one Concierge Station workspace; UI requests are routed through the Station facade.
+- This is source integration only until exact-head CI and independent runtime acceptance are complete.
 - External connector grant enforcement, actual network-egress proof, backup/restore acceptance, exact runtime acceptance and exhaustive gate inventory remain open.
 
 ## 9. Non-negotiable boundaries
@@ -100,8 +102,8 @@ For every discovered control:
 ## 10. Ordered implementation plan
 
 A. Reconcile the existing gate registry with the three-state actuator contract and distinguish actuator gates from read-only evidence controls.  
-B. Rework the Station into the single owner-facing control hub, preserving subsystem authority and Clone-only route checks.  
-C. Integrate member search/commercial read, license assignment, suspension/revocation and permission-set display into the Station using existing trusted APIs.  
+B. Rework the Station into the single owner-facing control hub, preserving subsystem authority and Clone-only route checks. (Source facade and Station UI are now authored; exact-head acceptance pending.)  
+C. Integrate member search/commercial read, license assignment, suspension/revocation and permission-set display into the Station using existing trusted APIs. (UI and facade are now authored; exact-head acceptance pending.)  
 D. Add evidence-backed base/optional/security classification and dependency mapping; do not auto-classify from names.  
 E. Add entitlement evaluation as a separate policy layer; no payment provider or automatic billing integration in this phase.  
 F. Add verified containment workflows for session/token/connector/agent isolation, without one global kill switch that can damage unrelated base functions.  
