@@ -72,7 +72,7 @@ class OwnerPasswordAuthenticationTests(unittest.TestCase):
         token = owner_auth.make_session("greenlandcommunications@gmail.com", now=1000)
         cookie = owner_auth.SESSION_COOKIE + "=" + token
         with open(self.secret_file.name, "w", encoding="utf-8") as secret_file:
-            secret_file.write("a-different-test-only-owner-password-654321")
+            secret_file.write(secrets.token_urlsafe(32))
         self.assertIsNone(owner_auth.session_email(cookie, now=1001))
 
 
