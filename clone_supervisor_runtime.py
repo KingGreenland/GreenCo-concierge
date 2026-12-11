@@ -32,6 +32,7 @@ class PostgresCloneGateBackend:
             "data_and_agent_permission_boundaries": False,
             "safe_execution_and_quarantine": False,
             "audit_and_recovery_readiness": False,
+            "backup_restore_verified": False,
         }
         try:
             import librarian_connection_checker
@@ -84,8 +85,8 @@ class PostgresCloneGateBackend:
             checks["audit_and_recovery_readiness"] = (
                 bool(log_status.get("sink"))
                 and store.verify_schema().get("ready") is True
-                and recovery_store.get("backup_restore_verified") is True
             )
+            checks["backup_restore_verified"] = recovery_store.get("backup_restore_verified") is True
         except Exception:
             pass
         return checks
