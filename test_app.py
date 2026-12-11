@@ -299,6 +299,18 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertNotIn("greenco_admin_token", body)
         self.assertNotIn("Administrator token", body)
 
+    def test_phone_concierge_redirects_unauthenticated_visitors_to_owner_sign_in(self):
+        status, headers, _ = self.request("/phone-concierge")
+        self.assertEqual(status, 303)
+        self.assertEqual(headers.get("Location"), "/auth/login")
+
+    def test_phone_concierge_is_served_to_authenticated_owner(self):
+        status, _, body = self.request(
+            "/phone-concierge", headers={"Authorization": "Bearer test-secret"}
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("Talk to GreenCo.", body)
+
     def test_google_owner_login_starts_oidc_redirect(self):
         status, headers, _ = self.request("/auth/login")
         self.assertEqual(status, 302)
