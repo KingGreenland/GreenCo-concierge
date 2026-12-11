@@ -97,6 +97,20 @@ class GateControlProtocolTests(unittest.TestCase):
             function_id="final_full_system_exploration")
         self.assertFalse(result["physical_actuator_commanded"])
 
+    def test_clone_http_api_is_owner_gated_and_child_listener_is_loopback(self):
+        from pathlib import Path
+        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        if not app_path.is_file():
+            self.skipTest("app.py is not present in the focused temporary test fixture")
+        source = app_path.read_text(encoding="utf-8")
+        self.assertIn('_CloneStartupHTTPServer(("127.0.0.1", _clone_child_port)', source)
+        self.assertIn('_CloneHTTPServer(("0.0.0.0", _clone_public_port)', source)
+        self.assertIn('path == "/api/clone-interface/gates"', source)
+        route = source[source.index('path == "/api/clone-interface/gates"'):]
+        self.assertIn('self.clone_interface_token_authorized()', route)
+        self.assertIn('self.same_origin_request()', route)
+        self.assertIn('self.authorized()', route)
+
     def test_events_are_audited_and_never_claim_hardware_actuation(self):
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved access")
