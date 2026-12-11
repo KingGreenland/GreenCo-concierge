@@ -62,7 +62,8 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertNotIn("/api/admin/gate-control-plane/actuate", get_strings)
         self.assertIn("/api/admin/gate-control-plane/actuate", post_strings)
         self.assertIn("owner_supervisor_test_window_not_open", post_strings)
-        self.assertIn("internal_window_is_open", post_strings)
+        post_attributes = {node.attr for node in ast.walk(post_method) if isinstance(node, ast.Attribute)}
+        self.assertIn("internal_window_is_open", post_attributes)
 
     def test_actuators_reject_missing_or_cross_gate_arguments(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "bounded_gate_purpose_required"):
