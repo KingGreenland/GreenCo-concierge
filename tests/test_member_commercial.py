@@ -377,7 +377,7 @@ class MemberCommercialTests(unittest.TestCase):
         manager.__enter__.return_value = conn
         with patch("member_commercial.initialize"), patch(
             "member_commercial.database.connection", return_value=manager
-        ), patch("member_identity.record_event") as record_event:
+        ), patch("member_identity.record_event_in_connection") as record_event:
             result = member_commercial.ensure_member(member_id)
         self.assertEqual(result, license_id)
         lock_sql, lock_params = conn.execute.call_args_list[0].args
@@ -388,6 +388,7 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertIn("SELECT license_id", lookup_sql)
         self.assertIn("INSERT INTO member_licenses", insert_sql)
         record_event.assert_called_once()
+        self.assertIs(record_event.call_args.args[0], conn)
 
 
 if __name__ == "__main__":
