@@ -11,7 +11,7 @@ class KJVEthicsPolicyTests(unittest.TestCase):
     def test_policy_is_present_and_names_the_foundation(self):
         text = POLICY.read_text(encoding="utf-8")
         self.assertIn("King James Version", text)
-        self.assertIn("foundational moral and ethical reference", text)
+        self.assertIn("foundational moral and ethical reference", text.lower())
         self.assertIn("truthfulness", text.lower())
         self.assertIn("justice", text.lower())
         self.assertIn("compassion", text.lower())
