@@ -72,6 +72,8 @@ def parse_trusted_proxy_networks(value: str) -> tuple:
                 networks.append(network)
     except ProxyTrustError:
         raise
+    except ProxyTrustError:
+        raise
     except ValueError as exc:
         raise ProxyTrustError("trusted_proxy_cidr_invalid") from exc
     if not networks:
