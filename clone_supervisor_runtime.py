@@ -37,7 +37,10 @@ class PostgresCloneGateBackend:
             "safe_execution_and_quarantine": False,
             "audit_and_recovery_readiness": False,
             "backup_restore_verified": False,
-            "recovery_principal_ready": len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32,
+            "recovery_principal_ready": (
+                len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32
+                and _RECOVERY_WORKER_STARTED
+            ),
         }
         try:
             import librarian_connection_checker
@@ -172,7 +175,10 @@ def status() -> dict:
             "active_window_count": len(windows),
             "active_windows": windows,
             "recovery_principal_configured": len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32,
-            "blockers": [] if len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32 else ["separate_recovery_principal_not_configured"],
+            "recovery_worker_started": _RECOVERY_WORKER_STARTED,
+            "blockers": [] if (
+                len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32 and _RECOVERY_WORKER_STARTED
+            ) else ["separate_recovery_principal_or_worker_not_ready"],
         }
     except Exception as exc:
         return {
@@ -182,7 +188,10 @@ def status() -> dict:
             "active_window_count": None,
             "active_windows": [],
             "recovery_principal_configured": len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32,
-            "blockers": [type(exc).__name__] + ([] if len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32 else ["separate_recovery_principal_not_configured"]),
+            "recovery_worker_started": _RECOVERY_WORKER_STARTED,
+            "blockers": [type(exc).__name__] + ([] if (
+                len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32 and _RECOVERY_WORKER_STARTED
+            ) else ["separate_recovery_principal_or_worker_not_ready"]),
         }
 
 
