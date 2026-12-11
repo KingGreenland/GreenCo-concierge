@@ -45,6 +45,32 @@ class DatabaseReadOnlySchemaTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "program_artifacts"):
                 database.verify_schema_read_only()
 
+    def test_application_read_connection_sets_transaction_read_only_and_attests_clone_db(self):
+        from unittest.mock import MagicMock
+        conn = MagicMock()
+        connection_manager = MagicMock()
+        connection_manager.__enter__.return_value = conn
+        transaction_manager = MagicMock()
+        conn.transaction.return_value = transaction_manager
+        transaction_manager.__enter__.return_value = None
+        with patch.object(database, "database_writes_enabled", return_value=True), \
+             patch.object(database, "database_url", return_value="postgresql://clone-db"), \
+             patch.object(database, "database_url_host_matches", return_value=True), \
+             patch.object(database, "database_identity_matches", return_value=True), \
+             patch.object(database.psycopg, "connect", return_value=connection_manager) as connect:
+            with database.application_read_only_connection() as opened:
+                self.assertIs(opened, conn)
+        self.assertIn("default_transaction_read_only=on", connect.call_args.kwargs["options"])
+        conn.execute.assert_any_call("SET TRANSACTION READ ONLY")
+
+    def test_application_read_connection_fails_closed_before_connect_when_clone_scope_is_unverified(self):
+        with patch.object(database, "database_writes_enabled", return_value=False), \
+             patch.object(database.psycopg, "connect") as connect:
+            with self.assertRaisesRegex(RuntimeError, "Clone database access is disabled"):
+                with database.application_read_only_connection():
+                    self.fail("unverified database connection was opened")
+        connect.assert_not_called()
+
     def test_component_table_verifier_rejects_untrusted_identifiers_before_db_access(self):
         with patch.object(database, "application_read_only_connection") as connect:
             with self.assertRaises(ValueError):
