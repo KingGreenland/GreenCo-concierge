@@ -158,6 +158,87 @@ class GateContractTests(unittest.TestCase):
         )
         self.assertTrue(result["verified"])
 
+    def test_audit_failure_after_open_forces_declared_safe_state(self):
+        events = []
+        def audit(event, details, actor, correlation_id):
+            events.append(event)
+            if event == "gate_state_verified":
+                raise RuntimeError("audit store unavailable")
+        actuator = FakeActuator(initial=GateState.CLOSED)
+        registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: actor == "owner@example.test",
+            audit=audit,
+        )
+        registry.register(
+            GateSpec(gate_id="audit-gated", authority="fixture",
+                     safe_state=GateState.CLOSED),
+            actuator,
+        )
+        with self.assertRaisesRegex(GateActuatorError, "gate_actuation_failed"):
+            registry.set_state(
+                gate_id="audit-gated", state="OPEN", actor="owner@example.test",
+                purpose="bounded test",
+                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                approval_ref="approval",
+            )
+        self.assertEqual(actuator.state, GateState.CLOSED)
+        self.assertIn("gate_state_failed", events)
+        self.assertEqual(actuator.calls[-1][0], GateState.CLOSED)
+
+    def test_registration_requires_initial_state_audit(self):
+        events = []
+        def audit(event, details, actor, correlation_id):
+            events.append(event)
+            if event == "gate_adapter_registered":
+                raise RuntimeError("audit unavailable")
+        registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: True, audit=audit,
+        )
+        with self.assertRaisesRegex(RuntimeError, "audit unavailable"):
+            registry.register(GateSpec(gate_id="audit-required", authority="fixture"), FakeActuator())
+        self.assertEqual(registry.inventory(), [])
+
+    def test_default_gate_audit_persists_verified_state_in_dedicated_store(self):
+        import concierge_gate_contract as contract
+        with patch("clone_gate_state_store.persist_event") as persist:
+            contract._default_gate_audit(
+                "gate_state_verified",
+                {"gate_id": "GATE-0001", "resulting_state": "CLOSED"},
+                "owner@example.test", "gate-correlation-1",
+            )
+        persist.assert_called_once()
+        event, state = persist.call_args.args
+        self.assertEqual(event["event"], "gate_state_verified")
+        self.assertEqual(event["actor"], "owner@example.test")
+        self.assertEqual(state["gate_id"], "GATE-0001")
+        self.assertEqual(state["state"], "CLOSED")
+
+    def test_gate_adapter_registration_reconciles_persisted_state(self):
+        import concierge_gate_contract as contract
+        registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: True, audit=lambda *args: None,
+        )
+        with patch("clone_gate_state_store.load_gate_states", return_value={
+            "GATE-0001": {"state": "CLOSED"}
+        }), patch.object(contract, "_default_registry", return_value=registry):
+            contract.register_gate_actuator(
+                GateSpec(gate_id="GATE-0001", authority="fixture"),
+                FakeActuator(initial=GateState.CLOSED),
+            )
+        self.assertTrue(any(item["gate_id"] == "GATE-0001" for item in registry.inventory()))
+
+        registry2 = GateActuatorRegistry(
+            authorize_owner=lambda actor: True, audit=lambda *args: None,
+        )
+        with patch("clone_gate_state_store.load_gate_states", return_value={
+            "GATE-0001": {"state": "OPEN"}
+        }), patch.object(contract, "_default_registry", return_value=registry2):
+            with self.assertRaisesRegex(GateActuatorError, "persisted_gate_state_mismatch"):
+                contract.register_gate_actuator(
+                    GateSpec(gate_id="GATE-0001", authority="fixture"),
+                    FakeActuator(initial=GateState.CLOSED),
+                )
+
     def test_readback_mismatch_is_not_reported_as_success(self):
         self.actuator.mismatch = True
         with self.assertRaisesRegex(GateActuatorError, "gate_state_readback_mismatch"):
