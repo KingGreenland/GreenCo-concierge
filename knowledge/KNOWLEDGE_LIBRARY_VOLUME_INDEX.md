@@ -35,6 +35,7 @@
 | K-019 / K-020 | `ai-machine-learning-and-agent-systems.md` | ML lifecycle, evaluation, retrieval, agent architecture, collaboration and safety | Reasoning, Program Creation, Librarian, Clone Control, all agents |
 | K-001 / K-002 / K-005 | `english-language-volume-1.md` | Expanded English reading, grammar, writing, punctuation, vocabulary, usage, and communication | All Clone agents |
 | K-024 | `matrix-language-intelligence-and-adaptation-service.md` | Language service architecture, language identification, translation/localization, programming and domain-specific language support | Librarian, Conversation AI, Program Creation AI, all Clone agents |
+| K-020 | `king-james-version-ethics-and-moral-guidance.md` | Founder-selected KJV moral reference, contextual interpretation, non-coercion, accountability, and human-review safeguards | All authorized agents; Librarian retrieval; human reviewers |
 
 ## Required publishing metadata
 
@@ -74,5 +75,3 @@ A repository commit is not proof that the Matrix contains the material. Completi
 - Operating-log entries and exact evidence references.
 
 Until those checks pass, status remains **CONTENT COMMITTED / RUNTIME NOT VERIFIED**.
-
-| K-020 | `king-james-version-ethics-and-moral-guidance.md` | Founder-selected KJV moral reference, contextual interpretation, non-coercion, accountability, and human-review safeguards | All authorized agents; Librarian retrieval; human reviewers |
