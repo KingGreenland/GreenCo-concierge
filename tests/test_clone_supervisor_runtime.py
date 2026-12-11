@@ -21,9 +21,12 @@ class SupervisorRuntimeTests(unittest.TestCase):
         self.assertEqual(result["state"], "open")
         self.assertEqual(result["active_window_count"], 1)
 
-    def test_recovery_principal_is_not_enabled_by_default(self):
+    def test_recovery_principal_requires_dedicated_secret(self):
         backend = runtime.PostgresCloneGateBackend()
-        self.assertFalse(backend.authorize_recovery("clone-supervisor-recovery"))
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertFalse(backend.authorize_recovery("clone-supervisor-recovery"))
+        with patch.dict("os.environ", {"GREENCO_CLONE_RECOVERY_TOKEN": "x" * 32}, clear=True):
+            self.assertTrue(backend.authorize_recovery("clone-supervisor-recovery"))
 
     def test_all_real_preflights_must_pass_before_window_activation(self):
         import access_boundary
@@ -36,7 +39,8 @@ class SupervisorRuntimeTests(unittest.TestCase):
         import librarian_connection_checker
         import sandbox_runner
         owner = "owner@example.test"
-        with patch("owner_auth.allowed_emails", return_value={owner}), \
+        with patch.dict("os.environ", {"GREENCO_CLONE_RECOVERY_TOKEN": "x" * 32}), \
+             patch("owner_auth.allowed_emails", return_value={owner}), \
              patch.object(librarian_connection_checker, "verify_clone_database_isolation", return_value={"ok": True}), \
              patch.object(connection_checker_store, "verify_schema", return_value={"ready": True}), \
              patch.object(greenco_knowledge_matrix, "verify_schema", return_value={"ready": True}), \
