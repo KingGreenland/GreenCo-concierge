@@ -2878,7 +2878,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
             else:
                 try:
-                    database.verify_tables_read_only(("concierge_work_orders", "concierge_work_order_approval_audit", "concierge_coordinator_runtime_state", "concierge_coordinator_runtime_events", "concierge_coordinator_training_examples", "greenco_ai_registry", "greenco_ai_registry_events"))
+                    database.verify_tables_read_only(("concierge_work_orders", "concierge_work_order_approval_audit", "concierge_coordinator_runtime_state", "concierge_coordinator_runtime_events", "concierge_coordinator_training_examples", "concierge_coordinator_nodes", "concierge_coordinator_scale_requests", "concierge_coordinator_workload_reservations", "greenco_ai_registry", "greenco_ai_registry_events"))
                     store = coordinator_work_orders.PostgresWorkOrderStore()
                     metrics = store.metrics()
                     runtime_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME")
