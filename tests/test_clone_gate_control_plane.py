@@ -41,6 +41,9 @@ class GateControlPlaneTests(unittest.TestCase):
         store = gates["gate_state_audit_store"]
         self.assertEqual(store["control_class"], "readiness_preflight")
         self.assertEqual(store["actions"], ())
+        protocol_store = gates["gate_protocol_state_store"]
+        self.assertEqual(protocol_store["control_class"], "readiness_preflight")
+        self.assertEqual(protocol_store["actions"], ())
         self.assertIn("OUTSIDE-ACCESS-CONTROL", gates)
         self.assertNotIn("gate_state_audit_store", [f"GATE-{n:04d}" for n in range(1, 38)])
 
