@@ -126,3 +126,26 @@ These test names establish that test coverage was authored; they do **not** esta
 
 ## Current status
 **Expanded source inventory recorded; full scan remains OPEN.** No gates were opened, bypassed, deleted, or modified. No deployment, live database operation, Matrix mutation, secret access, or paid resource action occurred during this audit.
+
+
+## Repair log — 2026-12-11 (cross-reference checkpoint)
+
+### R-001 / G-022 — Clone chat work-order routing length mismatch
+- **Original master-list linkage:** coordinator/work-order routing and dispatch; the canonical master To-Do file has not yet been located in the repository, so this entry is retained here pending exact cross-reference rather than claiming the master item was updated.
+- **Finding:** Clone chat routing supplied a request objective longer than the durable work-order queue's 500-character contract. The full request description is separately bounded to 1,800 characters.
+- **Repair:** `greenco_clone_control.py` now sends a 500-character queue-safe objective while retaining the normalized full request description (up to 1,800 characters) in the request payload. Added focused regression coverage in `tests/test_clone_chat_routing.py`.
+- **Branch / PR:** `feature/clone-routing-repair-2026-12-11`; draft PR #214. No merge or deployment.
+- **Evidence:** workflow run `48828098928` compiled Python successfully and ran 1,791 tests; 41 skipped; one new regression assertion failed because the test expected the original trailing whitespace while production code intentionally normalizes with `strip()`.
+- **Follow-up repair:** corrected the test expectation to compare against `message.strip()[:1800]`. Commit `6d81740ea70e38f0648f62d2618233f0ecb5425c`.
+- **Verification:** fresh push workflow run `48829033959` is queued. **OPEN — not complete until this run passes and downstream work-order approval/dispatch lifecycle is traced and tested.**
+- **Rollback:** revert the routing repair commits on the feature branch; no production rollback is applicable because nothing was deployed.
+
+### R-002 / CI workflow branch coverage
+- **Finding:** the Clone routing repair branch was omitted from the workflow's pull-request and push branch filters, preventing expected CI execution.
+- **Repair:** added the Clone audit and routing feature branches to the relevant workflow filters.
+- **Evidence:** run `48828098928` executed on push; compile step passed; regression suite exposed the R-001 test assertion mismatch.
+- **Status:** **PARTIAL — CI now triggers; final green verification awaits run `48829033959`**.
+
+### Master To-Do reconciliation
+- Searched repository code/docs for the canonical master To-Do/checklist/register by the terms “TODO”, “master checklist”, and “development register”; no matching file was returned by GitHub code search.
+- Until its exact path is found, repairs are being recorded in this durable Clone gate/repair register with explicit original-workstream cross-references. No unrelated master file will be guessed or overwritten.
