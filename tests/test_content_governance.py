@@ -37,7 +37,7 @@ class ContentGovernanceTests(unittest.TestCase):
             "items": ["Satan", {"dialogue": "S.A.T.A.N"}],
             "enabled": True,
         })
-        self.assertEqual(result["title"], "A [restricted name]ic horror game")
+        self.assertEqual(result["title"], "A [restricted name] horror game")
         self.assertEqual(result["items"][0], "[restricted name]")
         self.assertEqual(result["items"][1]["dialogue"], "[restricted name]")
         self.assertIs(result["enabled"], True)
