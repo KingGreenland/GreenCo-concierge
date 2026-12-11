@@ -3213,7 +3213,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 self.json_response(401, {"error": "Owner authentication required"})
                 return
-            if rate_limited(self.client_address[0], bucket_name="clone-gate-control", maximum=10):
+            if rate_limited(self.authenticated_email() or "owner-admin", bucket_name="clone-gate-control", maximum=10):
                 self.json_response(429, {"error": "Gate-control request limit reached"})
                 return
             payload = self.read_json(12000)
