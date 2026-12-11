@@ -38,7 +38,7 @@ The supervisor's job is separate from the Librarian gate:
 
 The supervisor never opens or closes the Librarian gate. If it cannot verify that the Librarian gate is closed, it refuses to restore normal mode or report completion. Expiry recovery also waits for owner gate closure. A recovery identity cannot impersonate the owner or change the Librarian gate.
 
-A PostgreSQL-backed Clone-only store, atomic single-active-window index, runtime adapter, owner-console controls, and protected-diagnostics enforcement are now authored. The migration is present but intentionally unapplied. The actuator remains not operational until the migration is approved/applied to a separately attested Clone database, exact-head tests pass, and the required preflights (including connector-boundary and backup/restore evidence) pass. A separate recovery principal is not configured; automatic expiry recovery therefore remains disabled and cannot impersonate the owner.
+A PostgreSQL-backed Clone-only store, atomic single-active-window index, runtime adapter, owner-console controls, and protected-diagnostics enforcement are now authored. The migration is present but intentionally unapplied. The actuator remains not operational until the migration is approved/applied to a separately attested Clone database, exact-head tests pass, and the required preflights (including connector-boundary and backup/restore evidence) pass. A private Clone-only expiry recovery worker is implemented. It starts only when the dedicated GREENCO_CLONE_RECOVERY_TOKEN is configured (minimum 32 characters), and the test-window preflight requires both the secret and a running worker. The worker can restore the internal window only after the Librarian gate is already closed; it cannot impersonate the owner or operate the Librarian gate. The secret is never returned or logged.
 
 ## Gate inventory
 
@@ -67,8 +67,9 @@ No live Render or Matrix activation is part of source development. Do not apply 
 - [x] Focused tests authored for actuator delegation and sequencing.
 - [x] Durable PostgreSQL store, atomic reservation index, append-only event records, read-back state and migration authored (migration not applied).
 - [x] Runtime adapter, owner-only start/end dispatch and protected-diagnostics window enforcement authored.
+- [x] Private expiry recovery worker authored; disabled until a dedicated service secret is configured and the worker is confirmed running.
 - [ ] Apply migration only after separate Clone DB isolation and backup/restore authorization; then test against disposable PostgreSQL and the isolated Clone.
-- [ ] Configure a separately authenticated recovery principal and implement startup/expiry recovery; recovery remains fail-closed.
+- [ ] Configure the dedicated Clone recovery secret through the approved secure environment workflow; verify worker startup and expiry recovery on disposable PostgreSQL.
 - [x] Owner console controls for Librarian OPEN/CLOSE and internal test-window START/END.
 - [ ] Integrate any additional subsystem-owned actuators discovered in the full inventory; readiness/evidence gates remain non-toggleable.
 - [ ] Full regression and exact-head CI verification after the latest changes.
