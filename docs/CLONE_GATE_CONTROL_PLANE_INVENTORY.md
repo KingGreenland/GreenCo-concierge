@@ -109,6 +109,6 @@ The console does not expose manual toggles for scanner, Matrix, DB isolation, IP
 
 The Clone supervisor store uses two new tables and a partial unique index that atomically permits only one active/opening/closing/failed window at a time. State changes and actor-attributed events are durable. Runtime schema creation is disabled; the migration is source-only and must not be applied until the Clone database identity and backup/restore are independently verified and the owner separately authorizes the migration.
 
-The runtime adapter fails closed when the migration or unique index is absent. Protected read-only diagnostics now require an active supervisor test window both at the route and function boundary. Expiry recovery is intentionally disabled until a separately authenticated recovery principal exists; it cannot reuse the owner's identity.
+The runtime adapter fails closed when the migration or unique index is absent. Protected read-only diagnostics now require an active supervisor test window both at the route and function boundary. Expiry recovery is implemented but disabled until a dedicated service secret is configured and the private worker is confirmed running. It cannot reuse the owner's identity or close the Librarian gate.
 
 The test-window preflights include owner identity, Clone database and Matrix isolation, data/agent permission boundaries, scanner/quarantine and protected-diagnostics approval, audit readiness, and independent backup/restore verification. The backup/restore preflight currently blocks activation.
