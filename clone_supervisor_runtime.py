@@ -53,6 +53,7 @@ class PostgresCloneGateBackend:
                 capability.get("default") == "deny"
                 and capability.get("member_scoped") is True
                 and capability.get("resource_and_action_bound") is True
+                and capability.get("external_connectors_enforced") is True
                 and greenco_clone_control.coordination_route_allowed(
                     "POST", "/api/admin/coordination/work-orders"
                 ) is True
