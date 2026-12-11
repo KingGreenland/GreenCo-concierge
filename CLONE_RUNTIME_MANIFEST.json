@@ -236,6 +236,7 @@
     "tests/test_clone_operating_cycle.py",
     "tests/test_clone_supervisor_gate_controller.py",
     "tests/test_clone_supervisor_runtime.py",
+    "tests/test_clone_supervisor_store.py",
     "tests/test_connection_checker_store.py",
     "tests/test_database_access_gate.py",
     "tests/test_greenco_program_workbench.py",
