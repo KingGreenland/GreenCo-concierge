@@ -6504,6 +6504,14 @@ if __name__ == "__main__":
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
         if is_clone_deployment():
+            try:
+                import clone_supervisor_runtime
+                if clone_supervisor_runtime.start_recovery_worker():
+                    print("Clone supervisor expiry recovery worker started with its dedicated service identity.", flush=True)
+                else:
+                    print("Clone supervisor expiry recovery remains disabled; dedicated recovery identity is not configured.", flush=True)
+            except Exception as _supervisor_recovery_start_error:
+                print("Clone supervisor expiry recovery startup deferred: " + type(_supervisor_recovery_start_error).__name__, flush=True)
             start_video_worker_connection_smoke_test()
             threading.Thread(
                 target=start_internal_test_audit_background,
