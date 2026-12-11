@@ -168,6 +168,11 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertIn("/api/admin/concierge-station/action", html)
         self.assertIn("State contract:", html)
         self.assertIn("Capability class:", html)
+        self.assertIn('id="standardGateNormal"', html)
+        self.assertIn('id="standardGateOpen"', html)
+        self.assertIn('id="standardGateClosed"', html)
+        self.assertIn('id="standardGateApproval"', html)
+        self.assertIn('kind:"gate_state"', html)
         self.assertNotIn("/api/admin/gate-control-plane/actuate", html)
 
     def test_gate_inventory_exposes_three_state_contract_without_claiming_adapters(self):
