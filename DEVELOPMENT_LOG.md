@@ -1543,3 +1543,10 @@ Safety: no Google Cloud dependency, no password or token committed to source, no
 - The first exact-head regression run executed 1,811 tests and found one failure: a case-sensitive assertion did not account for the capitalized first word in the policy's role metadata.
 - Corrected the new test to compare normalized lowercase text. No policy content or runtime behavior was weakened.
 - Exact-head CI rerun pending.
+
+
+### 2026-12-10 — Knowledge-volume count tests updated for KJV ethics volume
+
+- Regression testing showed the new K-020 ethics guide increased the authored Clone knowledge-volume count from 23 to 24.
+- Updated the volume-count assertions in the knowledge-matrix test and all-agent workbench roster test to 24. This keeps the new KJV policy included in the same source-access acceptance applied to every registered agent.
+- Exact-head regression and disposable PostgreSQL acceptance reruns pending.
