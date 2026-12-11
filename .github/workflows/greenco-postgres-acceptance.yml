@@ -78,6 +78,7 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/greenco_kjv_acceptance
+      GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/greenco_kjv_acceptance
       RENDER_SERVICE_ID: srv-dc9j8jou01pc73a9sa10
       GREENCO_CLONE_DB_ISOLATED: "true"
       GREENCO_CLONE_DATABASE_NAME: greenco_kjv_acceptance
