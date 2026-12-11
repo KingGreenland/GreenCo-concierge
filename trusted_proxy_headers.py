@@ -70,6 +70,8 @@ def parse_trusted_proxy_networks(value: str) -> tuple:
                 if network.prefixlen < minimum_prefix:
                     raise ProxyTrustError("trusted_proxy_cidr_too_broad")
                 networks.append(network)
+    except ProxyTrustError:
+        raise
     except ValueError as exc:
         raise ProxyTrustError("trusted_proxy_cidr_invalid") from exc
     if not networks:
