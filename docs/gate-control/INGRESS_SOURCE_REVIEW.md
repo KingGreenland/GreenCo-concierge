@@ -31,3 +31,10 @@ Therefore the single-ingress requirement is **not yet proven**. The internal lis
 ## Explicit non-claims
 
 No firewall, hosting route, network binding, service configuration, physical gate, or actuator was changed. No live network probe, Render operation, deployment, or external ingress test was performed. This is a source-level finding, not a vulnerability exploit or proof that the child port is externally reachable.
+
+
+## Clone source mitigation recorded after review
+
+The Clone-specific child startup listener in app.py has since been changed from an all-interface bind to a loopback-only bind (127.0.0.1). The parent proxy remains the intended public listener on 0.0.0.0 and forwards to the child over loopback. This is a source-level mitigation aligned with the existing proxy architecture. It has not been runtime-tested, platform-route-tested, or independently verified on the hosting platform; therefore single-ingress acceptance remains OPEN. The change must pass exact-head CI and approved non-Render runtime verification before it can be accepted.
+
+The same source update adds Clone-only gate API routes. Read access requires the Clone interface bearer token; writes require HTTPS, same-origin, and an authenticated owner session. Gate control state and audit records are currently in-memory only and volatile; this does not satisfy durable operational audit requirements.
