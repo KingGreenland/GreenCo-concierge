@@ -1895,3 +1895,19 @@ Current known disposition:
 Source review found and corrected additional gate workflow defects: the panel lacked a simulator feedback path; final-window expiry could create redundant close commands; authority handback did not require an associated program identity; child-side client IP throttling would see the loopback proxy peer; and the outside gate's default CLOSED intent was incorrectly represented as observed CLOSED state. The controller now reports actual state UNKNOWN until simulator feedback is received, requires verified interlocks for OPEN requests, requires verified CLOSED state and no pending command before opening a final test window, and blocks a second window until any expiry close command is acknowledged in simulation. Gate commands are POST-only and throttled by authenticated owner identity. Events are forwarded to the existing hash-chained operational log; durable status is true only if all event attempts in the current process are durably recorded. Gate state itself remains in memory.
 
 A separate system audit register was created at `docs/gate-control/ADDITIONAL_SYSTEM_AUDIT_REGISTER_2026-12-11.md`. It also records unresolved source/runtime risks: the parent proxy forwards caller-supplied X-Forwarded-Proto/X-Forwarded-For headers while the child trusts X-Forwarded-Proto for HTTPS determination; gate-state persistence; owner OAuth runtime configuration; actual 37-gate site inventory; hardware/interlock commissioning; and proof of single external ingress. No Render operation, live probe, database mutation, physical actuator operation, or Master/production change occurred. Full CI on the current source head remains pending.
+
+
+## 2026-12-11 — Gate control regression closeout and Station reconciliation
+
+**Active branch:** feature/clone-gate-audit-register-2026-12-11. **Issues:** #216 gate commissioning; #217 additional security/integration audit.
+
+- Normalized CLOSED/CLOSE state values so the owner panel's CLOSED selection reaches the controller correctly.
+- Made final-window close idempotent: repeated close preserves an existing pending close command; a pending open is superseded by a new close command.
+- Updated panel feedback to use the pending command ID for the currently selected gate, not only the outside gate.
+- Corrected HTTP method guard placement: GET status remains available; only POST command route accepts writes; PUT/DELETE delegation is rejected with 405.
+- Added Gate Control links to the primary Owner Control Console and original Admin workspace.
+- Full exact-head GitHub Actions run 48871185114 passed at 2ca0fc4d635ab2917dc11dd9402e6fa3c43015db: compile passed; **1,813 regression tests passed, 41 skipped, zero failures**.
+
+Architecture reconciliation: PR #215 already contains a richer draft Concierge Station controller, three-state subsystem gate contract, durable internal test-window store/migration, licensing/permissions orchestration and owner-console UI. Its exact-head CI run 48856227555 passed 1,691 tests/40 skipped, but its branch is 279 commits ahead and 135 behind the current branch. Do not merge blindly. The current gate protocol is a separate physical-gate simulation and must be integrated as a distinct physical outside-access gate, not confused with the Librarian external-source gate or internal test-window supervisor.
+
+Open system audit: parent proxy forwarding-header trust, global CSP/CSRF hardening, process-local rate limiter behavior, owner-session revocation, gate-state persistence, runtime owner auth, actual 37-gate identity mapping, physical actuator/interlock engineering, and platform single-ingress proof. No Render, DB/Matrix, Master, production, or physical actuator action occurred.
