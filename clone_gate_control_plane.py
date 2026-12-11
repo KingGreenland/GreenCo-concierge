@@ -368,7 +368,15 @@ def status() -> dict:
     try:
         import internal_test_simulator
         simulation = internal_test_simulator.run_contract_suite()
-        safe = simulation.get("status") == "passed" and simulation.get("network_access") is False
+        safety = simulation.get("safety", {})
+        safe = (
+            simulation.get("status") == "passed"
+            and safety.get("network_accessed") is False
+            and safety.get("database_accessed") is False
+            and safety.get("matrix_writes") is False
+            and safety.get("sandbox_execution") is False
+            and safety.get("external_calls") is False
+        )
         states["internal_test_simulator_safety"].update(
             state="synthetic_safe" if safe else "not_verified",
             ready=safe,
