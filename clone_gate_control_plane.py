@@ -294,7 +294,8 @@ def status() -> dict:
 
 def actuate(*, gate_id: str, action: str, actor: str,
             purpose: str = "", session_id: str | None = None,
-            duration_minutes: int = 15, reason: str = "testing_window_complete") -> dict:
+            window_id: str | None = None, duration_minutes: int = 15,
+            reason: str = "testing_window_complete") -> dict:
     """Dispatch only to the authoritative subsystem's narrow actuator."""
     if gate_id == "librarian_connection_checker":
         import librarian_connection_checker
@@ -308,7 +309,7 @@ def actuate(*, gate_id: str, action: str, actor: str,
         if action not in {"start", "end"}:
             raise GateControlPlaneError("action_not_allowed_for_gate")
         return clone_supervisor_runtime.actuate(
-            action=action, actor=actor, window_id=session_id,
+            action=action, actor=actor, window_id=window_id,
             duration_minutes=duration_minutes, reason=reason,
         )
     raise GateControlPlaneError("gate_has_no_operator_actuator")
