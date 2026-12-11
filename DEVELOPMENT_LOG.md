@@ -1558,3 +1558,11 @@ Safety: no Google Cloud dependency, no password or token committed to source, no
 - Removed that automatic corpus-ingestion command and retained source-parser tests plus disposable Matrix indexing/retrieval of authored local knowledge guides.
 - Corrected the business-guide retrieval title check to match the current Clone library filename. No external source corpus or full KJV text is downloaded by this acceptance path.
 - Exact-head workflow rerun pending.
+
+
+### 2026-12-10 — KJV disposable Matrix identity-gate repair
+
+- Latest exact-head regression/security suite passed.
+- KJV policy/parser tests passed; disposable Matrix indexing then failed closed because the KJV CI job lacked the Clone database identity/isolation environment attestation used by the successful disposable PostgreSQL job.
+- Added explicit CI-only database identity values for the separate `greenco_kjv_acceptance` PostgreSQL service. No hosted database or live Matrix was accessed.
+- Exact-head disposable KJV Matrix retrieval rerun pending.
