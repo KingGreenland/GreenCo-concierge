@@ -14,6 +14,13 @@ import owner_auth
 class ConciergeHTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # This HTTP suite mocks component stores; keep the production schema
+        # preflight read-only while stubbing only its database dependency here.
+        cls._schema_preflight = patch.object(
+            app.database, "verify_tables_read_only",
+            return_value={"ready": True, "tables_checked": [], "schema_creation": "not_performed"},
+        )
+        cls._schema_preflight.start()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -21,6 +28,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls._schema_preflight.stop()
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
