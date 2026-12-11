@@ -391,6 +391,17 @@ class GateControlProtocol:
             return {"status": gate["control_status"], "gate": deepcopy(gate),
                     "decision": decision, "physical_actuator_commanded": False}
 
+    def _block_handoff(self, gate_id: str, actor: str, *,
+                       status: str, event: str, error: str,
+                       details: dict[str, Any]) -> None:
+        gate = self._require_gate(gate_id)
+        prior_gate = deepcopy(gate)
+        gate["control_status"] = status
+        self._append_gate_event(gate_id, prior_gate, actor, event, {
+            "gate_id": gate_id, **details, "decision": "hold",
+        })
+        raise GateControlError(error)
+
     def release_override(self, *, gate_id: str, actor: str,
                          authorized: bool) -> dict:
         if not authorized:
@@ -398,10 +409,20 @@ class GateControlProtocol:
         with self._lock:
             gate = self._require_gate(gate_id)
             if gate.get("pending_command_id"):
-                raise GateControlError("pending_actuator_feedback_blocks_handoff")
+                self._block_handoff(
+                    gate_id, actor, status="HOLD_FEEDBACK_PENDING",
+                    event="override_handoff_blocked_pending_feedback",
+                    error="pending_actuator_feedback_blocks_handoff",
+                    details={"pending_command_id": gate.get("pending_command_id")},
+                )
             if gate.get("observed_state") not in {"OPEN", "CLOSED"} or not gate.get("interlocks_verified"):
-                gate["control_status"] = "HOLD_FAIL_CLOSED"
-                raise GateControlError("state_and_interlocks_must_be_verified_before_handoff")
+                self._block_handoff(
+                    gate_id, actor, status="HOLD_FAIL_CLOSED",
+                    event="override_handoff_blocked_unverified_state",
+                    error="state_and_interlocks_must_be_verified_before_handoff",
+                    details={"observed_state": gate.get("observed_state"),
+                             "interlocks_verified": gate.get("interlocks_verified") is True},
+                )
             if gate.get("desired_state") != gate.get("observed_state"):
                 prior_gate = deepcopy(gate)
                 gate["control_status"] = "HOLD_STATE_CONFLICT"
@@ -417,8 +438,23 @@ class GateControlProtocol:
                 )
                 raise GateControlError("desired_and_observed_state_must_match_before_handoff")
             if not isinstance(gate.get("program_id"), str) or not gate["program_id"].strip():
-                gate["control_status"] = "HOLD_PROGRAM_OWNERSHIP_UNVERIFIED"
-                raise GateControlError("associated_program_identity_required_before_handoff")
+                self._block_handoff(
+                    gate_id, actor, status="HOLD_PROGRAM_OWNERSHIP_UNVERIFIED",
+                    event="override_handoff_blocked_program_identity",
+                    error="associated_program_identity_required_before_handoff",
+                    details={"associated_program_id": gate.get("program_id")},
+                )
+            mapped_functions = set(gate.get("affected_functions") or [])
+            if gate_id == OUTSIDE_ACCESS_GATE_ID:
+                mapped_functions.update({"access", "final_full_system_exploration"})
+            if gate.get("last_override_function") not in mapped_functions:
+                self._block_handoff(
+                    gate_id, actor, status="HOLD_FUNCTION_MAPPING_UNVERIFIED",
+                    event="override_handoff_blocked_function_mapping",
+                    error="override_function_mapping_required_before_handoff",
+                    details={"last_override_function": gate.get("last_override_function"),
+                             "affected_functions": sorted(mapped_functions)},
+                )
             prior_gate = deepcopy(gate)
             gate["override_active"] = False
             gate["control_status"] = "RETURNED_TO_ASSOCIATED_PROGRAM"
