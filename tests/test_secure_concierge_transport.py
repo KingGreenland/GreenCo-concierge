@@ -15,15 +15,25 @@ PATH = "/api/federation/businesses/" + COMPANY + "/messages"
 
 
 class SecureConciergeTransportTests(unittest.TestCase):
-    def test_signed_transport_requires_https_or_tls_socket(self):
+    def test_signed_transport_requires_authenticated_local_proxy_context(self):
+        import trusted_proxy_headers
         class Request:
             headers = {"X-Forwarded-Proto": "https"}
             connection = object()
-        self.assertTrue(app.Handler.secure_transport_request(Request()))
-        Request.headers = {"X-Forwarded-Proto": "http"}
-        self.assertFalse(app.Handler.secure_transport_request(Request()))
-        Request.headers = {"X-Forwarded-Proto": "http, https"}
-        self.assertFalse(app.Handler.secure_transport_request(Request()))
+            client_address = ("127.0.0.1", 43210)
+            command = "GET"
+            path = "/api/federation/health"
+        secret = "fixture-proxy-secret-material-at-least-32-bytes"
+        with patch.dict("os.environ", {"GREENCO_PROXY_SHARED_SECRET": secret}):
+            self.assertFalse(app.Handler.secure_transport_request(Request()))
+            Request.headers = trusted_proxy_headers.build_trusted_forward_headers(
+                inbound_headers={"X-Forwarded-Proto": "https"},
+                peer_ip="203.0.113.8", method="GET", path=Request.path,
+                trusted_proxy_cidrs="203.0.113.0/24", secret=secret,
+            )
+            self.assertTrue(app.Handler.secure_transport_request(Request()))
+            Request.headers = {"X-Forwarded-Proto": "http"}
+            self.assertFalse(app.Handler.secure_transport_request(Request()))
 
     def test_capability_report_is_honest_about_transport_edge_requirement(self):
         report = transport.capability_report()
