@@ -126,9 +126,8 @@ def ensure_identity(member_id):
     return row
 
 
-def record_event_in_connection(conn, member_id, event_type, resource_type="account",
-                                resource_ref=None, details=None):
-    """Append an identity event inside the caller's transaction."""
+def _prepare_identity_event(member_id, event_type, resource_type="account",
+                            resource_ref=None, details=None):
     member_id = _member_uuid(member_id)
     allowed = {"signup", "login", "logout", "profile.updated", "license.assigned",
                "license.changed", "license.revoked", "activity.authorized",
@@ -142,21 +141,39 @@ def record_event_in_connection(conn, member_id, event_type, resource_type="accou
     encoded = json.dumps(safe_details, separators=(",", ":"), ensure_ascii=True)
     if len(encoded) > 2000:
         raise IdentityError("Audit details are too large.")
-    event_id = str(uuid.uuid4())
+    return (
+        str(uuid.uuid4()), member_id, event_type, str(resource_type)[:48],
+        str(resource_ref)[:180] if resource_ref else None, encoded,
+    )
+
+
+def _insert_prepared_identity_event(conn, prepared):
+    event_id, member_id, event_type, resource_type, resource_ref, encoded = prepared
     conn.execute("""
         INSERT INTO member_identity_events(event_id, member_id, event_type,
             resource_type, resource_ref, details)
         VALUES (%s::uuid,%s::uuid,%s,%s,%s,%s::jsonb)
-    """, (event_id, member_id, event_type, str(resource_type)[:48],
-          str(resource_ref)[:180] if resource_ref else None, encoded))
+    """, (event_id, member_id, event_type, resource_type, resource_ref, encoded))
     return event_id
 
 
+def record_event_in_connection(conn, member_id, event_type, resource_type="account",
+                                resource_ref=None, details=None):
+    """Append a validated identity event inside the caller's transaction."""
+    prepared = _prepare_identity_event(
+        member_id, event_type, resource_type, resource_ref, details,
+    )
+    return _insert_prepared_identity_event(conn, prepared)
+
+
 def record_event(member_id, event_type, resource_type="account", resource_ref=None, details=None):
+    # Validate before acquiring a database connection so rejected events have
+    # no database side effects and retain their documented error behavior.
+    prepared = _prepare_identity_event(
+        member_id, event_type, resource_type, resource_ref, details,
+    )
     with database.connection() as conn:
-        return record_event_in_connection(
-            conn, member_id, event_type, resource_type, resource_ref, details,
-        )
+        return _insert_prepared_identity_event(conn, prepared)
 
 
 def identity_summary(member_id):
