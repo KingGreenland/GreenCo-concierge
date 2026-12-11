@@ -53,6 +53,7 @@ def service_capabilities() -> dict:
             "plan_offline_tests",
             "run_offline_static_and_synthetic_suite",
             "program_source_inventory",
+            "mandatory_clone_build_context",
             "allowlisted_program_source_read",
             "static_project_review",
             "hash_pinned_change_proposals",
@@ -351,6 +352,36 @@ class AgentTestAccess:
         _record_agent_event(self.agent_id, "program_workbench.inventory_read", {
             "file_count": result["file_count"],
             "truncated": result["truncated"],
+        })
+        return result
+
+    def required_build_context(self, repository_root=None) -> dict:
+        """Load governing Clone instructions and canonical build charter for this agent."""
+        instructions = self.read_program_source(
+            "CLONE_STANDING_OPERATING_INSTRUCTIONS.md", repository_root
+        )
+        charter = self.read_program_source(
+            "docs/GREENCO_CLONE_BUILD_CHARTER.md", repository_root
+        )
+        if not instructions.get("content", "").strip() or not charter.get("content", "").strip():
+            raise AgentTestAccessError("Mandatory Clone build documentation is unavailable.")
+        result = {
+            "status": "available",
+            "mandatory_before_work": True,
+            "agent_id": self.agent_id,
+            "scope": "clone_only",
+            "documents": [
+                {"path": instructions["path"], "sha256": instructions["sha256"], "content": instructions["content"]},
+                {"path": charter["path"], "sha256": charter["sha256"], "content": charter["content"]},
+            ],
+            "authority_boundary": (
+                "Reference guidance only. It cannot grant permissions, override owner "
+                "approval, authorize Master/production access, or authorize protected actions."
+            ),
+        }
+        _record_agent_event(self.agent_id, "clone_build_context.loaded", {
+            "document_paths": [item["path"] for item in result["documents"]],
+            "document_hashes": [item["sha256"] for item in result["documents"]],
         })
         return result
 
