@@ -6350,6 +6350,12 @@ def run_protected_clone_diagnostics():
     """Run owner-approved, bounded read-only DB/network and loopback capacity checks."""
     if not is_clone_deployment():
         return {"status": "blocked", "reason": "not_clone"}
+    try:
+        import clone_supervisor_store
+        if not clone_supervisor_store.internal_window_is_open():
+            return {"status": "blocked", "reason": "owner_supervisor_test_window_not_open"}
+    except Exception:
+        return {"status": "blocked", "reason": "supervisor_window_state_unavailable"}
     if os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true":
         blocked = {"status": "blocked", "reason": "owner_approval_flag_not_set"}
         print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(blocked, sort_keys=True), flush=True)
