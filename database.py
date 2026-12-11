@@ -598,6 +598,57 @@ def connection():
 
 
 @contextmanager
+def application_read_only_connection():
+    """Open a Clone-identity-attested read-only transaction for application GET paths."""
+    if not database_writes_enabled():
+        raise RuntimeError("Clone database access is disabled until database identity and scope isolation are verified.")
+    url = database_url()
+    if not url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    if not database_url_host_matches(url):
+        raise RuntimeError("Configured database host does not match the owner-verified Clone database host.")
+    with psycopg.connect(
+        url,
+        row_factory=dict_row,
+        connect_timeout=5,
+        options="-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000",
+    ) as conn:
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            if not database_identity_matches(conn):
+                raise RuntimeError("Connected database does not match the owner-configured Clone database identity.")
+            yield conn
+
+
+CORE_SCHEMA_TABLES = (
+    "inquiries", "participation_enrollments", "participation_products",
+    "participation_product_review_events", "participation_provider_mapping_events",
+    "participation_agreements", "participation_agreement_events",
+    "participation_transactions", "participation_transaction_adjustments",
+    "ip_clearance_cases", "ip_clearance_events", "program_artifacts",
+    "program_sandbox_runs", "agent_learning_signals", "agent_evolution_proposals",
+    "concierge_tasks", "concierge_intelligence_packages", "concierge_coordinator_nodes",
+    "concierge_coordinator_scale_requests", "concierge_coordinator_workload_reservations",
+)
+
+
+def verify_schema_read_only():
+    """Verify core app tables without bootstrap DDL or retention/deletion work."""
+    with application_read_only_connection() as conn:
+        missing = []
+        for table in CORE_SCHEMA_TABLES:
+            row = conn.execute(
+                "SELECT to_regclass(%s) AS relation", ("public." + table,)
+            ).fetchone()
+            if not row or row.get("relation") is None:
+                missing.append(table)
+    if missing:
+        raise RuntimeError("Core application schema is not pre-provisioned: " + ",".join(missing))
+    return {"ready": True, "tables_checked": list(CORE_SCHEMA_TABLES),
+            "schema_creation": "not_performed", "retention_cleanup": "not_performed"}
+
+
+@contextmanager
 def read_only_connection():
     """Open a bounded diagnostic-only read session after explicit owner approval."""
     if not protected_diagnostics_enabled():
