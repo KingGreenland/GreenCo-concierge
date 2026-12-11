@@ -44,13 +44,15 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 - [x] Final-window expiry avoids issuing a redundant simulated CLOSE request when the outside gate is already CLOSED and has no pending command.
 - [x] Override handback requires an identified associated program; missing ownership remains HOLD.
 - [x] OPEN requests require verified interlocks; a new test window cannot open while a prior close command remains pending.
-- [x] Gate-control commands accept POST only; unsupported methods are rejected.
+- [x] Gate-control commands accept POST only; unsupported methods are rejected, while the status endpoint remains GET-readable.
+- [x] Main owner console navigation links to the dedicated Clone gate-control panel.
+- [x] Panel resolves pending simulator command IDs for whichever gate is selected.
 - [x] Unit tests added for the simulation protocol.
 - [ ] Independent agent training evidence and proficiency sign-off (curriculum is written; no trainee has been certified).
 - [x] Audit events forwarded to the existing hash-chained operational log; each event reports whether durable DB recording succeeded.
 - [ ] Durable gate-state persistence with backup/restore tests; in-memory state is not durable across restart.
 - [ ] Actual 37-gate inventory and per-gate program/switch/actuator/location reconciliation.
-- [ ] Approved non-Render runtime installation and exact-head CI evidence.
+- [ ] Approved non-Render runtime installation and runtime acceptance; exact-head source CI is now verified.
 - [ ] Qualified physical commissioning, interlock certification, and owner-approved hardware integration.
 - [ ] Final whole-system route exploration and mapping acceptance.
 
@@ -59,11 +61,11 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 
 Focused local test run against the gate-control module and panel fixture: **15 passed, 1 skipped**. The skipped check reads the full app.py source and was skipped only because the focused temporary fixture did not include app.py; the same check ran in the full repository suite.
 
-**Full repository CI:** GitHub Actions run 48868140159 passed on source/test commit 465234fd7b8f333f2c6bd54b14b8afa25f8a3779. Python compile step passed; regression suite result: **1,805 tests passed, 41 skipped, 0 failures**. The branch then received a documentation-only commit (73a12be7e52126bebd2329df95d182d181b1756f); no source code changed after the passing run.
+**Latest full repository CI:** GitHub Actions run 48871185114 passed on exact source/test commit 2ca0fc4d635ab2917dc11dd9402e6fa3c43015db. Python compile passed; regression suite: **1,813 tests passed, 41 skipped, 0 failures**. This run includes the owner-console link, selected-gate command-ID refresh, GET status route, POST-only command guard, and distinct GET/POST route regression assertions.
 
 No runtime installation, live route test, durable database persistence test, hosting-platform ingress test, or physical commissioning was performed.
 
 
 ## Regression integration findings
 
-The first full repository CI pass exposed missing Clone bundle-manifest and internal source-domain registrations for the new controller. Those were added: the controller, panel, focused test, and gate-control documents are now in the portable manifest; the controller is a named internal-test component and has an explicit source-domain classification. The next full run then reached the new panel assertion and failed only because the test expected a whitespace-specific spelling of the same-origin fetch option. The assertion has been made whitespace-agnostic. A fresh full-repository run for the corrected head is pending; the prior failed run is not counted as a pass.
+The first full repository CI pass exposed missing Clone bundle-manifest and internal source-domain registrations for the new controller. Those were added: the controller, panel, focused test, and gate-control documents are now in the portable manifest; the controller is a named internal-test component and has an explicit source-domain classification. Subsequent full runs caught and corrected: the panel/controller CLOSED-versus-CLOSE value mismatch; repeated window-close command ID replacement; panel feedback command ID selection for non-outside gates; and a POST-only guard accidentally placed in the GET handler. The latest exact-head run above passes after these corrections.
