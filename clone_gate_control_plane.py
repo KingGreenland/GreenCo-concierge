@@ -66,6 +66,11 @@ GATES = (
         "Bounded Clone-only test mode; requires owner-operated Librarian gate sequencing.",
     ),
     GateDefinition(
+        "trusted_proxy_header_boundary", "Trusted proxy header boundary",
+        "trusted_proxy_headers.py", "readiness_preflight", (),
+        "Only configured Render proxy peers may supply HTTPS context; child requests require a signed, fresh, replay-protected proxy assertion.",
+    ),
+    GateDefinition(
         "network_egress_enforcement", "Network egress enforcement",
         "Render/network policy", "enforcement", (),
         "Independent deny enforcement and bypass proof; not inferred from a Checker session.",
@@ -370,6 +375,18 @@ def status() -> dict:
         ready=recovery_ready,
         blockers=[] if recovery_ready else ["dedicated_clone_recovery_secret_not_configured"],
     )
+    import trusted_proxy_headers
+    proxy_configuration = trusted_proxy_headers.configuration_status(
+        trusted_proxy_cidrs=__import__("os").environ.get("GREENCO_TRUSTED_PROXY_CIDRS", ""),
+        secret=__import__("os").environ.get("GREENCO_PROXY_SHARED_SECRET", ""),
+    )
+    states["trusted_proxy_header_boundary"].update(
+        state="configured_unverified" if proxy_configuration["configured"] else "blocked",
+        ready=False,
+        evidence=proxy_configuration,
+        blockers=proxy_configuration["blockers"],
+    )
+
     states["network_egress_enforcement"].update(
         state="unverified",
         blockers=["independent_network_policy_and_bypass_acceptance_required"],
