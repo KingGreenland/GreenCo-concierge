@@ -56,17 +56,46 @@ class GateControlProtocol:
         }
         self._test_window: dict[str, Any] | None = None
         self._events: list[dict[str, Any]] = []
+        self._audit_attempt_count = 0
+        self._audit_durable_count = 0
+        self._audit_last_result: dict[str, Any] = {"recorded": False, "durable": False}
         self._append_event("system", "controller_initialized", {
             "clone_id": CLONE_ID, "outside_gate_default": "CLOSED",
             "physical_actuation_enabled": False,
         })
 
     def _append_event(self, actor: str, event: str, details: dict[str, Any]) -> None:
-        self._events.append({
-            "event_id": str(uuid.uuid4()), "timestamp": _iso(),
+        event_id = str(uuid.uuid4())
+        occurred_at = _iso()
+        entry = {
+            "event_id": event_id, "timestamp": occurred_at,
             "actor": str(actor)[:120], "event": event,
             "details": deepcopy(details),
-        })
+        }
+        self._audit_attempt_count += 1
+        try:
+            import greenco_operational_log
+            audit = greenco_operational_log.record_event(
+                "clone.gate_control", "gate." + event,
+                severity="warning" if any(token in event for token in ("failed", "expired", "hold", "rejected")) else "info",
+                actor_id=str(actor)[:120], correlation_id=event_id,
+                metadata={**details, "gate_event_id": event_id, "occurred_at": occurred_at},
+            )
+            self._audit_last_result = {
+                "recorded": bool(audit.get("recorded")),
+                "durable": bool(audit.get("durable")),
+                "event_id": audit.get("event_id"),
+                "error_code": audit.get("error_code"),
+            }
+            if self._audit_last_result["durable"]:
+                self._audit_durable_count += 1
+        except Exception as exc:
+            self._audit_last_result = {
+                "recorded": False, "durable": False,
+                "error_code": type(exc).__name__,
+            }
+        entry["audit"] = deepcopy(self._audit_last_result)
+        self._events.append(entry)
         self._events = self._events[-2000:]
 
     def _require_gate(self, gate_id: str) -> dict[str, Any]:
@@ -84,12 +113,22 @@ class GateControlProtocol:
             self._test_window["status"] = "EXPIRED"
             self._test_window["expired_at"] = _iso()
             outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
+            needs_close = (
+                outside["observed_state"] != "CLOSED"
+                or outside.get("pending_command_id") is not None
+                or outside.get("desired_state") != "CLOSED"
+            )
             outside["desired_state"] = "CLOSED"
-            outside["pending_command_id"] = str(uuid.uuid4())
-            outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
+            close_command_id = None
+            if needs_close:
+                close_command_id = str(uuid.uuid4())
+                outside["pending_command_id"] = close_command_id
+                outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
             self._append_event("system", "final_test_window_expired_close_requested", {
                 "window_id": self._test_window["window_id"],
                 "outside_gate_observed_state": outside["observed_state"],
+                "close_command_id": close_command_id,
+                "close_feedback_required": needs_close,
                 "physical_close_performed": False,
             })
         return False
@@ -236,6 +275,9 @@ class GateControlProtocol:
             if gate.get("observed_state") not in {"OPEN", "CLOSED"} or not gate.get("interlocks_verified"):
                 gate["control_status"] = "HOLD_FAIL_CLOSED"
                 raise GateControlError("state_and_interlocks_must_be_verified_before_handoff")
+            if not isinstance(gate.get("program_id"), str) or not gate["program_id"].strip():
+                gate["control_status"] = "HOLD_PROGRAM_OWNERSHIP_UNVERIFIED"
+                raise GateControlError("associated_program_identity_required_before_handoff")
             gate["override_active"] = False
             gate["control_status"] = "RETURNED_TO_ASSOCIATED_PROGRAM"
             self._append_event(actor, "override_released_program_handoff", {
@@ -254,7 +296,11 @@ class GateControlProtocol:
                 "schema_version": "greenco.clone-gate-control.v1",
                 "clone_id": CLONE_ID, "master_concierge_connected": False,
                 "mode": "SIMULATION_ONLY_NO_PHYSICAL_ACTUATION",
-                "physical_actuation_enabled": False, "audit_persistence": False,
+                "physical_actuation_enabled": False,
+                "audit_persistence": self._audit_durable_count > 0,
+                "audit_attempt_count": self._audit_attempt_count,
+                "audit_durable_event_count": self._audit_durable_count,
+                "audit_last_result": deepcopy(self._audit_last_result),
                 "state_persistence": False, "gate_count": len(self._gates),
                 "baseline_gate_ids": list(BASELINE_GATE_IDS),
                 "outside_access_gate_id": OUTSIDE_ACCESS_GATE_ID,
