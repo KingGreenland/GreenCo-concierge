@@ -1971,6 +1971,10 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 **Evidence:** exact-head regression run 48876196065 on source/test SHA `74c4512a2effce8edbce40738971e79fa8383b96`: 1,888 passed, 41 skipped, zero failures. CodeQL rerun for the same source/test SHA is in progress. No database/Matrix, Render, hardware or production operation.
 
 
-- [ ] FAIL-020: legacy GET paths that performed schema bootstrap, retention cleanup, baseline-license provisioning or identity creation. Source fix implemented: 12 component initializers and all core database initializers removed from GET; every GET schema preflight now uses Clone-attested read-only queries; no baseline license or identity is created by GET. Awaiting exact-head CI.
+- [x] FAIL-020: legacy GET paths that performed schema bootstrap, retention cleanup, baseline-license provisioning or identity creation. Source fix implemented: 12 component initializers and all core database initializers removed from GET; every GET schema preflight now uses Clone-attested read-only queries; no baseline license or identity is created by GET. Awaiting exact-head CI.
 
-- [ ] FAIL-021: federation message GET previously marked outbound messages delivered. Replaced with non-mutating read-only listing; acknowledgement remains explicit; route and function tests added. Awaiting exact-head CI.
+- [x] FAIL-021: federation message GET previously marked outbound messages delivered. Replaced with non-mutating read-only listing; acknowledgement remains explicit; route and function tests added. Awaiting exact-head CI.
+
+- [x] FAIL-022: dedicated durable Clone gate state/audit store integrated into the three-state controller; adapter registration reconciles persisted and observed state, verified state is persisted with audit, and audit failure drives the declared safe state. Outside gate is CLOSED-safe, max 30-minute OPEN and exploration-window gated.
+
+**Latest evidence:** GitHub Actions run 48881366030 on source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`: **1,923 passed, 41 skipped, zero failures**. CodeQL is still running for that source/test SHA. Migration files are source-only and unapplied; no physical hardware adapter is registered.
