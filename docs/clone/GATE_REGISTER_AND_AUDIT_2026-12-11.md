@@ -149,3 +149,11 @@ These test names establish that test coverage was authored; they do **not** esta
 ### Master To-Do reconciliation
 - Searched repository code/docs for the canonical master To-Do/checklist/register by the terms “TODO”, “master checklist”, and “development register”; no matching file was returned by GitHub code search.
 - Until its exact path is found, repairs are being recorded in this durable Clone gate/repair register with explicit original-workstream cross-references. No unrelated master file will be guessed or overwritten.
+
+
+### R-001 verification update — 2026-12-11
+- **Fresh CI run:** `48829033959` completed successfully on commit `6d81740ea70e38f0648f62d2618233f0ecb5425c`.
+- **Job evidence:** all workflow steps passed, including Python compilation and regression suite. The run that previously failed now passes.
+- **Suite result:** 1,791 tests executed, 41 skipped, 0 failures (from the successful run's test output).
+- **Status:** the request-length mismatch and its regression test are **VERIFIED CLOSED at source/CI level**. The broader G-022 approval-to-worker execution lifecycle remains **OPEN** pending isolated integration/runtime proof; no live queue writes or worker activation were performed.
+- **Lifecycle source review:** approval transitions only `blocked_approval` to `queued` and writes an approver audit row; claim filters by service scope, approval state, declared domain/capabilities, dependencies and AI freshness; completion requires matching processing lease owner and writes completion checkpoint. These source controls were reviewed, not exercised against a disposable DB in this run.
