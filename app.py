@@ -1973,7 +1973,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Member file access is not included in your license"})
                     return
@@ -2171,7 +2170,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge to access your private business workspace"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Your current license does not include project workspace access"})
                     return
@@ -2221,7 +2219,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to view company Concierge messages"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "communications.read"):
                     self.member_json_response(403, {"error": "Your current license does not include Concierge message access"})
                     return
@@ -2257,7 +2254,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access your business matrices"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "business.matrix.read"):
                     self.member_json_response(403, {"error": "Your current license does not include business matrix access"})
                     return
@@ -2390,7 +2386,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Project workspace access is not included in your license"})
                     return
@@ -2424,7 +2419,6 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 database.verify_tables_read_only(("member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
                 identity = member_identity.identity_summary(member_id)
-                member_commercial.ensure_member(member_id)
                 commercial = {
                     "licenses": member_commercial.list_licenses(member_id),
                     "billing_events": member_commercial.list_commercial_events(member_id),
