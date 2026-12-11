@@ -93,6 +93,7 @@ def ensure_member(member_id):
     """Assign the least-privilege free member license once, at registration."""
     member_id = _member_uuid(member_id)
     initialize()
+    import member_identity
     with database.connection() as conn:
         # Serialize baseline-license provisioning for this member. Without this
         # transaction-scoped lock, simultaneous registrations can both observe
@@ -115,14 +116,13 @@ def ensure_member(member_id):
             ) VALUES (%s::uuid,%s::uuid,%s,'active',%s::jsonb,'system:registration','system:free-baseline')
             RETURNING license_id::text AS license_id
         """, (str(uuid.uuid4()), str(member_id), BASE_LICENSE, json.dumps(BASE_PERMISSIONS))).fetchone()
-    license_id = row["license_id"]
-    try:
-        import member_identity
-        member_identity.record_event(member_id, "license.assigned", "license", license_id,
-                                     {"license_code": BASE_LICENSE, "approval_ref": "system:free-baseline"})
-    except ImportError:
-        pass
-    return license_id
+        license_id = row["license_id"]
+        # Keep entitlement creation and its audit event in one transaction.
+        member_identity.record_event_in_connection(
+            conn, member_id, "license.assigned", "license", license_id,
+            {"license_code": BASE_LICENSE, "approval_ref": "system:free-baseline"},
+        )
+        return license_id
 
 
 def list_licenses(member_id):
