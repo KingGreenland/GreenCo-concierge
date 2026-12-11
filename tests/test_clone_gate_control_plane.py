@@ -35,12 +35,18 @@ class GateControlPlaneTests(unittest.TestCase):
                 actor="owner@example.test",
             )
 
-    def test_supervisor_actuator_fails_closed_until_durable_adapter_exists(self):
-        with self.assertRaisesRegex(plane.GateControlPlaneError, "backend_not_implemented"):
-            plane.actuate(
+    def test_supervisor_actuator_delegates_to_durable_runtime(self):
+        expected = {"status": "active", "window_id": "window-1"}
+        with patch("clone_supervisor_runtime.actuate", return_value=expected) as actuator:
+            result = plane.actuate(
                 gate_id="clone_internal_test_window", action="start",
-                actor="owner@example.test",
+                actor="owner@example.test", duration_minutes=5,
             )
+        self.assertEqual(result, expected)
+        actuator.assert_called_once_with(
+            action="start", actor="owner@example.test", window_id=None,
+            duration_minutes=5, reason="testing_window_complete",
+        )
 
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
