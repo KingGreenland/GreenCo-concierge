@@ -1144,6 +1144,9 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
                 "evidence_ref": "fix-coding-runtime-diagnosis:" + job["work_order_id"],
                 "diagnosis": diagnosis,
             }
+        if operation == "stage_source_repair_proposal":
+            import clone_repair_proposals
+            return clone_repair_proposals.stage_source_repair_proposal(job)
         if operation == "supervised_training_assignment" and os.environ.get("GREENCO_COORDINATOR_TRAINING_ENABLED", "").strip().lower() == "true":
             import coordinator_training
             return coordinator_training.run_training_assignment(job)
