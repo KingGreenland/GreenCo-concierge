@@ -21,7 +21,7 @@ if (__name__ == "__main__"
             _audit_bytes = 0
             _audit_path = self.path.split("?", 1)[0][:2048]
             _audit_peer = str(self.client_address[0])[:128]
-            _audit_forwarded = str(self.headers.get("X-Forwarded-For", ""))[:512]
+            _audit_forwarded = _audit_peer
             _audit_agent = str(self.headers.get("User-Agent", ""))[:512]
             _audit_error = None
             try:
@@ -33,10 +33,32 @@ if (__name__ == "__main__"
                     key: value for key, value in self.headers.items()
                     if key.lower() not in {
                         "connection", "proxy-connection", "keep-alive", "transfer-encoding",
-                        "te", "trailer", "upgrade", "content-length", "host"
+                        "te", "trailer", "upgrade", "content-length", "host",
+                        "forwarded", "x-forwarded-for", "x-forwarded-proto",
+                        "x-forwarded-host", "x-real-ip", "x-greenco-proxy-time",
+                        "x-greenco-proxy-nonce", "x-greenco-proxy-auth",
                     }
                 }
-                headers["Host"] = self.headers.get("Host", "greenco-concierge-evolution-test.onrender.com")
+                expected_host = (
+                    _clone_bootstrap_os.environ.get("GREENCO_PUBLIC_HOST", "").strip()
+                    or _clone_bootstrap_os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+                )
+                incoming_host = str(self.headers.get("Host", "")).split(":", 1)[0].strip().lower()
+                if not expected_host or incoming_host != expected_host.lower():
+                    raise ValueError("public_host_not_verified")
+                import trusted_proxy_headers as _clone_trusted_proxy_headers
+                signed_context = _clone_trusted_proxy_headers.build_trusted_forward_headers(
+                    inbound_headers=self.headers,
+                    peer_ip=self.client_address[0],
+                    method=self.command,
+                    path=self.path,
+                    trusted_proxy_cidrs=_clone_bootstrap_os.environ.get(
+                        "GREENCO_TRUSTED_PROXY_CIDRS", ""
+                    ),
+                    secret=_clone_bootstrap_os.environ.get("GREENCO_PROXY_SHARED_SECRET", ""),
+                )
+                headers.update(signed_context)
+                headers["Host"] = expected_host
                 connection = _clone_http_client.HTTPConnection("127.0.0.1", _clone_internal_port, timeout=30)
                 connection.request(self.command, self.path, body=body, headers=headers)
                 response = connection.getresponse()
@@ -1598,9 +1620,21 @@ class Handler(BaseHTTPRequestHandler):
         return bool(origin) and origin in ("https://" + host, "http://" + host)
 
     def secure_transport_request(self):
-        """Trust TLS termination only at the configured HTTPS reverse proxy."""
-        forwarded = self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
-        return forwarded == "https" or isinstance(self.connection, ssl.SSLSocket)
+        """Accept HTTPS only from the signed local proxy or a direct TLS socket."""
+        if isinstance(self.connection, ssl.SSLSocket):
+            return True
+        try:
+            import trusted_proxy_headers
+            trusted_proxy_headers.verify_signed_proxy_request(
+                headers=self.headers,
+                peer_ip=self.client_address[0],
+                method=self.command,
+                path=self.path,
+                secret=os.environ.get("GREENCO_PROXY_SHARED_SECRET", ""),
+            )
+            return True
+        except Exception:
+            return False
 
 
     def independent_guard_authorized(self):
