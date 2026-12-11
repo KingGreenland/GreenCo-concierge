@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from typing import Callable, Protocol
+import threading
 from uuid import uuid4
 
 
@@ -57,6 +58,7 @@ class GateActuatorRegistry:
         self._audit = audit
         self._specs: dict[str, GateSpec] = {}
         self._actuators: dict[str, GateActuator] = {}
+        self._locks: dict[str, threading.RLock] = {}
 
     def register(self, spec: GateSpec, actuator: GateActuator) -> None:
         if not spec.gate_id or not spec.authority:
@@ -72,6 +74,7 @@ class GateActuatorRegistry:
             raise GateActuatorError("all_three_gate_states_required")
         self._specs[spec.gate_id] = spec
         self._actuators[spec.gate_id] = actuator
+        self._locks[spec.gate_id] = threading.RLock()
 
     def inventory(self) -> list[dict]:
         return [{
@@ -87,6 +90,21 @@ class GateActuatorRegistry:
     def set_state(self, *, gate_id: str, state: str, actor: str,
                   purpose: str = "", expires_at: str | None = None,
                   approval_ref: str = "") -> dict:
+        lock = self._locks.get(gate_id)
+        if lock is None:
+            return self._set_state_locked(
+                gate_id=gate_id, state=state, actor=actor, purpose=purpose,
+                expires_at=expires_at, approval_ref=approval_ref,
+            )
+        with lock:
+            return self._set_state_locked(
+                gate_id=gate_id, state=state, actor=actor, purpose=purpose,
+                expires_at=expires_at, approval_ref=approval_ref,
+            )
+
+    def _set_state_locked(self, *, gate_id: str, state: str, actor: str,
+                          purpose: str = "", expires_at: str | None = None,
+                          approval_ref: str = "") -> dict:
         try:
             requested = GateState(state)
         except (ValueError, TypeError):
