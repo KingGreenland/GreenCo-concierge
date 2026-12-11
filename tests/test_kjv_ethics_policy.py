@@ -38,6 +38,11 @@ class KJVEthicsPolicyTests(unittest.TestCase):
         self.assertIn("must never be used by an agent to", text)
         self.assertIn("must not proselytize", text)
 
+    def test_policy_is_registered_in_the_clone_volume_index(self):
+        index = (ROOT / "knowledge" / "KNOWLEDGE_LIBRARY_VOLUME_INDEX.md").read_text(encoding="utf-8")
+        self.assertIn("K-020", index)
+        self.assertIn("king-james-version-ethics-and-moral-guidance.md", index)
+
     def test_existing_seed_utility_is_explicit_and_local_only(self):
         text = SEEDER.read_text(encoding="utf-8")
         self.assertIn("def load_local_corpus", text)
