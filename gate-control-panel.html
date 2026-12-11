@@ -10,6 +10,9 @@
 <div><label for="function">Purpose</label><select id="function"><option value="access">Authorized access</option><option value="final_full_system_exploration">Final full-system exploration</option></select></div>
 <div><label for="reason">Reason</label><input id="reason" maxlength="500" placeholder="Required reason"></div></div>
 <button id="request">Submit override request</button><button id="release" class="secondary">Release override / hand back</button>
+<div class="warning" style="margin-top:18px"><strong>SIMULATOR FEEDBACK ONLY</strong><p>Use this only to exercise the software workflow. These values are not readings from a real switch, actuator, or safety interlock.</p>
+<div class="grid"><div><label for="commandId">Pending command ID</label><input id="commandId" placeholder="Filled from the latest pending command"></div><div><label for="observed">Simulated observed state</label><select id="observed"><option>OPEN</option><option selected>CLOSED</option></select></div><div><label for="interlocks">Simulated interlock result</label><select id="interlocks"><option value="false" selected>Not verified (hold)</option><option value="true">Verified in simulation only</option></select></div></div>
+<button id="feedback" class="secondary">Submit simulated feedback</button></div>
 <div class="grid" style="margin-top:18px"><div><label for="windowReason">Final test-window reason</label><input id="windowReason" maxlength="500" placeholder="Scheduled exploration and route mapping"></div><div><label for="duration">Window duration (seconds)</label><input id="duration" type="number" min="60" max="7200" value="1800"></div></div>
 <button id="openWindow">Open authorized test window</button><button id="closeWindow" class="secondary">Close test window</button><div id="status" class="status" role="status" aria-live="polite"></div></div>
 <div class="panel"><div class="grid"><div><strong>Controller status</strong><div id="mode" class="muted">Loading…</div></div><div><strong>Outside gate</strong><div id="outside" class="muted">Loading…</div></div><div><strong>Final test window</strong><div id="window" class="muted">Loading…</div></div></div><button id="refresh" class="secondary">Refresh status</button></div>
@@ -33,6 +36,8 @@
      const options=[...data.baseline_gate_ids,data.outside_access_gate_id], selected=$('gate').value;
      $('gate').replaceChildren(...options.map(id=>{const o=document.createElement('option');o.value=id;o.textContent=id;return o;}));
      if(options.includes(selected)) $('gate').value=selected;
+     const outsideGate=data.gates.find(g=>g.gate_id===data.outside_access_gate_id);
+     if(outsideGate && outsideGate.pending_command_id) $('commandId').value=outsideGate.pending_command_id;
      $('rows').replaceChildren(...data.gates.map(g=>{const tr=document.createElement('tr');[g.gate_id,g.kind,g.observed_state,g.desired_state||'—',g.control_status||'—',g.commissioning_status].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td);});return tr;}));
    } catch(error){status('Status unavailable: '+error.message);}
  }
@@ -41,6 +46,7 @@
  $('release').addEventListener('click',()=>submit({action:'release_override',gate_id:$('gate').value}));
  $('openWindow').addEventListener('click',()=>submit({action:'open_final_test_window',reason:$('windowReason').value,duration_seconds:Number($('duration').value)}));
  $('closeWindow').addEventListener('click',()=>submit({action:'close_final_test_window',reason:'Owner closed final exploration window'}));
+ $('feedback').addEventListener('click',()=>submit({action:'record_simulated_feedback',gate_id:$('gate').value,command_id:$('commandId').value,observed_state:$('observed').value,interlocks_verified:$('interlocks').value==='true'}));
  $('refresh').addEventListener('click',refresh);refresh();
 })();
 </script></body></html>
