@@ -379,6 +379,42 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn('"enrollments": []', body)
         listing.assert_called_once_with()
 
+    def test_gate_program_bypass_check_is_owner_scoped_and_simulation_only(self):
+        class FakeGateController:
+            def program_bypass_check(self, *, gate_id, program_id, function_id):
+                return {
+                    "gate_id": gate_id, "program_id": program_id,
+                    "function_id": function_id, "decision": "HOLD",
+                    "allowed_in_simulation": False,
+                    "operational_authorization": False,
+                    "physical_actuation_performed": False,
+                }
+
+        fake = FakeGateController()
+        with (
+            patch("app.is_clone_deployment", return_value=True),
+            patch.object(app.Handler, "secure_transport_request", return_value=True),
+            patch.object(app.Handler, "same_origin_request", return_value=True),
+            patch.object(app.Handler, "authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+            patch("gate_control_protocol.controller", return_value=fake),
+        ):
+            status, _, body = self.request(
+                "/api/clone-interface/gates", method="POST",
+                payload={
+                    "action": "program_bypass_check",
+                    "gate_id": "GATE-0001",
+                    "program_id": "fixture-program",
+                    "function_id": "fixture-function",
+                },
+                headers={"Origin": "https://greenco.example"},
+            )
+        self.assertEqual(status, 202)
+        result = json.loads(body)
+        self.assertEqual(result["decision"], "HOLD")
+        self.assertFalse(result["operational_authorization"])
+        self.assertFalse(result["physical_actuation_performed"])
+
     def test_participation_admin_endpoint_requires_authentication(self):
         status, _, body = self.request("/api/admin/participation-enrollments")
         self.assertEqual(status, 401)
