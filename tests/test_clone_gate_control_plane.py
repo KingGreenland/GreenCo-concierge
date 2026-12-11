@@ -168,6 +168,49 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertIn("/api/admin/concierge-station/action", html)
         self.assertNotIn("/api/admin/gate-control-plane/actuate", html)
 
+    def test_gate_inventory_exposes_three_state_contract_without_claiming_adapters(self):
+        gates = {item["gate_id"]: item for item in plane.inventory()}
+        for gate_id in ("librarian_connection_checker", "clone_internal_test_window"):
+            self.assertEqual(
+                gates[gate_id]["required_states"],
+                ["NORMAL_OPERATIONAL", "OPEN", "CLOSED"],
+            )
+            self.assertEqual(gates[gate_id]["state_contract_status"], "adapter_pending")
+        self.assertEqual(gates["malware_scanner"]["required_states"], [])
+        self.assertEqual(gates["malware_scanner"]["state_contract_status"], "not_an_operator_actuator")
+        self.assertEqual(gates["librarian_connection_checker"]["capability_class"], "UNCLASSIFIED")
+
+    def test_station_dispatches_standardized_three_state_request(self):
+        expected = {
+            "gate_id": "fixture_gate", "state": "CLOSED",
+            "previous_state": "OPEN", "verified": True,
+            "correlation_id": "gate-test",
+        }
+        payload = {
+            "kind": "gate_state", "gate_id": "fixture_gate",
+            "state": "CLOSED", "approval_ref": "approval-1",
+        }
+        with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
+             patch("concierge_gate_contract.set_gate_state", return_value=expected) as setter:
+            result = station.dispatch(actor="owner@example.test", payload=payload)
+        self.assertEqual(result["result"], expected)
+        setter.assert_called_once_with(
+            gate_id="fixture_gate", state="CLOSED", actor="owner@example.test",
+            purpose="", expires_at=None, approval_ref="approval-1",
+        )
+
+    def test_station_rejects_unverified_three_state_result(self):
+        payload = {
+            "kind": "gate_state", "gate_id": "fixture_gate",
+            "state": "OPEN", "purpose": "test",
+            "expires_at": "2030-01-01T00:00:00+00:00",
+            "approval_ref": "approval-1",
+        }
+        with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
+             patch("concierge_gate_contract.set_gate_state", return_value={"verified": False}):
+            with self.assertRaisesRegex(station.ConciergeStationError, "gate_state_readback_not_verified"):
+                station.dispatch(actor="owner@example.test", payload=payload)
+
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
             plane.actuate(gate_id="invented", action="open", actor="owner@example.test")
