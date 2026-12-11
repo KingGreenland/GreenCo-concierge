@@ -25,6 +25,8 @@ class GateSpec:
     gate_id: str
     testable: bool = True
     protected_external_source: bool = False
+    scope: str = "clone"
+    required_controls: tuple[str, ...] = ()
 
 
 class GateBackend(Protocol):
@@ -72,6 +74,10 @@ class CloneSupervisorGateController:
         ids = [spec.gate_id for spec in specs]
         if len(ids) != len(set(ids)) or not ids:
             raise GateControllerError("gate_registry_invalid")
+        if any(spec.scope != "clone" for spec in specs):
+            raise GateControllerError("non_clone_gate_in_registry")
+        if any(not spec.gate_id or not spec.required_controls for spec in specs):
+            raise GateControllerError("every_gate_requires_explicit_control_manifest")
         protected = [s for s in specs if s.protected_external_source or s.gate_id == EXTERNAL_SOURCE_GATE]
         if len(protected) != 1:
             raise GateControllerError("exactly_one_protected_external_source_gate_required")
