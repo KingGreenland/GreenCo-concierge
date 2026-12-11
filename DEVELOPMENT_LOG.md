@@ -1494,3 +1494,37 @@ Verified issue #158's claimed unique modules against current Clone and PR #142 s
 ## 2026-12-09 — task 025 latest checkpoint
 
 Register updated with full PR/issue body audit, full #139/#166 changed-file inventories, issue #158 source correction, and exact-head workflow states. Latest security/regression run on `664f1d50c43ad93bf81f8cf09f35cd65fa21a0c7` was pending and component auto-connect queued; previous head `5f9d68b3e647a2ec340e756add01abe8905fa17e` had both workflows pass. Task 025 remains IN PROGRESS; task 024 remains OPEN. No merge, deployment, worker activation, DB write, Matrix gate change, or Master/main modification.
+
+
+## 2026-12-11 — CLONE-GATE-216: Gate control protocol and outside access boundary
+
+**Issue:** #216 — Clone: standardize gate actuator override, location identity, audit and installation acceptance.  
+**Working branch:** feature/clone-gate-audit-register-2026-12-11.  
+**Scope:** Clone-only. Master/main/production and physical actuators untouched.
+
+### Source work implemented
+
+- Added gate_control_protocol.py as a fail-closed in-memory simulation state machine for the 37 baseline Gate IDs plus a separately tracked OUTSIDE-ACCESS-CONTROL boundary asset. The outside gate defaults to CLOSED in simulation; numbered internal gates remain UNKNOWN until verified.
+- Added owner-authorized OPEN/CLOSE request handling, bounded final exploration test window, command IDs, simulated feedback validation, stale/conflicting command rejection, fail-closed holds, and program handback preconditions.
+- Added Clone-only GET/POST API routes and owner-only /gate-control panel. Writes require HTTPS, explicit same-origin Origin, owner session and rate limiting; read status requires owner session or Clone bearer token.
+- Restricted the Clone child startup listener to loopback while retaining the parent proxy as the public listener. Source-level mitigation only; no platform ingress proof.
+- Added supervised training and acceptance workflow documentation.
+- Added the controller, panel, focused test, and gate-control docs to CLONE_RUNTIME_MANIFEST.json; registered the controller in internal_test_system.py as physical_control_safety.
+
+### Verification evidence
+
+- Focused local tests: 15 passed, 1 skipped because the reduced temporary fixture omitted app.py; Python byte-compilation passed for the focused module and test.
+- Full repository GitHub Actions run 48868140159 passed at source/test commit 465234fd7b8f333f2c6bd54b14b8afa25f8a3779. Compile step passed; regression suite: 1,805 passed, 41 skipped, 0 failures.
+- A later commit updated only this task register, development log, and gate-control documentation; no application source changed after the passing CI commit.
+
+### Acceptance still OPEN / BLOCKED
+
+1. Independent agent training evidence and proficiency sign-off; curriculum exists but no agent has been certified.
+2. Durable, access-controlled state and audit persistence with backup/restore tests. Current controller state/events are in-memory and explicitly report persistence=false.
+3. Owner OAuth/session configuration and real authenticated panel access in the intended Clone runtime remain unverified.
+4. Actual gate visitation and reconciliation: all 37 baseline locations, labels, switches, actuators, controllers, owning programs, interlocks and route mappings remain unvisited/unassigned. Outside access boundary is a separate asset record.
+5. No hardware driver or live actuator feedback adapter exists. The panel and API issue simulation requests only; no physical operation or safety certification is claimed.
+6. Hosting platform ingress, direct child-port denial, external gateway identity, secondary-route denial and emergency ingress expiry remain unverified. Render remains prohibited; approved non-Render evidence is still needed.
+7. Final whole-system exploration, route mapping, bypass cleanup, and physical acceptance remain pending.
+
+**Disposition:** SOURCE IMPLEMENTED / CI VERIFIED for the simulation feature. Overall issue #216 remains OPEN and the full task is not COMPLETE. No deployment, database/Matrix access, Render action, physical gate operation, or Master/production change was performed.
