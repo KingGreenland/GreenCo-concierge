@@ -1978,3 +1978,27 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 - [x] FAIL-022: dedicated durable Clone gate state/audit store integrated into the three-state controller; adapter registration reconciles persisted and observed state, verified state is persisted with audit, and audit failure drives the declared safe state. Outside gate is CLOSED-safe, max 30-minute OPEN and exploration-window gated.
 
 **Latest evidence:** GitHub Actions run 48881366030 on source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`: **1,923 passed, 41 skipped, zero failures**. CodeQL run 48881374483 completed successfully on that source/test SHA. Migration files are source-only and unapplied; no physical hardware adapter is registered.
+
+
+## 2026-12-11 — gate handback and mapping acceptance update
+
+**Active branch:** `feature/clone-station-reconcile-2026-12-11`; draft PR #218 remains unmerged. The current source/test tree verified at `4fea9e71d62c19b4865ddb85965178d60fc83d9f`; subsequent commits `a61484e6549b722f1a6a80c33fa8c02720157273` and `a3733571ed24486849d10219950deac9694708d4` are documentation-only.
+
+### Verified source/test work
+
+- Bound internal gate override requests and program bypass decisions to the gate's explicitly mapped affected-function list. Unmapped functions remain denied.
+- Authority handback now requires a verified observed state, verified interlocks, a matching desired/observed state, and an associated program identity. A state conflict records an audited HOLD instead of returning control.
+- Outside access remains a separate boundary asset; its access/final-exploration rules are not generalized to internal gates.
+- Corrected trusted-proxy CIDR error preservation and updated transport tests to require authenticated local proxy context or loopback TLS.
+- Updated the physical inventory register: GATE-0001..GATE-0037 are explicitly software placeholder keys only. Permanent physical IDs remain deferred until the 37 source records are reconciled. Added blank fields for location, board/switch, owning program, actuator, feedback/interlocks and evidence; no physical values were invented.
+
+**Exact verification:** GitHub Actions run 48885589550 on verified tree `4fea9e71d62c19b4865ddb85965178d60fc83d9f`: Python compile passed; **1,938 tests passed, 41 skipped, zero failures**. CodeQL run 48885601048 on the same tree completed successfully. These results are source/test/static-analysis evidence only.
+
+### Still OPEN / not accepted
+
+- All 37 physical gate records remain unmapped: no verified locations, official labels, switch/panel channels, owning programs, actuators, feedback sensors or interlocks. `OUTSIDE-ACCESS-CONTROL` remains a separate unmapped boundary asset.
+- No physical hardware adapter or physical actuation/feedback test exists; the protocol remains simulation-only.
+- Gate database migrations remain unapplied; durable runtime state, Clone DB identity/least privilege, backup/restore, owner OAuth runtime, recovery secret/worker, Matrix/scanner preflights, trusted ingress/single-ingress and network-egress proof remain unverified.
+- No Render access/action, DB or Matrix operation, Master/production change, deployment, or physical gate operation occurred.
+
+**Disposition:** Gate-control source and regression suite verified; overall gate system and issue #216 remain OPEN pending actual record reconciliation, runtime evidence and qualified physical commissioning.
