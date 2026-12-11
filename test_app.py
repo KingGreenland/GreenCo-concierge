@@ -369,7 +369,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_admin_can_review_existing_registrations_when_public_intake_is_closed(self):
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "false", "DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
-            with patch("app.database.verify_schema_read_only"):
+            with patch("app.database.verify_tables_read_only"):
                 with patch("app.database.list_participation_enrollments", return_value=[]) as listing:
                     status, _, body = self.request(
                         "/api/admin/participation-enrollments",
