@@ -60,6 +60,11 @@ class GateControlProtocol:
             "control_status": "DEFAULT_CLOSED_UNVERIFIED",
             "pending_command_id": None,
         }
+        self._test_window: dict[str, Any] | None = None
+        self._events: list[dict[str, Any]] = []
+        self._audit_attempt_count = 0
+        self._audit_durable_count = 0
+        self._audit_last_result: dict[str, Any] = {"recorded": False, "durable": False}
         if self._state_store is not None:
             try:
                 restored = self._state_store.load_gate_states()
@@ -99,11 +104,6 @@ class GateControlProtocol:
             except Exception as exc:
                 raise GateControlError("durable_gate_state_restore_failed_closed") from exc
 
-        self._test_window: dict[str, Any] | None = None
-        self._events: list[dict[str, Any]] = []
-        self._audit_attempt_count = 0
-        self._audit_durable_count = 0
-        self._audit_last_result: dict[str, Any] = {"recorded": False, "durable": False}
         self._append_event("system", "controller_initialized", {
             "clone_id": CLONE_ID, "outside_gate_default": "CLOSED",
             "physical_actuation_enabled": False,
@@ -297,6 +297,7 @@ class GateControlProtocol:
                 raise GateControlError("pending_command_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
             prior = gate["observed_state"]
+            prior_gate = deepcopy(gate)
             gate.update({
                 "desired_state": target_state, "override_active": True,
                 "pending_command_id": command_id,
@@ -305,13 +306,13 @@ class GateControlProtocol:
                 "last_override_reason": reason.strip(),
                 "last_override_function": function_id,
             })
-            self._append_event(actor, "override_requested", {
+            self._append_gate_event(gate_id, prior_gate, actor, "override_requested", {
                 "command_id": command_id, "gate_id": gate_id,
                 "prior_observed_state": prior, "requested_state": target_state,
                 "function_id": function_id, "reason": reason.strip(),
                 "interlocks_checked": False, "physical_actuator_commanded": False,
                 "decision": "pending_simulated_feedback_and_interlock_validation",
-            }, gate_id=gate_id)
+            })
             return {"status": "command_pending_simulation_only",
                     "command_id": command_id, "gate": deepcopy(gate),
                     "physical_actuator_commanded": False, "bypass_authorized": False}
@@ -330,6 +331,7 @@ class GateControlProtocol:
             if not command_id or command_id != gate.get("pending_command_id"):
                 raise GateControlError("stale_or_conflicting_command_feedback")
             expected = gate.get("desired_state")
+            prior_gate = deepcopy(gate)
             gate["observed_state"] = observed_state
             gate["last_feedback_at"] = _iso()
             gate["interlocks_verified"] = interlocks_verified
@@ -341,7 +343,7 @@ class GateControlProtocol:
             else:
                 gate["control_status"] = "SIMULATED_STATE_CONFIRMED"
                 decision = "simulated_state_confirmed_no_hardware_actuation"
-            self._append_event(controller_id, "simulated_actuator_feedback", {
+            self._append_gate_event(gate_id, prior_gate, controller_id, "simulated_actuator_feedback", {
                 "gate_id": gate_id, "command_id": command_id,
                 "desired_state": expected, "observed_state": observed_state,
                 "interlocks_verified": interlocks_verified,
@@ -364,12 +366,13 @@ class GateControlProtocol:
             if not isinstance(gate.get("program_id"), str) or not gate["program_id"].strip():
                 gate["control_status"] = "HOLD_PROGRAM_OWNERSHIP_UNVERIFIED"
                 raise GateControlError("associated_program_identity_required_before_handoff")
+            prior_gate = deepcopy(gate)
             gate["override_active"] = False
             gate["control_status"] = "RETURNED_TO_ASSOCIATED_PROGRAM"
-            self._append_event(actor, "override_released_program_handoff", {
+            self._append_gate_event(gate_id, prior_gate, actor, "override_released_program_handoff", {
                 "gate_id": gate_id, "observed_state": gate["observed_state"],
                 "interlocks_verified": True, "associated_program_id": gate.get("program_id"),
-            }, gate_id=gate_id)
+            })
             return {"status": gate["control_status"], "gate": deepcopy(gate)}
 
     def program_bypass_check(self, *, gate_id: str, program_id: str,
