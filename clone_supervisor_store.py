@@ -19,13 +19,19 @@ class SupervisorStoreError(RuntimeError):
 def verify_schema() -> dict:
     query = """
     SELECT to_regclass('clone_supervisor_windows') AS windows,
-           to_regclass('clone_supervisor_events') AS events
+           to_regclass('clone_supervisor_events') AS events,
+           to_regclass('clone_supervisor_one_active_window_idx') AS active_window_index
     """
     with database.connection() as conn:
         row = conn.execute(query).fetchone()
-    if not row or not row.get("windows") or not row.get("events"):
-        raise SupervisorStoreError("clone_supervisor_schema_unavailable")
-    return {"ready": True, "tables": ["clone_supervisor_windows", "clone_supervisor_events"]}
+    if (not row or not row.get("windows") or not row.get("events")
+            or not row.get("active_window_index")):
+        raise SupervisorStoreError("clone_supervisor_schema_or_atomic_index_unavailable")
+    return {
+        "ready": True,
+        "tables": ["clone_supervisor_windows", "clone_supervisor_events"],
+        "indexes": ["clone_supervisor_one_active_window_idx"],
+    }
 
 
 def _event(conn, window_id: str, actor: str, event_type: str, details=None):
