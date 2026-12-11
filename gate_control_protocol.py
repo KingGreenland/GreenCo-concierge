@@ -318,20 +318,19 @@ class GateControlProtocol:
             raise GateControlError("function_id_required")
         with self._lock:
             gate = self._require_gate(gate_id)
-            if target_state == "OPEN":
-                mapped_functions = set(gate.get("affected_functions") or [])
-                outside_access = gate_id == OUTSIDE_ACCESS_GATE_ID and function_id == "access"
-                final_test_open = (
-                    gate_id == OUTSIDE_ACCESS_GATE_ID
-                    and function_id == "final_full_system_exploration"
-                    and self._window_active()
-                )
-                if function_id not in mapped_functions and not outside_access and not final_test_open:
-                    raise GateControlError("override_function_not_mapped_to_gate")
-            if gate["observed_state"] == "UNKNOWN" and target_state == "OPEN":
+            if target_state == "OPEN" and gate_id == OUTSIDE_ACCESS_GATE_ID:
+                if function_id not in {"access", "final_full_system_exploration"}:
+                    raise GateControlError("outside_gate_open_requires_authorized_access_or_active_final_test_window")
+                if function_id == "final_full_system_exploration" and not self._window_active():
+                    raise GateControlError("outside_gate_open_requires_authorized_access_or_active_final_test_window")
+            if target_state == "OPEN" and gate["observed_state"] == "UNKNOWN":
                 raise GateControlError("unknown_observed_state_fails_closed")
             if target_state == "OPEN" and not gate.get("interlocks_verified"):
                 raise GateControlError("interlocks_must_be_verified_before_open_request")
+            if target_state == "OPEN" and gate_id != OUTSIDE_ACCESS_GATE_ID:
+                mapped_functions = set(gate.get("affected_functions") or [])
+                if function_id not in mapped_functions:
+                    raise GateControlError("override_function_not_mapped_to_gate")
             if gate.get("pending_command_id"):
                 raise GateControlError("pending_command_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
