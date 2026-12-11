@@ -55,7 +55,7 @@ class DatabaseReadOnlySchemaTests(unittest.TestCase):
         self.assertLess(get_method.lineno, put_method.lineno)
         get_source = ast.get_source_segment(source, get_method)
         self.assertIn("verify_schema_read_only()", get_source)
-        self.assertNotRegex(get_source, r"\\w+\\.initialize\\(\\)")
+        self.assertNotIn(".initialize()", get_source)
         self.assertNotIn("member_commercial.ensure_member(member_id)", get_source)
 
 
