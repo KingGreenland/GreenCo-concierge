@@ -1,18 +1,16 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 
-from clone_supervisor_gate_controller import (
-    CloneSupervisorGateController, GateControllerError,
-    EXTERNAL_SOURCE_GATE, REQUIRED_PREFLIGHTS,
-)
+from clone_supervisor_gate_controller import CloneSupervisorGateController, GateControllerError, REQUIRED_PREFLIGHTS
 
 
 class FakeBackend:
     def __init__(self):
         self.owner = "founder"
         self.owner_allowed = True
+        self.recovery_allowed = True
         self.checks = {name: True for name in REQUIRED_PREFLIGHTS}
-        self.external_closed = True
+        self.librarian_open = True
         self.internal_open = False
         self.windows = {}
         self.events = []
@@ -24,7 +22,7 @@ class FakeBackend:
         return self.owner_allowed and actor == self.owner
 
     def authorize_recovery(self, actor):
-        return actor == "clone-supervisor-recovery"
+        return self.recovery_allowed and actor == "clone-supervisor-recovery"
 
     def reserve_window(self, window):
         if self.get_active_windows():
@@ -51,11 +49,11 @@ class FakeBackend:
             raise RuntimeError("simulated restore failure")
         self.snapshot = dict(snapshot)
 
-    def force_close_external_source(self, *, actor, window_id, reason):
-        self.external_closed = True
+    def librarian_gate_is_open(self):
+        return self.librarian_open
 
-    def external_source_is_closed(self):
-        return self.external_closed
+    def librarian_gate_is_closed(self):
+        return not self.librarian_open
 
     def internal_test_window_is_open(self):
         return self.internal_open
@@ -82,94 +80,94 @@ class ControllerTests(unittest.TestCase):
         self.now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
 
     def test_owner_authorization_is_backend_verified(self):
-        with self.assertRaises(GateControllerError):
+        with self.assertRaisesRegex(GateControllerError, "owner_authorization_required"):
             self.controller.start_test_window(actor="agent", now=self.now)
 
-    def test_one_internal_window_opens_and_restores_regular_mode(self):
-        self.backend.snapshot = {"normal_mode": "enabled", "agent_mode": "regular"}
-        window = self.controller.start_test_window(
-            actor="founder", duration_minutes=10, now=self.now,
-        )
+    def test_internal_window_opens_only_after_librarian_gate_is_open(self):
+        self.backend.librarian_open = False
+        with self.assertRaisesRegex(GateControllerError, "librarian_gate_must_be_open"):
+            self.controller.start_test_window(actor="founder", now=self.now)
+        self.assertFalse(self.backend.internal_open)
+
+    def test_owner_closes_librarian_gate_before_supervisor_restores_mode(self):
+        window = self.controller.start_test_window(actor="founder", duration_minutes=10, now=self.now)
         self.assertEqual(window["status"], "active")
         self.assertTrue(self.backend.internal_open)
-        self.assertTrue(self.backend.external_closed)
+        self.backend.librarian_open = False  # explicit owner actuator action, simulated
         result = self.controller.end_test_window(
-            actor="founder", window_id=window["window_id"],
-            now=self.now + timedelta(minutes=2),
+            actor="founder", window_id=window["window_id"], now=self.now + timedelta(minutes=2),
         )
         self.assertEqual(result["status"], "closed_and_restored")
+        self.assertEqual(result["librarian_gate"], "closed")
         self.assertFalse(self.backend.internal_open)
-        self.assertTrue(self.backend.external_closed)
-        self.assertEqual(self.backend.snapshot, {"normal_mode": "enabled", "agent_mode": "regular"})
+
+    def test_supervisor_refuses_to_restore_while_librarian_gate_is_open(self):
+        window = self.controller.start_test_window(actor="founder", now=self.now)
+        with self.assertRaisesRegex(GateControllerError, "librarian_gate_must_be_closed_by_owner_first"):
+            self.controller.end_test_window(
+                actor="founder", window_id=window["window_id"], now=self.now + timedelta(minutes=1),
+            )
+        self.assertTrue(self.backend.internal_open)
+        self.assertEqual(self.backend.windows[window["window_id"]]["status"], "active")
 
     def test_each_required_control_is_preflight_not_an_independent_gate(self):
         for name in REQUIRED_PREFLIGHTS:
             backend = FakeBackend()
             backend.checks[name] = False
             controller = CloneSupervisorGateController(backend)
-            with self.assertRaises(GateControllerError):
+            with self.assertRaisesRegex(GateControllerError, "test_window_preflight_failed"):
                 controller.start_test_window(actor="founder", now=self.now)
             self.assertFalse(backend.internal_open)
-            self.assertTrue(backend.external_closed)
+            self.assertTrue(backend.librarian_open)
 
-    def test_external_source_is_forced_closed_before_preflight(self):
-        self.backend.external_closed = False
-        window = self.controller.start_test_window(actor="founder", now=self.now)
-        self.assertTrue(self.backend.external_closed)
-        self.controller.end_test_window(
-            actor="founder", window_id=window["window_id"],
-            now=self.now + timedelta(minutes=1),
-        )
-        self.assertTrue(self.backend.external_closed)
-
-    def test_open_failure_rolls_back_and_restores(self):
+    def test_open_failure_never_changes_librarian_gate(self):
         self.backend.fail_open = True
-        with self.assertRaises(GateControllerError):
+        with self.assertRaisesRegex(GateControllerError, "test_window_open_failed_closed"):
             self.controller.start_test_window(actor="founder", now=self.now)
         self.assertFalse(self.backend.internal_open)
-        self.assertTrue(self.backend.external_closed)
+        self.assertTrue(self.backend.librarian_open)
+        self.assertIn("librarian_gate_requires_owner_close",
+                      self.backend.windows[next(iter(self.backend.windows))]["rollback_errors"])
 
-    def test_expired_window_recovers(self):
+    def test_expiry_recovery_waits_for_owner_gate_close(self):
         window = self.controller.start_test_window(
             actor="founder", duration_minutes=1, now=self.now,
         )
-        recovered = self.controller.recover_expired_windows(
-            now=self.now + timedelta(minutes=2),
-        )
+        recovered = self.controller.recover_expired_windows(now=self.now + timedelta(minutes=2))
+        self.assertEqual(recovered, [])
+        self.assertTrue(self.backend.internal_open)
+        self.backend.librarian_open = False
+        recovered = self.controller.recover_expired_windows(now=self.now + timedelta(minutes=3))
         self.assertEqual(recovered[0]["window_id"], window["window_id"])
         self.assertFalse(self.backend.internal_open)
-        self.assertTrue(self.backend.external_closed)
 
     def test_restore_failure_is_not_reported_as_success(self):
         window = self.controller.start_test_window(actor="founder", now=self.now)
+        self.backend.librarian_open = False
         self.backend.fail_restore = True
-        with self.assertRaises(GateControllerError):
+        with self.assertRaisesRegex(GateControllerError, "test_window_restore_incomplete"):
             self.controller.end_test_window(
-                actor="founder", window_id=window["window_id"],
-                now=self.now + timedelta(minutes=1),
+                actor="founder", window_id=window["window_id"], now=self.now + timedelta(minutes=1),
             )
         self.assertEqual(self.backend.windows[window["window_id"]]["status"], "restore_failed")
 
-    def test_window_requester_must_still_be_authorized_to_close(self):
+    def test_close_requires_owner_or_separately_authorized_recovery(self):
         window = self.controller.start_test_window(actor="founder", now=self.now)
         self.backend.owner_allowed = False
-        with self.assertRaises(GateControllerError):
+        self.backend.recovery_allowed = False
+        self.backend.librarian_open = False
+        with self.assertRaisesRegex(GateControllerError, "owner_or_recovery_authorization_required"):
             self.controller.end_test_window(
-                actor="founder", window_id=window["window_id"],
-                now=self.now + timedelta(minutes=1),
+                actor="founder", window_id=window["window_id"], now=self.now + timedelta(minutes=1),
             )
 
     def test_window_duration_is_bounded(self):
-        with self.assertRaises(GateControllerError):
-            self.controller.start_test_window(
-                actor="founder", duration_minutes=31, now=self.now,
-            )
+        with self.assertRaisesRegex(GateControllerError, "test_window_must_be_1_to_30_minutes"):
+            self.controller.start_test_window(actor="founder", duration_minutes=31, now=self.now)
 
     def test_naive_datetime_is_rejected(self):
-        with self.assertRaises(GateControllerError):
-            self.controller.start_test_window(
-                actor="founder", now=datetime(2026, 12, 11, 12, 0),
-            )
+        with self.assertRaisesRegex(GateControllerError, "timezone_aware_time_required"):
+            self.controller.start_test_window(actor="founder", now=datetime(2026, 12, 11, 12, 0))
 
 
 if __name__ == "__main__":
