@@ -181,6 +181,8 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertIn("/api/clone-interface/gates", source)
         self.assertIn("credentials", source)
         self.assertIn("same-origin", source)
+        self.assertIn("SIMULATOR FEEDBACK ONLY", source)
+        self.assertIn("record_simulated_feedback", source)
         self.assertNotIn("PLC", source.upper().replace("NO PHYSICAL", ""))
 
     def test_events_are_audited_and_never_claim_hardware_actuation(self):
