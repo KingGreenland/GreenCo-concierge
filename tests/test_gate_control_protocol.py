@@ -135,6 +135,17 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertIn('self.same_origin_request()', route)
         self.assertIn('self.authorized()', route)
 
+    def test_operator_panel_is_explicitly_simulation_only_and_uses_clone_api(self):
+        from pathlib import Path
+        panel = Path(__file__).resolve().parents[1] / "gate-control-panel.html"
+        if not panel.is_file():
+            self.skipTest("gate-control-panel.html is not present in the focused temporary test fixture")
+        source = panel.read_text(encoding="utf-8")
+        self.assertIn("SIMULATION ONLY", source)
+        self.assertIn("/api/clone-interface/gates", source)
+        self.assertIn("credentials: 'same-origin'", source)
+        self.assertNotIn("PLC", source.upper().replace("NO PHYSICAL", ""))
+
     def test_events_are_audited_and_never_claim_hardware_actuation(self):
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved access")
