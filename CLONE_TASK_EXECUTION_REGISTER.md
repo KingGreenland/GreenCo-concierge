@@ -1666,3 +1666,40 @@ No item may be marked complete from source presence or a successful mock alone. 
 
 #### No-go boundaries preserved
 No migration applied, live gate opened, Matrix/DB data changed, Render deploy/restart/config changed, secret read or changed, network egress enabled, Master/production touched, or paid action taken. The new control plane and supervisor are source-only until the independent acceptance prerequisites are met.
+
+
+### 2026-12-11 — CLONE-TASK-049: Control-plane implementation and CI checkpoint
+
+**Implementation status: substantial source build complete; operational acceptance remains OPEN.**
+
+#### Central controls now present
+- Central gate registry/status cards are rendered in the Clone owner console with gate owner, class, state, readiness, actions and blockers.
+- Only the two implemented owner actuators are offered as buttons: Librarian session OPEN/CLOSE and Clone internal test-window START/END.
+- The old direct Connection Checker actuator route was removed; the legacy emergency-close route now dispatches through the central control plane.
+- Evidence, readiness, permission and network-enforcement gates have no manual PASS/OPEN bypass. They expose their status and blockers.
+- Protected read-only diagnostics require a durable active internal test window at both route and function boundaries.
+
+#### Durable supervisor and recovery
+- Added PostgreSQL store and migration for durable window state, append-only actor events and atomic single-active-window reservation.
+- Runtime checks require the unique partial index, not just the tables.
+- Added owner-only internal-window start/end, read-back, bounded duration, restore checks and fail-closed behavior.
+- Added a private expiry recovery worker. It starts only with the dedicated Clone recovery secret; the test-window preflight requires the secret and a running worker. Recovery cannot close the Librarian gate or impersonate the owner.
+- The migration remains unapplied. Runtime stays not operational until the owner separately authorizes application after DB identity and backup/restore verification.
+
+#### Current CI evidence
+- GitHub Actions run #9931, run ID 48848007413, commit e0b822b9d424d07a33e1b3f684ff0408a3ee824d: **SUCCESS**.
+- Exact log summary: python -m compileall -q . passed; full suite **1,670 tests passed, 0 failed, 40 skipped**.
+- The current branch head after that code-tested commit contains documentation/register-only updates; no source code changes followed the successful run at this checkpoint.
+- Earlier failures were caught and corrected: bundle manifest rejected an SQL migration placed in the app bundle; AST route test looked for an attribute as a string; recovery preflight test did not mock the private worker-ready state. The successful run includes those fixes.
+
+#### Explicit remaining blockers
+1. Test the supervisor migration/store against disposable PostgreSQL with actual concurrent transactions, interrupted/restarted windows, audit persistence, and close/restore failures. Current CI unit tests use fakes/mocks for this new store; they are not real PostgreSQL acceptance.
+2. Independently attest Clone-vs-Master DB identity and perform a real Clone backup/restore drill. Do not apply the migration until both are verified and the owner separately approves.
+3. Configure the dedicated recovery secret through the secure environment workflow and verify the private recovery worker starts and handles an expired window while the Librarian gate is already closed.
+4. Complete enforcement of member external-integration grants in every connector operation. The registry intentionally reports this as pending and blocks the test-window preflight.
+5. Verify actual private malware scanner readiness and Matrix schema on the isolated Clone runtime.
+6. Prove outside-in network-egress deny at the real Render/network enforcement point, including bypass attempts. This remains unverified and has no operator toggle.
+7. Finish the full gate-bearing module inventory and map any additional real actuators into the central dispatcher; no evidence gate may be force-passed.
+8. After all prerequisites and tests, obtain separate approval for isolated Clone migration/runtime acceptance. No Master/production deployment.
+
+**No live gate activation, migration, DB/Matrix write, Render change, secret change, egress enablement, Master/production action or paid action occurred.**
