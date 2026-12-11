@@ -36,8 +36,10 @@ def _iso(value: datetime | None = None) -> str:
 class GateControlProtocol:
     """Fail-closed, auditable, in-memory gate-control state machine for simulation."""
 
-    def __init__(self) -> None:
+    def __init__(self, state_store=None) -> None:
         self._lock = threading.RLock()
+        self._state_store = state_store
+        self._state_store_ready = False
         self._gates: dict[str, dict[str, Any]] = {
             gate_id: {
                 "gate_id": gate_id, "kind": "internal_program_gate",
@@ -58,6 +60,45 @@ class GateControlProtocol:
             "control_status": "DEFAULT_CLOSED_UNVERIFIED",
             "pending_command_id": None,
         }
+        if self._state_store is not None:
+            try:
+                restored = self._state_store.load_gate_states()
+                if not isinstance(restored, dict):
+                    raise ValueError("persisted_gate_state_invalid")
+                for gate_id, persisted in restored.items():
+                    if gate_id not in self._gates or not isinstance(persisted, dict):
+                        raise ValueError("persisted_gate_state_unknown")
+                    gate = self._gates[gate_id]
+                    if set(persisted) - set(gate):
+                        raise ValueError("persisted_gate_state_fields_invalid")
+                    if persisted.get("gate_id") != gate_id:
+                        raise ValueError("persisted_gate_identity_mismatch")
+                    if persisted.get("observed_state") not in {"UNKNOWN", "OPEN", "CLOSED"}:
+                        raise ValueError("persisted_gate_observed_state_invalid")
+                    if persisted.get("desired_state") not in {None, "OPEN", "CLOSED"}:
+                        raise ValueError("persisted_gate_desired_state_invalid")
+                    if not isinstance(persisted.get("override_active"), bool) or not isinstance(persisted.get("interlocks_verified"), bool):
+                        raise ValueError("persisted_gate_safety_flags_invalid")
+                    gate.update(deepcopy(persisted))
+                    # A process restart invalidates old feedback and outstanding
+                    # commands. Reconciliation must occur before any program resumes.
+                    gate.update({
+                        "observed_state": "UNKNOWN",
+                        "interlocks_verified": False,
+                        "pending_command_id": None,
+                        "override_active": True,
+                        "control_status": "HOLD_RESTART_RECONCILIATION_REQUIRED",
+                    })
+                self._state_store_ready = True
+                for gate_id in restored:
+                    self._append_event("system", "gate_state_recovered_to_unknown", {
+                        "gate_id": gate_id,
+                        "reason": "process_restart_invalidates_prior_feedback",
+                        "physical_actuation_performed": False,
+                    }, gate_id=gate_id)
+            except Exception as exc:
+                raise GateControlError("durable_gate_state_restore_failed_closed") from exc
+
         self._test_window: dict[str, Any] | None = None
         self._events: list[dict[str, Any]] = []
         self._audit_attempt_count = 0
@@ -68,7 +109,8 @@ class GateControlProtocol:
             "physical_actuation_enabled": False,
         })
 
-    def _append_event(self, actor: str, event: str, details: dict[str, Any]) -> None:
+    def _append_event(self, actor: str, event: str, details: dict[str, Any],
+                      *, gate_id: str | None = None) -> None:
         event_id = str(uuid.uuid4())
         occurred_at = _iso()
         entry = {
@@ -77,6 +119,16 @@ class GateControlProtocol:
             "details": deepcopy(details),
         }
         self._audit_attempt_count += 1
+        if self._state_store is not None:
+            try:
+                gate_state = deepcopy(self._gates[gate_id]) if gate_id is not None else None
+                self._state_store.persist_event(entry, gate_state=gate_state)
+            except Exception as exc:
+                self._audit_last_result = {
+                    "recorded": False, "durable": False,
+                    "error_code": type(exc).__name__,
+                }
+                raise GateControlError("durable_gate_state_write_failed") from exc
         try:
             import greenco_operational_log
             audit = greenco_operational_log.record_event(
@@ -101,6 +153,14 @@ class GateControlProtocol:
         entry["audit"] = deepcopy(self._audit_last_result)
         self._events.append(entry)
         self._events = self._events[-2000:]
+
+    def _append_gate_event(self, gate_id: str, prior_gate: dict[str, Any],
+                           actor: str, event: str, details: dict[str, Any]) -> None:
+        try:
+            self._append_event(actor, event, details, gate_id=gate_id)
+        except Exception:
+            self._gates[gate_id] = prior_gate
+            raise
 
     def _require_gate(self, gate_id: str) -> dict[str, Any]:
         if not isinstance(gate_id, str) or gate_id not in self._gates:
@@ -134,7 +194,7 @@ class GateControlProtocol:
                 "close_command_id": close_command_id,
                 "close_feedback_required": needs_close,
                 "physical_close_performed": False,
-            })
+            }, gate_id=OUTSIDE_ACCESS_GATE_ID)
         return False
 
     def open_final_test_window(self, *, actor: str, authorized: bool,
@@ -251,7 +311,7 @@ class GateControlProtocol:
                 "function_id": function_id, "reason": reason.strip(),
                 "interlocks_checked": False, "physical_actuator_commanded": False,
                 "decision": "pending_simulated_feedback_and_interlock_validation",
-            })
+            }, gate_id=gate_id)
             return {"status": "command_pending_simulation_only",
                     "command_id": command_id, "gate": deepcopy(gate),
                     "physical_actuator_commanded": False, "bypass_authorized": False}
@@ -309,7 +369,7 @@ class GateControlProtocol:
             self._append_event(actor, "override_released_program_handoff", {
                 "gate_id": gate_id, "observed_state": gate["observed_state"],
                 "interlocks_verified": True, "associated_program_id": gate.get("program_id"),
-            })
+            }, gate_id=gate_id)
             return {"status": gate["control_status"], "gate": deepcopy(gate)}
 
     def program_bypass_check(self, *, gate_id: str, program_id: str,
@@ -347,7 +407,7 @@ class GateControlProtocol:
                 "interlocks_verified": gate.get("interlocks_verified") is True,
                 "operational_authorization": False,
                 "physical_actuation_performed": False,
-            })
+            }, gate_id=gate_id)
             return {
                 "gate_id": gate_id, "program_id": program_id,
                 "function_id": function_id, "decision": decision,
@@ -375,7 +435,7 @@ class GateControlProtocol:
                 "audit_attempt_count": self._audit_attempt_count,
                 "audit_durable_event_count": self._audit_durable_count,
                 "audit_last_result": deepcopy(self._audit_last_result),
-                "state_persistence": False, "gate_count": len(self._gates),
+                "state_persistence": bool(self._state_store_ready), "gate_count": len(self._gates),
                 "baseline_gate_ids": list(BASELINE_GATE_IDS),
                 "outside_access_gate_id": OUTSIDE_ACCESS_GATE_ID,
                 "outside_gate_default_state": "CLOSED",
@@ -390,4 +450,13 @@ _CONTROLLER = GateControlProtocol()
 
 
 def controller() -> GateControlProtocol:
+    global _CONTROLLER
+    if _CONTROLLER._state_store is None:
+        try:
+            import database
+            if database.database_writes_enabled():
+                import clone_gate_state_store
+                _CONTROLLER = GateControlProtocol(state_store=clone_gate_state_store)
+        except Exception as exc:
+            raise GateControlError("durable_gate_controller_unavailable_fail_closed") from exc
     return _CONTROLLER
