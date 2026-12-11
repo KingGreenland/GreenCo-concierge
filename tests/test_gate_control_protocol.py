@@ -211,6 +211,7 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertNotIn("PLC", source.upper().replace("NO PHYSICAL", ""))
 
     def test_events_are_audited_and_never_claim_hardware_actuation(self):
+        self.prepare_outside_closed()
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved access")
         self.assertFalse(result["physical_actuator_commanded"])
