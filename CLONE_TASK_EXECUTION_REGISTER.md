@@ -1583,3 +1583,47 @@ Subsystems retain their existing local authorization and safety checks. The supe
 
 ### Evidence and boundaries
 Controller and test files were simplified on the feature branch; the design document was updated. The draft PR remains unmerged. No Render settings, live gates, DB/Matrix data, credentials, Master or production resources were changed. CI status for the revised controller is not yet verified. This task is not complete.
+
+
+
+## 2026-12-11 — CLONE-TASK-049: Integrated owner-operated gate control plane
+
+**Status: IN PROGRESS — source inventory committed; actuators, durable backend, UI and acceptance remain open.**  
+**Scope:** isolated Clone feature branch only. Master, production and live Clone services remain untouched.  
+**Specification:** `docs/CLONE_GATE_CONTROL_PLANE_INVENTORY.md`  
+**Related work:** CLONE-TASK-048 and draft PR #215.
+
+### Owner direction
+
+Build one integrated control system and add the appropriate control for each existing gate as the gate is integrated. The control plane must operate existing subsystem-owned gates through their own approved actuators. It must not create duplicate gates, bypass local safeguards, or turn evidence/preflight checks into manually overrideable switches.
+
+### Source findings recorded
+
+- The current owner identity source is the signed Google OIDC owner session with exact `OWNER_EMAILS` allowlisting in `owner_auth.py`.
+- The existing Connection Checker gate is a Librarian-owned session lifecycle. The Librarian batch currently calls the store's activation/seal/transfer lifecycle; the store's manual close refuses while transfers remain pending.
+- The current Clone-only POST endpoint at `/api/admin/connection-checker` is HTTPS/same-origin/owner-session protected but only accepts emergency `close`; it has no owner `open` actuator.
+- Malware scanner readiness, Clone database isolation, Matrix schema readiness, quarantine/source rights and human review are preflight/admission controls, not independent toggles.
+- The current supervisor scaffold still calls `force_close_external_source`. This conflicts with the owner's actuator direction and must be removed/replaced after the real gate semantics are mapped.
+- Closing a Checker database session is not proof that network-level egress is blocked. The two controls must remain separately named and separately verified.
+
+### Work committed
+
+- [x] Added an initial source-verified gate inventory and phased build contract at `docs/CLONE_GATE_CONTROL_PLANE_INVENTORY.md`.
+- [x] Recorded the key distinction between the Librarian session gate and actual network/egress enforcement.
+- [x] Defined the owner actuator sequence: authenticated owner request -> Librarian-owned operation -> state read-back -> guarded internal window -> explicit owner close -> confirmed closed state -> regular-mode restoration.
+- [x] Kept all work on `feature/clone-supervisor-gate-controller`; no merge, deploy, live gate activation, DB/Matrix write, credential change, or paid action.
+
+### Required implementation sequence
+
+1. Complete an exhaustive source inventory of gate-bearing modules, routes, UI controls, permission boundaries, and actual enforcement points. Label each as actuator gate, read-only preflight, evidence/admission gate, or external enforcement control.
+2. Implement a typed Clone-only control-plane registry with actor identity, correlation IDs, status/readiness/failure states, action allowlists, durable audit and safe read-back. No generic bypass endpoint.
+3. Implement the first real actuator through a Librarian-owned API for the existing Connection Checker gate. Preserve scanner, Clone DB isolation, schema, Matrix, transfer and source-review rules. Define safe pending-transfer close behavior before exposing close.
+4. Integrate the owner-only HTTP endpoint and owner control UI. Non-owner admins, agents, cross-origin requests, Master routes and non-Clone service identities must be denied.
+5. Integrate the supervisor's internal test-window control with durable atomic storage, real preflight adapters, snapshot/restore and startup recovery. Remove the obsolete forced-external-close behavior.
+6. Add controls for each remaining gate only through its owning subsystem. Readiness and evidence gates must not be manually set to PASS.
+7. Add deterministic tests for each actuator, authorization denial, preflight fail/unknown, concurrent requests, partial failure, pending transfers, restart recovery, audit integrity, Master isolation and no hidden gate changes.
+8. Run focused tests and full regression on the exact latest branch head; record exact CI run/job evidence. Live acceptance remains blocked until DB isolation/backup-restore, private scanner and network-egress prerequisites are independently verified.
+
+### Acceptance rule
+
+No item may be marked complete from source presence or a successful mock alone. Each gate requires implementation, focused tests, regression tests, exact-head CI evidence and independent verification of its real enforcement point. Any unknown or unverified state blocks the dependent operation. Do not close CLONE-TASK-049 until every inventoried gate is accounted for and every permitted actuator has passed acceptance.
