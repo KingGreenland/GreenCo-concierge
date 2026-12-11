@@ -300,7 +300,8 @@
     "tests/test_connection_checker_store.py",
     "greenco_file_access.py",
     "tests/test_concierge_station_controller.py",
-    "tests/test_member_commercial.py"
+    "tests/test_member_commercial.py",
+    "tests/test_database_read_only_schema.py"
   ],
   "excluded_paths": [
     ".git/",
