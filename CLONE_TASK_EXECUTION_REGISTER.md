@@ -1885,3 +1885,9 @@ Current known disposition:
 - **Additional confirmation:** worker-control endpoint is also same-origin + owner-session gated and, on Clone, refuses activation unless the explicit Clone worker flag is true and a database URL exists.
 - **Tests:** the successful exact-head CI run includes the repository regression suite; no live HTTP owner-session round-trip was performed in this session.
 - **Status:** the earlier authority concern is **CLOSED at source-review level**; G-022 remains OPEN for isolated DB integration and end-to-end queue/adapter evidence. G-020 remains OPEN for actual Clone DB readiness, heartbeat and restart evidence. No flags or credentials changed.
+
+
+### R-005 / R-006 gate audit cross-reference — 2026-12-11
+- **R-005:** Gate audit stale-status consistency repair. Verified successful CI run `48830359087`, job `150143003203`: 1,791 tests, 41 skipped, 0 failures. Source/CI evidence only; no runtime gate closed.
+- **R-006:** G-001/G-002 DB identity and write-enable source audit. Exact Clone service, explicit isolation, owner-configured DB name/host, pre-connect host validation, connected `current_database()` match, and separate owner-approved read-only diagnostics are enforced in source. Synthetic regression tests cover mismatches and fail-closed behavior. No defect established; no code change warranted. Live DB attestation remains blocked/unverified.
+- **Mapped tasks:** CLONE-TASK-001, 010, 016, 025. They remain OPEN/BLOCKED until live isolated DB and queue tests are possible.
