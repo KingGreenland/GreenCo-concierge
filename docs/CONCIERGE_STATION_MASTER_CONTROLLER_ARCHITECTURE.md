@@ -1,6 +1,6 @@
 # Concierge Station Master Controller Architecture
 
-**Status:** REPLAN BASELINE — implementation in progress; not accepted or operational yet.  
+**Status:** SHARED CONTROLLER FRAMEWORK IMPLEMENTED AND SOURCE-TESTED; real gate adapters and isolated runtime acceptance remain open.  
 **Scope:** isolated Clone feature branch only. Master Concierge, production, live services, and external infrastructure are excluded.
 
 ## 1. Purpose
@@ -120,3 +120,37 @@ H. Run exact-head CI and independent isolated acceptance; keep every unverified 
 - A prior run #9948 exposed a stale source-contract assertion that still expected the old direct license endpoints. The test was corrected to require the new central Station facade. The corrected exact-head run #9949 passed.
 - This is source/CI verification only. The UI has not been deployed or exercised against a live Clone session; no member license was issued, no gate was opened, and no production or Master action occurred.
 - The standardized three-state actuator transitions, evidence-backed base/optional classification, entitlement propagation, and incident-containment acceptance remain open.
+
+
+## 12. Shared gate-controller framework — implementation checkpoint
+
+The reusable controller framework is now implemented in `concierge_gate_contract.py` and wired through the Concierge Station action dispatcher.
+
+### Common master-switch contract
+Every registered operator-actuated gate adapter must implement exactly these three states:
+- `NORMAL_OPERATIONAL` — restore the subsystem's approved ordinary operating policy.
+- `OPEN` — permit only the bounded, authorized operation; requires owner identity, purpose, timezone-aware future expiry, approval reference and subsystem read-back.
+- `CLOSED` — deny the controlled operation through the owning subsystem and verify the resulting state.
+
+An adapter that implements only one or two states is rejected at registration. Unknown gate IDs, unsupported states, missing approvals, expired/unbounded OPEN requests, non-owner actors, audit failures and read-back mismatches fail closed. The Station does not fabricate a gate state or silently substitute one state for another.
+
+### Central Station integration
+- The Station has one universal three-state control panel.
+- It lists only real adapters registered by their owning subsystem; the controls remain disabled while no compliant adapter is registered.
+- The panel routes all requests through the Station facade and the common contract.
+- The canonical gate inventory exposes required states, adapter registration status, capability classification and evidence status.
+- Existing legacy gate controls remain delegated to their owning subsystems until those subsystems are individually migrated and tested against the common contract. No false three-state compliance is claimed.
+
+### Capability and entitlement separation
+The shared policy distinguishes `BASE`, `OPTIONAL`, `MANDATORY_SECURITY` and `UNCLASSIFIED`.
+- Base functionality does not depend on a paid license.
+- Optional functionality requires identity, active license, named permission, applicable consent and safety approval.
+- Mandatory security is never disabled by licensing and remains required regardless of payment status.
+- Unclassified capabilities fail closed for entitlement decisions and stay unclassified until evidence is recorded.
+- Classification requires a traceable evidence reference and dependency list; no classification is inferred from a feature name.
+
+### Source-level acceptance
+The new tests cover all three transitions, strict adapter registration, owner denial, bounded OPEN requirements, audit/read-back failure, evidence-backed classification, base-function preservation, optional entitlement checks, mandatory-security invariance, Station dispatch and UI wiring.
+
+### Explicit remaining work
+This completes the reusable controller foundation, not the gate inventory itself. The two current legacy actuators (Librarian Checker and internal test window) are still marked `adapter_pending` for the standardized three-state contract. They must be migrated one at a time by the owner subsystem. All other discovered controls must be inventoried and classified from source/dependency/runtime evidence. The supervisor database migration remains unapplied, and no live Clone acceptance or deployment has occurred.
