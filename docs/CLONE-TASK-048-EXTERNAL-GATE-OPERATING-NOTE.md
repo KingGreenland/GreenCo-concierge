@@ -11,3 +11,10 @@ Immediately after testing finishes, the owner must manually close the external g
 The audit must record the responsible owner, open and close timestamps, observed gate states, verification evidence, and any exception. This is a manual prerequisite/closeout rule, not authorization for unattended external access or automatic gate opening.
 
 **Current status:** Documentation only. No external gate was opened, no runtime setting was changed, and no live testing was performed by this update. Durable backend, real preflight adapters, owner authentication, egress-level verification, recovery and exact-head CI acceptance remain open under CLONE-TASK-048.
+
+
+## Boundary clarification — physical gate is separate
+
+The “outside-in external source gate” in this note means the **Librarian Connection Checker digital session gate** for controlled information acquisition. It is not the physical outside access-control gate at the site.
+
+The physical outside access gate is separately inventoried as `OUTSIDE-ACCESS-CONTROL`, with desired/default CLOSED and actual state UNKNOWN until verified feedback. It is not operated by the Librarian, the supervisor, or this note's manual source-ingress procedure. Its hardware adapter remains unregistered and the physical commissioning record remains OPEN.
