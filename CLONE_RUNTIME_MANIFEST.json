@@ -3,7 +3,7 @@
   "product": "GreenCo Clone Concierge",
   "release_track": "isolated_feature_development",
   "source_repository": "KingGreenland/GreenCo-concierge",
-  "source_branch": "fix/librarian-retrieval-observability-and-gap-gating",
+  "source_branch": "feature/clone-station-reconcile-2026-12-11",
   "service_scope": "clone",
   "service_id": "srv-dc9j8jou01pc73a9sa10",
   "entrypoint": "app.py",
