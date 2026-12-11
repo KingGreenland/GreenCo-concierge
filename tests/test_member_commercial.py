@@ -62,6 +62,39 @@ class MemberCommercialTests(unittest.TestCase):
             ))
             connection.assert_not_called()
 
+    def test_license_grant_and_audit_share_one_transaction(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = {"license_id": "00000000-0000-4000-8000-000000000002"}
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.database.connection", return_value=manager), \
+             patch("member_identity.record_event_in_connection") as audit:
+            result = member_commercial.grant_license(
+                "00000000-0000-4000-8000-000000000001",
+                "greenco.creator.pro", ["creator.plan"], "owner@example.test",
+                "approval-1", terms_version="v1", agreement_ref="signed-1",
+            )
+        self.assertEqual(result, "00000000-0000-4000-8000-000000000002")
+        audit.assert_called_once()
+        self.assertIs(audit.call_args.args[0], conn)
+
+    def test_license_status_and_audit_share_one_transaction(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = {"license_code": "greenco.creator.pro"}
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.database.connection", return_value=manager), \
+             patch("member_identity.record_event_in_connection") as audit:
+            result = member_commercial.change_license_status(
+                "00000000-0000-4000-8000-000000000001",
+                "00000000-0000-4000-8000-000000000002",
+                "revoked", "owner@example.test", "approval-2",
+            )
+        self.assertTrue(result)
+        audit.assert_called_once()
+        self.assertIs(audit.call_args.args[0], conn)
+        self.assertEqual(audit.call_args.args[2], "license.revoked")
+
     def test_paid_license_requires_authorized_actor_and_approval(self):
         with self.assertRaises(member_commercial.CommercialAccessError):
             member_commercial.grant_license(
