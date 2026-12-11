@@ -10,12 +10,13 @@ from clone_supervisor_gate_controller import (
 class FakeBackend:
     def __init__(self):
         self.specs = [
-            GateSpec("auth_gate"),
-            GateSpec("database_isolation_gate"),
-            GateSpec("matrix_read_gate"),
-            GateSpec("agent_permission_gate"),
-            GateSpec("audit_gate"),
-            GateSpec(EXTERNAL_SOURCE_GATE, protected_external_source=True),
+            GateSpec("auth_gate", required_controls=("owner_auth", "session_binding")),
+            GateSpec("database_isolation_gate", required_controls=("clone_identity", "db_attestation")),
+            GateSpec("matrix_read_gate", required_controls=("read_scope", "tenant_isolation")),
+            GateSpec("agent_permission_gate", required_controls=("role_check", "least_privilege")),
+            GateSpec("audit_gate", required_controls=("append_only_audit", "event_integrity")),
+            GateSpec(EXTERNAL_SOURCE_GATE, protected_external_source=True,
+                     required_controls=("external_source_deny",)),
         ]
         self.states = {s.gate_id: "closed" for s in self.specs}
         self.windows = {}
@@ -92,6 +93,26 @@ class ControllerTests(unittest.TestCase):
         result = self.controller.recover_expired_windows(now=self.now + timedelta(minutes=2))
         self.assertEqual(result[0]["window_id"], window["window_id"])
         self.assertTrue(all(state == "closed" for state in self.backend.states.values()))
+
+    def test_external_gate_is_forced_closed_even_if_previously_open(self):
+        self.backend.states[EXTERNAL_SOURCE_GATE] = "open"
+        window = self.controller.start_test_window(
+            actor="clone-owner", owner_authorized=True, now=self.now,
+        )
+        self.assertEqual(self.backend.states[EXTERNAL_SOURCE_GATE], "closed")
+        self.controller.end_test_window(
+            actor="clone-owner", window_id=window["window_id"], now=self.now + timedelta(minutes=1),
+        )
+        self.assertEqual(self.backend.states[EXTERNAL_SOURCE_GATE], "closed")
+
+    def test_non_clone_gate_registry_is_rejected(self):
+        self.backend.specs[0] = GateSpec(
+            "auth_gate", scope="master", required_controls=("owner_auth",),
+        )
+        with self.assertRaises(GateControllerError):
+            self.controller.start_test_window(
+                actor="clone-owner", owner_authorized=True, now=self.now,
+            )
 
     def test_window_duration_is_bounded(self):
         with self.assertRaises(GateControllerError):
