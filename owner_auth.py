@@ -112,7 +112,7 @@ def session_email(cookie_header, now=None):
 
 
 def login_url(state, nonce):
-    if not configured():
+    if not google_login_configured():
         raise RuntimeError("Google owner sign-in is not configured")
     params = {
         "client_id": os.environ["GOOGLE_CLIENT_ID"],
@@ -127,7 +127,7 @@ def login_url(state, nonce):
 
 
 def exchange_and_verify(code, expected_nonce):
-    if not configured():
+    if not google_login_configured():
         raise RuntimeError("Google owner sign-in is not configured")
     body = urlencode({
         "code": code,
