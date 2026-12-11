@@ -1934,3 +1934,10 @@ Current known disposition:
 - First exact-head regression run executed 1,811 tests and found one failure in the new policy test: the policy's role label was capitalized while the assertion expected lowercase text. This was a case-sensitive test assertion mismatch, not a missing policy requirement.
 - Corrected the assertion to normalize the document text to lowercase before checking the phrase.
 - The exact-head regression rerun is pending; do not mark the policy tests accepted until the rerun passes.
+
+
+### KJV volume-count regression repair (2026-12-10)
+
+- The new K-020 KJV ethics volume correctly increased the registered Clone knowledge-volume count from 23 to 24.
+- Exact-head regression exposed two stale count assertions: the all-agent source-access roster and the knowledge-matrix volume-manifest test. Updated both expected counts to 24 so the new registered volume is included in the acceptance set for every tested agent.
+- The earlier case-sensitive KJV policy assertion was also normalized in the subsequent head. Exact-head CI rerun pending.
