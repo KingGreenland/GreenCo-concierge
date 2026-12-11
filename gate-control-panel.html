@@ -36,8 +36,8 @@
      const options=[data.outside_access_gate_id,...data.baseline_gate_ids], selected=$('gate').value;
      $('gate').replaceChildren(...options.map(id=>{const o=document.createElement('option');o.value=id;o.textContent=id;return o;}));
      if(options.includes(selected)) $('gate').value=selected;
-     const outsideGate=data.gates.find(g=>g.gate_id===data.outside_access_gate_id);
-     if(outsideGate && outsideGate.pending_command_id) $('commandId').value=outsideGate.pending_command_id;
+     const selectedGate=data.gates.find(g=>g.gate_id===$('gate').value);
+     $('commandId').value=selectedGate && selectedGate.pending_command_id ? selectedGate.pending_command_id : "";
      $('rows').replaceChildren(...data.gates.map(g=>{const tr=document.createElement('tr');[g.gate_id,g.kind,g.observed_state,g.desired_state||'—',g.control_status||'—',g.commissioning_status].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td);});return tr;}));
    } catch(error){status('Status unavailable: '+error.message);}
  }
