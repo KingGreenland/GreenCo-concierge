@@ -1311,15 +1311,24 @@ class Handler(BaseHTTPRequestHandler):
                 return
             payload = self.read_json(2000)
             required = {"gate_id", "action"}
-            allowed = required | {"purpose", "session_id"}
+            allowed = required | {"purpose", "session_id", "duration_minutes", "reason"}
             if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
                 self.json_response(400, {"error": "gate_id and action are required; unexpected fields are rejected"})
+                return
+            duration = payload.get("duration_minutes", 15)
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 30:
+                self.json_response(400, {"error": "duration_minutes must be an integer from 1 to 30"})
+                return
+            reason = payload.get("reason", "testing_window_complete")
+            if not isinstance(reason, str) or not reason.strip() or len(reason) > 160:
+                self.json_response(400, {"error": "reason must be 1 to 160 characters"})
                 return
             try:
                 import clone_gate_control_plane
                 result = clone_gate_control_plane.actuate(
                     gate_id=payload["gate_id"], action=payload["action"], actor=actor,
                     purpose=payload.get("purpose", ""), session_id=payload.get("session_id"),
+                    duration_minutes=duration, reason=reason,
                 )
                 self.json_response(200, {"actuation": result})
             except PermissionError:
@@ -3002,6 +3011,14 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 _initialize_clone_agent_testers()
                 if path.endswith("/run-protected-diagnostics"):
+                    import clone_supervisor_store
+                    if not clone_supervisor_store.internal_window_is_open():
+                        self.json_response(409, {
+                            "status": "blocked",
+                            "reason": "owner_supervisor_test_window_not_open",
+                            "master_included": False,
+                        })
+                        return
                     result = run_protected_clone_diagnostics()
                     status_code = 200 if result and result.get("passed") is True else 503
                     self.json_response(status_code, {
