@@ -318,14 +318,32 @@ def actuate(*, gate_id: str, action: str, actor: str,
     """Dispatch only to the authoritative subsystem's narrow actuator."""
     if gate_id == "librarian_connection_checker":
         import librarian_connection_checker
-        if action not in {"open", "close"}:
+        if action == "open":
+            if not isinstance(purpose, str) or not purpose.strip() or len(purpose) > 500:
+                raise GateControlPlaneError("bounded_gate_purpose_required")
+            if session_id is not None or window_id is not None:
+                raise GateControlPlaneError("unexpected_librarian_open_fields")
+        elif action == "close":
+            if not isinstance(session_id, str) or not session_id.strip():
+                raise GateControlPlaneError("librarian_session_id_required")
+            if purpose or window_id is not None:
+                raise GateControlPlaneError("unexpected_librarian_close_fields")
+        else:
             raise GateControlPlaneError("action_not_allowed_for_gate")
         return librarian_connection_checker.owner_actuate_connection_checker(
             action=action, actor=actor, purpose=purpose, session_id=session_id,
         )
     if gate_id == "clone_internal_test_window":
         import clone_supervisor_runtime
-        if action not in {"start", "end"}:
+        if action == "start":
+            if session_id is not None or window_id is not None or purpose:
+                raise GateControlPlaneError("unexpected_supervisor_start_fields")
+            if isinstance(duration_minutes, bool) or not isinstance(duration_minutes, int) or not 1 <= duration_minutes <= 30:
+                raise GateControlPlaneError("test_window_duration_out_of_bounds")
+        elif action == "end":
+            if not isinstance(window_id, str) or not window_id.strip() or session_id is not None or purpose:
+                raise GateControlPlaneError("supervisor_window_id_required")
+        else:
             raise GateControlPlaneError("action_not_allowed_for_gate")
         return clone_supervisor_runtime.actuate(
             action=action, actor=actor, window_id=window_id,
