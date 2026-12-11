@@ -21,6 +21,9 @@ class ConciergeHTTPTests(unittest.TestCase):
             return_value={"ready": True, "tables_checked": [], "schema_creation": "not_performed"},
         )
         cls._schema_preflight.start()
+        cls._schema_verify = patch.object(app.database, "verify_schema_read_only",
+            return_value={"ready": True, "schema_creation": "not_performed"})
+        cls._schema_verify.start()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -28,6 +31,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls._schema_verify.stop()
         cls._schema_preflight.stop()
         cls.server.shutdown()
         cls.server.server_close()
