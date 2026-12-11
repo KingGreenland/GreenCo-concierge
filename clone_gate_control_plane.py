@@ -50,6 +50,11 @@ GATES = (
         "Dedicated Clone gate state/audit schema; migration-only creation and read-only runtime verification.",
     ),
     GateDefinition(
+        "gate_protocol_state_store", "Gate protocol state store",
+        "clone_gate_state_store.py", "readiness_preflight", (),
+        "Separate simulation-protocol state namespace; cannot overwrite registered physical actuator state.",
+    ),
+    GateDefinition(
         "quarantine_and_rights", "Quarantine and source rights admission",
         "connection_checker_fetch.py / librarian_connection_checker.py",
         "evidence_admission", (),
@@ -309,6 +314,16 @@ def status() -> dict:
             states["gate_state_audit_store"].update(
                 state="blocked", blockers=[type(exc).__name__],
             )
+        try:
+            import clone_gate_state_store
+            protocol_store = clone_gate_state_store.verify_protocol_schema()
+            states["gate_protocol_state_store"].update(
+                state="ready", ready=True, evidence=protocol_store,
+            )
+        except Exception as exc:
+            states["gate_protocol_state_store"].update(
+                state="blocked", blockers=[type(exc).__name__],
+            )
     else:
         states["librarian_connection_checker"].update(
             state="blocked", blockers=["clone_database_isolation_not_attested"],
@@ -317,6 +332,9 @@ def status() -> dict:
             state="blocked", blockers=["clone_database_isolation_not_attested"],
         )
         states["gate_state_audit_store"].update(
+            state="blocked", blockers=["clone_database_isolation_not_attested"],
+        )
+        states["gate_protocol_state_store"].update(
             state="blocked", blockers=["clone_database_isolation_not_attested"],
         )
 
