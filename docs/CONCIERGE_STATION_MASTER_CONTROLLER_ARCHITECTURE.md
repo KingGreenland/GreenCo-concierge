@@ -165,3 +165,22 @@ This completes the reusable controller foundation, not the gate inventory itself
 - This exact head includes the common three-state framework, bounded per-gate OPEN duration, serialized per-gate state transitions, Station universal controls, stale-control fail-safe behavior, and the new focused tests.
 - No application source changes followed this tested head at the time of this record; subsequent updates are documentation only.
 - This is source/CI acceptance. No live gate adapter has been registered, no gate was opened/closed, and no runtime database migration or deployment occurred.
+
+
+## Physical site gate inventory integration — 2026-12-11
+
+The Station's canonical gate inventory now also includes the physical site assets as a separate control domain:
+
+- `GATE-0001` through `GATE-0037`: baseline physical/program gate placeholders.
+- `OUTSIDE-ACCESS-CONTROL`: separate outside access boundary; it is not numbered as one of the 37 baseline gates.
+- Desired/default state for the outside access boundary is CLOSED. Actual state is UNKNOWN until a verified feedback adapter is commissioned.
+- None of these physical entries has a registered three-state actuator. The Station displays them as `adapter_pending`; no OPEN/CLOSE action is enabled.
+- The physical ID constants are owned by `clone_gate_control_plane.py`. The `gate_control_protocol.py` simulation harness imports those constants rather than maintaining a second ID list.
+- The `/gate-control` page is a separate simulation-only commissioning harness. It does not provide physical feedback, a hardware driver, or a certified safety interlock.
+
+Keep three gate concepts distinct:
+1. **Physical outside access gate:** site boundary asset; remains desired CLOSED / actual UNKNOWN until qualified commissioning.
+2. **Librarian Connection Checker gate:** digital external-source session gate; owner-operated through the Librarian after Clone DB isolation, scanner and Matrix preflights. It does not operate the physical gate.
+3. **Clone internal test-window supervisor:** bounded software test window with durable state/migration and independent recovery. It does not open or control the Librarian or physical outside gate.
+
+No migration has been applied, no physical adapter has been registered, and no runtime/physical acceptance is claimed.
