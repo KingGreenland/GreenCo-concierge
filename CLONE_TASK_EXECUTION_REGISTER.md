@@ -1703,3 +1703,54 @@ No migration applied, live gate opened, Matrix/DB data changed, Render deploy/re
 8. After all prerequisites and tests, obtain separate approval for isolated Clone migration/runtime acceptance. No Master/production deployment.
 
 **No live gate activation, migration, DB/Matrix write, Render change, secret change, egress enablement, Master/production action or paid action occurred.**
+
+
+## 2026-12-11 — CLONE-TASK-050: Concierge Station master controller and unified licensing/permissions hub
+
+**Status: REPLANNED — architecture recorded; Station integration and acceptance IN PROGRESS.**  
+**Scope:** isolated Clone feature branch only. Master Concierge, main, production and live services remain untouched.  
+**Architecture:** `docs/CONCIERGE_STATION_MASTER_CONTROLLER_ARCHITECTURE.md`  
+**Related:** CLONE-TASK-048 and CLONE-TASK-049.
+
+### Owner direction
+Replan and reprogram the master controller to operate from the Concierge Station, which is also the owner-facing place where licenses and permissions are issued. Use one coordinated control architecture to reduce duplicated technical controls and future patching.
+
+### Source inventory findings
+- The owner console already has a Clone-only Gate Control Plane panel.
+- The central gate registry currently dispatches only the Librarian Connection Checker and Clone internal test window.
+- The Librarian remains authoritative for its own session gate; the supervisor must not silently open or close it.
+- Existing `member_commercial.py` supports baseline member licensing, trusted license assignment/status changes, permission lists and expiry.
+- Existing `app.py` already exposes commercial record reads and trusted owner/admin license grant/status APIs.
+- The owner console does not yet integrate member lookup, license issuance/status management and permission-set review into the same station.
+- Existing permission checks, member consent, subsystem readiness and mandatory security controls must remain separate from commercial entitlement.
+
+### Architecture decisions
+1. Concierge Station is the single owner-facing Clone administration surface; “Master Controller” here does not mean the suspended Master Concierge.
+2. Every operator-actuated gate uses three logical states: NORMAL_OPERATIONAL, OPEN, CLOSED. OPEN is scoped and bounded; CLOSED denies and invalidates relevant access; NORMAL_OPERATIONAL preserves ordinary baseline policy.
+3. Readiness, evidence/admission, rights review and enforcement attestations remain read-only unless their real owning subsystem provides a safe actuator. No manual PASS or generic bypass.
+4. Base functionality, optional capabilities and mandatory security controls must be classified from source/dependency/runtime evidence, not names or assumptions.
+5. License, permission, identity, consent and safety are separate checks. Payment alone never opens a security gate.
+6. Revoking an optional entitlement must not disable base Concierge operation.
+7. Central controller routes requests to subsystem-owned adapters and requires read-back; it cannot override local authorization or safety policy.
+8. Security containment targets the affected session/token/connector/agent/service and verifies revocation/isolation without unnecessarily disabling unrelated base services.
+
+### Work recorded in this checkpoint
+- [x] Replanned and documented the Concierge Station architecture.
+- [x] Identified existing licensing APIs and data model to reuse rather than duplicate.
+- [x] Identified the missing owner-console licensing/permission workspace.
+- [x] Preserved Clone-only and no-deploy/no-migration/no-live-gate boundaries.
+
+### Remaining work
+1. Integrate member lookup and commercial record display into the owner station using existing read APIs.
+2. Integrate owner-issued license assignment and status changes using existing trusted APIs, including explicit permission-set display, approval reference and expiry.
+3. Ensure station routes are Clone-only, same-origin, HTTPS, rate-limited where applicable, and require the intended founder/owner authority rather than a broad admin role.
+4. Reconcile the gate registry with three-state actuator semantics; only real operator-actuated gates receive state controls.
+5. Add base/optional/mandatory-security classifications with evidence and dependency links; keep uncertain classifications pending.
+6. Add entitlement evaluation separately from security authorization and member consent; do not enable payment provider integration or automatic billing.
+7. Add revocation propagation and verified containment for relevant sessions, tokens, connectors and agents.
+8. Add deterministic tests for license issuance/revocation, permission boundaries, entitlement expiry, base-function preservation, all actuator states, unknown/failure handling, audit, rollback, concurrency and Clone/Master isolation.
+9. Run focused tests and full regression on the exact latest branch head; record exact CI run and logs.
+10. Do not apply migrations, change secrets, deploy, open live gates, alter Matrix, enable egress, spend money, or touch Master/production without separate explicit approval.
+
+### Acceptance
+The task remains open until Station UI and backend integration are implemented, each exposed action passes authorization and read-back, three-state actuator behavior is tested, base-vs-optional classification has evidence, revocation/containment is verified, exact-head CI passes, and isolated Clone acceptance is independently recorded. Source presence or mocked tests alone are not completion.
