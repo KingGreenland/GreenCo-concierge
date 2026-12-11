@@ -1911,3 +1911,94 @@ A separate system audit register was created at `docs/gate-control/ADDITIONAL_SY
 Architecture reconciliation: PR #215 already contains a richer draft Concierge Station controller, three-state subsystem gate contract, durable internal test-window store/migration, licensing/permissions orchestration and owner-console UI. Its exact-head CI run 48856227555 passed 1,691 tests/40 skipped, but its branch is 279 commits ahead and 135 behind the current branch. Do not merge blindly. The current gate protocol is a separate physical-gate simulation and must be integrated as a distinct physical outside-access gate, not confused with the Librarian external-source gate or internal test-window supervisor.
 
 Open system audit: parent proxy forwarding-header trust, global CSP/CSRF hardening, process-local rate limiter behavior, owner-session revocation, gate-state persistence, runtime owner auth, actual 37-gate identity mapping, physical actuator/interlock engineering, and platform single-ingress proof. No Render, DB/Matrix, Master, production, or physical actuator action occurred.
+
+
+
+
+## 2026-12-11 — Concierge Station reconciliation branch
+
+**Branch:** `feature/clone-station-reconcile-2026-12-11` (branched from the current Clone gate-audit branch; no merge or deployment).  
+**Purpose:** Reconcile the existing draft Concierge Station controller architecture without blindly merging the stale PR #215 branch.
+
+### Source work ported and integrated
+
+- Ported the three-state `concierge_gate_contract`, `clone_gate_control_plane`, `concierge_station_controller`, supervisor controller/runtime/store, and their focused tests/docs from the draft Station work.
+- Integrated owner-only Station GET/action APIs and gate-control-plane status/actuation APIs into current Clone `app.py`; writes require owner session, explicit same-origin HTTPS, Clone scope and owner-identity rate limiting.
+- Added Librarian owner OPEN/CLOSE delegation. OPEN performs Clone DB isolation, malware-scanner and Matrix schema preflights; CLOSE seals first and waits for pending transfers to drain before reporting closed. Network egress remains disabled by this actuator.
+- Added the bounded supervisor PostgreSQL store, migration source, runtime adapter and private expiry recovery worker. The migration remains unapplied; the worker remains disabled without its dedicated secret.
+- Replaced the owner console with the Concierge Station view for gate coordination, licensing and permissions; linked the separate physical-gate simulation panel.
+- Added 37 physical gate placeholders plus `OUTSIDE-ACCESS-CONTROL` to the Station's canonical inventory. All remain adapter-pending. The outside gate is desired CLOSED / actual UNKNOWN until verified feedback. The simulation harness now imports the Station's canonical IDs.
+- Registered all new runtime modules, tests and docs in the portable Clone manifest and internal source-domain inventory; enabled CI on this reconciliation branch.
+
+### Verification
+
+GitHub Actions run 48872885405 on exact source/test commit `e9304bd27727f9a5997cf9d2aa0d65fc26f9a555` passed: Python compile passed; **1,874 tests passed, 41 skipped, zero failures**.
+
+### Acceptance still OPEN
+
+- Clone database identity/least-privilege runtime configuration and application of the supervisor migration remain owner-authorized tasks; no DB was contacted or modified by this work.
+- Backup/restore acceptance, dedicated supervisor recovery secret and worker startup remain unverified; internal test window stays fail-closed until all preflights pass.
+- Owner OAuth runtime configuration/sign-in remains unverified.
+- Librarian source-gate operation remains blocked until Clone DB isolation, scanner and Matrix preflights are real and green.
+- All 37 physical gates and outside access gate remain unvisited/unmapped; no hardware adapter, real feedback, interlock certification or physical operation exists.
+- External ingress header trust, single-ingress proof, egress policy verification, and broader CSP/CSRF/session/rate-limit hardening remain open.
+- The physical simulation panel is not an actuator and must not be represented as site acceptance.
+
+No Render access, database/Matrix action, Master/production modification, physical actuator operation, or deployment occurred.
+
+
+**Review handoff:** Draft PR #218 opened from this reconciliation branch to `feature/clone-gate-audit-register-2026-12-11`: https://github.com/KingGreenland/GreenCo-concierge/pull/218. GitHub reports mergeable=true, mergeable_state=unstable. It remains draft and was not merged.
+
+**Security analysis:** GitHub CodeQL run 48873475143 completed successfully on branch head `593434f23134b41ea16f8f8324152c7bd7ec82d0`. Uploaded SARIF was inspected: **0 CodeQL findings**. This is static-analysis evidence only; it does not replace runtime security, ingress, database, or physical commissioning acceptance.
+
+## 2026-12-11 — additional gate-review fixes (CI pending)
+
+- Supervisor persistence: corrected a fail-open reporting defect. Failed close/restore and incomplete rollback now preserve the observed internal-open flag; unresolved states remain visible and unready; a close retry is accepted from `closing`; failed state read-back is treated as unresolved.
+- Concierge Station licensing: member lookup and license/billing/identity status reads now require Clone DB isolation attestation and a protected read-only DB connection. Runtime schema initializers were removed from Station GET and owner license action paths; missing pre-provisioned tables fail closed.
+- Licensing and commercial audit integrity: license grant, license status change, baseline entitlement creation, and commercial ledger event now append their identity audit within the same database transaction. Rejected identity events validate before any database connection.
+- Outside physical access gate: added a required independent final-exploration-window policy. A future outside-gate adapter cannot register without this policy, and OPEN is denied unless a separate authorizer approves. The default authorizer denies; no physical adapter/window authority is registered.
+
+Regression tests and CodeQL are being rerun on the latest exact branch head. No database migration was applied, no live DB/Matrix was accessed, and no physical actuator was operated.
+
+
+### Gate-review defects — verified fixes
+
+- [x] FAIL-016 supervisor close/rollback state could be reported closed prematurely. State is preserved on failed close/restore, unresolved states stay visible/unready, and closing retries are supported.
+- [x] FAIL-017 Station member read path could run DDL. Station now uses Clone identity attestation and protected read-only queries; schema absence fails closed.
+- [x] FAIL-018 licensing/commercial writes could commit without identity audit. Entitlement and ledger writes now share the audit transaction; identity validation occurs before DB connection.
+- [x] FAIL-019 outside gate could be opened without a dedicated exploration window. Future adapter registration requires the window policy; default authorizer denies.
+
+**Evidence:** exact-head regression run 48876196065 on source/test SHA `74c4512a2effce8edbce40738971e79fa8383b96`: 1,888 passed, 41 skipped, zero failures. CodeQL rerun for the same source/test SHA is in progress. No database/Matrix, Render, hardware or production operation.
+
+
+- [x] FAIL-020: legacy GET paths that performed schema bootstrap, retention cleanup, baseline-license provisioning or identity creation. Source fix implemented: 12 component initializers and all core database initializers removed from GET; every GET schema preflight now uses Clone-attested read-only queries; no baseline license or identity is created by GET. Awaiting exact-head CI.
+
+- [x] FAIL-021: federation message GET previously marked outbound messages delivered. Replaced with non-mutating read-only listing; acknowledgement remains explicit; route and function tests added. Awaiting exact-head CI.
+
+- [x] FAIL-022: dedicated durable Clone gate state/audit store integrated into the three-state controller; adapter registration reconciles persisted and observed state, verified state is persisted with audit, and audit failure drives the declared safe state. Outside gate is CLOSED-safe, max 30-minute OPEN and exploration-window gated.
+
+**Latest evidence:** GitHub Actions run 48881366030 on source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`: **1,923 passed, 41 skipped, zero failures**. CodeQL run 48881374483 completed successfully on that source/test SHA. Migration files are source-only and unapplied; no physical hardware adapter is registered.
+
+
+## 2026-12-11 — gate handback and mapping acceptance update
+
+**Active branch:** `feature/clone-station-reconcile-2026-12-11`; draft PR #218 remains unmerged. The current source/test tree verified at `4fea9e71d62c19b4865ddb85965178d60fc83d9f`; subsequent commits `a61484e6549b722f1a6a80c33fa8c02720157273` and `a3733571ed24486849d10219950deac9694708d4` are documentation-only.
+
+### Verified source/test work
+
+- Bound internal gate override requests and program bypass decisions to the gate's explicitly mapped affected-function list. Unmapped functions remain denied.
+- Authority handback now requires a verified observed state, verified interlocks, a matching desired/observed state, and an associated program identity. A state conflict records an audited HOLD instead of returning control.
+- Outside access remains a separate boundary asset; its access/final-exploration rules are not generalized to internal gates.
+- Corrected trusted-proxy CIDR error preservation and updated transport tests to require authenticated local proxy context or loopback TLS.
+- Updated the physical inventory register: GATE-0001..GATE-0037 are explicitly software placeholder keys only. Permanent physical IDs remain deferred until the 37 source records are reconciled. Added blank fields for location, board/switch, owning program, actuator, feedback/interlocks and evidence; no physical values were invented.
+
+**Exact verification:** GitHub Actions run 48885589550 on verified tree `4fea9e71d62c19b4865ddb85965178d60fc83d9f`: Python compile passed; **1,938 tests passed, 41 skipped, zero failures**. CodeQL run 48885601048 on the same tree completed successfully. These results are source/test/static-analysis evidence only.
+
+### Still OPEN / not accepted
+
+- All 37 physical gate records remain unmapped: no verified locations, official labels, switch/panel channels, owning programs, actuators, feedback sensors or interlocks. `OUTSIDE-ACCESS-CONTROL` remains a separate unmapped boundary asset.
+- No physical hardware adapter or physical actuation/feedback test exists; the protocol remains simulation-only.
+- Gate database migrations remain unapplied; durable runtime state, Clone DB identity/least privilege, backup/restore, owner OAuth runtime, recovery secret/worker, Matrix/scanner preflights, trusted ingress/single-ingress and network-egress proof remain unverified.
+- No Render access/action, DB or Matrix operation, Master/production change, deployment, or physical gate operation occurred.
+
+**Disposition:** Gate-control source and regression suite verified; overall gate system and issue #216 remain OPEN pending actual record reconciliation, runtime evidence and qualified physical commissioning.

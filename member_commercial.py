@@ -93,6 +93,7 @@ def ensure_member(member_id):
     """Assign the least-privilege free member license once, at registration."""
     member_id = _member_uuid(member_id)
     initialize()
+    import member_identity
     with database.connection() as conn:
         # Serialize baseline-license provisioning for this member. Without this
         # transaction-scoped lock, simultaneous registrations can both observe
@@ -115,14 +116,13 @@ def ensure_member(member_id):
             ) VALUES (%s::uuid,%s::uuid,%s,'active',%s::jsonb,'system:registration','system:free-baseline')
             RETURNING license_id::text AS license_id
         """, (str(uuid.uuid4()), str(member_id), BASE_LICENSE, json.dumps(BASE_PERMISSIONS))).fetchone()
-    license_id = row["license_id"]
-    try:
-        import member_identity
-        member_identity.record_event(member_id, "license.assigned", "license", license_id,
-                                     {"license_code": BASE_LICENSE, "approval_ref": "system:free-baseline"})
-    except ImportError:
-        pass
-    return license_id
+        license_id = row["license_id"]
+        # Keep entitlement creation and its audit event in one transaction.
+        member_identity.record_event_in_connection(
+            conn, member_id, "license.assigned", "license", license_id,
+            {"license_code": BASE_LICENSE, "approval_ref": "system:free-baseline"},
+        )
+        return license_id
 
 
 def list_licenses(member_id):
@@ -190,6 +190,7 @@ def grant_license(member_id, license_code, permissions, authorized_by,
                 raise ValueError()
         except (TypeError, ValueError):
             raise CommercialAccessError("License expiry must be an ISO timestamp with a timezone.")
+    import member_identity
     license_id = str(uuid.uuid4())
     with database.connection() as conn:
         row = conn.execute("""
@@ -201,14 +202,12 @@ def grant_license(member_id, license_code, permissions, authorized_by,
         """, (license_id, str(member_id), license_code, product_ref,
               json.dumps(sorted(set(permissions))), terms_version, agreement_ref,
               authorized_by[:180], approval_ref[:180], expires_at)).fetchone()
-    # Audit the identifier actually persisted by the database RETURNING clause.
-    license_id = row["license_id"]
-    try:
-        import member_identity
-        member_identity.record_event(member_id, "license.assigned", "license", license_id,
-                                      {"license_code": license_code, "approval_ref": approval_ref[:100]})
-    except ImportError:
-        pass
+        # License and its audit evidence commit or roll back together.
+        license_id = row["license_id"]
+        member_identity.record_event_in_connection(
+            conn, member_id, "license.assigned", "license", license_id,
+            {"license_code": license_code, "approval_ref": approval_ref[:100]},
+        )
     return license_id
 
 
@@ -223,19 +222,21 @@ def change_license_status(member_id, license_id, new_status, authorized_by, appr
         raise CommercialAccessError("Invalid license identifier.")
     authorized_by = _clean_audit_text(authorized_by, "Authorized actor", 180)
     approval_ref = _clean_audit_text(approval_ref, "Approval reference", 180)
+    import member_identity
     with database.connection() as conn:
         row = conn.execute("""
             UPDATE member_licenses SET status=%s
             WHERE member_id=%s::uuid AND license_id=%s::uuid
             RETURNING license_code
         """, (new_status, str(member_id), str(license_id))).fetchone()
-    if not row:
-        return False
-    import member_identity
-    event_type = "license.revoked" if new_status == "revoked" else "license.changed"
-    member_identity.record_event(member_id, event_type, "license", str(license_id),
-                                 {"license_code": row["license_code"], "status": new_status,
-                                  "authorized_by": authorized_by[:100], "approval_ref": approval_ref[:100]})
+        if not row:
+            return False
+        event_type = "license.revoked" if new_status == "revoked" else "license.changed"
+        member_identity.record_event_in_connection(
+            conn, member_id, event_type, "license", str(license_id),
+            {"license_code": row["license_code"], "status": new_status,
+             "authorized_by": authorized_by[:100], "approval_ref": approval_ref[:100]},
+        )
     return True
 
 
@@ -396,14 +397,14 @@ def record_commercial_event(member_id, idempotency_key, event_type, source_type,
                     "This idempotency key is already associated with different commercial event data."
                 )
             event_id = existing["event_id"]
-    if created:
-        try:
+        if created:
             import member_identity
-            member_identity.record_event(member_id, "business.transaction.associated",
-                                         "commercial_event", event_id,
-                                         {"event_type": event_type, "source_type": source_type})
-        except ImportError:
-            pass
+            # Commercial ledger entry and its identity audit must commit together.
+            member_identity.record_event_in_connection(
+                conn, member_id, "business.transaction.associated",
+                "commercial_event", event_id,
+                {"event_type": event_type, "source_type": source_type},
+            )
     return event_id
 
 

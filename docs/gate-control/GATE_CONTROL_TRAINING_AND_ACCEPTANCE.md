@@ -69,3 +69,30 @@ No runtime installation, live route test, durable database persistence test, hos
 ## Regression integration findings
 
 The first full repository CI pass exposed missing Clone bundle-manifest and internal source-domain registrations for the new controller. Those were added: the controller, panel, focused test, and gate-control documents are now in the portable manifest; the controller is a named internal-test component and has an explicit source-domain classification. Subsequent full runs caught and corrected: the panel/controller CLOSED-versus-CLOSE value mismatch; repeated window-close command ID replacement; panel feedback command ID selection for non-outside gates; and a POST-only guard accidentally placed in the GET handler. The latest exact-head run above passes after these corrections.
+
+
+## Concierge Station integration status — 2026-12-11
+
+The main Owner Control Console is now the Concierge Station page with licensing/permissions and the software gate controls. The physical outside gate and 37 baseline site gates appear as unregistered inventory entries; they cannot be actuated from the Station until qualified adapters and site evidence exist. The separate `/gate-control` page is a simulation-only commissioning harness. It does not feed physical feedback into the Station and does not actuate hardware.
+
+Exact-head CI for the reconciliation branch: run 48872885405, commit `e9304bd27727f9a5997cf9d2aa0d65fc26f9a555`, **1,874 passed, 41 skipped, 0 failures**. Runtime installation, supervisor migration, durable physical gate state, owner login configuration, actual site mapping and hardware commissioning remain open.
+
+
+## Additional defects found and corrected — 2026-12-11
+
+- [x] Supervisor state preservation: failed close/restore and incomplete rollback cannot be represented as closed; unknown read-back remains unresolved; retries from `closing` are accepted.
+- [x] Station licensing read-only path: owner member lookup and commercial/identity snapshot use Clone identity attestation and a protected read-only connection; no runtime schema initializer runs on GET or license actions.
+- [x] License and commercial audit atomicity: writes and their identity events share one DB transaction; invalid identity events are rejected before opening a connection.
+- [x] Outside physical gate final exploration: future adapter must declare the independent exploration-window requirement; default authorizer denies OPEN. It is distinct from the Librarian session gate and internal supervisor test window.
+
+**Regression evidence:** run 48876196065, SHA `74c4512a2effce8edbce40738971e79fa8383b96`, 1,888 passed, 41 skipped, zero failures. CodeQL rerun for the same source/test SHA pending. These are source/test fixes only; no live DB/Matrix, Render, hardware, or production acceptance.
+
+
+## Additional system-wide gate checks — verified in source/CI
+
+- [x] No component `.initialize()`, core `database.initialize()`, AI-registry schema bootstrap, baseline-license provisioning or identity creation remains in the Clone `do_GET` handler. Routes use route-specific Clone-attested read-only table preflights.
+- [x] Federation message GET is a non-mutating listing; delivery-state transitions require POST and acknowledgement remains separate. HMAC nonce persistence remains an intentional replay-protection write.
+- [x] Dedicated Clone gate state/audit store is wired to the three-state actuator contract and appears as its own readiness preflight, not as a physical gate. Adapter registration reconciles persisted state with actual read-back. Audit failure triggers safe-state recovery and verified read-back.
+- [x] Outside access gate is CLOSED-safe, cannot be registered without an independent final-exploration-window policy, and has a 30-minute maximum OPEN duration. No window authority or hardware adapter is currently registered.
+
+**Regression evidence:** run 48881366030, source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`, 1,923 passed, 41 skipped, zero failures. CodeQL run 48881374483 completed successfully on the same source/test SHA.. Runtime migrations remain unapplied.

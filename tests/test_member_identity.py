@@ -42,6 +42,27 @@ class MemberIdentityValidationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 member_identity._webauthn_config()
 
+    def test_identity_summary_reads_existing_record_without_provisioning(self):
+        import member_identity
+        from unittest.mock import MagicMock
+        conn = MagicMock()
+        conn.execute.side_effect = [
+            MagicMock(fetchone=MagicMock(return_value={
+                "user_id": "a0b1c2d3-e4f5-4678-9abc-0123456789ab",
+                "concierge_id": "b0b1c2d3-e4f5-4678-9abc-0123456789ab",
+                "identity_version": 1, "created_at": None,
+            })),
+            MagicMock(fetchone=MagicMock(return_value={"count": 0})),
+        ]
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_identity.database.application_read_only_connection", return_value=manager), \
+             patch.object(member_identity, "ensure_identity", side_effect=AssertionError("GET provisioned identity")):
+            result = member_identity.identity_summary("a0b1c2d3-e4f5-4678-9abc-0123456789ab")
+        self.assertEqual(result["identity_status"], "provisioned")
+        self.assertEqual(result["active_passkeys"], 0)
+        self.assertEqual(conn.execute.call_count, 2)
+
     def test_audit_rejects_unknown_event_before_database_access(self):
         with self.assertRaises(member_identity.IdentityError):
             member_identity.record_event("a0b1c2d3-e4f5-4678-9abc-0123456789ab", "arbitrary.event")

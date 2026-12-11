@@ -15,15 +15,25 @@ PATH = "/api/federation/businesses/" + COMPANY + "/messages"
 
 
 class SecureConciergeTransportTests(unittest.TestCase):
-    def test_signed_transport_requires_https_or_tls_socket(self):
+    def test_signed_transport_requires_authenticated_local_proxy_context(self):
+        import trusted_proxy_headers
         class Request:
             headers = {"X-Forwarded-Proto": "https"}
             connection = object()
-        self.assertTrue(app.Handler.secure_transport_request(Request()))
-        Request.headers = {"X-Forwarded-Proto": "http"}
-        self.assertFalse(app.Handler.secure_transport_request(Request()))
-        Request.headers = {"X-Forwarded-Proto": "http, https"}
-        self.assertFalse(app.Handler.secure_transport_request(Request()))
+            client_address = ("127.0.0.1", 43210)
+            command = "GET"
+            path = "/api/federation/health"
+        secret = "fixture-proxy-secret-material-at-least-32-bytes"
+        with patch.dict("os.environ", {"GREENCO_PROXY_SHARED_SECRET": secret}):
+            self.assertFalse(app.Handler.secure_transport_request(Request()))
+            Request.headers = trusted_proxy_headers.build_trusted_forward_headers(
+                inbound_headers={"X-Forwarded-Proto": "https"},
+                peer_ip="203.0.113.8", method="GET", path=Request.path,
+                trusted_proxy_cidrs="203.0.113.0/24", secret=secret,
+            )
+            self.assertTrue(app.Handler.secure_transport_request(Request()))
+            Request.headers = {"X-Forwarded-Proto": "http"}
+            self.assertFalse(app.Handler.secure_transport_request(Request()))
 
     def test_capability_report_is_honest_about_transport_edge_requirement(self):
         report = transport.capability_report()
@@ -236,6 +246,41 @@ class SecureConciergeTransportTests(unittest.TestCase):
         with self.assertRaises(transport.SecureCommunicationUnauthorized):
             transport.queue_reply(MEMBER, COMPANY, "operator",
                                   "33333333-3333-4333-8333-333333333333", {})
+
+
+    def test_federation_get_route_uses_non_mutating_listing(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        tree = __import__("ast").parse(source)
+        methods = [node for node in __import__("ast").walk(tree) if isinstance(node, __import__("ast").FunctionDef)]
+        get_method = max((node for node in methods if node.name == "do_GET"), key=lambda node: node.lineno)
+        get_source = __import__("ast").get_source_segment(source, get_method)
+        self.assertIn("secure_concierge_transport.list_outbound(", get_source)
+        self.assertNotIn("secure_concierge_transport.poll_outbound(", get_source)
+
+    def test_state_changing_outbound_poll_rejects_get_before_nonce_or_database(self):
+        with patch.object(transport, "_verify_and_record_nonce") as nonce:
+            with self.assertRaisesRegex(transport.SecureCommunicationError, "require POST"):
+                transport.poll_outbound(COMPANY, {}, "GET", PATH)
+        nonce.assert_not_called()
+
+    def test_get_outbound_listing_does_not_mark_messages_delivered(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchall.return_value = [{
+            "message_id": "00000000-0000-4000-8000-000000000001",
+            "status": "queued", "message_type": "update",
+        }]
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch.object(transport, "_verify_and_record_nonce"), \
+             patch.object(transport.database, "application_read_only_connection", return_value=manager):
+            result = transport.list_outbound(
+                COMPANY, {"authorization": "signed"}, "GET", PATH,
+            )
+        self.assertEqual(result[0]["status"], "queued")
+        sql = conn.execute.call_args.args[0]
+        self.assertIn("SELECT message_id", sql)
+        self.assertNotIn("UPDATE secure_concierge_messages", sql)
 
 
 if __name__ == "__main__":

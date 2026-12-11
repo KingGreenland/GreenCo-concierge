@@ -62,6 +62,39 @@ class MemberCommercialTests(unittest.TestCase):
             ))
             connection.assert_not_called()
 
+    def test_license_grant_and_audit_share_one_transaction(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = {"license_id": "00000000-0000-4000-8000-000000000002"}
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.database.connection", return_value=manager), \
+             patch("member_identity.record_event_in_connection") as audit:
+            result = member_commercial.grant_license(
+                "00000000-0000-4000-8000-000000000001",
+                "greenco.creator.pro", ["creator.plan"], "owner@example.test",
+                "approval-1", terms_version="v1", agreement_ref="signed-1",
+            )
+        self.assertEqual(result, "00000000-0000-4000-8000-000000000002")
+        audit.assert_called_once()
+        self.assertIs(audit.call_args.args[0], conn)
+
+    def test_license_status_and_audit_share_one_transaction(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = {"license_code": "greenco.creator.pro"}
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch("member_commercial.database.connection", return_value=manager), \
+             patch("member_identity.record_event_in_connection") as audit:
+            result = member_commercial.change_license_status(
+                "00000000-0000-4000-8000-000000000001",
+                "00000000-0000-4000-8000-000000000002",
+                "revoked", "owner@example.test", "approval-2",
+            )
+        self.assertTrue(result)
+        audit.assert_called_once()
+        self.assertIs(audit.call_args.args[0], conn)
+        self.assertEqual(audit.call_args.args[2], "license.revoked")
+
     def test_paid_license_requires_authorized_actor_and_approval(self):
         with self.assertRaises(member_commercial.CommercialAccessError):
             member_commercial.grant_license(
@@ -82,8 +115,8 @@ class MemberCommercialTests(unittest.TestCase):
         insert.fetchone.return_value = {"event_id": "00000000-0000-0000-0000-000000000002"}
         conn.execute.side_effect = [insert]
         with patch("member_commercial.database.connection") as db, patch(
-            "member_identity.record_event"
-        ):
+            "member_identity.record_event_in_connection"
+        ) as audit:
             db.return_value.__enter__.return_value = conn
             member_commercial.record_commercial_event(
                 "00000000-0000-0000-0000-000000000001",
@@ -92,6 +125,8 @@ class MemberCommercialTests(unittest.TestCase):
                 currency="USD",
             )
         args = conn.execute.call_args.args[1]
+        audit.assert_called_once()
+        self.assertIs(audit.call_args.args[0], conn)
         self.assertEqual(args[9], 400)
         self.assertEqual(args[8], 8000)
         self.assertEqual(args[7], 10000)
@@ -308,7 +343,7 @@ class MemberCommercialTests(unittest.TestCase):
         manager = MagicMock()
         manager.__enter__.return_value = conn
         with patch("member_commercial.database.connection", return_value=manager), patch(
-            "member_identity.record_event"
+            "member_identity.record_event_in_connection"
         ) as record_event:
             result = member_commercial.grant_license(
                 member_id,
@@ -322,6 +357,7 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertEqual(result, license_id)
         conn.execute.return_value.fetchone.assert_called_once()
         record_event.assert_called_once_with(
+            conn,
             member_id,
             "license.assigned",
             "license",
@@ -343,7 +379,7 @@ class MemberCommercialTests(unittest.TestCase):
         manager.__enter__.return_value = conn
         with patch("member_commercial.initialize"), patch(
             "member_commercial.database.connection", return_value=manager
-        ), patch("member_identity.record_event") as record_event:
+        ), patch("member_identity.record_event_in_connection") as record_event:
             result = member_commercial.ensure_member(member_id)
         self.assertEqual(result, license_id)
         lock_sql, lock_params = conn.execute.call_args_list[0].args
@@ -354,6 +390,7 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertIn("SELECT license_id", lookup_sql)
         self.assertIn("INSERT INTO member_licenses", insert_sql)
         record_event.assert_called_once()
+        self.assertIs(record_event.call_args.args[0], conn)
 
 
 if __name__ == "__main__":

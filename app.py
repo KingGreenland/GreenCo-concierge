@@ -21,7 +21,7 @@ if (__name__ == "__main__"
             _audit_bytes = 0
             _audit_path = self.path.split("?", 1)[0][:2048]
             _audit_peer = str(self.client_address[0])[:128]
-            _audit_forwarded = str(self.headers.get("X-Forwarded-For", ""))[:512]
+            _audit_forwarded = _audit_peer
             _audit_agent = str(self.headers.get("User-Agent", ""))[:512]
             _audit_error = None
             try:
@@ -33,10 +33,32 @@ if (__name__ == "__main__"
                     key: value for key, value in self.headers.items()
                     if key.lower() not in {
                         "connection", "proxy-connection", "keep-alive", "transfer-encoding",
-                        "te", "trailer", "upgrade", "content-length", "host"
+                        "te", "trailer", "upgrade", "content-length", "host",
+                        "forwarded", "x-real-ip",
                     }
+                    and not key.lower().startswith("x-forwarded-")
+                    and not key.lower().startswith("x-greenco-proxy-")
                 }
-                headers["Host"] = self.headers.get("Host", "greenco-concierge-evolution-test.onrender.com")
+                expected_host = (
+                    _clone_bootstrap_os.environ.get("GREENCO_PUBLIC_HOST", "").strip()
+                    or _clone_bootstrap_os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+                )
+                incoming_host = str(self.headers.get("Host", "")).split(":", 1)[0].strip().lower()
+                if not expected_host or incoming_host != expected_host.lower():
+                    raise ValueError("public_host_not_verified")
+                import trusted_proxy_headers as _clone_trusted_proxy_headers
+                signed_context = _clone_trusted_proxy_headers.build_trusted_forward_headers(
+                    inbound_headers=self.headers,
+                    peer_ip=self.client_address[0],
+                    method=self.command,
+                    path=self.path,
+                    trusted_proxy_cidrs=_clone_bootstrap_os.environ.get(
+                        "GREENCO_TRUSTED_PROXY_CIDRS", ""
+                    ),
+                    secret=_clone_bootstrap_os.environ.get("GREENCO_PROXY_SHARED_SECRET", ""),
+                )
+                headers.update(signed_context)
+                headers["Host"] = expected_host
                 connection = _clone_http_client.HTTPConnection("127.0.0.1", _clone_internal_port, timeout=30)
                 connection.request(self.command, self.path, body=body, headers=headers)
                 response = connection.getresponse()
@@ -1598,9 +1620,24 @@ class Handler(BaseHTTPRequestHandler):
         return bool(origin) and origin in ("https://" + host, "http://" + host)
 
     def secure_transport_request(self):
-        """Trust TLS termination only at the configured HTTPS reverse proxy."""
-        forwarded = self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
-        return forwarded == "https" or isinstance(self.connection, ssl.SSLSocket)
+        """Accept HTTPS only from the signed local proxy or a direct TLS socket."""
+        if isinstance(self.connection, ssl.SSLSocket):
+            try:
+                return __import__("ipaddress").ip_address(self.client_address[0]).is_loopback
+            except ValueError:
+                return False
+        try:
+            import trusted_proxy_headers
+            trusted_proxy_headers.verify_signed_proxy_request(
+                headers=self.headers,
+                peer_ip=self.client_address[0],
+                method=self.command,
+                path=self.path,
+                secret=os.environ.get("GREENCO_PROXY_SHARED_SECRET", ""),
+            )
+            return True
+        except Exception:
+            return False
 
 
     def independent_guard_authorized(self):
@@ -1629,6 +1666,56 @@ class Handler(BaseHTTPRequestHandler):
             if not greenco_clone_control.coordination_route_allowed("GET", path):
                 self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
                 return
+        if path == "/api/admin/concierge-station":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Concierge Station is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(actor, bucket_name="concierge-station-read", maximum=30):
+                self.json_response(429, {"error": "Concierge Station request limit reached"})
+                return
+            member_id = (parse_qs(parsed.query).get("member_id") or [None])[0]
+            try:
+                import concierge_station_controller
+                self.json_response(200, concierge_station_controller.status(
+                    actor=actor, member_id=member_id
+                ))
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except Exception as exc:
+                if type(exc).__name__ == "ConciergeStationError":
+                    self.json_response(400, {"error": str(exc)})
+                else:
+                    self.json_response(503, {"error": "Concierge Station status unavailable",
+                                             "reason": type(exc).__name__})
+            return
+        if path == "/api/admin/gate-control-plane":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            actor = self.authenticated_email() or "owner-admin"
+            if rate_limited(actor, bucket_name="clone-gate-plane-read", maximum=30):
+                self.json_response(429, {"error": "Gate Control Plane status rate limit reached"})
+                return
+            try:
+                import clone_gate_control_plane
+                self.json_response(200, clone_gate_control_plane.status())
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone Gate Control Plane status unavailable",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
@@ -1676,7 +1763,7 @@ class Handler(BaseHTTPRequestHandler):
                     "blockers": blockers,
                     "sessions": connection_checker_store.recent(),
                     "quarantine": connection_checker_fetch.list_quarantine(),
-                    "admin_control": "emergency_close_only",
+                    "admin_control": "owner_actuator_open_close",
                 })
             except Exception:
                 self.json_response(503, {"error": "Connection Checker status unavailable"})
@@ -1902,7 +1989,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 import greenco_ai_registry
-                greenco_ai_registry.ensure_schema()
+                database.verify_tables_read_only(("greenco_ai_registry", "greenco_ai_registry_events"))
                 self.json_response(200, {
                     "ais": greenco_ai_registry.discover_ais(stale_after_seconds=300, limit=200),
                     "events": greenco_ai_registry.list_events(limit=200),
@@ -1918,16 +2005,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
             try:
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Member file access is not included in your license"})
                     return
-                member_artifacts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_artifacts", "member_artifact_audit"))
                 if artifact_match:
                     item = member_artifacts.get_artifact(member_id, artifact_match.group(1))
                     if item is None:
@@ -1953,8 +2039,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                member_accounts.initialize()
-                access_boundary.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
+                database.verify_tables_read_only(("member_accounts", "member_access_grants", "member_access_audit"))
                 self.member_json_response(200, {"grants": access_boundary.list_grants(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Access permissions are temporarily unavailable"})
@@ -1966,12 +2052,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 target_member = admin_member_commercial_match.group(1)
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 if not member_accounts.get_member(target_member):
                     self.json_response(404, {"error": "Member account not found"})
                     return
-                member_identity.initialize()
-                member_commercial.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
+                database.verify_tables_read_only(("member_accounts", "member_licenses", "member_commercial_events"))
                 self.json_response(200, {
                     "licenses": member_commercial.list_licenses(target_member),
                     "billing_events": member_commercial.list_commercial_events(target_member),
@@ -1988,7 +2074,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
             try:
-                database.initialize()
+                database.verify_tables_read_only(("program_sandbox_runs",))
                 run = database.get_program_sandbox_run(sandbox_run_match.group(1), self.authenticated_email())
                 if run is None:
                     self.json_response(404, {"error": "Sandbox run not found"})
@@ -2003,7 +2089,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
             try:
-                database.initialize()
+                database.verify_tables_read_only(("program_artifacts",))
                 item = database.get_program_artifact(artifact_match.group(1), self.authenticated_email())
                 if item is None:
                     self.json_response(404, {"error": "Program artifact not found or expired"})
@@ -2084,7 +2170,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
                 return
             try:
-                complaint_reporting.initialize()
+                database.verify_tables_read_only(("complaint_reports", "complaint_evidence", "complaint_audit_events"))
                 report_id = int((evidence_file or evidence_list).group(1))
                 if evidence_list:
                     self.json_response(200, {"evidence": complaint_reporting.list_evidence(report_id)})
@@ -2116,16 +2202,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(429, {"error": "Business workspace request limit reached"})
                 return
             try:
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to your personal Concierge to access your private business workspace"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Your current license does not include project workspace access"})
                     return
-                business_operations.initialize()
+                database.verify_tables_read_only(("member_accounts", "business_workspaces", "business_projects", "business_project_events"))
                 if business_project_match:
                     project = business_operations.get_project(member_id, business_project_match.group(1))
                     if project is None:
@@ -2144,9 +2229,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
         if federation_poll_match:
             try:
-                secure_concierge_transport.initialize()
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "secure_concierge_endpoints", "secure_concierge_messages", "secure_concierge_nonces"))
                 limit_values = parse_qs(urlparse(self.path).query).get("limit", ["50"])
-                result = secure_concierge_transport.poll_outbound(
+                result = secure_concierge_transport.list_outbound(
                     federation_poll_match.group(1), self.headers, "GET", path, b"",
                     limit=int(limit_values[0])
                 )
@@ -2166,21 +2251,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
             try:
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to view company Concierge messages"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "communications.read"):
                     self.member_json_response(403, {"error": "Your current license does not include Concierge message access"})
                     return
-                business_tenants.initialize()
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "business_matrix_memberships"))
                 matrix = business_tenants.get_business(member_id, business_federation_messages.group(1))
                 if not matrix:
                     self.member_json_response(404, {"error": "Business matrix not found"})
                     return
-                secure_concierge_transport.initialize()
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "secure_concierge_endpoints", "secure_concierge_messages", "secure_concierge_nonces"))
                 direction = parse_qs(urlparse(self.path).query).get("direction", ["inbound"])[0]
                 messages = secure_concierge_transport.list_company_messages(
                     member_id, matrix["company_id"], matrix["role"], direction
@@ -2202,16 +2286,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(429, {"error": "Business matrix request limit reached"})
                 return
             try:
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Sign in to access your business matrices"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "business.matrix.read"):
                     self.member_json_response(403, {"error": "Your current license does not include business matrix access"})
                     return
-                business_tenants.initialize()
+                database.verify_tables_read_only(("member_accounts", "business_matrices", "business_matrix_memberships"))
                 if business_matrix_match:
                     matrix = business_tenants.get_business(member_id, business_matrix_match.group(1))
                     if matrix is None:
@@ -2228,12 +2311,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
             try:
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to view your Concierge tasks"})
                     return
-                database.initialize()
+                database.verify_tables_read_only(("concierge_tasks",))
                 self.member_json_response(200, {"tasks": database.list_concierge_tasks(member_id)})
             except Exception:
                 self.member_json_response(503, {"error": "Your task list is temporarily unavailable"})
@@ -2311,8 +2394,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
             try:
-                member_accounts.initialize()
-                member_identity.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
+                database.verify_tables_read_only(("member_accounts", "member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
@@ -2335,16 +2418,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
             try:
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 member_id = self.member_id()
                 if not member_id:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                member_commercial.ensure_member(member_id)
                 if not member_commercial.has_permission(member_id, "workspace.read"):
                     self.member_json_response(403, {"error": "Project workspace access is not included in your license"})
                     return
-                member_projects.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_projects", "member_project_events"))
                 if member_project_match:
                     project = member_projects.get_project(member_id, member_project_match.group(1))
                     if project is None:
@@ -2366,15 +2448,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(403, {"error": "Cross-origin request rejected"})
                 return
             try:
-                member_accounts.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_sessions", "member_password_resets", "member_recovery_codes", "member_evolution_proposals"))
                 member_id = self.member_id()
                 member = member_accounts.get_member(member_id) if member_id else None
                 if not member:
                     self.member_json_response(401, {"error": "Please sign in to your personal Concierge"})
                     return
-                member_identity.initialize()
+                database.verify_tables_read_only(("member_accounts", "member_identity_registry", "member_identity_events", "member_passkeys", "member_webauthn_challenges"))
                 identity = member_identity.identity_summary(member_id)
-                member_commercial.ensure_member(member_id)
                 commercial = {
                     "licenses": member_commercial.list_licenses(member_id),
                     "billing_events": member_commercial.list_commercial_events(member_id),
@@ -2595,7 +2676,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(401, {"error": "Administrator authentication required"})
             else:
                 try:
-                    complaint_reporting.initialize()
+                    database.verify_tables_read_only(("complaint_reports", "complaint_evidence", "complaint_audit_events"))
                     self.json_response(200, {"reports": complaint_reporting.list_reports()})
                 except Exception:
                     self.json_response(503, {"error": "Complaint queue is unavailable"})
@@ -2646,7 +2727,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("participation_products", "participation_product_review_events", "participation_provider_mapping_events"))
                     self.json_response(200, {"products": database.list_participation_products()})
                 except Exception:
                     self.json_response(503, {"error": "Product registry is temporarily unavailable"})
@@ -2657,7 +2738,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("participation_agreements", "participation_agreement_events"))
                     self.json_response(200, {"agreements": database.list_participation_agreements()})
                 except Exception:
                     self.json_response(503, {"error": "Agreement records are temporarily unavailable"})
@@ -2668,7 +2749,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("participation_transactions",))
                     self.json_response(200, {"transactions": database.list_participation_transactions()})
                 except Exception:
                     self.json_response(503, {"error": "Transaction ledger is temporarily unavailable"})
@@ -2679,7 +2760,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("participation_transaction_adjustments",))
                     self.json_response(200, {"adjustments": database.list_participation_adjustments()})
                 except Exception:
                     self.json_response(503, {"error": "Transaction adjustments are temporarily unavailable"})
@@ -2690,7 +2771,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Participation database is not configured"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("participation_enrollments",))
                     rows = database.list_participation_enrollments()
                     self.json_response(200, {"enrollments": rows})
                 except Exception:
@@ -2711,7 +2792,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "IP clearance database is not configured"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                     cases = database.list_ip_clearance_cases()
                     self.json_response(200, {"cases": [case for case in cases if case["independent_review_status"] == "pending"]})
                 except Exception:
@@ -2723,7 +2804,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "IP clearance database is not configured"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                     self.json_response(200, {"cases": database.list_ip_clearance_cases()})
                 except Exception:
                     self.json_response(503, {"error": "IP clearance registry is temporarily unavailable"})
@@ -2738,7 +2819,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(400, {"error": "Invalid product reference"})
                 else:
                     try:
-                        database.initialize()
+                        database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                         self.json_response(200, {"events": database.list_ip_clearance_events(product_id)})
                     except Exception:
                         self.json_response(503, {"error": "IP audit history is temporarily unavailable"})
@@ -2753,7 +2834,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_response(400, {"error": "Invalid product reference"})
                 else:
                     try:
-                        database.initialize()
+                        database.verify_tables_read_only(("ip_clearance_cases", "ip_clearance_events"))
                         self.json_response(200, {"product_id": product_id, "production_release": database.production_release_decision(product_id)})
                     except Exception:
                         self.json_response(503, {"error": "Production release check is temporarily unavailable"})
@@ -2768,7 +2849,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Inquiry storage is not enabled"})
             else:
                 try:
-                    database.initialize()
+                    database.verify_tables_read_only(("inquiries",))
                     rows = database.list_inquiries()
                     self.json_response(200, {"inquiries": rows})
                 except Exception:
@@ -2834,7 +2915,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
             else:
                 try:
-                    coordinator_work_orders.initialize()
+                    database.verify_tables_read_only(("concierge_work_orders", "concierge_work_order_approval_audit", "concierge_coordinator_runtime_state", "concierge_coordinator_runtime_events", "concierge_coordinator_training_examples", "concierge_coordinator_nodes", "concierge_coordinator_scale_requests", "concierge_coordinator_workload_reservations", "greenco_ai_registry", "greenco_ai_registry_events"))
                     store = coordinator_work_orders.PostgresWorkOrderStore()
                     metrics = store.metrics()
                     runtime_service_id = os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SERVICE_NAME")
@@ -3197,6 +3278,89 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/concierge-station/action":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Concierge Station actions require POST"})
+                return
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Concierge Station is available only on the isolated Clone"})
+                return
+            if not self.headers.get("Origin") or not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(actor, bucket_name="concierge-station-action", maximum=5):
+                self.json_response(429, {"error": "Concierge Station action rate limit reached"})
+                return
+            payload = self.read_json(8000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "A valid Concierge Station action is required"})
+                return
+            try:
+                import concierge_station_controller
+                result = concierge_station_controller.dispatch(actor=actor, payload=payload)
+                self.json_response(200, {"result": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except Exception as exc:
+                if type(exc).__name__ == "ConciergeStationError":
+                    self.json_response(400, {"error": str(exc)})
+                else:
+                    self.json_response(409, {"error": "Concierge Station action blocked",
+                                             "reason": type(exc).__name__})
+            return
+        if path == "/api/admin/gate-control-plane/actuate":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Gate actuator commands require POST"})
+                return
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.headers.get("Origin") or not self.same_origin_request() or not self.secure_transport_request():
+                self.json_response(403, {"error": "Same-origin HTTPS request required"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if rate_limited(actor, bucket_name="clone-gate-plane-action", maximum=5):
+                self.json_response(429, {"error": "Gate Control Plane action rate limit reached"})
+                return
+            payload = self.read_json(2000)
+            required = {"gate_id", "action"}
+            allowed = required | {"purpose", "session_id", "window_id", "duration_minutes", "reason"}
+            if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
+                self.json_response(400, {"error": "gate_id and action are required; unexpected fields are rejected"})
+                return
+            duration = payload.get("duration_minutes", 15)
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 30:
+                self.json_response(400, {"error": "duration_minutes must be an integer from 1 to 30"})
+                return
+            reason = payload.get("reason", "testing_window_complete")
+            if not isinstance(reason, str) or not reason.strip() or len(reason) > 160:
+                self.json_response(400, {"error": "reason must be 1 to 160 characters"})
+                return
+            try:
+                import clone_gate_control_plane
+                result = clone_gate_control_plane.actuate(
+                    gate_id=payload["gate_id"], action=payload["action"], actor=actor,
+                    purpose=payload.get("purpose", ""), session_id=payload.get("session_id"),
+                    window_id=payload.get("window_id"), duration_minutes=duration, reason=reason,
+                )
+                self.json_response(200, {"actuation": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except Exception as exc:
+                if type(exc).__name__ in {"GateControlPlaneError", "LibrarianCheckerError",
+                                          "GateControllerError", "SupervisorStoreError"}:
+                    self.json_response(409, {"error": "Gate action blocked", "reason": str(exc)})
+                else:
+                    self.json_response(503, {"error": "Gate actuator unavailable",
+                                             "reason": type(exc).__name__})
+            return
         if path == "/api/clone-interface/gates":
             if self.command != "POST":
                 self.json_response(405, {"error": "Gate-control commands require POST"})
@@ -3263,6 +3427,15 @@ class Handler(BaseHTTPRequestHandler):
                         raise gate_control_protocol.GateControlError("unsupported_fields")
                     result = gate_controller.release_override(
                         gate_id=payload.get("gate_id"), actor=actor, authorized=True)
+                elif action == "program_bypass_check":
+                    allowed = {"action", "gate_id", "program_id", "function_id"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.program_bypass_check(
+                        gate_id=payload.get("gate_id"),
+                        program_id=payload.get("program_id"),
+                        function_id=payload.get("function_id"),
+                    )
                 else:
                     raise gate_control_protocol.GateControlError("unknown_action")
                 self.json_response(202, result)
@@ -3368,6 +3541,22 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 _initialize_clone_agent_testers()
                 if path.endswith("/run-protected-diagnostics"):
+                    try:
+                        import clone_supervisor_store
+                        if not clone_supervisor_store.internal_window_is_open():
+                            self.json_response(409, {
+                                "status": "blocked",
+                                "reason": "owner_supervisor_test_window_not_open",
+                                "master_included": False,
+                            })
+                            return
+                    except Exception:
+                        self.json_response(409, {
+                            "status": "blocked",
+                            "reason": "supervisor_window_state_unavailable",
+                            "master_included": False,
+                        })
+                        return
                     result = run_protected_clone_diagnostics()
                     status_code = 200 if result and result.get("passed") is True else 503
                     self.json_response(status_code, {
@@ -6617,24 +6806,37 @@ def start_operational_log_audit_background():
             import urllib.error
             import urllib.parse
             import urllib.request
+            import trusted_proxy_headers as _trusted_proxy_headers
             token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
+            proxy_secret = os.environ.get("GREENCO_PROXY_SHARED_SECRET", "")
             port = int(os.environ.get("PORT", "10001"))
             base = "http://127.0.0.1:%s/api/clone-interface/operating-logs" % port
+
+            def _signed_probe_headers(url, extra=None):
+                parsed = urllib.parse.urlsplit(url)
+                signed_path = parsed.path + (("?" + parsed.query) if parsed.query else "")
+                result = _trusted_proxy_headers.build_trusted_forward_headers(
+                    inbound_headers={"X-Forwarded-Proto": "https"},
+                    peer_ip="127.0.0.1", method="GET", path=signed_path,
+                    trusted_proxy_cidrs="127.0.0.1/32", secret=proxy_secret,
+                )
+                result.update(extra or {})
+                return result
+
             try:
                 urllib.request.urlopen(
-                    urllib.request.Request(base, headers={"X-Forwarded-Proto": "https"}),
+                    urllib.request.Request(base, headers=_signed_probe_headers(base)),
                     timeout=5,
                 )
                 api_smoke["unauthorized_status"] = 200
             except urllib.error.HTTPError as exc:
                 api_smoke["unauthorized_status"] = exc.code
-            headers = {
+            auth_headers = {
                 "Authorization": "Bearer " + token,
-                "X-Forwarded-Proto": "https",
                 "Accept": "application/json",
             }
             with urllib.request.urlopen(
-                urllib.request.Request(base, headers=headers), timeout=8
+                urllib.request.Request(base, headers=_signed_probe_headers(base, auth_headers)), timeout=8
             ) as response:
                 api_smoke["inventory_status"] = response.status
                 inventory = json.loads(response.read(100000).decode("utf-8"))
@@ -6648,7 +6850,9 @@ def start_operational_log_audit_background():
                 })
                 try:
                     urllib.request.urlopen(
-                        urllib.request.Request(denied_url, headers=headers), timeout=5
+                        urllib.request.Request(
+                            denied_url, headers=_signed_probe_headers(denied_url, auth_headers)
+                        ), timeout=5
                     )
                     api_smoke[key] = 200
                 except urllib.error.HTTPError as exc:
@@ -6657,7 +6861,9 @@ def start_operational_log_audit_background():
                 "system_id": "greenco-filing-system-clone", "limit": 5
             })
             with urllib.request.urlopen(
-                urllib.request.Request(librarian_url, headers=headers), timeout=8
+                urllib.request.Request(
+                    librarian_url, headers=_signed_probe_headers(librarian_url, auth_headers)
+                ), timeout=8
             ) as response:
                 api_smoke["read_status"] = response.status
                 page = json.loads(response.read(100000).decode("utf-8"))
@@ -6716,6 +6922,12 @@ def run_protected_clone_diagnostics():
     """Run owner-approved, bounded read-only DB/network and loopback capacity checks."""
     if not is_clone_deployment():
         return {"status": "blocked", "reason": "not_clone"}
+    try:
+        import clone_supervisor_store
+        if not clone_supervisor_store.internal_window_is_open():
+            return {"status": "blocked", "reason": "owner_supervisor_test_window_not_open"}
+    except Exception:
+        return {"status": "blocked", "reason": "supervisor_window_state_unavailable"}
     if os.environ.get("GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED", "").strip().lower() != "true":
         blocked = {"status": "blocked", "reason": "owner_approval_flag_not_set"}
         print("GREENCO_CLONE_PROTECTED_DIAGNOSTICS: " + json.dumps(blocked, sort_keys=True), flush=True)
@@ -6905,6 +7117,14 @@ if __name__ == "__main__":
             print("GreenCo component auto-connect controller: " + json.dumps(component_autoconnect.start_background_recovery()), flush=True)
         register_runtime_ai_status()
         if is_clone_deployment():
+            try:
+                import clone_supervisor_runtime
+                if clone_supervisor_runtime.start_recovery_worker():
+                    print("Clone supervisor expiry recovery worker started with its dedicated service identity.", flush=True)
+                else:
+                    print("Clone supervisor expiry recovery remains disabled; dedicated recovery identity is not configured.", flush=True)
+            except Exception as _supervisor_recovery_start_error:
+                print("Clone supervisor expiry recovery startup deferred: " + type(_supervisor_recovery_start_error).__name__, flush=True)
             start_video_worker_connection_smoke_test()
             threading.Thread(
                 target=start_internal_test_audit_background,

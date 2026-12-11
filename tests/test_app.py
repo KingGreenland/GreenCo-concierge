@@ -15,6 +15,16 @@ from app import Handler, rate_limited
 class ConciergeHTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # HTTP route fixtures mock component stores; schema readiness is a separate
+        # production preflight and must be explicitly stubbed in these unit tests.
+        cls._schema_preflight = patch.object(
+            app.database, "verify_tables_read_only",
+            return_value={"ready": True, "tables_checked": [], "schema_creation": "not_performed"},
+        )
+        cls._schema_preflight.start()
+        cls._schema_verify = patch.object(app.database, "verify_schema_read_only",
+            return_value={"ready": True, "schema_creation": "not_performed"})
+        cls._schema_verify.start()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -22,6 +32,8 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls._schema_verify.stop()
+        cls._schema_preflight.stop()
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
@@ -425,7 +437,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "authorized", return_value=True),
-            patch("greenco_ai_registry.ensure_schema") as ensure_schema,
+            patch.object(app.database, "verify_tables_read_only") as verify_schema,
             patch("greenco_ai_registry.discover_ais", return_value=expected_ais),
             patch("greenco_ai_registry.list_events", return_value=expected_events),
         ):
@@ -436,7 +448,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(result["events"], expected_events)
         self.assertIn("Self-reports are component claims", result["status_semantics"])
         self.assertIn("Fresh signals were emitted", result["discovery_semantics"])
-        ensure_schema.assert_called_once()
+        verify_schema.assert_called_once_with(("greenco_ai_registry", "greenco_ai_registry_events"))
 
     def test_concierge_handoff_requires_same_origin_and_member_session(self):
         with (
@@ -540,7 +552,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.model_gateway, "generate_source", return_value=generated),
-            patch.object(app.database, "initialize"),
+            patch.object(app.database, "verify_tables_read_only"),
             patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(stored["artifact_id"])),
             patch.object(app.database, "create_program_artifact", return_value=stored) as save,
             patch("app.rate_limited", return_value=False),
@@ -582,7 +594,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
             patch.object(app.uuid, "uuid4", return_value=__import__("uuid").UUID(run_id)),
-            patch.object(app.database, "initialize"),
+            patch.object(app.database, "verify_tables_read_only"),
             patch.object(app.database, "get_program_artifact", return_value=item),
             patch.object(app.database, "create_program_sandbox_run") as create_run,
             patch.object(app, "start_program_sandbox_job") as start_job,
@@ -606,7 +618,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
-            patch.object(app.database, "initialize"),
+            patch.object(app.database, "verify_tables_read_only"),
             patch.object(app.database, "request_program_sandbox_cancel", return_value=requested) as cancel_run,
         ):
             status, _, body = self.post("/api/programs/sandbox-runs/" + run_id + "/cancel", {})
@@ -620,7 +632,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
-            patch.object(app.database, "initialize"),
+            patch.object(app.database, "verify_tables_read_only"),
             patch.object(app.database, "get_program_sandbox_run", return_value=run) as get_run,
         ):
             status, _, body = self.get("/api/programs/sandbox-runs/" + run_id)
@@ -638,7 +650,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
-            patch.object(app.database, "initialize"),
+            patch.object(app.database, "verify_tables_read_only"),
             patch.object(app.database, "get_program_artifact", return_value=item),
         ):
             status, headers, body = self.get("/api/programs/artifacts/" + item["artifact_id"])
@@ -660,7 +672,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         with (
             patch.object(Handler, "authorized", return_value=True),
             patch.object(Handler, "authenticated_email", return_value="owner@example.com"),
-            patch.object(app.database, "initialize"),
+            patch.object(app.database, "verify_tables_read_only"),
             patch.object(app.database, "get_program_artifact", return_value=item),
         ):
             status, headers, body = self.get("/api/programs/artifacts/" + item["artifact_id"])

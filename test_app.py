@@ -14,6 +14,16 @@ import owner_auth
 class ConciergeHTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # This HTTP suite mocks component stores; keep the production schema
+        # preflight read-only while stubbing only its database dependency here.
+        cls._schema_preflight = patch.object(
+            app.database, "verify_tables_read_only",
+            return_value={"ready": True, "tables_checked": [], "schema_creation": "not_performed"},
+        )
+        cls._schema_preflight.start()
+        cls._schema_verify = patch.object(app.database, "verify_schema_read_only",
+            return_value={"ready": True, "schema_creation": "not_performed"})
+        cls._schema_verify.start()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -21,6 +31,8 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls._schema_verify.stop()
+        cls._schema_preflight.stop()
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
@@ -357,7 +369,7 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_admin_can_review_existing_registrations_when_public_intake_is_closed(self):
         with patch.dict(os.environ, {"PARTICIPATION_INTAKE_ENABLED": "false", "DATABASE_URL": "postgresql://configured", "ADMIN_TOKEN": "test-secret"}):
-            with patch("app.database.initialize"):
+            with patch("app.database.verify_tables_read_only"):
                 with patch("app.database.list_participation_enrollments", return_value=[]) as listing:
                     status, _, body = self.request(
                         "/api/admin/participation-enrollments",
@@ -366,6 +378,64 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('"enrollments": []', body)
         listing.assert_called_once_with()
+
+    def test_gate_program_bypass_check_is_owner_scoped_and_simulation_only(self):
+        class FakeGateController:
+            def program_bypass_check(self, *, gate_id, program_id, function_id):
+                return {
+                    "gate_id": gate_id, "program_id": program_id,
+                    "function_id": function_id, "decision": "HOLD",
+                    "allowed_in_simulation": False,
+                    "operational_authorization": False,
+                    "physical_actuation_performed": False,
+                }
+
+        fake = FakeGateController()
+        with (
+            patch("app.is_clone_deployment", return_value=True),
+            patch.object(app.Handler, "secure_transport_request", return_value=True),
+            patch.object(app.Handler, "same_origin_request", return_value=True),
+            patch.object(app.Handler, "authorized", return_value=True),
+            patch("app.rate_limited", return_value=False),
+            patch("gate_control_protocol.controller", return_value=fake),
+        ):
+            status, _, body = self.request(
+                "/api/clone-interface/gates", method="POST",
+                payload={
+                    "action": "program_bypass_check",
+                    "gate_id": "GATE-0001",
+                    "program_id": "fixture-program",
+                    "function_id": "fixture-function",
+                },
+                headers={"Origin": "https://greenco.example"},
+            )
+        self.assertEqual(status, 202)
+        result = json.loads(body)
+        self.assertEqual(result["decision"], "HOLD")
+        self.assertFalse(result["operational_authorization"])
+        self.assertFalse(result["physical_actuation_performed"])
+
+    def test_secure_transport_rejects_raw_forwarded_proto_and_requires_signed_local_proxy(self):
+        import trusted_proxy_headers
+        from unittest.mock import patch
+
+        request = type("Request", (), {})()
+        request.client_address = ("127.0.0.1", 43210)
+        request.command = "GET"
+        request.path = "/gate-control"
+        request.connection = object()
+        request.headers = {"X-Forwarded-Proto": "https"}
+        secret = "fixture-proxy-secret-material-at-least-32-bytes"
+        with patch.dict(os.environ, {"GREENCO_PROXY_SHARED_SECRET": secret}):
+            self.assertFalse(app.Handler.secure_transport_request(request))
+            request.headers = trusted_proxy_headers.build_trusted_forward_headers(
+                inbound_headers={"X-Forwarded-Proto": "https"},
+                peer_ip="203.0.113.8", method="GET", path="/gate-control",
+                trusted_proxy_cidrs="203.0.113.0/24", secret=secret,
+            )
+            self.assertTrue(app.Handler.secure_transport_request(request))
+            request.path = "/admin"
+            self.assertFalse(app.Handler.secure_transport_request(request))
 
     def test_participation_admin_endpoint_requires_authentication(self):
         status, _, body = self.request("/api/admin/participation-enrollments")
