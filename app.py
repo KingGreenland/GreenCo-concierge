@@ -1472,7 +1472,7 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, content_type, body, no_store=False, head_only=False):
         request_path = urlparse(self.path).path
-        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app"}
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app", "/gate-control"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
@@ -1697,6 +1697,22 @@ class Handler(BaseHTTPRequestHandler):
                 "master_concierge_connected": False,
             })
             return
+        if path == "/gate-control":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate control is available only on the isolated Clone"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            try:
+                page = (ROOT / "gate-control-panel.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.json_response(503, {"error": "Gate control panel unavailable"})
+            return
         if path == "/api/clone-interface/gates":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Gate control is available only on the isolated Clone"})
@@ -1704,8 +1720,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.secure_transport_request():
                 self.json_response(403, {"error": "HTTPS is required"})
                 return
-            if not self.clone_interface_token_authorized():
-                self.json_response(401, {"error": "Clone bearer token authentication required"})
+            if not (self.clone_interface_token_authorized() or self.authorized()):
+                self.json_response(401, {"error": "Owner session or Clone bearer token required"})
                 return
             try:
                 import gate_control_protocol
