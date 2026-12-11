@@ -112,3 +112,21 @@ The Clone supervisor store uses two new tables and a partial unique index that a
 The runtime adapter fails closed when the migration or unique index is absent. Protected read-only diagnostics now require an active supervisor test window both at the route and function boundary. Expiry recovery is implemented but disabled until a dedicated service secret is configured and the private worker is confirmed running. It cannot reuse the owner's identity or close the Librarian gate.
 
 The test-window preflights include owner identity, Clone database and Matrix isolation, data/agent permission boundaries, scanner/quarantine and protected-diagnostics approval, audit readiness, and independent backup/restore verification. The backup/restore preflight currently blocks activation.
+
+
+## Physical site gate inventory — separate from software gates
+
+The canonical Station inventory now includes 37 baseline physical/program gate placeholders plus one separately identified outside access boundary:
+
+- `GATE-0001` … `GATE-0037`
+- `OUTSIDE-ACCESS-CONTROL`
+
+All 38 entries are owner-actuator *candidates* only. They have no registered hardware or three-state adapter, no verified location/switch/controller/program mapping, and remain `adapter_pending`. The outside gate's desired/default state is CLOSED; its actual state is UNKNOWN until qualified feedback is available. Attempts to actuate an unregistered physical entry are rejected with `gate_has_no_operator_actuator`.
+
+The Station inventory is the single source of truth for physical Gate IDs. The separate `gate_control_protocol.py` module is an in-memory simulator and imports those IDs; it is not a second inventory or a physical source of truth.
+
+Do not conflate these assets with:
+- `librarian_connection_checker`: digital source-ingress session gate.
+- `clone_internal_test_window`: bounded internal software test-window supervisor.
+
+Physical gate visitation, wiring verification, interlock certification, hardware adapter design, and final route exploration remain open.
