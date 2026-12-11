@@ -229,7 +229,7 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertEqual(outside["control_class"], "owner_actuator")
         self.assertEqual(outside["state_contract_status"], "adapter_pending")
         self.assertIn("actual state is UNKNOWN", outside["description"])
-        self.assertIn("desired/default is CLOSED", outside["description"])
+        self.assertIn("Desired/default is CLOSED", outside["description"])
         for gate_id in plane.PHYSICAL_BASELINE_GATE_IDS:
             self.assertEqual(gates[gate_id]["state_contract_status"], "adapter_pending")
         with self.assertRaisesRegex(plane.GateControlPlaneError, "gate_has_no_operator_actuator"):
