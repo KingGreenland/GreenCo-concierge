@@ -165,7 +165,22 @@ class GateControlPlaneError(RuntimeError):
 
 def inventory() -> list[dict]:
     """Return the canonical inventory; definitions are not claims of readiness."""
-    return [asdict(gate) for gate in GATES]
+    items = []
+    for gate in GATES:
+        item = asdict(gate)
+        item["required_states"] = (
+            ["NORMAL_OPERATIONAL", "OPEN", "CLOSED"]
+            if gate.control_class == "owner_actuator" else []
+        )
+        item["state_contract_status"] = (
+            "adapter_pending" if gate.control_class == "owner_actuator"
+            else "not_an_operator_actuator"
+        )
+        item["capability_class"] = "UNCLASSIFIED"
+        item["classification_status"] = "evidence_collection_pending"
+        item["classification_evidence"] = None
+        items.append(item)
+    return items
 
 
 def status() -> dict:
@@ -184,6 +199,17 @@ def status() -> dict:
             "description": item.description,
             "control_class": item.control_class,
             "allowed_actions": list(item.actions),
+            "required_states": (
+                ["NORMAL_OPERATIONAL", "OPEN", "CLOSED"]
+                if item.control_class == "owner_actuator" else []
+            ),
+            "state_contract_status": (
+                "adapter_pending" if item.control_class == "owner_actuator"
+                else "not_an_operator_actuator"
+            ),
+            "capability_class": "UNCLASSIFIED",
+            "classification_status": "evidence_collection_pending",
+            "classification_evidence": None,
             "state": "unknown",
             "ready": False,
             "blockers": [],
