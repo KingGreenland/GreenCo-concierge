@@ -172,3 +172,32 @@ def recent(limit=50):
  with database.connection() as c:
   ids=c.execute("SELECT session_id FROM connection_checker_sessions ORDER BY opened_at DESC LIMIT %s",(limit,)).fetchall()
   return [_snapshot(c,r["session_id"]) for r in ids]
+
+
+def request_owner_close(sid, actor):
+    """Seal an owner-operated session and durably audit the explicit close request."""
+    if not actor or len(actor) > 180:
+        raise CheckerError("Owner actor is required")
+    with database.connection() as c:
+        s = c.execute(
+            "SELECT * FROM connection_checker_sessions WHERE session_id=%s FOR UPDATE",
+            (sid,),
+        ).fetchone()
+        if not s:
+            raise CheckerError("Connection session not found")
+        if s["status"] == "closed":
+            return _snapshot(c, sid)
+        pending = c.execute(
+            "SELECT COUNT(*) AS n FROM connection_checker_transfers "
+            "WHERE session_id=%s AND status IN ('requested','transferring')",
+            (sid,),
+        ).fetchone()["n"]
+        if not s["sealed"]:
+            c.execute(
+                "UPDATE connection_checker_sessions SET sealed=TRUE WHERE session_id=%s",
+                (sid,),
+            )
+        _event(c, sid, "owner_close_requested", actor,
+               details={"pending_transfers": int(pending)})
+        _auto_close(c, sid)
+        return _snapshot(c, sid)
