@@ -25,6 +25,39 @@ class SupervisorRuntimeTests(unittest.TestCase):
         backend = runtime.PostgresCloneGateBackend()
         self.assertFalse(backend.authorize_recovery("clone-supervisor-recovery"))
 
+    def test_all_real_preflights_must_pass_before_window_activation(self):
+        import access_boundary
+        import connection_checker_fetch
+        import connection_checker_store
+        import greenco_clone_control
+        import greenco_knowledge_matrix
+        import greenco_operational_log
+        import internal_recovery_controller
+        import librarian_connection_checker
+        import sandbox_runner
+        owner = "owner@example.test"
+        with patch("owner_auth.allowed_emails", return_value={owner}), \
+             patch.object(librarian_connection_checker, "verify_clone_database_isolation", return_value={"ok": True}), \
+             patch.object(connection_checker_store, "verify_schema", return_value={"ready": True}), \
+             patch.object(greenco_knowledge_matrix, "verify_schema", return_value={"ready": True}), \
+             patch.object(access_boundary, "capability_report", return_value={
+                 "default": "deny", "member_scoped": True, "resource_and_action_bound": True,
+                 "external_connectors_enforced": True,
+             }), \
+             patch.object(greenco_clone_control, "coordination_route_allowed", side_effect=[True, False]), \
+             patch.object(connection_checker_fetch, "malware_scanner_readiness", return_value={"ready": True}), \
+             patch.object(sandbox_runner, "status", return_value={
+                 "network_policy": "deny-all", "guest_receives_render_api_key": False,
+             }), \
+             patch.object(runtime.database, "protected_diagnostics_enabled", return_value=True), \
+             patch.object(greenco_operational_log, "operational_log_status", return_value={"sink": "postgres"}), \
+             patch.object(internal_recovery_controller, "recovery_manifest", return_value={
+                 "operational_log_store": {"backup_restore_verified": True},
+             }), \
+             patch.object(runtime.store, "verify_schema", return_value={"ready": True}):
+            checks = runtime.PostgresCloneGateBackend().preflight_test_window(owner)
+        self.assertTrue(all(checks.values()), checks)
+
     def test_regular_mode_restore_refuses_open_internal_window(self):
         backend = runtime.PostgresCloneGateBackend()
         snapshot = {"mode": "normal", "clone_service_id": "srv-dc9j8jou01pc73a9sa10"}
