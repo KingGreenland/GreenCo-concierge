@@ -167,18 +167,29 @@ def status() -> dict:
     try:
         schema = store.verify_schema()
         windows = store.get_active_windows()
-        active = [item for item in windows if item.get("status") in {"opening", "active", "closing"}]
+        active = [item for item in windows if item.get("status") in store.ACTIVE_STATUSES]
+        recovery_configured = len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32
+        recovery_ready = recovery_configured and _RECOVERY_WORKER_STARTED
+        unresolved = [
+            item for item in active
+            if item.get("status") in {"closing", "rollback_incomplete", "restore_failed"}
+        ]
+        blockers = []
+        if not recovery_configured:
+            blockers.append("dedicated_recovery_principal_not_configured")
+        if not _RECOVERY_WORKER_STARTED:
+            blockers.append("expiry_recovery_worker_not_started")
+        if unresolved:
+            blockers.append("supervisor_window_close_or_restore_unresolved")
         return {
             "state": "open" if any(item.get("internal_open") for item in active) else "closed",
-            "ready": True,
+            "ready": bool(schema.get("ready")) and recovery_ready and not unresolved,
             "schema": schema,
             "active_window_count": len(windows),
             "active_windows": windows,
-            "recovery_principal_configured": len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32,
+            "recovery_principal_configured": recovery_configured,
             "recovery_worker_started": _RECOVERY_WORKER_STARTED,
-            "blockers": [] if (
-                len(os.environ.get("GREENCO_CLONE_RECOVERY_TOKEN", "")) >= 32 and _RECOVERY_WORKER_STARTED
-            ) else ["separate_recovery_principal_or_worker_not_ready"],
+            "blockers": blockers,
         }
     except Exception as exc:
         return {
