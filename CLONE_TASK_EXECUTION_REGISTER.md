@@ -1959,3 +1959,13 @@ No Render access, database/Matrix action, Master/production modification, physic
 - Outside physical access gate: added a required independent final-exploration-window policy. A future outside-gate adapter cannot register without this policy, and OPEN is denied unless a separate authorizer approves. The default authorizer denies; no physical adapter/window authority is registered.
 
 Regression tests and CodeQL are being rerun on the latest exact branch head. No database migration was applied, no live DB/Matrix was accessed, and no physical actuator was operated.
+
+
+### Gate-review defects — verified fixes
+
+- [x] FAIL-016 supervisor close/rollback state could be reported closed prematurely. State is preserved on failed close/restore, unresolved states stay visible/unready, and closing retries are supported.
+- [x] FAIL-017 Station member read path could run DDL. Station now uses Clone identity attestation and protected read-only queries; schema absence fails closed.
+- [x] FAIL-018 licensing/commercial writes could commit without identity audit. Entitlement and ledger writes now share the audit transaction; identity validation occurs before DB connection.
+- [x] FAIL-019 outside gate could be opened without a dedicated exploration window. Future adapter registration requires the window policy; default authorizer denies.
+
+**Evidence:** exact-head regression run 48876196065 on source/test SHA `74c4512a2effce8edbce40738971e79fa8383b96`: 1,888 passed, 41 skipped, zero failures. CodeQL rerun for the same source/test SHA is in progress. No database/Matrix, Render, hardware or production operation.
