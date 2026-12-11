@@ -33,7 +33,7 @@
      $('mode').textContent=data.mode+' · hardware enabled: '+data.physical_actuation_enabled;
      $('outside').textContent=data.outside_access_gate_id+' · observed: '+data.outside_gate_observed_state+' · default: '+data.outside_gate_default_state;
      $('window').textContent=data.test_window?data.test_window.status+' · expires '+data.test_window.expires_at:'No test window scheduled';
-     const options=[...data.baseline_gate_ids,data.outside_access_gate_id], selected=$('gate').value;
+     const options=[data.outside_access_gate_id,...data.baseline_gate_ids], selected=$('gate').value;
      $('gate').replaceChildren(...options.map(id=>{const o=document.createElement('option');o.value=id;o.textContent=id;return o;}));
      if(options.includes(selected)) $('gate').value=selected;
      const outsideGate=data.gates.find(g=>g.gate_id===data.outside_access_gate_id);
