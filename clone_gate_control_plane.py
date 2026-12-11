@@ -208,9 +208,13 @@ def status() -> dict:
         state="policy_enforced", ready=True,
         note="Per-candidate scan, provenance, license and human-review evidence is required at admission.",
     )
+    import clone_supervisor_runtime
+    supervisor = clone_supervisor_runtime.status()
     states["clone_internal_test_window"].update(
-        state="not_operational",
-        blockers=["durable_supervisor_backend_and_runtime_adapter_not_implemented"],
+        state=supervisor.get("state", "unknown"),
+        ready=supervisor.get("ready") is True,
+        evidence=supervisor,
+        blockers=supervisor.get("blockers", []),
     )
     states["network_egress_enforcement"].update(
         state="unverified",
@@ -289,7 +293,8 @@ def status() -> dict:
 
 
 def actuate(*, gate_id: str, action: str, actor: str,
-            purpose: str = "", session_id: str | None = None) -> dict:
+            purpose: str = "", session_id: str | None = None,
+            duration_minutes: int = 15, reason: str = "testing_window_complete") -> dict:
     """Dispatch only to the authoritative subsystem's narrow actuator."""
     if gate_id == "librarian_connection_checker":
         import librarian_connection_checker
@@ -299,5 +304,11 @@ def actuate(*, gate_id: str, action: str, actor: str,
             action=action, actor=actor, purpose=purpose, session_id=session_id,
         )
     if gate_id == "clone_internal_test_window":
-        raise GateControlPlaneError("supervisor_runtime_backend_not_implemented")
+        import clone_supervisor_runtime
+        if action not in {"start", "end"}:
+            raise GateControlPlaneError("action_not_allowed_for_gate")
+        return clone_supervisor_runtime.actuate(
+            action=action, actor=actor, window_id=session_id,
+            duration_minutes=duration_minutes, reason=reason,
+        )
     raise GateControlPlaneError("gate_has_no_operator_actuator")
