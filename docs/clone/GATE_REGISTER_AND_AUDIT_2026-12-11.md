@@ -184,3 +184,9 @@ These test names establish that test coverage was authored; they do **not** esta
 - Canonical controlling master To-Do register recovered from repository tree: `CLONE_TASK_EXECUTION_REGISTER.md`.
 - Repair R-001 is cross-referenced to CLONE-TASK-014, CLONE-TASK-010 and CLONE-TASK-009; R-002 to CLONE-TASK-010/025; R-003/R-004 to CLONE-TASK-001/002/014/015/016/018/025.
 - Master register update committed as `209460cede3a8ec5c511d86a74abc7b9567b372c` on the isolated repair branch. The controlling task statuses remain open where runtime acceptance is still missing; only the specific objective-length defect and CI branch-trigger path are closed at source/CI level.
+
+
+### R-004 authority caller trace — 2026-12-11
+- **Confirmed caller boundary:** `app.py` approval endpoint enforces same-origin + `self.authorized()` + configured database + rate limit before calling the queue store. `self.authorized()` resolves a signed owner session through `owner_auth.session_email()`, which verifies HMAC signature, expiry and membership in `OWNER_EMAILS`. Owner session creation likewise rejects non-allowlisted emails. The queue store's non-empty `approved_by` validation is therefore backed by owner-session authorization at the API boundary.
+- **Worker-control endpoint:** same-origin and owner-session protected; Clone activation additionally requires the explicit Clone-only worker flag and configured DB URL.
+- **Closure nuance:** caller authority concern closed by source trace; no live HTTP auth flow or disposable DB lifecycle test has been run. G-020/G-022 remain open pending integration evidence.
