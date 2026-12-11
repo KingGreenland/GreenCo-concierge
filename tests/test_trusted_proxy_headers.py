@@ -9,6 +9,16 @@ class TrustedProxyHeadersTests(unittest.TestCase):
         self.secret = "fixture-secret-material-at-least-32-bytes-long"
         self.inbound = {"X-Forwarded-Proto": "https"}
 
+    def test_configuration_status_never_claims_runtime_ingress_verified(self):
+        status = proxy.configuration_status(
+            trusted_proxy_cidrs="203.0.113.0/24",
+            secret=self.secret,
+        )
+        self.assertTrue(status["configured"])
+        self.assertFalse(status["runtime_attested"])
+        self.assertFalse(status["ready"])
+        self.assertIn("single_ingress_runtime_attestation_required", status["blockers"])
+
     def test_parent_signs_only_configured_trusted_proxy_peer(self):
         with self.assertRaisesRegex(proxy.ProxyTrustError, "untrusted_proxy_peer"):
             proxy.build_trusted_forward_headers(
