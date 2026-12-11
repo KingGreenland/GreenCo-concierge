@@ -52,7 +52,11 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 
 ## Verification record — source-only pass
 
-Focused local test run against the gate-control module and panel fixture: **15 passed, 1 skipped**. The skipped check reads the full app.py source and was skipped only because the focused temporary fixture did not include app.py; the same check is included in the repository suite and must run in full-repository CI. Python byte-compilation passed for the module and test file. No exact-head GitHub Actions run is currently available for this branch. No runtime installation, live route test, database persistence test, or physical commissioning was performed.
+Focused local test run against the gate-control module and panel fixture: **15 passed, 1 skipped**. The skipped check reads the full app.py source and was skipped only because the focused temporary fixture did not include app.py; the same check ran in the full repository suite.
+
+**Full repository CI:** GitHub Actions run 48868140159 passed on source/test commit 465234fd7b8f333f2c6bd54b14b8afa25f8a3779. Python compile step passed; regression suite result: **1,805 tests passed, 41 skipped, 0 failures**. The branch then received a documentation-only commit (73a12be7e52126bebd2329df95d182d181b1756f); no source code changed after the passing run.
+
+No runtime installation, live route test, durable database persistence test, hosting-platform ingress test, or physical commissioning was performed.
 
 
 ## Regression integration findings
