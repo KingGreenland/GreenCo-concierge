@@ -103,6 +103,11 @@ def seed(corpus_path: str | Path | None = None) -> dict:
                 "chapters_in_collection": 1189,
                 "verses_in_collection": EXPECTED_VERSES,
                 "rights_scope": "United States only; external distribution elsewhere is disabled pending review",
+                "reference_role": "foundational_ethics_and_moral_reference",
+                "usage_policy": "advisory_contextual_reference_only",
+                "non_executable_reference_data": True,
+                "must_not_override": ["system_policy", "owner_authority", "law", "safety", "consent", "human_rights", "security_controls"],
+                "ethical_themes": ["truthfulness", "justice", "mercy", "compassion", "stewardship", "diligence", "humility", "fair_dealing", "peace", "accountability", "care_for_vulnerable_people"],
                 "source_git_blob_sha1": fingerprint,
                 "source_url": SOURCE_URL,
                 "retrieved_by": "explicit administrator-run local-file seed command",
@@ -116,6 +121,9 @@ def seed(corpus_path: str | Path | None = None) -> dict:
                 "collection": "King James Bible", "book": book,
                 "verse_count": len(verses), "corpus_fingerprint": fingerprint,
                 "rights_scope": "US",
+                "reference_role": "foundational_ethics_and_moral_reference",
+                "non_executable_reference_data": True,
+                "citation_locator": "book_chapter_verse",
             },
         )
         documents.append({"book": book, "verses": len(verses), **result})
