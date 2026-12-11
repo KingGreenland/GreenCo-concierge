@@ -71,6 +71,10 @@ class GateActuatorRegistry:
             raise GateActuatorError("gate_identity_and_authority_required")
         if spec.gate_id == "OUTSIDE-ACCESS-CONTROL" and not spec.requires_exploration_window:
             raise GateActuatorError("outside_gate_requires_exploration_window_policy")
+        if spec.gate_id == "OUTSIDE-ACCESS-CONTROL" and spec.safe_state != GateState.CLOSED:
+            raise GateActuatorError("outside_gate_safe_state_must_be_closed")
+        if spec.gate_id == "OUTSIDE-ACCESS-CONTROL" and spec.max_open_seconds > 1800:
+            raise GateActuatorError("outside_gate_open_duration_limit_exceeded")
         if spec.gate_id in self._specs:
             raise GateActuatorError("gate_already_registered")
         if isinstance(spec.max_open_seconds, bool) or not isinstance(spec.max_open_seconds, int) or not 1 <= spec.max_open_seconds <= 86400:
