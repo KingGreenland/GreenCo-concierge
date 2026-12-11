@@ -1527,3 +1527,12 @@ Safety: no Google Cloud dependency, no password or token committed to source, no
 - Updated the existing KJV seed utility's source/document metadata to identify the corpus as a foundational ethical reference, advisory-only and non-executable, with book/chapter/verse citation locators. The utility remains explicit/manual, local-corpus-only, fingerprint-pinned, and U.S.-jurisdiction gated.
 - Added focused policy tests and registered both new files in the portable Clone runtime manifest.
 - **Verification status:** source commits created; exact-head tests and CI still pending. No KJV corpus was downloaded or supplied, no Matrix ingestion or live agent retrieval occurred, and the Matrix isolation gate remains closed. No Render use, deployment, Master/main change, secret change, live database write, or spending.
+
+
+### 2026-12-10 — KJV ethics Matrix acceptance path corrected
+
+- Registered the KJV ethics policy as a K-020 safety/ethics knowledge volume in `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md`.
+- Added a regression assertion that the policy is included in the Clone volume index.
+- Corrected the disposable PostgreSQL acceptance workflow to run KJV policy acceptance on pull requests and feature pushes, index the authored library, and verify retrieval of the new ethics guide.
+- Removed the stale automatic KJV seeder invocation. Full-text ingestion now remains deliberately gated on a locally supplied, fingerprint-verified corpus file; CI does not download or silently ingest the Bible.
+- Exact-head CI for this correction is pending. Disposable CI Matrix retrieval is the target acceptance; live Clone Matrix ingestion and agent access remain unverified.
