@@ -31,7 +31,7 @@ A trainee must complete every required exercise, achieve at least 90% on non-cri
 
 ## Execution and authority boundary
 
-gate_control_protocol.py is an in-memory simulation state machine. It does not persist gate state or audit events, operate a PLC/relay/GPIO device, validate real electrical interlocks, or certify physical equipment. The HTTP API is Clone-only and owner-authenticated for writes. The simulation adapter accepts only explicitly tagged simulator feedback. No hardware driver, physical gate command, live network probe, database write, Render action, or deployment is part of this implementation.
+gate_control_protocol.py is an in-memory simulation state machine. It does not persist gate state or operate a PLC/relay/GPIO device, validate real electrical interlocks, or certify physical equipment. It now forwards audit events to the existing hash-chained greenco_operational_log stream; durability depends on that subsystem's Clone database isolation/configuration gates and is reported per event. If durable logging is unavailable, the log subsystem uses its local fallback and the gate snapshot reports that audit event as non-durable. The HTTP API is Clone-only and owner-authenticated for writes. The simulation adapter accepts only explicitly tagged simulator feedback. No hardware driver, physical gate command, live network probe, database write, Render action, or deployment is part of this implementation.
 
 ## Completion checklist
 
@@ -40,10 +40,14 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 - [x] Owner-only simulation panel added at /gate-control.
 - [x] Outside access gate is distinct from the 37 baseline IDs and defaults to CLOSED in simulation.
 - [x] Final exploration window is owner-authorized and time-bounded.
-- [x] Stale/conflicting feedback and unsafe handback fail closed.
+- [x] Stale/conflicting feedback and unsafe handback fail closed; owner panel now supports explicitly tagged simulator feedback.
+- [x] Final-window expiry avoids issuing a redundant simulated CLOSE request when the outside gate is already CLOSED and has no pending command.
+- [x] Override handback requires an identified associated program; missing ownership remains HOLD.
+- [x] Gate-control commands accept POST only; unsupported methods are rejected.
 - [x] Unit tests added for the simulation protocol.
 - [ ] Independent agent training evidence and proficiency sign-off (curriculum is written; no trainee has been certified).
-- [ ] Durable, access-controlled state/audit persistence with backup/restore tests.
+- [x] Audit events forwarded to the existing hash-chained operational log; each event reports whether durable DB recording succeeded.
+- [ ] Durable gate-state persistence with backup/restore tests; in-memory state is not durable across restart.
 - [ ] Actual 37-gate inventory and per-gate program/switch/actuator/location reconciliation.
 - [ ] Approved non-Render runtime installation and exact-head CI evidence.
 - [ ] Qualified physical commissioning, interlock certification, and owner-approved hardware integration.
