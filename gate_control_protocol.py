@@ -184,12 +184,19 @@ class GateControlProtocol:
                 or outside.get("desired_state") != "CLOSED"
             )
             outside["desired_state"] = "CLOSED"
+            close_command_id = None
             if needs_close_confirmation:
-                outside["pending_command_id"] = str(uuid.uuid4())
+                if outside.get("pending_command_id") and outside.get("desired_state") == "CLOSED":
+                    close_command_id = outside["pending_command_id"]
+                else:
+                    close_command_id = str(uuid.uuid4())
+                    outside["pending_command_id"] = close_command_id
                 outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
             self._append_event(actor, "final_test_window_closed", {
                 "window_id": self._test_window["window_id"],
                 "outside_gate_observed_state": outside["observed_state"],
+                "close_command_id": close_command_id,
+                "close_feedback_required": needs_close_confirmation,
                 "physical_close_performed": False,
             })
             return {"window": deepcopy(self._test_window),
