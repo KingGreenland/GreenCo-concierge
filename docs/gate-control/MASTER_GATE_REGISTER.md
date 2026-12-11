@@ -73,3 +73,12 @@ The outside access-control gate is a separately controlled boundary and is **phy
 ## Master-panel override requirement
 
 The outside access-control gate's own associated control program must implement the authorized master-control-panel OPEN/CLOSE override capability. The panel issues a request; the owning gate program remains the enforcement point and must authenticate the requester/panel, authorize the specific action and reason, validate interlocks/current state, reject stale/conflicting/unsafe commands, address only the identified gate, independently confirm actual state, and audit requester/authority, reason, timestamp, prior and observed state, validation, result, and authority handback. This capability does not change the gate's CLOSED-by-default rule or permit ordinary per-gate testing to open it. The final full-system exploration requires its scheduled authorized window. Any separately authorized legitimate access opening must satisfy the access-control policy and safety checks; emergency access, if provided, must be narrowly scoped, logged, time-limited, and expire automatically. This is a required design/implementation item, not evidence that the feature is already coded or physically tested.
+
+
+## Separate outside access-control asset record
+
+| Asset ID | Visit status | Program/controller | Switch/actuator mapping | Normal state | Override | Work record |
+|---|---|---|---|---|---|---|
+| OUTSIDE-ACCESS-CONTROL | NOT VISITED | NOT VERIFIED | NOT ASSIGNED | CLOSED | Master-panel OPEN/CLOSE request required in its owning program; owner authorization and safety checks required | OPEN |
+
+This is a separately tracked boundary asset, not one of the 37 baseline GATE-0001–GATE-0037 IDs unless an on-site inventory later proves the numbering relationship. Routine internal gate commissioning must not open it. The final full-system exploration requires a scheduled, authorized window. Ordinary access requests may use the authorized master-panel access override, but they are not the final exploration window. The source simulation is not proof of actual gate state, location, wiring, interlocks, or hardware readiness.
