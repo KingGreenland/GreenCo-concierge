@@ -42,6 +42,7 @@ class GateSpec:
     classification_evidence: str | None = None
     dependencies: tuple[str, ...] = ()
     max_open_seconds: int = 1800
+    requires_exploration_window: bool = False
 
 
 class GateActuator(Protocol):
@@ -54,9 +55,12 @@ class GateActuatorRegistry:
     """Typed dispatcher; only explicitly registered subsystem adapters can act."""
 
     def __init__(self, *, authorize_owner: Callable[[str], bool],
-                 audit: Callable[[str, dict, str, str], None]) -> None:
+                 audit: Callable[[str, dict, str, str], None],
+                 authorize_open_window: Callable[[str, str], bool] | None = None) -> None:
         self._authorize_owner = authorize_owner
         self._audit = audit
+        # A missing window authority always denies gates that require one.
+        self._authorize_open_window = authorize_open_window or (lambda _gate_id, _approval_ref: False)
         self._specs: dict[str, GateSpec] = {}
         self._actuators: dict[str, GateActuator] = {}
         self._locks: dict[str, threading.RLock] = {}
@@ -64,6 +68,8 @@ class GateActuatorRegistry:
     def register(self, spec: GateSpec, actuator: GateActuator) -> None:
         if not spec.gate_id or not spec.authority:
             raise GateActuatorError("gate_identity_and_authority_required")
+        if spec.gate_id == "OUTSIDE-ACCESS-CONTROL" and not spec.requires_exploration_window:
+            raise GateActuatorError("outside_gate_requires_exploration_window_policy")
         if spec.gate_id in self._specs:
             raise GateActuatorError("gate_already_registered")
         if isinstance(spec.max_open_seconds, bool) or not isinstance(spec.max_open_seconds, int) or not 1 <= spec.max_open_seconds <= 86400:
@@ -118,6 +124,9 @@ class GateActuatorRegistry:
             raise GateActuatorError("gate_actuator_not_registered")
         if not self._authorize_owner(actor):
             raise PermissionError("configured_owner_required")
+        if requested == GateState.OPEN and spec.requires_exploration_window:
+            if not self._authorize_open_window(gate_id, approval_ref):
+                raise GateActuatorError("outside_gate_exploration_window_not_open")
         if requested not in spec.supported_states:
             raise GateActuatorError("state_not_supported_by_owner_adapter")
         if not isinstance(approval_ref, str) or not approval_ref.strip() or len(approval_ref) > 180:
