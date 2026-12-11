@@ -38,11 +38,12 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 - [x] Clone-only state-machine source added.
 - [x] Master-panel request API added behind owner authentication, explicit same-origin checks, rate limiting, and Clone identity checks.
 - [x] Owner-only simulation panel added at /gate-control.
-- [x] Outside access gate is distinct from the 37 baseline IDs and defaults to CLOSED in simulation.
-- [x] Final exploration window is owner-authorized and time-bounded.
+- [x] Outside access gate is distinct from the 37 baseline IDs; desired/default state is CLOSED while actual state begins UNKNOWN until verified feedback.
+- [x] Final exploration window is owner-authorized and time-bounded, and requires verified CLOSED state plus verified interlocks before opening.
 - [x] Stale/conflicting feedback and unsafe handback fail closed; owner panel now supports explicitly tagged simulator feedback.
 - [x] Final-window expiry avoids issuing a redundant simulated CLOSE request when the outside gate is already CLOSED and has no pending command.
 - [x] Override handback requires an identified associated program; missing ownership remains HOLD.
+- [x] OPEN requests require verified interlocks; a new test window cannot open while a prior close command remains pending.
 - [x] Gate-control commands accept POST only; unsupported methods are rejected.
 - [x] Unit tests added for the simulation protocol.
 - [ ] Independent agent training evidence and proficiency sign-off (curriculum is written; no trainee has been certified).
