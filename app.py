@@ -1292,6 +1292,45 @@ class Handler(BaseHTTPRequestHandler):
             if not greenco_clone_control.coordination_route_allowed("GET", path):
                 self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
                 return
+        if path == "/api/admin/gate-control-plane/actuate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="clone-gate-control", maximum=5):
+                self.json_response(429, {"error": "Gate Control Plane rate limit reached"})
+                return
+            payload = self.read_json(2000)
+            required = {"gate_id", "action"}
+            allowed = required | {"purpose", "session_id"}
+            if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
+                self.json_response(400, {"error": "gate_id and action are required; unexpected fields are rejected"})
+                return
+            try:
+                import clone_gate_control_plane
+                result = clone_gate_control_plane.actuate(
+                    gate_id=payload["gate_id"], action=payload["action"], actor=actor,
+                    purpose=payload.get("purpose", ""), session_id=payload.get("session_id"),
+                )
+                self.json_response(200, {"actuation": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except (clone_gate_control_plane.GateControlPlaneError,
+                    __import__("librarian_connection_checker").LibrarianCheckerError) as exc:
+                self.json_response(409, {"error": "Gate action blocked", "reason": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Gate actuator unavailable",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/connection-checker/actuate":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
@@ -1332,6 +1371,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(409, {"error": "Librarian gate action blocked", "reason": str(exc)})
             except Exception as exc:
                 self.json_response(503, {"error": "Librarian gate actuator unavailable",
+                                         "reason": type(exc).__name__})
+            return
+        if path == "/api/admin/gate-control-plane":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            try:
+                import clone_gate_control_plane
+                self.json_response(200, clone_gate_control_plane.status())
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone Gate Control Plane status unavailable",
                                          "reason": type(exc).__name__})
             return
         if path == "/api/admin/connection-checker":
