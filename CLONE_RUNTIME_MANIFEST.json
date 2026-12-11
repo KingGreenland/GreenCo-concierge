@@ -270,7 +270,8 @@
     "workforce_role_adapter.py",
     "content_governance.py",
     "docs/CONTENT_GOVERNANCE_POLICY.md",
-    "tests/test_content_governance.py"
+    "tests/test_content_governance.py",
+    "tests/test_model_gateway_content_policy.py"
   ],
   "excluded_paths": [
     ".git/",
