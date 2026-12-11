@@ -95,11 +95,29 @@ def dispatch(*, actor: str, payload: dict) -> dict:
             # Supervisor result uses a durable active/closed status and a
             # read-back contract; it may not use the Librarian's verified key.
             if payload["gate_id"] == "clone_internal_test_window":
-                if result.get("status") not in {"active", "closed"}:
+                if not isinstance(result, dict) or result.get("status") not in {"active", "closed", "closed_and_restored"}:
                     raise ConciergeStationError("gate_state_readback_not_verified")
             else:
                 raise ConciergeStationError("gate_state_readback_not_verified")
         return {"kind": "gate", "actor": actor, "result": result}
+
+    if kind == "gate_state":
+        allowed = {"kind", "gate_id", "state", "purpose", "expires_at", "approval_ref"}
+        required = {"kind", "gate_id", "state", "approval_ref"}
+        if set(payload) - allowed or not required.issubset(payload):
+            raise ConciergeStationError("gate_state_fields_required")
+        import concierge_gate_contract
+        result = concierge_gate_contract.set_gate_state(
+            gate_id=payload["gate_id"],
+            state=payload["state"],
+            actor=actor,
+            purpose=payload.get("purpose", ""),
+            expires_at=payload.get("expires_at"),
+            approval_ref=payload["approval_ref"],
+        )
+        if not isinstance(result, dict) or result.get("verified") is not True:
+            raise ConciergeStationError("gate_state_readback_not_verified")
+        return {"kind": "gate_state", "actor": actor, "result": result}
 
     if kind == "license_grant":
         allowed = {
