@@ -1891,3 +1891,10 @@ Current known disposition:
 - **R-005:** Gate audit stale-status consistency repair. Verified successful CI run `48830359087`, job `150143003203`: 1,791 tests, 41 skipped, 0 failures. Source/CI evidence only; no runtime gate closed.
 - **R-006:** G-001/G-002 DB identity and write-enable source audit. Exact Clone service, explicit isolation, owner-configured DB name/host, pre-connect host validation, connected `current_database()` match, and separate owner-approved read-only diagnostics are enforced in source. Synthetic regression tests cover mismatches and fail-closed behavior. No defect established; no code change warranted. Live DB attestation remains blocked/unverified.
 - **Mapped tasks:** CLONE-TASK-001, 010, 016, 025. They remain OPEN/BLOCKED until live isolated DB and queue tests are possible.
+
+
+## R-007 cross-reference — Librarian ingestion parser and identity audit (2026-12-11)
+- Mapped to the G-006/G-007 gate repair record in `docs/clone/GATE_REGISTER_AND_AUDIT_2026-12-11.md`.
+- Corrected HTML script/style closing-tag backreference and added a focused regression test. Source/test commits: `23fe2d3ce36e4049a455c5d96dff70adad0cea33`, `1b9de46e3aa2e1b9d2615df7b37879d6c775b8cc`.
+- CI is pending; keep related knowledge-ingestion tasks open until exact-head test evidence is inspected.
+- Identity issue remains open: `GREENCO_CLONE_DATABASE_SERVICE_ID` is only checked for non-empty text, not independently validated against the actual database resource. No DB credentials or settings were changed.
