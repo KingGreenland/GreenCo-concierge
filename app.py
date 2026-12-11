@@ -196,7 +196,7 @@ if (__name__ == "__main__"
             return
 
     _clone_child_port = int(_clone_bootstrap_os.environ.get("PORT", "10001"))
-    _CLONE_CHILD_SERVER = _CloneStartupHTTPServer(("0.0.0.0", _clone_child_port), _CloneStartupHandler)
+    _CLONE_CHILD_SERVER = _CloneStartupHTTPServer(("127.0.0.1", _clone_child_port), _CloneStartupHandler)
     _CLONE_CHILD_SERVER_THREAD = __import__("threading").Thread(
         target=_CLONE_CHILD_SERVER.serve_forever,
         name="greenco-clone-early-listener",
@@ -1697,6 +1697,22 @@ class Handler(BaseHTTPRequestHandler):
                 "master_concierge_connected": False,
             })
             return
+        if path == "/api/clone-interface/gates":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate control is available only on the isolated Clone"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.clone_interface_token_authorized():
+                self.json_response(401, {"error": "Clone bearer token authentication required"})
+                return
+            try:
+                import gate_control_protocol
+                self.json_response(200, gate_control_protocol.controller().snapshot())
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone gate-control status unavailable", "error_type": type(exc).__name__})
+            return
         if path == "/api/clone-interface/status":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Clone interface is available only on the isolated clone service"})
@@ -3165,6 +3181,63 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/clone-interface/gates":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate control is available only on the isolated Clone"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            payload = self.read_json(12000)
+            if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+                self.json_response(400, {"error": "A valid gate-control action is required"})
+                return
+            actor = self.authenticated_email() or "owner-admin"
+            try:
+                import gate_control_protocol
+                gate_controller = gate_control_protocol.controller()
+                action = payload.get("action")
+                if action == "open_final_test_window":
+                    allowed = {"action", "reason", "duration_seconds"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.open_final_test_window(
+                        actor=actor, authorized=True, reason=payload.get("reason"),
+                        duration_seconds=payload.get("duration_seconds", 1800))
+                elif action == "close_final_test_window":
+                    allowed = {"action", "reason"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.close_final_test_window(
+                        actor=actor, authorized=True, reason=payload.get("reason", "owner closed test window"))
+                elif action == "request_override":
+                    allowed = {"action", "gate_id", "state", "reason", "function_id"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.request_override(
+                        gate_id=payload.get("gate_id"), action=payload.get("state"),
+                        actor=actor, authorized=True, reason=payload.get("reason"),
+                        function_id=payload.get("function_id", "access"))
+                elif action == "release_override":
+                    allowed = {"action", "gate_id"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.release_override(
+                        gate_id=payload.get("gate_id"), actor=actor, authorized=True)
+                else:
+                    raise gate_control_protocol.GateControlError("unknown_action")
+                self.json_response(202, result)
+            except gate_control_protocol.GateControlError as exc:
+                self.json_response(400, {"error": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Gate-control operation unavailable", "error_type": type(exc).__name__})
+            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
