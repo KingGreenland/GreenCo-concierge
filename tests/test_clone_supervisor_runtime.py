@@ -40,6 +40,7 @@ class SupervisorRuntimeTests(unittest.TestCase):
         import sandbox_runner
         owner = "owner@example.test"
         with patch.dict("os.environ", {"GREENCO_CLONE_RECOVERY_TOKEN": "x" * 32}), \
+             patch.object(runtime, "_RECOVERY_WORKER_STARTED", True), \
              patch("owner_auth.allowed_emails", return_value={owner}), \
              patch.object(librarian_connection_checker, "verify_clone_database_isolation", return_value={"ok": True}), \
              patch.object(connection_checker_store, "verify_schema", return_value={"ready": True}), \
