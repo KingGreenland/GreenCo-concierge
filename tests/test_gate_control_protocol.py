@@ -245,13 +245,18 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertIn('_CloneHTTPServer(("0.0.0.0", _clone_public_port)', source)
         self.assertIn('path == "/api/clone-interface/gates"', source)
         self.assertIn('path == "/gate-control"', source)
-        route = source[source.index('path == "/api/clone-interface/gates"'):]
-        self.assertIn('self.clone_interface_token_authorized()', route)
-        self.assertIn('self.same_origin_request()', route)
-        self.assertIn('self.authorized()', route)
-        self.assertIn('self.command != "POST"', route)
-        self.assertIn('rate_limited(self.authenticated_email() or "owner-admin"', route)
-        self.assertIn('action == "record_simulated_feedback"', route)
+        get_handler = source[source.index("def do_GET"):source.index("def do_PUT")]
+        post_handler = source[source.index("def do_POST"):]
+        get_route = get_handler[get_handler.index('path == "/api/clone-interface/gates"'):]
+        post_route = post_handler[post_handler.index('path == "/api/clone-interface/gates"'):]
+        self.assertNotIn('self.command != "POST"', get_route)
+        self.assertIn('self.clone_interface_token_authorized()', get_route)
+        self.assertIn('self.authorized()', get_route)
+        self.assertIn('self.command != "POST"', post_route)
+        self.assertIn('self.same_origin_request()', post_route)
+        self.assertIn('self.authorized()', post_route)
+        self.assertIn('rate_limited(self.authenticated_email() or "owner-admin"', post_route)
+        self.assertIn('action == "record_simulated_feedback"', post_route)
 
     def test_operator_panel_is_explicitly_simulation_only_and_uses_clone_api(self):
         from pathlib import Path
