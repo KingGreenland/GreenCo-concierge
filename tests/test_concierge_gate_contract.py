@@ -166,6 +166,27 @@ class GateContractTests(unittest.TestCase):
                 FakeActuator(),
             )
 
+    def test_outside_gate_does_not_query_window_authority_for_invalid_approval(self):
+        window = unittest.mock.Mock(return_value=True)
+        registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: True,
+            audit=lambda *args: None,
+            authorize_open_window=window,
+        )
+        registry.register(
+            GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller",
+                     requires_exploration_window=True),
+            FakeActuator(initial=GateState.CLOSED),
+        )
+        with self.assertRaisesRegex(GateActuatorError, "approval_reference_required"):
+            registry.set_state(
+                gate_id="OUTSIDE-ACCESS-CONTROL", state="OPEN", actor="owner",
+                purpose="final exploration",
+                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                approval_ref=" " * 181,
+            )
+        window.assert_not_called()
+
     def test_outside_access_gate_requires_closed_safe_state_and_bounded_duration(self):
         with self.assertRaisesRegex(GateActuatorError, "outside_gate_safe_state_must_be_closed"):
             self.registry.register(
