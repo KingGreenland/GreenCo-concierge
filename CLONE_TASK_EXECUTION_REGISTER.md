@@ -1789,3 +1789,37 @@ The task remains open until Station UI and backend integration are implemented, 
 - No deployment, migration, live gate activation, Matrix/DB write, credential change, network egress change, payment, paid action, Master or production action occurred.
 
 **Still open:** implement and verify the three-state NORMAL_OPERATIONAL/OPEN/CLOSED transition for each actual actuator; exhaustive evidence-based base/optional/security classification; entitlement propagation across every capability enforcement point; session/token/agent/connector revocation and containment; real isolated Clone runtime acceptance; exhaustive gate inventory. Do not mark CLONE-TASK-050 complete until these pass their own acceptance criteria.
+
+
+## 2026-12-11 — CLONE-TASK-051: Shared Concierge Station gate-controller foundation
+
+**Status: CONTROLLER FRAMEWORK IMPLEMENTED; source acceptance pending exact-head CI.**  
+**Scope:** isolated Clone branch only. No deployment, migration, live gate operation, Master or production changes.
+
+### Implemented
+- [x] Added `concierge_gate_contract.py` with one typed state model: `NORMAL_OPERATIONAL`, `OPEN`, `CLOSED`.
+- [x] Every registered adapter is required to implement all three states. Partial two-state adapters are rejected.
+- [x] OPEN requires configured owner, bounded purpose, timezone-aware future expiry, approval reference and subsystem read-back.
+- [x] All state changes require approval reference, durable pre-action and post-action audit, correlation ID and state read-back.
+- [x] Unknown gate, unsupported state, owner denial, audit failure and read-back mismatch fail closed.
+- [x] Added evidence-backed capability classes: `BASE`, `OPTIONAL`, `MANDATORY_SECURITY`, `UNCLASSIFIED`.
+- [x] Base capability evaluation is independent of paid license status.
+- [x] Optional capability evaluation requires identity, active license, named permission, applicable consent and safety.
+- [x] Mandatory security remains required and cannot be disabled by a missing/expired license.
+- [x] Unclassified capabilities remain unclassified; classification requires a traceable evidence reference and dependencies.
+- [x] Wired standardized state requests through the Concierge Station action dispatcher.
+- [x] Added universal Station UI controls for all three states. They are disabled until an actual owner-subsystem adapter is registered and verified.
+- [x] Added inventory fields for required states, adapter registration status, capability class and classification evidence status.
+- [x] Added focused tests for transitions, adapter completeness, authorization, bounded OPEN, audit/read-back, evidence classification, entitlement separation, base preservation, mandatory security and Station wiring.
+- [x] Added controller and tests to the Clone runtime manifest.
+- [x] Updated architecture document.
+
+### Deliberately not marked complete
+- The two existing actuators (Librarian Connection Checker and Clone internal test window) are still `adapter_pending` for the common three-state contract. Their existing legacy actions remain available through the current subsystem authority; no unsupported NORMAL_OPERATIONAL or CLOSED behavior is invented.
+- All other gates still require source/runtime identification, classification and dependency mapping before adapter creation.
+- No adapter is auto-registered. Each future adapter must be implemented and tested within its owning subsystem.
+- No actual entitlement enforcement has been propagated to every capability yet.
+- Supervisor database migration, disposable PostgreSQL acceptance, real Clone runtime verification, scanner/Matrix readiness and network-egress proof remain open.
+
+### Acceptance boundary
+The reusable controller framework can now accept gate adapters one by one. This task can be closed after exact-head compile/regression passes and the source review confirms the universal controls remain fail-closed. Operational acceptance of each individual gate remains a separate gate-identification and adapter-installation task.
