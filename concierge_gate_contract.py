@@ -65,6 +65,7 @@ class GateActuatorRegistry:
         self._specs: dict[str, GateSpec] = {}
         self._actuators: dict[str, GateActuator] = {}
         self._locks: dict[str, threading.RLock] = {}
+        self._open_expiries: dict[str, dict] = {}
 
     def register(self, spec: GateSpec, actuator: GateActuator) -> None:
         if not spec.gate_id or not spec.authority:
@@ -105,6 +106,72 @@ class GateActuatorRegistry:
         self._specs[spec.gate_id] = spec
         self._actuators[spec.gate_id] = actuator
         self._locks[spec.gate_id] = threading.RLock()
+
+    def expire_due_gates(self, *, now: datetime | None = None) -> list[dict]:
+        """Close owner-approved OPEN states whose bounded expiry has elapsed.
+
+        This method performs no scheduling by itself. A runtime worker must be
+        explicitly enabled after actuator commissioning; tests may call it with
+        a synthetic clock.
+        """
+        current = now or datetime.now().astimezone()
+        if current.tzinfo is None:
+            raise GateActuatorError("expiry_clock_timezone_required")
+        results = []
+        for gate_id, record in list(self._open_expiries.items()):
+            lock = self._locks.get(gate_id)
+            if lock is None:
+                continue
+            with lock:
+                if self._open_expiries.get(gate_id) != record:
+                    continue
+                try:
+                    expiry = datetime.fromisoformat(record["expires_at"].replace("Z", "+00:00"))
+                    if expiry.tzinfo is None:
+                        raise ValueError("expiry_timezone_missing")
+                except (KeyError, TypeError, ValueError):
+                    results.append({"gate_id": gate_id, "status": "HOLD",
+                                    "error": "stored_expiry_invalid"})
+                    continue
+                if current.astimezone(expiry.tzinfo) < expiry:
+                    continue
+                spec = self._specs[gate_id]
+                actuator = self._actuators[gate_id]
+                try:
+                    previous = actuator.get_state()
+                    if previous != spec.safe_state:
+                        actuator.set_state(
+                            spec.safe_state, actor=record["actor"],
+                            purpose="approved open period expired",
+                            expires_at=None, approval_ref=record["approval_ref"],
+                        )
+                    actual = actuator.get_state()
+                    if actual != spec.safe_state:
+                        raise GateActuatorError("gate_expiry_safe_state_unverified")
+                    correlation_id = "gate-expiry-" + uuid4().hex
+                    self._audit("gate_open_expired_closed", {
+                        "gate_id": gate_id,
+                        "previous_state": previous.value if isinstance(previous, GateState) else "UNKNOWN",
+                        "resulting_state": actual.value,
+                        "safe_state": spec.safe_state.value,
+                        "expired_at": expiry.isoformat(),
+                        "approval_ref": record["approval_ref"],
+                        "correlation_id": correlation_id,
+                    }, record["actor"], correlation_id)
+                    self._open_expiries.pop(gate_id, None)
+                    results.append({"gate_id": gate_id, "status": "CLOSED_AND_VERIFIED",
+                                    "state": actual.value})
+                except Exception as exc:
+                    try:
+                        actual = actuator.get_state()
+                    except Exception:
+                        actual = None
+                    results.append({
+                        "gate_id": gate_id, "status": "HOLD",
+                        "safe_state_verified": actual == spec.safe_state,
+                        "error": type(exc).__name__,
+                    })
+        return results
 
     def inventory(self) -> list[dict]:
         return [{
@@ -199,6 +266,13 @@ class GateActuatorRegistry:
                 "resulting_state": actual.value, "approval_ref": approval_ref,
                 "correlation_id": correlation_id,
             }, actor, correlation_id)
+            if requested == GateState.OPEN:
+                self._open_expiries[gate_id] = {
+                    "expires_at": expires_at, "actor": actor,
+                    "approval_ref": approval_ref, "correlation_id": correlation_id,
+                }
+            else:
+                self._open_expiries.pop(gate_id, None)
             return {
                 "gate_id": gate_id, "state": actual.value,
                 "previous_state": previous.value, "verified": True,
@@ -222,6 +296,8 @@ class GateActuatorRegistry:
                 except Exception:
                     actual_state = None
             actual = actual_state.value if isinstance(actual_state, GateState) else "UNKNOWN"
+            if actual_state == spec.safe_state:
+                self._open_expiries.pop(gate_id, None)
             try:
                 self._audit("gate_state_failed", {
                     "gate_id": gate_id, "previous_state": previous.value if previous else "UNKNOWN",
