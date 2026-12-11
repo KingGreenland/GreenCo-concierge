@@ -1309,98 +1309,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Clone Gate Control Plane status unavailable",
                                          "reason": type(exc).__name__})
             return
-        if path == "/api/admin/gate-control-plane/actuate":
-            if not is_clone_deployment():
-                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
-                return
-            if not self.same_origin_request():
-                self.json_response(403, {"error": "Cross-origin request rejected"})
-                return
-            actor = self.authenticated_email()
-            if not actor:
-                self.json_response(401, {"error": "Owner authentication required"})
-                return
-            if not self.secure_transport_request():
-                self.json_response(403, {"error": "HTTPS is required"})
-                return
-            if rate_limited(self.client_address[0], bucket_name="clone-gate-control", maximum=5):
-                self.json_response(429, {"error": "Gate Control Plane rate limit reached"})
-                return
-            payload = self.read_json(2000)
-            required = {"gate_id", "action"}
-            allowed = required | {"purpose", "session_id", "window_id", "duration_minutes", "reason"}
-            if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
-                self.json_response(400, {"error": "gate_id and action are required; unexpected fields are rejected"})
-                return
-            duration = payload.get("duration_minutes", 15)
-            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 30:
-                self.json_response(400, {"error": "duration_minutes must be an integer from 1 to 30"})
-                return
-            reason = payload.get("reason", "testing_window_complete")
-            if not isinstance(reason, str) or not reason.strip() or len(reason) > 160:
-                self.json_response(400, {"error": "reason must be 1 to 160 characters"})
-                return
-            try:
-                import clone_gate_control_plane
-                result = clone_gate_control_plane.actuate(
-                    gate_id=payload["gate_id"], action=payload["action"], actor=actor,
-                    purpose=payload.get("purpose", ""), session_id=payload.get("session_id"),
-                    window_id=payload.get("window_id"), duration_minutes=duration, reason=reason,
-                )
-                self.json_response(200, {"actuation": result})
-            except PermissionError:
-                self.json_response(403, {"error": "Configured owner identity required"})
-            except (clone_gate_control_plane.GateControlPlaneError,
-                    __import__("librarian_connection_checker").LibrarianCheckerError,
-                    __import__("clone_supervisor_gate_controller").GateControllerError,
-                    __import__("clone_supervisor_store").SupervisorStoreError) as exc:
-                self.json_response(409, {"error": "Gate action blocked", "reason": str(exc)})
-            except Exception as exc:
-                self.json_response(503, {"error": "Gate actuator unavailable",
-                                         "reason": type(exc).__name__})
-            return
-        if path == "/api/admin/connection-checker/actuate":
-            if not is_clone_deployment():
-                self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
-                return
-            if not self.same_origin_request():
-                self.json_response(403, {"error": "Cross-origin request rejected"})
-                return
-            actor = self.authenticated_email()
-            if not actor:
-                self.json_response(401, {"error": "Owner authentication required"})
-                return
-            if not self.secure_transport_request():
-                self.json_response(403, {"error": "HTTPS is required"})
-                return
-            if rate_limited(self.client_address[0], bucket_name="connection-checker-actuator", maximum=5):
-                self.json_response(429, {"error": "Connection Checker actuator rate limit reached"})
-                return
-            payload = self.read_json(2000)
-            if not isinstance(payload, dict) or payload.get("action") not in {"open", "close"}:
-                self.json_response(400, {"error": "An explicit open or close action is required"})
-                return
-            action = payload["action"]
-            allowed = {"action", "purpose"} if action == "open" else {"action", "session_id"}
-            if set(payload) - allowed:
-                self.json_response(400, {"error": "Unexpected actuator fields"})
-                return
-            try:
-                import librarian_connection_checker
-                result = librarian_connection_checker.owner_actuate_connection_checker(
-                    action=action, actor=actor,
-                    purpose=payload.get("purpose", ""),
-                    session_id=payload.get("session_id"),
-                )
-                self.json_response(200, {"actuator": result})
-            except PermissionError:
-                self.json_response(403, {"error": "Configured owner identity required"})
-            except librarian_connection_checker.LibrarianCheckerError as exc:
-                self.json_response(409, {"error": "Librarian gate action blocked", "reason": str(exc)})
-            except Exception as exc:
-                self.json_response(503, {"error": "Librarian gate actuator unavailable",
-                                         "reason": type(exc).__name__})
-            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
@@ -2918,6 +2826,98 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/api/admin/gate-control-plane/actuate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="clone-gate-control", maximum=5):
+                self.json_response(429, {"error": "Gate Control Plane rate limit reached"})
+                return
+            payload = self.read_json(2000)
+            required = {"gate_id", "action"}
+            allowed = required | {"purpose", "session_id", "window_id", "duration_minutes", "reason"}
+            if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
+                self.json_response(400, {"error": "gate_id and action are required; unexpected fields are rejected"})
+                return
+            duration = payload.get("duration_minutes", 15)
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 30:
+                self.json_response(400, {"error": "duration_minutes must be an integer from 1 to 30"})
+                return
+            reason = payload.get("reason", "testing_window_complete")
+            if not isinstance(reason, str) or not reason.strip() or len(reason) > 160:
+                self.json_response(400, {"error": "reason must be 1 to 160 characters"})
+                return
+            try:
+                import clone_gate_control_plane
+                result = clone_gate_control_plane.actuate(
+                    gate_id=payload["gate_id"], action=payload["action"], actor=actor,
+                    purpose=payload.get("purpose", ""), session_id=payload.get("session_id"),
+                    window_id=payload.get("window_id"), duration_minutes=duration, reason=reason,
+                )
+                self.json_response(200, {"actuation": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except (clone_gate_control_plane.GateControlPlaneError,
+                    __import__("librarian_connection_checker").LibrarianCheckerError,
+                    __import__("clone_supervisor_gate_controller").GateControllerError,
+                    __import__("clone_supervisor_store").SupervisorStoreError) as exc:
+                self.json_response(409, {"error": "Gate action blocked", "reason": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Gate actuator unavailable",
+                                         "reason": type(exc).__name__})
+            return
+        if path == "/api/admin/connection-checker/actuate":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            actor = self.authenticated_email()
+            if not actor:
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="connection-checker-actuator", maximum=5):
+                self.json_response(429, {"error": "Connection Checker actuator rate limit reached"})
+                return
+            payload = self.read_json(2000)
+            if not isinstance(payload, dict) or payload.get("action") not in {"open", "close"}:
+                self.json_response(400, {"error": "An explicit open or close action is required"})
+                return
+            action = payload["action"]
+            allowed = {"action", "purpose"} if action == "open" else {"action", "session_id"}
+            if set(payload) - allowed:
+                self.json_response(400, {"error": "Unexpected actuator fields"})
+                return
+            try:
+                import librarian_connection_checker
+                result = librarian_connection_checker.owner_actuate_connection_checker(
+                    action=action, actor=actor,
+                    purpose=payload.get("purpose", ""),
+                    session_id=payload.get("session_id"),
+                )
+                self.json_response(200, {"actuator": result})
+            except PermissionError:
+                self.json_response(403, {"error": "Configured owner identity required"})
+            except librarian_connection_checker.LibrarianCheckerError as exc:
+                self.json_response(409, {"error": "Librarian gate action blocked", "reason": str(exc)})
+            except Exception as exc:
+                self.json_response(503, {"error": "Librarian gate actuator unavailable",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})
