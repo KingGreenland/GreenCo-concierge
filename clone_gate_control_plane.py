@@ -72,7 +72,7 @@ GATES = (
     ),
     GateDefinition(
         "member_external_access", "Member external-integration grants",
-        "access_boundary.py", "permission_boundary", ("revoke_member_grant",),
+        "access_boundary.py", "permission_boundary", (),
         "Default-deny, member/resource/action-scoped grants with expiry, revocation and audit; connector enforcement is still pending.",
     ),
     GateDefinition(
@@ -221,19 +221,21 @@ def status() -> dict:
     import database
     import sandbox_runner
     import greenco_file_access
+    database_ready = states["librarian_connection_checker"]["ready"] is True
     states["database_access_boundary"].update(
-        state="configured" if database.database_writes_enabled() else "blocked",
-        ready=bool(database.database_writes_enabled()),
-        note="Configuration flags are not a substitute for the connected-database identity attestation above.",
+        state="attested" if database_ready else "blocked",
+        ready=database_ready,
+        note="Requires Clone isolation plus a successful read-only Checker schema query through the exact database identity gate.",
     )
     states["protected_diagnostics"].update(
         state="owner_approved" if database.protected_diagnostics_enabled() else "not_owner_approved",
         ready=bool(database.protected_diagnostics_enabled()),
     )
     states["member_external_access"].update(
-        state="default_deny",
-        ready=True,
+        state="grant_registry_ready_connector_integration_pending",
+        ready=False,
         evidence=access_boundary.capability_report(),
+        blockers=["external_connector_enforcement_not_integrated"],
     )
     states["creator_file_access"].update(
         state="policy_available",
