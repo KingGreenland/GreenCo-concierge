@@ -66,3 +66,38 @@ The current admin POST route is emergency-close-only. The Librarian batch itself
 ## Current disposition
 
 **OPEN — inventory and implementation are incomplete.** Source review confirms the existing Librarian session lifecycle and a Clone-only emergency-close endpoint, but does not yet provide a complete owner actuator, durable central registry/backend, exhaustive gate inventory, or operational acceptance. No live gate was opened, no external network access was enabled, and no Render, Matrix, Master, production, credential, database or paid resource was changed by this source review.
+
+
+## Expanded source inventory (review pass 2)
+
+A targeted source review of additional gate-bearing modules found these further controls. They are included in the live registry and deliberately remain non-toggleable unless the authoritative module already exposes a narrowly scoped action.
+
+| Control / gate | Authority | Classification | Current control-plane treatment |
+|---|---|---|---|
+| Clone DB access | database.py | Readiness preflight | Requires Clone service ID, owner-configured host/name, DB isolation flag and connected database identity. No override. |
+| Protected diagnostics | database.py / internal_test_database.py | Readiness preflight | Requires Clone identity and separate owner approval; read-only only. |
+| Member external-integration grants | access_boundary.py | Permission boundary | Default-deny member/resource/action-specific grants, expiry, revocation and audit. Connector enforcement is explicitly still pending. |
+| Creator-owned file access | greenco_file_access.py | Permission boundary | Verified identity, account ownership boundary, explicit ACL, step-up verification and owner approval for non-owner privileged changes. |
+| Librarian content admission | greenco_librarian_admission.py | Evidence/admission | Scanner callback, bounded file rules, provenance/quality and human approval; no global pass switch. |
+| AI evolution completion | greenco_ai_evolution_gate.py | Evidence/admission | Independent source/curriculum/domain/unit/integration/regression/security evidence and zero critical findings. |
+| IP clearance / production release | database.py / ip_guard_service.py | Evidence/admission | Blocks release until rights route, ownership, confidentiality, public disclosure, counsel, independent review, implementation and creator approval are recorded. |
+| Recovery eligibility | greenco_recovery.py / internal_recovery_controller.py | Evidence/admission | Validated clean artifact, isolation, health checks and explicit operator approval; decision layer does not execute recovery. |
+| Generated-code sandbox | sandbox_runner.py | Readiness preflight | Disabled by default; requires explicit sandbox group, compatible SDK/runtime, deny-all egress, owner authentication and per-run approval. |
+| Agent work-order approval | coordinator_work_orders.py / greenco_clone_control.py | Evidence/admission | Allow-listed Clone adapters and owner approval; queueing is not execution authority. |
+
+### Registry status semantics
+
+The control-plane status endpoint returns a row for each gate with its authority, classification, allowed actions, state, readiness flag and blockers. Readiness checks are not action buttons. Evidence/admission controls are reported as policy/evidence states and cannot be forced to PASS. Permission boundaries do not receive a central override.
+
+The member external-integration registry currently reports connector enforcement pending; this must remain blocked until every connector operation is shown to call the grant check immediately before use. The network-egress enforcement item remains unverified until a separate enforcement-point test proves deny-all behavior and bypass resistance. The internal test-window actuator remains non-operational until durable storage and runtime adapters are implemented.
+
+### Owner console
+
+The Clone owner console now contains a Gate Control section:
+- refreshes the central read-only inventory;
+- displays the Librarian gate state and session list;
+- allows the authenticated owner to request OPEN with a bounded purpose;
+- allows the authenticated owner to request CLOSE for a selected session;
+- displays blocked pending-transfer close outcomes without claiming closure.
+
+The console does not expose manual toggles for scanner, Matrix, DB isolation, IP, recovery, evolution, file-access, member permission, or network-enforcement gates. Those require evidence or their own authoritative workflows.
