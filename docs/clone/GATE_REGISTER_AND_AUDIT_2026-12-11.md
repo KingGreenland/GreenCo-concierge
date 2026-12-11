@@ -178,3 +178,9 @@ These test names establish that test coverage was authored; they do **not** esta
 
 ### Master To-Do reconciliation checkpoint
 - Canonical master To-Do file remains unidentified in the connected repository search. This register remains the durable interim crosswalk. No master-list item is marked complete solely from source inspection.
+
+
+## Master register location reconciliation — 2026-12-11
+- Canonical controlling master To-Do register recovered from repository tree: `CLONE_TASK_EXECUTION_REGISTER.md`.
+- Repair R-001 is cross-referenced to CLONE-TASK-014, CLONE-TASK-010 and CLONE-TASK-009; R-002 to CLONE-TASK-010/025; R-003/R-004 to CLONE-TASK-001/002/014/015/016/018/025.
+- Master register update committed as `209460cede3a8ec5c511d86a74abc7b9567b372c` on the isolated repair branch. The controlling task statuses remain open where runtime acceptance is still missing; only the specific objective-length defect and CI branch-trigger path are closed at source/CI level.
