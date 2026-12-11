@@ -1852,3 +1852,28 @@ Current known disposition:
 - No managed database or Matrix read/write/migration, no secret read/change, no worker activation, no egress/allowlist change, no paid provider, no spending, no Master/main action, and no production/customer data activity occurred.
 - Source repairs to #201 and #205 remain isolated on their PR branches until exact-head acceptance.
 - No source candidate has been installed on the hosted Clone during this checkpoint. The owner requested completed work be installed, but the standing no-Render restriction prevents that deployment route; keep installation as a blocked acceptance step rather than claiming completion.
+
+
+## Repair cross-reference — 2026-12-11
+
+### R-001 — Clone chat work-order objective length mismatch
+- **Mapped master task:** CLONE-TASK-014 (Concierge intake → Clone queue → specialist adapter → evidence → completion); supporting CLONE-TASK-010 (exact-candidate regression acceptance) and CLONE-TASK-009 (historical request reconciliation).
+- **Prior state:** CLONE-TASK-014 OPEN; CLONE-TASK-010 OPEN.
+- **Repair:** `greenco_clone_control.py` bounds queue objective to the durable 500-character contract and preserves the normalized request description separately (up to 1,800 characters). Added long/short request regression tests in `tests/test_clone_chat_routing.py`.
+- **Evidence:** commits `0a11f65c18646b4f3c850e7b2d95050880977585`, `d362bf079f2626235f6cf8d87002df2958963217`, `6d81740ea70e38f0648f62d2618233f0ecb5425c`; successful CI run `48829033959` on exact tested commit `6d81740...`; compile and regression steps passed. Initial run `48828098928` exposed one test-only whitespace normalization mismatch; corrected and retained in history.
+- **Status change:** the bounded objective defect is **CLOSED at source + CI regression level**. CLONE-TASK-010 remains OPEN because full browser/security/database/runtime acceptance is not complete. CLONE-TASK-014 remains OPEN because queue approval authority, worker dispatch, helper execution, worker-note/evidence readback and end-to-end Clone runtime acceptance are not yet verified.
+- **No deployment, merge, worker activation, live DB write, production change, spend or Master interaction occurred.**
+
+### R-002 — CI workflow branch filter omission
+- **Mapped master task:** CLONE-TASK-010 and CLONE-TASK-025 (register/reconciliation and truthful evidence).
+- **Repair:** added the Clone repair/audit branches to workflow pull-request/push filters; successful push workflow observed at run `48829033959`.
+- **Status:** CI trigger path is **VERIFIED WORKING** for this branch; keep the broader exact-head acceptance task open until all required suites/profiles are reconciled.
+
+### R-003 / R-004 — G-020 and G-022 activation/queue source audit
+- **Mapped master tasks:** CLONE-TASK-001, 002, 014, 015, 016, 018, 025.
+- **Finding:** source contains a separate Clone opt-in, Program Evolution opt-in, exact service identity and database-readiness eligibility check. Queue source enforces service scope, approval state, capabilities, same-scope completed dependencies, leases, retries and completion checkpoint evidence.
+- **Unresolved:** store-level `approve()` accepts a non-empty actor string; the authenticated owner/authority check must be confirmed in the API caller chain. Disposable DB integration, actual Clone queue-scope denial, worker heartbeat/restart and adapter evidence round-trip remain untested.
+- **Status:** source review recorded; no activation or DB mutation; CLONE-TASK-001/002/014/015/016/018 remain open.
+
+### Canonical register location recovered
+- This file, `CLONE_TASK_EXECUTION_REGISTER.md`, is the controlling master To-Do register. The earlier search missed it because code search was not returning file matches; the repository tree located it. Future repair records must be cross-referenced here, not only in the gate register.
