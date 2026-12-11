@@ -20,6 +20,11 @@ class GateControlProtocolTests(unittest.TestCase):
             observed_state="CLOSED", interlocks_verified=True,
             controller_id="SIMULATOR:test")
 
+    def test_simulation_adapter_uses_station_canonical_gate_ids(self):
+        import clone_gate_control_plane
+        self.assertIs(BASELINE_GATE_IDS, clone_gate_control_plane.PHYSICAL_BASELINE_GATE_IDS)
+        self.assertEqual(OUTSIDE_ACCESS_GATE_ID, clone_gate_control_plane.OUTSIDE_ACCESS_GATE_ID)
+
     def test_baseline_inventory_and_outside_boundary_are_distinct(self):
         snap = self.g.snapshot()
         self.assertEqual(len(BASELINE_GATE_IDS), 37)
