@@ -154,3 +154,14 @@ The new tests cover all three transitions, strict adapter registration, owner de
 
 ### Explicit remaining work
 This completes the reusable controller foundation, not the gate inventory itself. The two current legacy actuators (Librarian Checker and internal test window) are still marked `adapter_pending` for the standardized three-state contract. They must be migrated one at a time by the owner subsystem. All other discovered controls must be inventoried and classified from source/dependency/runtime evidence. The supervisor database migration remains unapplied, and no live Clone acceptance or deployment has occurred.
+
+
+### Exact-head verification — 2026-12-11
+
+- Tested source head: `8757b160710523ea5b3297ba8de567cf129672bf`.
+- GitHub Actions run #9973 / `48856046125`: **SUCCESS**.
+- `python -m compileall -q .`: PASS.
+- Full regression: **1,691 tests, 0 failures, 40 skipped**.
+- This exact head includes the common three-state framework, bounded per-gate OPEN duration, serialized per-gate state transitions, Station universal controls, stale-control fail-safe behavior, and the new focused tests.
+- No application source changes followed this tested head at the time of this record; subsequent updates are documentation only.
+- This is source/CI acceptance. No live gate adapter has been registered, no gate was opened/closed, and no runtime database migration or deployment occurred.
