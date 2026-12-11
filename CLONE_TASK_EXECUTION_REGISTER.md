@@ -1911,3 +1911,37 @@ A separate system audit register was created at `docs/gate-control/ADDITIONAL_SY
 Architecture reconciliation: PR #215 already contains a richer draft Concierge Station controller, three-state subsystem gate contract, durable internal test-window store/migration, licensing/permissions orchestration and owner-console UI. Its exact-head CI run 48856227555 passed 1,691 tests/40 skipped, but its branch is 279 commits ahead and 135 behind the current branch. Do not merge blindly. The current gate protocol is a separate physical-gate simulation and must be integrated as a distinct physical outside-access gate, not confused with the Librarian external-source gate or internal test-window supervisor.
 
 Open system audit: parent proxy forwarding-header trust, global CSP/CSRF hardening, process-local rate limiter behavior, owner-session revocation, gate-state persistence, runtime owner auth, actual 37-gate identity mapping, physical actuator/interlock engineering, and platform single-ingress proof. No Render, DB/Matrix, Master, production, or physical actuator action occurred.
+
+
+
+
+## 2026-12-11 — Concierge Station reconciliation branch
+
+**Branch:** `feature/clone-station-reconcile-2026-12-11` (branched from the current Clone gate-audit branch; no merge or deployment).  
+**Purpose:** Reconcile the existing draft Concierge Station controller architecture without blindly merging the stale PR #215 branch.
+
+### Source work ported and integrated
+
+- Ported the three-state `concierge_gate_contract`, `clone_gate_control_plane`, `concierge_station_controller`, supervisor controller/runtime/store, and their focused tests/docs from the draft Station work.
+- Integrated owner-only Station GET/action APIs and gate-control-plane status/actuation APIs into current Clone `app.py`; writes require owner session, explicit same-origin HTTPS, Clone scope and owner-identity rate limiting.
+- Added Librarian owner OPEN/CLOSE delegation. OPEN performs Clone DB isolation, malware-scanner and Matrix schema preflights; CLOSE seals first and waits for pending transfers to drain before reporting closed. Network egress remains disabled by this actuator.
+- Added the bounded supervisor PostgreSQL store, migration source, runtime adapter and private expiry recovery worker. The migration remains unapplied; the worker remains disabled without its dedicated secret.
+- Replaced the owner console with the Concierge Station view for gate coordination, licensing and permissions; linked the separate physical-gate simulation panel.
+- Added 37 physical gate placeholders plus `OUTSIDE-ACCESS-CONTROL` to the Station's canonical inventory. All remain adapter-pending. The outside gate is desired CLOSED / actual UNKNOWN until verified feedback. The simulation harness now imports the Station's canonical IDs.
+- Registered all new runtime modules, tests and docs in the portable Clone manifest and internal source-domain inventory; enabled CI on this reconciliation branch.
+
+### Verification
+
+GitHub Actions run 48872885405 on exact source/test commit `e9304bd27727f9a5997cf9d2aa0d65fc26f9a555` passed: Python compile passed; **1,874 tests passed, 41 skipped, zero failures**.
+
+### Acceptance still OPEN
+
+- Clone database identity/least-privilege runtime configuration and application of the supervisor migration remain owner-authorized tasks; no DB was contacted or modified by this work.
+- Backup/restore acceptance, dedicated supervisor recovery secret and worker startup remain unverified; internal test window stays fail-closed until all preflights pass.
+- Owner OAuth runtime configuration/sign-in remains unverified.
+- Librarian source-gate operation remains blocked until Clone DB isolation, scanner and Matrix preflights are real and green.
+- All 37 physical gates and outside access gate remain unvisited/unmapped; no hardware adapter, real feedback, interlock certification or physical operation exists.
+- External ingress header trust, single-ingress proof, egress policy verification, and broader CSP/CSRF/session/rate-limit hardening remain open.
+- The physical simulation panel is not an actuator and must not be represented as site acceptance.
+
+No Render access, database/Matrix action, Master/production modification, physical actuator operation, or deployment occurred.
