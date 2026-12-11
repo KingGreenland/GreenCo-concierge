@@ -43,6 +43,7 @@ class GateSpec:
     dependencies: tuple[str, ...] = ()
     max_open_seconds: int = 1800
     requires_exploration_window: bool = False
+    safe_state: GateState = GateState.CLOSED
 
 
 class GateActuator(Protocol):
@@ -81,6 +82,22 @@ class GateActuatorRegistry:
             raise GateActuatorError("classification_evidence_required")
         if set(spec.supported_states) != set(GateState):
             raise GateActuatorError("all_three_gate_states_required")
+        if spec.safe_state not in spec.supported_states:
+            raise GateActuatorError("gate_safe_state_not_supported")
+        try:
+            observed = actuator.get_state()
+        except Exception as exc:
+            raise GateActuatorError("gate_initial_state_unavailable") from exc
+        if not isinstance(observed, GateState):
+            raise GateActuatorError("gate_initial_state_invalid")
+        # Adapter registration is not accepted until its initial read-back and
+        # audit record have both succeeded.
+        correlation_id = "gate-register-" + uuid4().hex
+        self._audit("gate_adapter_registered", {
+            "gate_id": spec.gate_id, "authority": spec.authority,
+            "observed_state": observed.value, "safe_state": spec.safe_state.value,
+            "correlation_id": correlation_id,
+        }, "system:adapter-registration", correlation_id)
         self._specs[spec.gate_id] = spec
         self._actuators[spec.gate_id] = actuator
         self._locks[spec.gate_id] = threading.RLock()
@@ -94,6 +111,8 @@ class GateActuatorRegistry:
             "classification_evidence": spec.classification_evidence,
             "dependencies": list(spec.dependencies),
             "actuator_registered": spec.gate_id in self._actuators,
+            "safe_state": spec.safe_state.value,
+            "requires_exploration_window": spec.requires_exploration_window,
         } for spec in self._specs.values()]
 
     def set_state(self, *, gate_id: str, state: str, actor: str,
@@ -157,6 +176,8 @@ class GateActuatorRegistry:
         previous = None
         try:
             previous = actuator.get_state()
+            if not isinstance(previous, GateState):
+                raise GateActuatorError("gate_state_readback_invalid")
             self._audit("gate_state_requested", {
                 "gate_id": gate_id, "previous_state": previous.value,
                 "requested_state": requested.value, "purpose": purpose,
@@ -181,17 +202,34 @@ class GateActuatorRegistry:
             }
         except Exception as exc:
             try:
-                actual = actuator.get_state().value
+                actual_state = actuator.get_state()
             except Exception:
-                actual = "UNKNOWN"
+                actual_state = None
+            # An audit/read-back failure after a transition is not success. Drive
+            # the adapter to its declared safe state and verify that state.
+            if actual_state != spec.safe_state:
+                try:
+                    actuator.set_state(
+                        spec.safe_state, actor=actor,
+                        purpose="fail-safe after unverified gate transition",
+                        expires_at=None, approval_ref=approval_ref,
+                    )
+                    actual_state = actuator.get_state()
+                except Exception:
+                    actual_state = None
+            actual = actual_state.value if isinstance(actual_state, GateState) else "UNKNOWN"
             try:
                 self._audit("gate_state_failed", {
                     "gate_id": gate_id, "previous_state": previous.value if previous else "UNKNOWN",
                     "requested_state": requested.value, "actual_state": actual,
+                    "safe_state": spec.safe_state.value,
+                    "safe_state_verified": actual_state == spec.safe_state,
                     "error": type(exc).__name__, "correlation_id": correlation_id,
                 }, actor, correlation_id)
             except Exception:
                 pass
+            if actual_state != spec.safe_state:
+                raise GateActuatorError("gate_failure_safe_state_unverified") from exc
             if isinstance(exc, (GateActuatorError, PermissionError)):
                 raise
             raise GateActuatorError("gate_actuation_failed") from exc
@@ -251,30 +289,56 @@ def evaluate_capability(*, capability_class: str, identity_verified: bool,
 _registry: GateActuatorRegistry | None = None
 
 
+def _default_gate_audit(event: str, details: dict, actor: str, correlation_id: str) -> None:
+    """Persist gate audit and verified state in the dedicated Clone gate store."""
+    from datetime import datetime, timezone
+    import clone_gate_state_store
+
+    occurred_at = datetime.now(timezone.utc).isoformat()
+    observed = None
+    if event == "gate_adapter_registered":
+        observed = details.get("observed_state")
+    elif event == "gate_state_verified":
+        observed = details.get("resulting_state")
+    elif event == "gate_state_failed":
+        observed = details.get("actual_state")
+    gate_state = None
+    if observed in {state.value for state in GateState}:
+        gate_state = {
+            "gate_id": details["gate_id"], "state": observed,
+            "observed_at": occurred_at, "correlation_id": correlation_id,
+        }
+    clone_gate_state_store.persist_event({
+        "event_id": str(uuid4()), "event": event, "actor": actor,
+        "timestamp": occurred_at,
+        "details": {**details, "correlation_id": correlation_id},
+    }, gate_state=gate_state)
+
+
 def _default_registry() -> GateActuatorRegistry:
     global _registry
     if _registry is None:
         import owner_auth
-        import clone_supervisor_store
-
-        def audit(event: str, details: dict, actor: str, correlation_id: str) -> None:
-            clone_supervisor_store.audit(
-                event, {**details, "correlation_id": correlation_id},
-                actor=actor, window_id=correlation_id,
-            )
 
         _registry = GateActuatorRegistry(
             authorize_owner=lambda actor: (
                 isinstance(actor, str)
                 and actor.strip().lower() in owner_auth.allowed_emails()
             ),
-            audit=audit,
+            audit=_default_gate_audit,
         )
     return _registry
 
 
 def register_gate_actuator(spec: GateSpec, actuator: GateActuator) -> None:
-    """Register a real owner-subsystem adapter; call only from its Clone module."""
+    """Register a real owner-subsystem adapter after persisted/observed state reconciliation."""
+    import clone_gate_state_store
+    persisted = clone_gate_state_store.load_gate_states().get(spec.gate_id)
+    observed = actuator.get_state()
+    if not isinstance(observed, GateState):
+        raise GateActuatorError("gate_initial_state_invalid")
+    if persisted and persisted.get("state") != observed.value:
+        raise GateActuatorError("persisted_gate_state_mismatch")
     _default_registry().register(spec, actuator)
 
 
