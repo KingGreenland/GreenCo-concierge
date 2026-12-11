@@ -64,6 +64,14 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertIn("owner_supervisor_test_window_not_open", post_strings)
         self.assertIn("internal_window_is_open", post_strings)
 
+    def test_actuators_reject_missing_or_cross_gate_arguments(self):
+        with self.assertRaisesRegex(plane.GateControlPlaneError, "bounded_gate_purpose_required"):
+            plane.actuate(gate_id="librarian_connection_checker", action="open", actor="owner")
+        with self.assertRaisesRegex(plane.GateControlPlaneError, "librarian_session_id_required"):
+            plane.actuate(gate_id="librarian_connection_checker", action="close", actor="owner")
+        with self.assertRaisesRegex(plane.GateControlPlaneError, "supervisor_window_id_required"):
+            plane.actuate(gate_id="clone_internal_test_window", action="end", actor="owner")
+
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
             plane.actuate(gate_id="invented", action="open", actor="owner@example.test")
