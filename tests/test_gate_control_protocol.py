@@ -92,6 +92,41 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertEqual(outside["control_status"], "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED")
         self.assertFalse(snap["physical_actuation_enabled"])
 
+    def test_open_request_rejected_when_closed_state_has_unverified_interlocks(self):
+        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+            actor="owner", authorized=True, reason="close for interlock test")
+        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            command_id=command["command_id"], observed_state="CLOSED",
+            interlocks_verified=False, controller_id="SIMULATOR:test")
+        with self.assertRaisesRegex(GateControlError, "interlocks_must_be_verified"):
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+                actor="owner", authorized=True, reason="do not open with unverified interlocks")
+
+    def test_expired_window_cannot_be_reopened_until_close_feedback_is_verified(self):
+        self.prepare_outside_closed()
+        start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        with patch("gate_control_protocol._now", return_value=start):
+            self.g.open_final_test_window(actor="owner", authorized=True,
+                reason="scheduled final exploration", duration_seconds=60)
+            opened = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+                actor="owner", authorized=True, reason="final exploration",
+                function_id="final_full_system_exploration")
+        with patch("gate_control_protocol._now", return_value=start + timedelta(seconds=61)):
+            snap = self.g.snapshot()
+            with self.assertRaisesRegex(GateControlError, "outside_gate_closed_state_and_interlocks"):
+                self.g.open_final_test_window(actor="owner", authorized=True,
+                    reason="second final exploration", duration_seconds=60)
+        outside = next(row for row in snap["gates"] if row["gate_id"] == OUTSIDE_ACCESS_GATE_ID)
+        close_command_id = outside["pending_command_id"]
+        self.assertNotEqual(close_command_id, opened["command_id"])
+        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+            command_id=close_command_id, observed_state="CLOSED",
+            interlocks_verified=True, controller_id="SIMULATOR:test")
+        with patch("gate_control_protocol._now", return_value=start + timedelta(seconds=62)):
+            reopened = self.g.open_final_test_window(actor="owner", authorized=True,
+                reason="verified second final exploration", duration_seconds=60)
+        self.assertEqual(reopened["status"], "ACTIVE")
+
     def test_malformed_action_rejected_as_validation_error(self):
         with self.assertRaisesRegex(GateControlError, "action_must_be"):
             self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action=[],
