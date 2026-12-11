@@ -1714,6 +1714,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "Gate control panel unavailable"})
             return
         if path == "/api/clone-interface/gates":
+            if self.command != "POST":
+                self.json_response(405, {"error": "Gate-control commands require POST"})
+                return
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Gate control is available only on the isolated Clone"})
                 return
@@ -3243,6 +3246,17 @@ class Handler(BaseHTTPRequestHandler):
                         gate_id=payload.get("gate_id"), action=payload.get("state"),
                         actor=actor, authorized=True, reason=payload.get("reason"),
                         function_id=payload.get("function_id", "access"))
+                elif action == "record_simulated_feedback":
+                    allowed = {"action", "gate_id", "command_id", "observed_state", "interlocks_verified"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.record_simulated_feedback(
+                        gate_id=payload.get("gate_id"),
+                        command_id=payload.get("command_id"),
+                        observed_state=payload.get("observed_state"),
+                        interlocks_verified=payload.get("interlocks_verified"),
+                        controller_id="SIMULATOR:owner-panel",
+                    )
                 elif action == "release_override":
                     allowed = {"action", "gate_id"}
                     if set(payload) - allowed:
