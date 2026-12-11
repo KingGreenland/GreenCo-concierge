@@ -72,11 +72,16 @@ def persist_event(event: dict, gate_state: dict | None = None) -> None:
     state_json = None
     if gate_state is not None:
         gate_id = gate_state.get("gate_id") if isinstance(gate_state, dict) else None
-        state_value = gate_state.get("state") if isinstance(gate_state, dict) else None
-        if not isinstance(gate_id, str) or not gate_id or state_value not in {
-            "NORMAL_OPERATIONAL", "OPEN", "CLOSED",
-        }:
+        state_value = (
+            gate_state.get("observed_state", gate_state.get("state"))
+            if isinstance(gate_state, dict) else None
+        )
+        if (not isinstance(gate_id, str) or not gate_id.strip() or len(gate_id) > 80
+                or state_value not in {"UNKNOWN", "NORMAL_OPERATIONAL", "OPEN", "CLOSED"}):
             raise GateStateStoreError("invalid_gate_state")
+        for flag in ("override_active", "interlocks_verified"):
+            if flag in gate_state and not isinstance(gate_state[flag], bool):
+                raise GateStateStoreError("invalid_gate_state")
         try:
             state_json = json.dumps(gate_state, sort_keys=True, default=str)
         except (TypeError, ValueError):
