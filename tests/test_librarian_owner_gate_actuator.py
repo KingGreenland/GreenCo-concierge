@@ -58,11 +58,11 @@ class OwnerGateActuatorTests(unittest.TestCase):
              patch.object(librarian, "verify_clone_database_isolation", return_value=self.isolation), \
              patch.object(librarian.checker, "verify_schema"), \
              patch.object(librarian.checker, "status", side_effect=[active, closed]) as status, \
-             patch.object(librarian.checker, "seal") as seal:
+             patch.object(librarian.checker, "request_owner_close") as close_request:
             result = librarian.owner_actuate_connection_checker(
                 action="close", actor=self.owner, session_id="session-1"
             )
-        seal.assert_called_once_with("session-1", "owner:" + self.owner)
+        close_request.assert_called_once_with("session-1", "owner:" + self.owner)
         self.assertTrue(result["verified"])
         self.assertEqual(result["state"], "closed")
         self.assertEqual(status.call_count, 2)
@@ -82,7 +82,7 @@ class OwnerGateActuatorTests(unittest.TestCase):
                 librarian.owner_actuate_connection_checker(
                     action="close", actor=self.owner, session_id="session-1"
                 )
-        seal.assert_called_once()
+        close_request.assert_called_once()
         close.assert_not_called()
 
     def test_unknown_action_is_rejected(self):
