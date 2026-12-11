@@ -185,6 +185,7 @@ class GateControlProtocol:
         if _now() < expires and self._test_window.get("status") == "ACTIVE":
             return True
         if self._test_window.get("status") == "ACTIVE":
+            prior_window = deepcopy(self._test_window)
             self._test_window["status"] = "EXPIRED"
             self._test_window["expired_at"] = _iso()
             outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
@@ -194,7 +195,6 @@ class GateControlProtocol:
                 or outside.get("desired_state") != "CLOSED"
             )
             prior_gate = deepcopy(outside)
-            prior_window = deepcopy(self._test_window)
             outside["desired_state"] = "CLOSED"
             close_command_id = None
             if needs_close:
@@ -258,13 +258,13 @@ class GateControlProtocol:
         with self._lock:
             if not self._test_window:
                 raise GateControlError("no_test_window")
+            outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
             prior_window = deepcopy(self._test_window)
             prior_gate = deepcopy(outside)
             self._test_window["status"] = "CLOSED"
             self._test_window["closed_at"] = _iso()
             self._test_window["closed_by"] = str(actor)[:120]
             self._test_window["close_reason"] = str(reason)[:300]
-            outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
             needs_close_confirmation = (
                 outside["observed_state"] != "CLOSED"
                 or outside.get("pending_command_id") is not None
