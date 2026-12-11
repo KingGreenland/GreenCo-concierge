@@ -1237,7 +1237,38 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
     # contribution; it never claims the helper executed arbitrary domain actions.
     def support_worker(job: dict) -> dict:
         payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-        if payload.get("operation") != "cross_trained_support_review":
+        operation = payload.get("operation")
+        if operation in {"build_agent_training_assignment", "validate_agent_training_report"}:
+            if current_service_scope() != "clone":
+                raise WorkOrderError("Agent build-literacy training is Clone-only.")
+            import clone_agent_training
+            ai_id = _clean_text(payload.get("ai_id"), "ai_id", 120)
+            if operation == "build_agent_training_assignment":
+                assignment = clone_agent_training.build_training_assignment(
+                    ai_id, job["work_order_id"]
+                )
+                return {
+                    "verified": True,
+                    "completion_kind": "clone_agent_training_assignment",
+                    "evidence_ref": "clone-agent-training-assignment:" + job["work_order_id"],
+                    "assignment": assignment,
+                    "authority_granted": False,
+                    "execution_performed": False,
+                }
+            report = payload.get("report")
+            assignment = clone_agent_training.build_training_assignment(
+                ai_id, job["work_order_id"]
+            )
+            assessment = clone_agent_training.validate_agent_report(assignment, report)
+            return {
+                "verified": True,
+                "completion_kind": "clone_agent_training_assessment",
+                "evidence_ref": "clone-agent-training-assessment:" + job["work_order_id"],
+                "assessment": assessment,
+                "authority_granted": False,
+                "execution_performed": False,
+            }
+        if operation != "cross_trained_support_review":
             raise WorkOrderError("Unsupported cross-trained support operation.")
         ai_id = _clean_text(payload.get("ai_id"), "ai_id", 120)
         if current_service_scope() != "clone":
