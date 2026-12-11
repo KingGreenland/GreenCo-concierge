@@ -120,6 +120,7 @@ def plan_test_modes(component_id, *, owner_approved=False,
 # Explicit source-domain assignments for modules that do not fit safe filename heuristics.
 # These are inventory classifications, not claims that a module has passed runtime tests.
 SOURCE_DOMAIN_OVERRIDES = {
+    "content_governance.py": "governance",
     "advancement_classification.py": "governance",
     "advancement_reviews.py": "governance",
     "automation_capabilities.py": "orchestration",
