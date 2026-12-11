@@ -1494,3 +1494,16 @@ Verified issue #158's claimed unique modules against current Clone and PR #142 s
 ## 2026-12-09 — task 025 latest checkpoint
 
 Register updated with full PR/issue body audit, full #139/#166 changed-file inventories, issue #158 source correction, and exact-head workflow states. Latest security/regression run on `664f1d50c43ad93bf81f8cf09f35cd65fa21a0c7` was pending and component auto-connect queued; previous head `5f9d68b3e647a2ec340e756add01abe8905fa17e` had both workflows pass. Task 025 remains IN PROGRESS; task 024 remains OPEN. No merge, deployment, worker activation, DB write, Matrix gate change, or Master/main modification.
+
+
+## 2026-12-11 — founder sign-in redesign and phone concierge source acceptance
+
+Owner clarified Google Cloud is intentionally disabled on the phone and must not be a prerequisite. Added a first-party GreenCo owner password sign-in path on the isolated follow-up branch `feature/clone-founder-access-phone-concierge-voice`, PR #213. The new flow uses the existing authorized-owner email allowlist, a secret `OWNER_PASSWORD` environment variable (minimum 16 characters), an eight-hour Secure/HttpOnly/SameSite=Strict signed session, HTTPS enforcement, same-origin checks, and rate limiting. The session signing key is derived from the owner password if no separate `OWNER_SESSION_SECRET` exists; password rotation invalidates existing sessions. Google OAuth remains only as a legacy fallback and is not required.
+
+Protected the `/admin` and `/owner-app` page routes with server-side owner authentication; previously their page shells could be served without a session even though protected APIs required authentication. Added a dedicated first-party `/auth/login` page, owner-auth unit tests, and `docs/FOUNDER_ACCESS.md`. Added all new files to the Clone runtime manifest.
+
+Phone Concierge source implementation remains in the same isolated PR: installable mobile page, optional browser speech-to-text and device speech output, typed fallback, Clone-only endpoint/identity guards, microphone permission restricted to concierge surfaces, and website/owner-console entry points.
+
+Read-back source inspection verified 15 targeted invariants for the owner-auth and phone-concierge implementation. Focused tests are committed but have NOT been executed; GitHub returned no workflow runs or combined statuses for this head. No live sign-in, HTTP round-trip, microphone, device install, or browser voice test is claimed. Current deployed service remains unchanged; no merge or deployment. The remaining owner-access setup requires the founder to set `OWNER_PASSWORD` as a secret environment variable on the isolated Clone service, then sign in with an email already present in `OWNER_EMAILS`. Keep this blocked until configured and live-verified.
+
+Safety: no Google Cloud dependency, no password or token committed to source, no Matrix/database write, no production/Master change, no paid provider enablement, and no release authorization.
