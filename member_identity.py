@@ -177,19 +177,32 @@ def record_event(member_id, event_type, resource_type="account", resource_ref=No
 
 
 def identity_summary(member_id):
+    """Read an existing identity record without provisioning one as a GET side effect."""
     member_id = _member_uuid(member_id)
-    identity = ensure_identity(member_id)
-    with database.connection() as conn:
+    with database.application_read_only_connection() as conn:
+        identity = conn.execute("""
+            SELECT member_id::text AS user_id, concierge_id::text AS concierge_id,
+                   identity_version, created_at
+            FROM member_identity_registry WHERE member_id=%s::uuid
+        """, (member_id,)).fetchone()
         passkey_count = conn.execute("""
             SELECT COUNT(*) AS count FROM member_passkeys
             WHERE member_id=%s::uuid AND revoked_at IS NULL
         """, (member_id,)).fetchone()["count"]
+    if not identity:
+        return {
+            "user_id": member_id, "concierge_id": None, "identity_version": None,
+            "created_at": None, "active_passkeys": int(passkey_count),
+            "identity_status": "not_provisioned",
+            "biometric_data_stored_by_greenco": False,
+        }
     return {
         "user_id": identity["user_id"],
         "concierge_id": identity["concierge_id"],
         "identity_version": identity["identity_version"],
         "created_at": identity["created_at"].isoformat() if identity["created_at"] else None,
         "active_passkeys": int(passkey_count),
+        "identity_status": "provisioned",
         "biometric_data_stored_by_greenco": False,
     }
 
