@@ -98,6 +98,7 @@ def status() -> dict:
         state="configured" if owner_auth.configured() else "not_configured",
         ready=bool(owner_auth.configured()),
     )
+    isolation = None
     try:
         isolation = librarian_connection_checker.verify_clone_database_isolation()
         states["clone_database_isolation"].update(
@@ -108,18 +109,36 @@ def status() -> dict:
             state="blocked", blockers=[type(exc).__name__],
         )
 
-    try:
-        sessions = connection_checker_store.recent()
-        active = [row for row in sessions if row.get("status") == "active"]
+    # No Checker or Matrix database query is allowed before Clone DB identity
+    # attestation. Status inspection follows the same boundary as actuation.
+    if isolation:
+        try:
+            connection_checker_store.verify_schema()
+            sessions = connection_checker_store.recent()
+            active = [row for row in sessions if row.get("status") == "active"]
+            states["librarian_connection_checker"].update(
+                state="open" if active else "closed",
+                ready=True,
+                active_session_count=len(active),
+                sessions=sessions[:10],
+            )
+        except Exception as exc:
+            states["librarian_connection_checker"].update(
+                state="unknown", blockers=[type(exc).__name__],
+            )
+        try:
+            matrix = greenco_knowledge_matrix.verify_schema()
+            states["matrix_schema"].update(state="ready", ready=True, evidence=matrix)
+        except Exception as exc:
+            states["matrix_schema"].update(
+                state="blocked", blockers=[type(exc).__name__],
+            )
+    else:
         states["librarian_connection_checker"].update(
-            state="open" if active else "closed",
-            ready=True,
-            active_session_count=len(active),
-            sessions=sessions[:10],
+            state="blocked", blockers=["clone_database_isolation_not_attested"],
         )
-    except Exception as exc:
-        states["librarian_connection_checker"].update(
-            state="unknown", blockers=[type(exc).__name__],
+        states["matrix_schema"].update(
+            state="blocked", blockers=["clone_database_isolation_not_attested"],
         )
 
     try:
@@ -132,14 +151,6 @@ def status() -> dict:
         )
     except Exception as exc:
         states["malware_scanner"].update(
-            state="blocked", blockers=[type(exc).__name__],
-        )
-
-    try:
-        matrix = greenco_knowledge_matrix.verify_schema()
-        states["matrix_schema"].update(state="ready", ready=True, evidence=matrix)
-    except Exception as exc:
-        states["matrix_schema"].update(
             state="blocked", blockers=[type(exc).__name__],
         )
 
