@@ -69,3 +69,10 @@ No runtime installation, live route test, durable database persistence test, hos
 ## Regression integration findings
 
 The first full repository CI pass exposed missing Clone bundle-manifest and internal source-domain registrations for the new controller. Those were added: the controller, panel, focused test, and gate-control documents are now in the portable manifest; the controller is a named internal-test component and has an explicit source-domain classification. Subsequent full runs caught and corrected: the panel/controller CLOSED-versus-CLOSE value mismatch; repeated window-close command ID replacement; panel feedback command ID selection for non-outside gates; and a POST-only guard accidentally placed in the GET handler. The latest exact-head run above passes after these corrections.
+
+
+## Concierge Station integration status — 2026-12-11
+
+The main Owner Control Console is now the Concierge Station page with licensing/permissions and the software gate controls. The physical outside gate and 37 baseline site gates appear as unregistered inventory entries; they cannot be actuated from the Station until qualified adapters and site evidence exist. The separate `/gate-control` page is a simulation-only commissioning harness. It does not feed physical feedback into the Station and does not actuate hardware.
+
+Exact-head CI for the reconciliation branch: run 48872885405, commit `e9304bd27727f9a5997cf9d2aa0d65fc26f9a555`, **1,874 passed, 41 skipped, 0 failures**. Runtime installation, supervisor migration, durable physical gate state, owner login configuration, actual site mapping and hardware commissioning remain open.
