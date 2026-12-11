@@ -488,7 +488,7 @@ def controller() -> GateControlProtocol:
             import database
             if database.database_writes_enabled():
                 import clone_gate_state_store
-                _CONTROLLER = GateControlProtocol(state_store=clone_gate_state_store)
+                _CONTROLLER = GateControlProtocol(state_store=clone_gate_state_store.protocol_store)
         except Exception as exc:
             raise GateControlError("durable_gate_controller_unavailable_fail_closed") from exc
     return _CONTROLLER
