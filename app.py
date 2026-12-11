@@ -34,10 +34,10 @@ if (__name__ == "__main__"
                     if key.lower() not in {
                         "connection", "proxy-connection", "keep-alive", "transfer-encoding",
                         "te", "trailer", "upgrade", "content-length", "host",
-                        "forwarded", "x-forwarded-for", "x-forwarded-proto",
-                        "x-forwarded-host", "x-real-ip", "x-greenco-proxy-time",
-                        "x-greenco-proxy-nonce", "x-greenco-proxy-auth",
+                        "forwarded", "x-real-ip",
                     }
+                    and not key.lower().startswith("x-forwarded-")
+                    and not key.lower().startswith("x-greenco-proxy-")
                 }
                 expected_host = (
                     _clone_bootstrap_os.environ.get("GREENCO_PUBLIC_HOST", "").strip()
