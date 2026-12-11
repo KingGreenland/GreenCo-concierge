@@ -73,6 +73,27 @@ def parse_trusted_proxy_networks(value: str) -> tuple:
     return tuple(networks)
 
 
+def configuration_status(*, trusted_proxy_cidrs: str, secret: str | bytes) -> dict:
+    blockers = []
+    try:
+        networks = parse_trusted_proxy_networks(trusted_proxy_cidrs)
+        network_count = len(networks)
+    except ProxyTrustError as exc:
+        network_count = 0
+        blockers.append(str(exc))
+    try:
+        _secret_bytes(secret)
+        secret_configured = True
+    except ProxyTrustError as exc:
+        secret_configured = False
+        blockers.append(str(exc))
+    blockers.append("single_ingress_runtime_attestation_required")
+    return {"configured": network_count > 0 and secret_configured,
+            "trusted_proxy_network_count": network_count,
+            "shared_secret_configured": secret_configured,
+            "runtime_attested": False, "ready": False, "blockers": blockers}
+
+
 def build_trusted_forward_headers(*, inbound_headers, peer_ip: str,
                                   method: str, path: str,
                                   trusted_proxy_cidrs: str,
