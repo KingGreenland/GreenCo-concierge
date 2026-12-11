@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#09140e"><title>GreenCo Founder Sign In</title>
+<style>
+:root{color-scheme:dark;--bg:#09140e;--panel:#14251a;--line:#34513b;--text:#edf6ef;--muted:#a9b9ad;--lime:#baf477;--warn:#f1cd7d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 15% 0,#1b3824,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(100%,430px);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 18px 50px #0005}
+.brand{font-size:12px;letter-spacing:.16em;color:var(--lime);font-weight:850}h1{font-size:29px;line-height:1.1;margin:10px 0}p{color:var(--muted);font-size:13px}
+label{display:block;margin:15px 0 5px;font-size:12px;color:var(--muted)}input{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;background:#07120b;color:var(--text);font:inherit}button{width:100%;margin-top:18px;padding:13px;border:1px solid var(--lime);border-radius:11px;background:var(--lime);color:#102016;font-weight:850;font:inherit;cursor:pointer}button:disabled{opacity:.55}#status{min-height:26px;margin-top:14px;font-size:13px;color:var(--warn)}a{color:var(--lime)}.foot{border-top:1px solid var(--line);padding-top:14px;margin-top:18px;font-size:11px}
+</style></head><body><main><div class="brand">GREENCO GLOBAL · FOUNDER ACCESS</div><h1>Your system. Your authority.</h1>
+<p>Sign in with the GreenCo owner email and password configured for the isolated Clone. This sign-in does not use Google, Google Cloud, or a third-party identity provider.</p>
+<form id="login" autocomplete="on">
+<label for="email">GreenCo owner email</label><input id="email" name="username" type="email" autocomplete="username" inputmode="email" required maxlength="254" placeholder="Your authorized owner email">
+<label for="password">Owner password</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="16" maxlength="256" placeholder="Your private owner password">
+<button id="submit" type="submit">Sign in to GreenCo</button>
+</form><div id="status" role="status" aria-live="polite"></div>
+<div class="foot">Owner access is separate from member accounts. Keep your password private. If it has not yet been configured in the hosting service, this sign-in cannot succeed until that one-time setup is completed.</div>
+</main><script>
+(()=>{const form=document.getElementById("login"),status=document.getElementById("status"),button=document.getElementById("submit");form.addEventListener("submit",async e=>{e.preventDefault();status.textContent="Verifying founder credentials…";button.disabled=true;try{const response=await fetch("/auth/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.getElementById("email").value.trim(),password:document.getElementById("password").value})});let data={};try{data=await response.json()}catch(_){}if(!response.ok)throw new Error(data.error||"Sign-in was not accepted.");document.getElementById("password").value="";status.textContent="Founder access verified. Opening your owner console…";location.assign("/owner-app");}catch(err){status.textContent=err.message||"Sign-in is unavailable. Try again later.";}finally{button.disabled=false;}});})();
+</script></body></html>
