@@ -3390,6 +3390,15 @@ class Handler(BaseHTTPRequestHandler):
                         raise gate_control_protocol.GateControlError("unsupported_fields")
                     result = gate_controller.release_override(
                         gate_id=payload.get("gate_id"), actor=actor, authorized=True)
+                elif action == "program_bypass_check":
+                    allowed = {"action", "gate_id", "program_id", "function_id"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.program_bypass_check(
+                        gate_id=payload.get("gate_id"),
+                        program_id=payload.get("program_id"),
+                        function_id=payload.get("function_id"),
+                    )
                 else:
                     raise gate_control_protocol.GateControlError("unknown_action")
                 self.json_response(202, result)
