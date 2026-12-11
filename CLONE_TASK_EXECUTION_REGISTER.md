@@ -1941,3 +1941,11 @@ Current known disposition:
 - The new K-020 KJV ethics volume correctly increased the registered Clone knowledge-volume count from 23 to 24.
 - Exact-head regression exposed two stale count assertions: the all-agent source-access roster and the knowledge-matrix volume-manifest test. Updated both expected counts to 24 so the new registered volume is included in the acceptance set for every tested agent.
 - The earlier case-sensitive KJV policy assertion was also normalized in the subsequent head. Exact-head CI rerun pending.
+
+
+### Disposable KJV Matrix acceptance workflow source-boundary repair (2026-12-10)
+
+- The KJV acceptance workflow correctly passed its KJV parser/rights tests and the new KJV ethics policy tests, then failed on an unrelated stale business-seeder invocation because that seeder now requires an explicitly supplied local corpus directory.
+- Removed the automatic business corpus ingestion from this CI job; retained its source-parser tests and disposable Matrix indexing of the repository's authored business and KJV ethics guides.
+- Corrected the local business-guide retrieval assertion to match the current authored volume filename.
+- The workflow does not download full KJV or business corpora. It tests local knowledge-library indexing and retrieval only. Exact-head rerun pending.
