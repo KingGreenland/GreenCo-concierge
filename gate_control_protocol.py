@@ -1,0 +1,251 @@
+"""Clone-only gate control protocol and safe simulation adapter.
+
+This module records authorized control intent and simulated feedback only. It has
+no PLC, relay, GPIO, network, or physical actuator driver. A hardware adapter must
+be separately designed, certified, authorized, and independently commissioned.
+"""
+from __future__ import annotations
+
+import threading
+import uuid
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+BASELINE_GATE_IDS = tuple(f"GATE-{number:04d}" for number in range(1, 38))
+OUTSIDE_ACCESS_GATE_ID = "OUTSIDE-ACCESS-CONTROL"
+CLONE_ID = "greenco-concierge-evolution-test"
+MAX_TEST_WINDOW_SECONDS = 2 * 60 * 60
+
+
+class GateControlError(ValueError):
+    pass
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(value: datetime | None = None) -> str:
+    return (value or _now()).isoformat()
+
+
+class GateControlProtocol:
+    """Fail-closed, auditable, in-memory gate-control state machine for simulation."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._gates: dict[str, dict[str, Any]] = {
+            gate_id: {
+                "gate_id": gate_id, "kind": "internal_program_gate",
+                "observed_state": "UNKNOWN", "desired_state": None,
+                "program_id": None, "switch_id": None, "actuator_id": None,
+                "commissioning_status": "OPEN", "override_active": False,
+                "interlocks_verified": False, "last_feedback_at": None,
+                "pending_command_id": None,
+            }
+            for gate_id in BASELINE_GATE_IDS
+        }
+        self._gates[OUTSIDE_ACCESS_GATE_ID] = {
+            "gate_id": OUTSIDE_ACCESS_GATE_ID, "kind": "outside_access_boundary",
+            "observed_state": "CLOSED", "desired_state": "CLOSED",
+            "program_id": None, "switch_id": None, "actuator_id": None,
+            "commissioning_status": "OPEN", "override_active": False,
+            "interlocks_verified": False, "last_feedback_at": _iso(),
+            "pending_command_id": None,
+        }
+        self._test_window: dict[str, Any] | None = None
+        self._events: list[dict[str, Any]] = []
+        self._append_event("system", "controller_initialized", {
+            "clone_id": CLONE_ID, "outside_gate_default": "CLOSED",
+            "physical_actuation_enabled": False,
+        })
+
+    def _append_event(self, actor: str, event: str, details: dict[str, Any]) -> None:
+        self._events.append({
+            "event_id": str(uuid.uuid4()), "timestamp": _iso(),
+            "actor": str(actor)[:120], "event": event,
+            "details": deepcopy(details),
+        })
+        self._events = self._events[-2000:]
+
+    def _require_gate(self, gate_id: str) -> dict[str, Any]:
+        if not isinstance(gate_id, str) or gate_id not in self._gates:
+            raise GateControlError("unknown_gate_id")
+        return self._gates[gate_id]
+
+    def _window_active(self) -> bool:
+        if not self._test_window:
+            return False
+        expires = datetime.fromisoformat(self._test_window["expires_at"])
+        return _now() < expires and self._test_window.get("status") == "ACTIVE"
+
+    def open_final_test_window(self, *, actor: str, authorized: bool,
+                               reason: str, duration_seconds: int = 1800) -> dict:
+        if not authorized:
+            raise GateControlError("owner_authorization_required")
+        if not isinstance(reason, str) or len(reason.strip()) < 8 or len(reason) > 500:
+            raise GateControlError("specific_test_window_reason_required")
+        if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int):
+            raise GateControlError("duration_must_be_integer")
+        if not 60 <= duration_seconds <= MAX_TEST_WINDOW_SECONDS:
+            raise GateControlError("duration_out_of_range")
+        with self._lock:
+            if self._window_active():
+                raise GateControlError("test_window_already_active")
+            now = _now()
+            self._test_window = {
+                "window_id": str(uuid.uuid4()), "purpose": "final_full_system_exploration",
+                "status": "ACTIVE", "opened_by": str(actor)[:120],
+                "reason": reason.strip(), "opened_at": _iso(now),
+                "expires_at": _iso(now + timedelta(seconds=duration_seconds)),
+                "duration_seconds": duration_seconds,
+            }
+            self._append_event(actor, "final_test_window_opened", self._test_window)
+            return deepcopy(self._test_window)
+
+    def close_final_test_window(self, *, actor: str, authorized: bool,
+                                reason: str = "test window closed") -> dict:
+        if not authorized:
+            raise GateControlError("owner_authorization_required")
+        with self._lock:
+            if not self._test_window:
+                raise GateControlError("no_test_window")
+            self._test_window["status"] = "CLOSED"
+            self._test_window["closed_at"] = _iso()
+            self._test_window["closed_by"] = str(actor)[:120]
+            self._test_window["close_reason"] = str(reason)[:300]
+            outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
+            outside["desired_state"] = "CLOSED"
+            if outside["observed_state"] != "CLOSED":
+                outside["pending_command_id"] = str(uuid.uuid4())
+                outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
+            self._append_event(actor, "final_test_window_closed", {
+                "window_id": self._test_window["window_id"],
+                "outside_gate_observed_state": outside["observed_state"],
+                "physical_close_performed": False,
+            })
+            return {"window": deepcopy(self._test_window),
+                    "outside_gate": deepcopy(outside),
+                    "physical_close_performed": False}
+
+    def request_override(self, *, gate_id: str, action: str, actor: str,
+                         authorized: bool, reason: str,
+                         function_id: str = "access") -> dict:
+        if not authorized:
+            raise GateControlError("owner_authorization_required")
+        if action not in {"OPEN", "CLOSE"}:
+            raise GateControlError("action_must_be_OPEN_or_CLOSE")
+        if not isinstance(reason, str) or len(reason.strip()) < 4 or len(reason) > 500:
+            raise GateControlError("specific_reason_required")
+        if not isinstance(function_id, str) or not function_id.strip() or len(function_id) > 120:
+            raise GateControlError("function_id_required")
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            if action == "OPEN" and gate_id == OUTSIDE_ACCESS_GATE_ID:
+                final_test_open = self._window_active() and function_id == "final_full_system_exploration"
+                access_open = function_id == "access"
+                if not (final_test_open or access_open):
+                    raise GateControlError("outside_gate_open_requires_authorized_access_or_active_final_test_window")
+            if gate["observed_state"] == "UNKNOWN" and action == "OPEN":
+                raise GateControlError("unknown_observed_state_fails_closed")
+            command_id = str(uuid.uuid4())
+            prior = gate["observed_state"]
+            gate.update({
+                "desired_state": action, "override_active": True,
+                "pending_command_id": command_id,
+                "control_status": "COMMAND_PENDING_SIMULATION_ONLY",
+                "last_override_actor": str(actor)[:120],
+                "last_override_reason": reason.strip(),
+                "last_override_function": function_id,
+            })
+            self._append_event(actor, "override_requested", {
+                "command_id": command_id, "gate_id": gate_id,
+                "prior_observed_state": prior, "requested_state": action,
+                "function_id": function_id, "reason": reason.strip(),
+                "interlocks_checked": False, "physical_actuator_commanded": False,
+                "decision": "pending_simulated_feedback_and_interlock_validation",
+            })
+            return {"status": "command_pending_simulation_only",
+                    "command_id": command_id, "gate": deepcopy(gate),
+                    "physical_actuator_commanded": False, "bypass_authorized": False}
+
+    def record_simulated_feedback(self, *, gate_id: str, command_id: str,
+                                  observed_state: str, interlocks_verified: bool,
+                                  controller_id: str) -> dict:
+        if not isinstance(controller_id, str) or not controller_id.startswith("SIMULATOR:"):
+            raise GateControlError("only_explicit_simulator_feedback_is_supported")
+        if observed_state not in {"OPEN", "CLOSED"}:
+            raise GateControlError("feedback_state_invalid")
+        if not isinstance(interlocks_verified, bool):
+            raise GateControlError("interlocks_verified_must_be_boolean")
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            if not command_id or command_id != gate.get("pending_command_id"):
+                raise GateControlError("stale_or_conflicting_command_feedback")
+            expected = gate.get("desired_state")
+            gate["observed_state"] = observed_state
+            gate["last_feedback_at"] = _iso()
+            gate["interlocks_verified"] = interlocks_verified
+            gate["pending_command_id"] = None
+            if observed_state != expected or not interlocks_verified:
+                gate["control_status"] = "HOLD_FAIL_CLOSED"
+                gate["override_active"] = True
+                decision = "hold"
+            else:
+                gate["control_status"] = "SIMULATED_STATE_CONFIRMED"
+                decision = "simulated_state_confirmed_no_hardware_actuation"
+            self._append_event(controller_id, "simulated_actuator_feedback", {
+                "gate_id": gate_id, "command_id": command_id,
+                "desired_state": expected, "observed_state": observed_state,
+                "interlocks_verified": interlocks_verified,
+                "decision": decision, "physical_actuator_commanded": False,
+            })
+            return {"status": gate["control_status"], "gate": deepcopy(gate),
+                    "decision": decision, "physical_actuator_commanded": False}
+
+    def release_override(self, *, gate_id: str, actor: str,
+                         authorized: bool) -> dict:
+        if not authorized:
+            raise GateControlError("owner_authorization_required")
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            if gate.get("pending_command_id"):
+                raise GateControlError("pending_actuator_feedback_blocks_handoff")
+            if gate.get("observed_state") not in {"OPEN", "CLOSED"} or not gate.get("interlocks_verified"):
+                gate["control_status"] = "HOLD_FAIL_CLOSED"
+                raise GateControlError("state_and_interlocks_must_be_verified_before_handoff")
+            gate["override_active"] = False
+            gate["control_status"] = "RETURNED_TO_ASSOCIATED_PROGRAM"
+            self._append_event(actor, "override_released_program_handoff", {
+                "gate_id": gate_id, "observed_state": gate["observed_state"],
+                "interlocks_verified": True, "associated_program_id": gate.get("program_id"),
+            })
+            return {"status": gate["control_status"], "gate": deepcopy(gate)}
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            active = self._window_active()
+            window = deepcopy(self._test_window)
+            if window and window.get("status") == "ACTIVE" and not active:
+                window["status"] = "EXPIRED"
+            return {
+                "schema_version": "greenco.clone-gate-control.v1",
+                "clone_id": CLONE_ID, "master_concierge_connected": False,
+                "mode": "SIMULATION_ONLY_NO_PHYSICAL_ACTUATION",
+                "physical_actuation_enabled": False, "gate_count": len(self._gates),
+                "baseline_gate_ids": list(BASELINE_GATE_IDS),
+                "outside_access_gate_id": OUTSIDE_ACCESS_GATE_ID,
+                "outside_gate_default_state": "CLOSED",
+                "outside_gate_observed_state": self._gates[OUTSIDE_ACCESS_GATE_ID]["observed_state"],
+                "test_window": window, "test_window_active": active,
+                "gates": [deepcopy(v) for v in self._gates.values()],
+                "recent_events": deepcopy(self._events[-100:]),
+            }
+
+
+_CONTROLLER = GateControlProtocol()
+
+
+def controller() -> GateControlProtocol:
+    return _CONTROLLER
