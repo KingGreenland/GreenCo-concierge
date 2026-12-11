@@ -23,6 +23,15 @@ class FakeBackend:
     def authorize_owner(self, actor):
         return self.owner_allowed and actor == self.owner
 
+    def authorize_recovery(self, actor):
+        return actor == "clone-supervisor-recovery"
+
+    def reserve_window(self, window):
+        if self.get_active_windows():
+            return False
+        self.windows[window["window_id"]] = dict(window)
+        return True
+
     def preflight_test_window(self, actor):
         return dict(self.checks)
 
@@ -140,6 +149,15 @@ class ControllerTests(unittest.TestCase):
                 now=self.now + timedelta(minutes=1),
             )
         self.assertEqual(self.backend.windows[window["window_id"]]["status"], "restore_failed")
+
+    def test_window_requester_must_still_be_authorized_to_close(self):
+        window = self.controller.start_test_window(actor="founder", now=self.now)
+        self.backend.owner_allowed = False
+        with self.assertRaises(GateControllerError):
+            self.controller.end_test_window(
+                actor="founder", window_id=window["window_id"],
+                now=self.now + timedelta(minutes=1),
+            )
 
     def test_window_duration_is_bounded(self):
         with self.assertRaises(GateControllerError):
