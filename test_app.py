@@ -415,6 +415,28 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertFalse(result["operational_authorization"])
         self.assertFalse(result["physical_actuation_performed"])
 
+    def test_secure_transport_rejects_raw_forwarded_proto_and_requires_signed_local_proxy(self):
+        import trusted_proxy_headers
+        from unittest.mock import patch
+
+        request = type("Request", (), {})()
+        request.client_address = ("127.0.0.1", 43210)
+        request.command = "GET"
+        request.path = "/gate-control"
+        request.connection = object()
+        request.headers = {"X-Forwarded-Proto": "https"}
+        secret = "fixture-proxy-secret-material-at-least-32-bytes"
+        with patch.dict(os.environ, {"GREENCO_PROXY_SHARED_SECRET": secret}):
+            self.assertFalse(app.Handler.secure_transport_request(request))
+            request.headers = trusted_proxy_headers.build_trusted_forward_headers(
+                inbound_headers={"X-Forwarded-Proto": "https"},
+                peer_ip="203.0.113.8", method="GET", path="/gate-control",
+                trusted_proxy_cidrs="203.0.113.0/24", secret=secret,
+            )
+            self.assertTrue(app.Handler.secure_transport_request(request))
+            request.path = "/admin"
+            self.assertFalse(app.Handler.secure_transport_request(request))
+
     def test_participation_admin_endpoint_requires_authentication(self):
         status, _, body = self.request("/api/admin/participation-enrollments")
         self.assertEqual(status, 401)
