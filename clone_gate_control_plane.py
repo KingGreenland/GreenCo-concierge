@@ -121,6 +121,41 @@ GATES = (
         "clone_supervisor_runtime.py", "readiness_preflight", (),
         "A dedicated service secret authorizes internal expiry recovery; it cannot impersonate the owner or operate the Librarian gate.",
     ),
+    GateDefinition(
+        "member_evolution_consent", "Member evolution and rollback consent",
+        "concierge_evolution.py", "permission_boundary", (),
+        "Preference changes and rollback require explicit member confirmation; owner or agent cannot substitute consent.",
+    ),
+    GateDefinition(
+        "external_model_processing_consent", "External model processing and cost consent",
+        "model_gateway.py", "permission_boundary", (),
+        "Each external model request requires explicit data-processing and usage-cost approval.",
+    ),
+    GateDefinition(
+        "video_project_adaptation_consent", "Video project adaptation consent",
+        "video_evolution.py", "permission_boundary", (),
+        "Video adaptation proposals require project-specific consent before applying changes.",
+    ),
+    GateDefinition(
+        "speech_voice_identity_consent", "Speech and voice identity consent",
+        "greenco_ai_evolution_campaign.py", "evidence_admission", (),
+        "Microphone permission, speaker verification, synthetic disclosure and revocation must be enforced before speech or voice cloning.",
+    ),
+    GateDefinition(
+        "program_evolution_owner_approval", "Program evolution owner approval",
+        "program_evolution_ai.py", "evidence_admission", (),
+        "Material code, permission, production, spending and external changes remain held until explicit Clone owner approval.",
+    ),
+    GateDefinition(
+        "internal_test_simulator_safety", "Synthetic internal test simulator",
+        "internal_test_simulator.py / internal_test_system.py", "readiness_preflight", (),
+        "Fake adapters and synthetic test modes must deny real network, database writes and code execution.",
+    ),
+    GateDefinition(
+        "temporary_development_access", "Temporary development access",
+        "temporary_concierge_access.py", "permission_boundary", (),
+        "Disposable development access requires a separate owner token and must never authorize production or Master access.",
+    ),
 )
 
 
@@ -301,6 +336,49 @@ def status() -> dict:
         ready=True,
         note="Approval is scoped to allow-listed Clone work orders and does not authorize deployment or spending.",
     )
+    import concierge_evolution
+    import model_gateway
+    import video_evolution
+    import temporary_concierge_access
+    states["member_evolution_consent"].update(
+        state="member_confirmation_required",
+        ready=True,
+    )
+    states["external_model_processing_consent"].update(
+        state="processing_and_cost_consent_required",
+        ready=True,
+    )
+    states["video_project_adaptation_consent"].update(
+        state="project_specific_consent_required",
+        ready=True,
+    )
+    states["speech_voice_identity_consent"].update(
+        state="runtime_consent_enforcement_not_verified",
+        ready=False,
+        blockers=["speaker_identity_and_revocation_runtime_gate_not_verified"],
+    )
+    states["program_evolution_owner_approval"].update(
+        state="explicit_owner_approval_required",
+        ready=True,
+    )
+    states["temporary_development_access"].update(
+        state="enabled" if temporary_concierge_access.enabled() else "disabled_safe",
+        ready=True,
+    )
+    try:
+        import internal_test_simulator
+        simulation = internal_test_simulator.run_contract_suite()
+        safe = simulation.get("status") == "passed" and simulation.get("network_access") is False
+        states["internal_test_simulator_safety"].update(
+            state="synthetic_safe" if safe else "not_verified",
+            ready=safe,
+            evidence=simulation,
+            blockers=[] if safe else ["synthetic_simulator_safety_suite_not_passed"],
+        )
+    except Exception as exc:
+        states["internal_test_simulator_safety"].update(
+            state="unknown", blockers=[type(exc).__name__],
+        )
     try:
         import internal_recovery_controller
         recovery = internal_recovery_controller.recovery_manifest()
