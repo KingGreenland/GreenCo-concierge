@@ -26,7 +26,13 @@ def allowed_emails():
     return {item.strip().lower() for item in configured.split(",") if item.strip()}
 
 
-def configured():
+def password_login_configured():
+    # The founder can authenticate without a Google account or Google Cloud.
+    # OWNER_PASSWORD is stored only in the hosting provider's secret environment.
+    return bool(allowed_emails() and len(os.environ.get("OWNER_PASSWORD", "")) >= 16)
+
+
+def google_login_configured():
     return bool(
         os.environ.get("GOOGLE_CLIENT_ID")
         and os.environ.get("GOOGLE_CLIENT_SECRET")
@@ -36,11 +42,31 @@ def configured():
     )
 
 
+def configured():
+    return password_login_configured() or google_login_configured()
+
+
+def verify_owner_password(email, password):
+    email = str(email or "").strip().lower()
+    candidate = str(password or "")
+    expected = os.environ.get("OWNER_PASSWORD", "")
+    if not password_login_configured() or email not in allowed_emails():
+        # Perform a constant-time comparison even for an unknown owner address.
+        hmac.compare_digest(candidate.encode("utf-8"), b"invalid-owner-password")
+        return False
+    return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
+
+
 def _secret():
     value = os.environ.get("OWNER_SESSION_SECRET", "")
-    if len(value) < 32:
-        raise RuntimeError("Owner session signing secret is not configured")
-    return value.encode("utf-8")
+    if len(value) >= 32:
+        return value.encode("utf-8")
+    password = os.environ.get("OWNER_PASSWORD", "")
+    if len(password) >= 16:
+        # Domain-separated signing key; changing the owner password invalidates
+        # every prior owner session without requiring a second secret setting.
+        return hashlib.sha256(b"GreenCo owner session signing v1:" + password.encode("utf-8")).digest()
+    raise RuntimeError("Owner session signing secret or owner password is not configured")
 
 
 def _b64(data):
