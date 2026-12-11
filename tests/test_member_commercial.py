@@ -341,7 +341,7 @@ class MemberCommercialTests(unittest.TestCase):
         manager = MagicMock()
         manager.__enter__.return_value = conn
         with patch("member_commercial.database.connection", return_value=manager), patch(
-            "member_identity.record_event"
+            "member_identity.record_event_in_connection"
         ) as record_event:
             result = member_commercial.grant_license(
                 member_id,
@@ -355,6 +355,7 @@ class MemberCommercialTests(unittest.TestCase):
         self.assertEqual(result, license_id)
         conn.execute.return_value.fetchone.assert_called_once()
         record_event.assert_called_once_with(
+            conn,
             member_id,
             "license.assigned",
             "license",
