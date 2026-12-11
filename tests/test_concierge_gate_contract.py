@@ -208,7 +208,8 @@ class GateContractTests(unittest.TestCase):
                 "owner@example.test", "gate-correlation-1",
             )
         persist.assert_called_once()
-        event, state = persist.call_args.args
+        event = persist.call_args.args[0]
+        state = persist.call_args.kwargs["gate_state"]
         self.assertEqual(event["event"], "gate_state_verified")
         self.assertEqual(event["actor"], "owner@example.test")
         self.assertEqual(state["gate_id"], "GATE-0001")
