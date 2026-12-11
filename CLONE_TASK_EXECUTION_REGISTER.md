@@ -1877,3 +1877,11 @@ Current known disposition:
 
 ### Canonical register location recovered
 - This file, `CLONE_TASK_EXECUTION_REGISTER.md`, is the controlling master To-Do register. The earlier search missed it because code search was not returning file matches; the repository tree located it. Future repair records must be cross-referenced here, not only in the gate register.
+
+
+### R-004 authority caller trace — 2026-12-11
+- **Files inspected:** `app.py` (work-order approval route and auth helpers), `owner_auth.py`.
+- **Finding:** `/api/admin/coordination/work-orders/approve` requires same-origin validation, `self.authorized()`, a configured database, rate limiting, and a valid work-order ID before invoking the store. `self.authorized()` delegates to `authenticated_email()`, which delegates to `owner_auth.session_email()`. `owner_auth.session_email()` verifies the HMAC-signed, unexpired session and requires the email to remain in `OWNER_EMAILS`; session issuance itself also rejects emails outside that allowlist. Therefore the API caller does enforce configured owner allowlist authority before the store's actor-string parameter is populated.
+- **Additional confirmation:** worker-control endpoint is also same-origin + owner-session gated and, on Clone, refuses activation unless the explicit Clone worker flag is true and a database URL exists.
+- **Tests:** the successful exact-head CI run includes the repository regression suite; no live HTTP owner-session round-trip was performed in this session.
+- **Status:** the earlier authority concern is **CLOSED at source-review level**; G-022 remains OPEN for isolated DB integration and end-to-end queue/adapter evidence. G-020 remains OPEN for actual Clone DB readiness, heartbeat and restart evidence. No flags or credentials changed.
