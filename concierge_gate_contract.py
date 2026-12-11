@@ -68,10 +68,8 @@ class GateActuatorRegistry:
             and spec.classification_evidence.strip()
         ):
             raise GateActuatorError("classification_evidence_required")
-        if not spec.supported_states or GateState.NORMAL_OPERATIONAL not in spec.supported_states:
-            raise GateActuatorError("normal_operational_state_required")
-        if GateState.OPEN in spec.supported_states and GateState.CLOSED not in spec.supported_states:
-            raise GateActuatorError("open_requires_closed_state")
+        if set(spec.supported_states) != set(GateState):
+            raise GateActuatorError("all_three_gate_states_required")
         self._specs[spec.gate_id] = spec
         self._actuators[spec.gate_id] = actuator
 
@@ -114,6 +112,8 @@ class GateActuatorRegistry:
                 raise GateActuatorError("open_expiry_invalid") from None
             if expiry.tzinfo is None:
                 raise GateActuatorError("open_expiry_timezone_required")
+            if expiry <= datetime.now(expiry.tzinfo):
+                raise GateActuatorError("open_expiry_must_be_future")
         else:
             if expires_at is not None:
                 raise GateActuatorError("expiry_only_allowed_for_open")
