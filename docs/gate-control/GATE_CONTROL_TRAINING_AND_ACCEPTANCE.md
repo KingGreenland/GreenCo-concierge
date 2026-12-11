@@ -53,3 +53,8 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 ## Verification record — source-only pass
 
 Focused local test run against the gate-control module and panel fixture: **15 passed, 1 skipped**. The skipped check reads the full app.py source and was skipped only because the focused temporary fixture did not include app.py; the same check is included in the repository suite and must run in full-repository CI. Python byte-compilation passed for the module and test file. No exact-head GitHub Actions run is currently available for this branch. No runtime installation, live route test, database persistence test, or physical commissioning was performed.
+
+
+## Regression integration findings
+
+The first full repository CI pass exposed missing Clone bundle-manifest and internal source-domain registrations for the new controller. Those were added: the controller, panel, focused test, and gate-control documents are now in the portable manifest; the controller is a named internal-test component and has an explicit source-domain classification. The next full run then reached the new panel assertion and failed only because the test expected a whitespace-specific spelling of the same-origin fetch option. The assertion has been made whitespace-agnostic. A fresh full-repository run for the corrected head is pending; the prior failed run is not counted as a pass.
