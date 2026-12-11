@@ -78,7 +78,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertIn("not a claim that live AI development", body)
 
     def test_admin_page_is_served_without_caching(self):
-        status, headers, body = self.request("/admin")
+        status, headers, body = self.request("/admin", headers={"Authorization": "Bearer test-secret"})
         self.assertEqual(status, 200)
         self.assertIn("Private inquiry administration", body)
         self.assertIn("no-store", headers.get("Cache-Control", ""))
@@ -292,11 +292,10 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("product reference", body)
 
-    def test_admin_page_uses_google_owner_sign_in_not_shared_token(self):
-        status, _, body = self.request("/admin")
-        self.assertEqual(status, 200)
-        self.assertIn("Continue with Google", body)
-        self.assertIn("Only the two approved GreenCo owner Google accounts", body)
+    def test_admin_page_redirects_unauthenticated_visitors_to_owner_sign_in(self):
+        status, headers, body = self.request("/admin")
+        self.assertEqual(status, 303)
+        self.assertEqual(headers.get("Location"), "/auth/login")
         self.assertNotIn("greenco_admin_token", body)
         self.assertNotIn("Administrator token", body)
 
@@ -427,7 +426,7 @@ class ConciergeHTTPTests(unittest.TestCase):
         update.assert_called_once_with("GC-001", "verified", "supported", "Provider checked")
 
     def test_admin_page_includes_signed_agreement_evidence_panel(self):
-        status, _, body = self.request("/admin")
+        status, _, body = self.request("/admin", headers={"Authorization": "Bearer test-secret"})
         self.assertEqual(status, 200)
         self.assertIn("Signed product agreement records", body)
         self.assertIn("Record signed agreement", body)
