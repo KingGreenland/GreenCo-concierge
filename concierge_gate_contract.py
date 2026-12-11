@@ -172,13 +172,54 @@ class GateActuatorRegistry:
             }
         except Exception as exc:
             try:
-                actual = actuator.get_state().value
+                actual_state = actuator.get_state()
+                actual = actual_state.value
             except Exception:
+                actual_state = None
                 actual = "UNKNOWN"
+
+            # A failed transition must never leave a gate OPEN. This includes
+            # an adapter that changes its subsystem and then raises, and a
+            # failed close/normalization request whose read-back is still OPEN.
+            compensation = "not_required"
+            if requested == GateState.OPEN or previous == GateState.OPEN or actual == GateState.OPEN:
+                try:
+                    actuator.set_state(
+                        GateState.CLOSED, actor=actor,
+                        purpose="fail-closed compensation after unsuccessful transition",
+                        expires_at=None, approval_ref=approval_ref,
+                    )
+                    compensated_state = actuator.get_state()
+                    if compensated_state != GateState.CLOSED:
+                        raise GateActuatorError("gate_state_compensation_readback_mismatch")
+                    actual = compensated_state.value
+                    compensation = "closed_and_verified"
+                    self._audit("gate_state_compensated_closed", {
+                        "gate_id": gate_id, "requested_state": requested.value,
+                        "resulting_state": actual, "approval_ref": approval_ref,
+                        "correlation_id": correlation_id,
+                    }, actor, correlation_id)
+                except Exception as compensation_exc:
+                    compensation = "failed"
+                    try:
+                        actual = actuator.get_state().value
+                    except Exception:
+                        actual = "UNKNOWN"
+                    try:
+                        self._audit("gate_state_compensation_failed", {
+                            "gate_id": gate_id, "requested_state": requested.value,
+                            "actual_state": actual,
+                            "error": type(compensation_exc).__name__,
+                            "correlation_id": correlation_id,
+                        }, actor, correlation_id)
+                    except Exception:
+                        pass
+
             try:
                 self._audit("gate_state_failed", {
                     "gate_id": gate_id, "previous_state": previous.value if previous else "UNKNOWN",
                     "requested_state": requested.value, "actual_state": actual,
+                    "compensation": compensation,
                     "error": type(exc).__name__, "correlation_id": correlation_id,
                 }, actor, correlation_id)
             except Exception:
