@@ -80,7 +80,7 @@ def _safe_relative_path(value: Any) -> str | None:
         return None
     approved_migration_source = (
         len(parts) == 2 and parts[0] == "migrations"
-        and re.fullmatch(r"\\d{8}_[a-z0-9_]+\\.sql", filename) is not None
+        and re.fullmatch(r"\d{8}_[a-z0-9_]+\.sql", filename) is not None
     )
     if filename.endswith((".pem", ".key", ".p12", ".pfx", ".crt", ".cer", ".db", ".sqlite", ".sqlite3", ".log", ".zip", ".tar", ".gz", ".bak", ".dump")):
         return None
