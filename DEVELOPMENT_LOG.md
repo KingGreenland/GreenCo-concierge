@@ -1550,3 +1550,11 @@ Safety: no Google Cloud dependency, no password or token committed to source, no
 - Regression testing showed the new K-020 ethics guide increased the authored Clone knowledge-volume count from 23 to 24.
 - Updated the volume-count assertions in the knowledge-matrix test and all-agent workbench roster test to 24. This keeps the new KJV policy included in the same source-access acceptance applied to every registered agent.
 - Exact-head regression and disposable PostgreSQL acceptance reruns pending.
+
+
+### 2026-12-10 — Disposable knowledge acceptance made local-source-only
+
+- The KJV policy and parser tests passed in the updated disposable PostgreSQL workflow. The workflow then encountered an unrelated stale business-source ingestion command that now requires an explicitly supplied local corpus directory.
+- Removed that automatic corpus-ingestion command and retained source-parser tests plus disposable Matrix indexing/retrieval of authored local knowledge guides.
+- Corrected the business-guide retrieval title check to match the current Clone library filename. No external source corpus or full KJV text is downloaded by this acceptance path.
+- Exact-head workflow rerun pending.
