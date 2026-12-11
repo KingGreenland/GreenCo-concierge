@@ -1574,3 +1574,6 @@ Exact-head GitHub Actions run 48872885405 at `e9304bd27727f9a5997cf9d2aa0d65fc26
 
 
 2026-12-11 additional system scan: the full Clone `do_GET` handler contained 12 distinct component schema initializers, 13 calls to core `database.initialize()` (including retention/deletion cleanup), and an AI-registry `ensure_schema()` call. Member GETs also provisioned baseline licenses and identity records. Replaced all of these with Clone-attested read-only schema preflights; removed GET baseline entitlement creation; made identity summary read-only. Static source check now finds zero `.initialize()`, zero `database.initialize()`, and zero baseline-license ensure calls in `do_GET`. Regression coverage added; exact-head CI pending.
+
+
+Additional GET scan found the federation message poll route updated outbound messages to `delivered` during GET. Replaced it with `list_outbound`, a Clone-attested read-only SELECT; message acknowledgement remains a separate explicit operation. HMAC nonce persistence remains an intentional replay-protection write. Added route and behavior tests; exact-head CI pending.
