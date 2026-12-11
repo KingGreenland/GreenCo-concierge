@@ -9,6 +9,7 @@ class GateStateStoreTests(unittest.TestCase):
         conn = MagicMock()
         conn.execute.return_value.fetchone.return_value = {
             "states": "clone_gate_states",
+            "protocol_states": "clone_gate_protocol_states",
             "events": "clone_gate_events",
             "gate_index": "clone_gate_events_gate_idx",
         }
@@ -25,7 +26,8 @@ class GateStateStoreTests(unittest.TestCase):
     def test_schema_verification_fails_closed_when_migration_is_missing(self):
         conn = MagicMock()
         conn.execute.return_value.fetchone.return_value = {
-            "states": None, "events": "clone_gate_events", "gate_index": None,
+            "states": None, "protocol_states": None,
+            "events": "clone_gate_events", "gate_index": None,
         }
         manager = MagicMock()
         manager.__enter__.return_value = conn
@@ -63,6 +65,38 @@ class GateStateStoreTests(unittest.TestCase):
         self.assertEqual(conn.execute.call_count, 2)
         self.assertIn("INSERT INTO clone_gate_states", conn.execute.call_args_list[0].args[0])
         self.assertIn("INSERT INTO clone_gate_events", conn.execute.call_args_list[1].args[0])
+
+    def test_protocol_state_is_written_to_separate_table_from_actuator_state(self):
+        conn = MagicMock()
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        event = {
+            "event_id": "22222222-2222-4222-8222-222222222222",
+            "event": "simulated_actuator_feedback", "actor": "SIMULATOR:test",
+            "timestamp": "2026-12-11T21:00:00+00:00", "details": {},
+        }
+        state = {
+            "gate_id": "GATE-0001", "observed_state": "CLOSED",
+            "override_active": False, "interlocks_verified": True,
+        }
+        with patch.object(store, "verify_schema"), \
+             patch.object(store.database, "connection", return_value=manager):
+            store.persist_protocol_event(event, state)
+        self.assertIn("INSERT INTO clone_gate_protocol_states", conn.execute.call_args_list[0].args[0])
+        self.assertIn("INSERT INTO clone_gate_events", conn.execute.call_args_list[1].args[0])
+
+    def test_protocol_state_loader_uses_its_own_table(self):
+        conn = MagicMock()
+        conn.execute.return_value.fetchall.return_value = [
+            {"gate_id": "GATE-0001", "state": '{"observed_state":"UNKNOWN"}'},
+        ]
+        manager = MagicMock()
+        manager.__enter__.return_value = conn
+        with patch.object(store, "verify_schema"), \
+             patch.object(store.database, "application_read_only_connection", return_value=manager):
+            result = store.load_protocol_gate_states()
+        self.assertEqual(result["GATE-0001"]["observed_state"], "UNKNOWN")
+        self.assertIn("clone_gate_protocol_states", conn.execute.call_args.args[0])
 
     def test_invalid_event_uuid_is_rejected_before_schema_or_database_access(self):
         with patch.object(store, "verify_schema") as verify:
