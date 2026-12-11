@@ -95,4 +95,4 @@ Exact-head CI for the reconciliation branch: run 48872885405, commit `e9304bd277
 - [x] Dedicated Clone gate state/audit store is wired to the three-state actuator contract and appears as its own readiness preflight, not as a physical gate. Adapter registration reconciles persisted state with actual read-back. Audit failure triggers safe-state recovery and verified read-back.
 - [x] Outside access gate is CLOSED-safe, cannot be registered without an independent final-exploration-window policy, and has a 30-minute maximum OPEN duration. No window authority or hardware adapter is currently registered.
 
-**Regression evidence:** run 48881366030, source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`, 1,923 passed, 41 skipped, zero failures. CodeQL pending. Runtime migrations remain unapplied.
+**Regression evidence:** run 48881366030, source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`, 1,923 passed, 41 skipped, zero failures. CodeQL run 48881374483 completed successfully on the same source/test SHA.. Runtime migrations remain unapplied.
