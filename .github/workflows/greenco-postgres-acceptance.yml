@@ -97,10 +97,8 @@ jobs:
 
       - name: Test business-source extraction and host allowlist
         run: python -m unittest discover -s tests -p 'test_us_business_knowledge_seed.py' -v
-      - name: Download and index official U.S. business guidance into disposable PostgreSQL
-        env:
-          GREENCO_BUSINESS_KNOWLEDGE_JURISDICTION: US
-        run: python scripts/seed_us_business_knowledge.py
+      - name: Keep full official-source ingestion gated on an explicitly supplied local corpus
+        run: echo "External business-source full-text ingestion is not part of this CI run; it requires a separately supplied, reviewed local corpus."
 
       - name: Index local business and morality guides into the disposable knowledge matrix
         run: |
@@ -111,7 +109,7 @@ jobs:
           if result["errors"]:
               raise SystemExit("Local knowledge indexing reported errors")
           business = matrix.search("business administration governance accounting", limit=10, jurisdiction_code="US")
-          if not any("business_administration" in item["title"].lower() for item in business):
+          if not any("business-management-administration-and-controls" in item["title"].lower() for item in business):
               raise SystemExit("Business administration guide was not retrievable")
           morality = matrix.search("truthfulness honesty stewardship", limit=10)
           if not any("king-james-version-ethics-and-moral-guidance" in item["title"].lower() for item in morality):
