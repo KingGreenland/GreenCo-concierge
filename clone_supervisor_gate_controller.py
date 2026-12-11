@@ -29,6 +29,12 @@ class GateBackend(Protocol):
     """Durable adapter. It must implement atomic Clone-only state changes."""
 
     def authorize_owner(self, actor: str) -> bool: ...
+    def authorize_recovery(self, actor: str) -> bool:
+        """Authorize only the narrowly scoped Clone recovery service identity."""
+        ...
+    def reserve_window(self, window: dict) -> bool:
+        """Atomically reserve a window only when no other active window exists."""
+        ...
     def preflight_test_window(self, actor: str) -> dict[str, bool]:
         """Return verified results for every REQUIRED_PREFLIGHTS entry."""
         ...
@@ -104,7 +110,8 @@ class CloneSupervisorGateController:
             "status": "opening",
             "external_source_gate": "forced_closed",
         }
-        self.backend.save_window(window)
+        if not self.backend.reserve_window(window):
+            raise GateControllerError("test_window_already_active")
         self.backend.audit("test_window_requested", {
             "window_id": window_id, "actor": actor, "scope": "clone_only",
             "duration_minutes": duration_minutes,
@@ -170,8 +177,8 @@ class CloneSupervisorGateController:
         if not matches:
             raise GateControllerError("active_test_window_not_found")
         window = matches[0]
-        if actor != window.get("actor") and not self.backend.authorize_owner(actor):
-            raise GateControllerError("window_owner_or_requester_required")
+        if not (self.backend.authorize_owner(actor) or self.backend.authorize_recovery(actor)):
+            raise GateControllerError("owner_or_recovery_authorization_required")
 
         errors = []
         try:
