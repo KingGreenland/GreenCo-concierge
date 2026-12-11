@@ -201,29 +201,30 @@ class GateControlProtocol:
                          function_id: str = "access") -> dict:
         if not authorized:
             raise GateControlError("owner_authorization_required")
-        if not isinstance(action, str) or action not in {"OPEN", "CLOSE"}:
-            raise GateControlError("action_must_be_OPEN_or_CLOSE")
+        if not isinstance(action, str) or action not in {"OPEN", "CLOSED", "CLOSE"}:
+            raise GateControlError("action_must_be_OPEN_or_CLOSED")
+        target_state = "OPEN" if action == "OPEN" else "CLOSED"
         if not isinstance(reason, str) or len(reason.strip()) < 4 or len(reason) > 500:
             raise GateControlError("specific_reason_required")
         if not isinstance(function_id, str) or not function_id.strip() or len(function_id) > 120:
             raise GateControlError("function_id_required")
         with self._lock:
             gate = self._require_gate(gate_id)
-            if action == "OPEN" and gate_id == OUTSIDE_ACCESS_GATE_ID:
+            if target_state == "OPEN" and gate_id == OUTSIDE_ACCESS_GATE_ID:
                 final_test_open = self._window_active() and function_id == "final_full_system_exploration"
                 access_open = function_id == "access"
                 if not (final_test_open or access_open):
                     raise GateControlError("outside_gate_open_requires_authorized_access_or_active_final_test_window")
-            if gate["observed_state"] == "UNKNOWN" and action == "OPEN":
+            if gate["observed_state"] == "UNKNOWN" and target_state == "OPEN":
                 raise GateControlError("unknown_observed_state_fails_closed")
-            if action == "OPEN" and not gate.get("interlocks_verified"):
+            if target_state == "OPEN" and not gate.get("interlocks_verified"):
                 raise GateControlError("interlocks_must_be_verified_before_open_request")
             if gate.get("pending_command_id"):
                 raise GateControlError("pending_command_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
             prior = gate["observed_state"]
             gate.update({
-                "desired_state": action, "override_active": True,
+                "desired_state": target_state, "override_active": True,
                 "pending_command_id": command_id,
                 "control_status": "COMMAND_PENDING_SIMULATION_ONLY",
                 "last_override_actor": str(actor)[:120],
@@ -232,7 +233,7 @@ class GateControlProtocol:
             })
             self._append_event(actor, "override_requested", {
                 "command_id": command_id, "gate_id": gate_id,
-                "prior_observed_state": prior, "requested_state": action,
+                "prior_observed_state": prior, "requested_state": target_state,
                 "function_id": function_id, "reason": reason.strip(),
                 "interlocks_checked": False, "physical_actuator_commanded": False,
                 "decision": "pending_simulated_feedback_and_interlock_validation",
