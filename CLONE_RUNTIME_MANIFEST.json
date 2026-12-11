@@ -303,7 +303,10 @@
     "tests/test_member_commercial.py",
     "tests/test_database_read_only_schema.py",
     "tests/test_member_identity.py",
-    "tests/test_secure_concierge_transport.py"
+    "tests/test_secure_concierge_transport.py",
+    "clone_gate_state_store.py",
+    "migrations/20261211_clone_gate_state.sql",
+    "migrations/20261211_clone_supervisor.sql"
   ],
   "excluded_paths": [
     ".git/",
