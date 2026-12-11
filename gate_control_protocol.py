@@ -130,8 +130,13 @@ class GateControlProtocol:
             self._test_window["closed_by"] = str(actor)[:120]
             self._test_window["close_reason"] = str(reason)[:300]
             outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
+            needs_close_confirmation = (
+                outside["observed_state"] != "CLOSED"
+                or outside.get("pending_command_id") is not None
+                or outside.get("desired_state") != "CLOSED"
+            )
             outside["desired_state"] = "CLOSED"
-            if outside["observed_state"] != "CLOSED":
+            if needs_close_confirmation:
                 outside["pending_command_id"] = str(uuid.uuid4())
                 outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
             self._append_event(actor, "final_test_window_closed", {
@@ -148,7 +153,7 @@ class GateControlProtocol:
                          function_id: str = "access") -> dict:
         if not authorized:
             raise GateControlError("owner_authorization_required")
-        if action not in {"OPEN", "CLOSE"}:
+        if not isinstance(action, str) or action not in {"OPEN", "CLOSE"}:
             raise GateControlError("action_must_be_OPEN_or_CLOSE")
         if not isinstance(reason, str) or len(reason.strip()) < 4 or len(reason) > 500:
             raise GateControlError("specific_reason_required")
