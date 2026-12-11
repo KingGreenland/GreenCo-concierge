@@ -79,7 +79,7 @@ class GateStateStoreTests(unittest.TestCase):
             "gate_id": "GATE-0001", "observed_state": "CLOSED",
             "override_active": False, "interlocks_verified": True,
         }
-        with patch.object(store, "verify_schema"), \
+        with patch.object(store, "verify_protocol_schema"), \
              patch.object(store.database, "connection", return_value=manager):
             store.persist_protocol_event(event, state)
         self.assertIn("INSERT INTO clone_gate_protocol_states", conn.execute.call_args_list[0].args[0])
@@ -92,7 +92,7 @@ class GateStateStoreTests(unittest.TestCase):
         ]
         manager = MagicMock()
         manager.__enter__.return_value = conn
-        with patch.object(store, "verify_schema"), \
+        with patch.object(store, "verify_protocol_schema"), \
              patch.object(store.database, "application_read_only_connection", return_value=manager):
             result = store.load_protocol_gate_states()
         self.assertEqual(result["GATE-0001"]["observed_state"], "UNKNOWN")
