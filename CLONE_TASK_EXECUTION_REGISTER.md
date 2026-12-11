@@ -1773,3 +1773,19 @@ The task remains open until Station UI and backend integration are implemented, 
 **Not yet implemented or accepted:** three-state NORMAL_OPERATIONAL/OPEN/CLOSED transitions for each real actuator; exhaustive base/optional/security classification; entitlement evaluation across every capability; revocation propagation to all session/token/agent/connector enforcement points; verified incident containment; independent runtime acceptance. These remain open and must not be inferred from the Station UI or controller facade.
 
 **No live actions:** no merge, deployment, migration, Matrix write, live gate operation, credential change, network-egress change, payment, paid service, Master or production action.
+
+
+### 2026-12-11 — CLONE-TASK-050 verification checkpoint
+
+**Status: Station source integration and automated regression PASS; runtime acceptance and remaining architecture work OPEN.**
+
+- Exact tested source head: `e619901e2adb91b2c26caacad4ddf1c3196f8a6e`.
+- GitHub Actions run #9949 / `48852204783`: **SUCCESS**.
+- `python -m compileall -q .`: PASS.
+- `python -m unittest discover -v`: **1,676 tests, 0 failures, 40 skipped**.
+- The first full run of the central Station changes caught a stale UI source-contract test that expected the previous direct member-commercial endpoints. The UI had already been moved to the central Station facade; the test was updated to assert the new facade paths and actions. The corrected exact-head run passed.
+- The central Station facade now owns the owner-facing dispatch path for both gate actions and license actions, while preserving each subsystem's authoritative implementation and read-back.
+- The owner console includes member lookup, license/permission package issuance, approval evidence, expiry, and license suspend/revoke/reactivate controls. These are source-tested only; no actual member record was changed.
+- No deployment, migration, live gate activation, Matrix/DB write, credential change, network egress change, payment, paid action, Master or production action occurred.
+
+**Still open:** implement and verify the three-state NORMAL_OPERATIONAL/OPEN/CLOSED transition for each actual actuator; exhaustive evidence-based base/optional/security classification; entitlement propagation across every capability enforcement point; session/token/agent/connector revocation and containment; real isolated Clone runtime acceptance; exhaustive gate inventory. Do not mark CLONE-TASK-050 complete until these pass their own acceptance criteria.
