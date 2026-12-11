@@ -219,6 +219,22 @@ class GateControlPlaneTests(unittest.TestCase):
             with self.assertRaisesRegex(station.ConciergeStationError, "gate_state_readback_not_verified"):
                 station.dispatch(actor="owner@example.test", payload=payload)
 
+    def test_physical_gate_inventory_keeps_37_baseline_and_outside_gate_separate(self):
+        gates = {item["gate_id"]: item for item in plane.inventory()}
+        self.assertEqual(len(plane.PHYSICAL_BASELINE_GATE_IDS), 37)
+        self.assertEqual(len([gate_id for gate_id in gates if gate_id.startswith("GATE-")]), 37)
+        self.assertNotIn(plane.OUTSIDE_ACCESS_GATE_ID, plane.PHYSICAL_BASELINE_GATE_IDS)
+        outside = gates[plane.OUTSIDE_ACCESS_GATE_ID]
+        self.assertEqual(outside["control_class"], "owner_actuator")
+        self.assertEqual(outside["state_contract_status"], "adapter_pending")
+        self.assertIn("actual state is UNKNOWN", outside["description"])
+        self.assertIn("desired/default is CLOSED", outside["description"])
+        for gate_id in plane.PHYSICAL_BASELINE_GATE_IDS:
+            self.assertEqual(gates[gate_id]["state_contract_status"], "adapter_pending")
+        with self.assertRaisesRegex(plane.GateControlPlaneError, "gate_has_no_operator_actuator"):
+            plane.actuate(gate_id=plane.OUTSIDE_ACCESS_GATE_ID, action="open",
+                          actor="owner@example.test")
+
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
             plane.actuate(gate_id="invented", action="open", actor="owner@example.test")
