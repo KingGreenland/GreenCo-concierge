@@ -445,6 +445,29 @@ def _register_clone_site_acceptance_checks():
             passed = bool(python_doc.get("content", "").strip() and english_doc.get("content", "").strip())
             return {"passed": passed, "detail": "English and programming knowledge volumes are readable through the Clone workbench." if passed else "Developer knowledge volume is unavailable.", "evidence": {"python_sha256": python_doc.get("sha256"), "english_sha256": english_doc.get("sha256")}}
 
+        def check_mandatory_build_context(context):
+            missing = []
+            for ai_id, facade in CLONE_AGENT_TEST_ACCESS.items():
+                try:
+                    result = facade.required_build_context(context["repository_root"])
+                    paths = {item.get("path") for item in result.get("documents", []) if isinstance(item, dict)}
+                    expected = {"CLONE_STANDING_OPERATING_INSTRUCTIONS.md", "docs/GREENCO_CLONE_BUILD_CHARTER.md"}
+                    if (result.get("status") != "available"
+                            or result.get("mandatory_before_work") is not True
+                            or result.get("scope") != "clone_only"
+                            or not expected.issubset(paths)):
+                        missing.append(ai_id)
+                except Exception:
+                    missing.append(ai_id)
+            return {
+                "passed": not missing and bool(CLONE_AGENT_TEST_ACCESS),
+                "detail": "Every Clone agent facade can read the governing instructions and canonical build charter."
+                    if not missing else "Mandatory build documentation unavailable to: " + ",".join(sorted(missing)[:20]),
+                "evidence": {"agent_count": len(CLONE_AGENT_TEST_ACCESS), "documents": [
+                    "CLONE_STANDING_OPERATING_INSTRUCTIONS.md", "docs/GREENCO_CLONE_BUILD_CHARTER.md"
+                ]},
+            }
+
         def check_agent_knowledge_retrieval(context):
             missing = []
             query = "English language grammar vocabulary spelling reading writing"
@@ -544,6 +567,7 @@ def _register_clone_site_acceptance_checks():
             ("workbench_access", check_workbench_access),
             ("agent_knowledge_access", check_agent_knowledge_access),
             ("developer_knowledge", check_developer_knowledge),
+            ("mandatory_build_context", check_mandatory_build_context),
             ("agent_knowledge_retrieval", check_agent_knowledge_retrieval),
             ("specialist_knowledge_volumes", check_specialist_knowledge_volumes),
             ("portable_bundle_integrity", check_portable_bundle),
