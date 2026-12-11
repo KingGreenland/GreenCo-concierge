@@ -1950,3 +1950,12 @@ No Render access, database/Matrix action, Master/production modification, physic
 **Review handoff:** Draft PR #218 opened from this reconciliation branch to `feature/clone-gate-audit-register-2026-12-11`: https://github.com/KingGreenland/GreenCo-concierge/pull/218. GitHub reports mergeable=true, mergeable_state=unstable. It remains draft and was not merged.
 
 **Security analysis:** GitHub CodeQL run 48873475143 completed successfully on branch head `593434f23134b41ea16f8f8324152c7bd7ec82d0`. Uploaded SARIF was inspected: **0 CodeQL findings**. This is static-analysis evidence only; it does not replace runtime security, ingress, database, or physical commissioning acceptance.
+
+## 2026-12-11 — additional gate-review fixes (CI pending)
+
+- Supervisor persistence: corrected a fail-open reporting defect. Failed close/restore and incomplete rollback now preserve the observed internal-open flag; unresolved states remain visible and unready; a close retry is accepted from `closing`; failed state read-back is treated as unresolved.
+- Concierge Station licensing: member lookup and license/billing/identity status reads now require Clone DB isolation attestation and a protected read-only DB connection. Runtime schema initializers were removed from Station GET and owner license action paths; missing pre-provisioned tables fail closed.
+- Licensing and commercial audit integrity: license grant, license status change, baseline entitlement creation, and commercial ledger event now append their identity audit within the same database transaction. Rejected identity events validate before any database connection.
+- Outside physical access gate: added a required independent final-exploration-window policy. A future outside-gate adapter cannot register without this policy, and OPEN is denied unless a separate authorizer approves. The default authorizer denies; no physical adapter/window authority is registered.
+
+Regression tests and CodeQL are being rerun on the latest exact branch head. No database migration was applied, no live DB/Matrix was accessed, and no physical actuator was operated.
