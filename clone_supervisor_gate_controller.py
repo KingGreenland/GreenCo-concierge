@@ -179,8 +179,12 @@ class CloneSupervisorGateController:
             )
         except Exception as exc:
             errors.append({"step": "close_internal_window", "error": type(exc).__name__})
-        if self.backend.internal_test_window_is_open():
-            errors.append({"step": "internal_window", "error": "still_open"})
+        try:
+            if self.backend.internal_test_window_is_open():
+                errors.append({"step": "internal_window", "error": "still_open"})
+        except Exception as exc:
+            # Unknown read-back is not proof of CLOSED; keep the record unresolved.
+            errors.append({"step": "internal_window_readback", "error": type(exc).__name__})
         if not errors:
             try:
                 self.backend.restore_regular_mode(
