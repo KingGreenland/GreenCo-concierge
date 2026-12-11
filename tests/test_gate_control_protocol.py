@@ -16,6 +16,8 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertNotIn(OUTSIDE_ACCESS_GATE_ID, BASELINE_GATE_IDS)
         self.assertEqual(snap["outside_gate_observed_state"], "CLOSED")
         self.assertFalse(snap["physical_actuation_enabled"])
+        self.assertFalse(snap["audit_persistence"])
+        self.assertFalse(snap["state_persistence"])
 
     def test_unauthorized_override_rejected(self):
         with self.assertRaisesRegex(GateControlError, "owner_authorization_required"):
@@ -53,6 +55,13 @@ class GateControlProtocolTests(unittest.TestCase):
             command_id=result["command_id"], observed_state="CLOSED",
             interlocks_verified=False, controller_id="SIMULATOR:test")
         self.assertEqual(failed["status"], "HOLD_FAIL_CLOSED")
+
+    def test_conflicting_command_rejected_while_feedback_pending(self):
+        self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
+            actor="owner", authorized=True, reason="approved access")
+        with self.assertRaisesRegex(GateControlError, "pending_command_blocks"):
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE",
+                actor="owner", authorized=True, reason="conflicting close")
 
     def test_non_simulator_feedback_rejected(self):
         with self.assertRaisesRegex(GateControlError, "only_explicit_simulator"):
