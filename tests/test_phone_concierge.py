@@ -1,5 +1,8 @@
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+
+import app
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -10,6 +13,33 @@ class PhoneConciergeTests(unittest.TestCase):
         self.assertIn("/api/clone-interface/command", source)
         self.assertIn("greenco-concierge-evolution-test", source)
         self.assertIn("master_concierge_connected===false", source)
+
+    def test_same_origin_without_owner_session_is_not_authorized(self):
+        checker = SimpleNamespace(
+            headers={"Origin": "https://clone.example", "Host": "clone.example"},
+            clone_interface_token_authorized=lambda: False,
+            authorized=lambda: False,
+            same_origin_request=lambda: True,
+        )
+        self.assertFalse(app.Handler.clone_interface_authorized(checker))
+
+    def test_owner_session_and_same_origin_authorize_clone_interface(self):
+        checker = SimpleNamespace(
+            headers={"Origin": "https://clone.example", "Host": "clone.example"},
+            clone_interface_token_authorized=lambda: False,
+            authorized=lambda: True,
+            same_origin_request=lambda: True,
+        )
+        self.assertTrue(app.Handler.clone_interface_authorized(checker))
+
+    def test_trusted_service_token_is_an_explicit_alternative(self):
+        checker = SimpleNamespace(
+            headers={},
+            clone_interface_token_authorized=lambda: True,
+            authorized=lambda: False,
+            same_origin_request=lambda: False,
+        )
+        self.assertTrue(app.Handler.clone_interface_authorized(checker))
 
     def test_voice_input_and_read_aloud_are_optional(self):
         source = (ROOT / "phone-concierge.html").read_text(encoding="utf-8")
