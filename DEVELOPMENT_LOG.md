@@ -1553,3 +1553,14 @@ A separate system audit register was created at `docs/gate-control/ADDITIONAL_SY
 Architecture reconciliation: PR #215 already contains a richer draft Concierge Station controller, three-state subsystem gate contract, durable internal test-window store/migration, licensing/permissions orchestration and owner-console UI. Its exact-head CI run 48856227555 passed 1,691 tests/40 skipped, but its branch is 279 commits ahead and 135 behind the current branch. Do not merge blindly. The current gate protocol is a separate physical-gate simulation and must be integrated as a distinct physical outside-access gate, not confused with the Librarian external-source gate or internal test-window supervisor.
 
 Open system audit: parent proxy forwarding-header trust, global CSP/CSRF hardening, process-local rate limiter behavior, owner-session revocation, gate-state persistence, runtime owner auth, actual 37-gate identity mapping, physical actuator/interlock engineering, and platform single-ingress proof. No Render, DB/Matrix, Master, production, or physical actuator action occurred.
+
+
+
+
+## 2026-12-11 — Concierge Station reconciliation branch
+
+Ported the draft Concierge Station three-state controller, gate inventory, owner licensing/permissions facade, Librarian owner actuator, and bounded supervisor runtime/store into a new branch based on the active Clone gate-audit branch. The owner console now presents the Station and links to the separate physical gate simulation harness. Added the 37 physical Gate IDs and separate outside access boundary to the Station inventory, all adapter-pending; the simulation harness imports the canonical ID constants from the Station inventory.
+
+The Librarian external-source gate, physical outside access gate, and internal supervisor test window are explicitly distinct. The supervisor migration is source-only and unapplied; recovery worker is disabled until its dedicated secret is configured. The physical gate has desired/default CLOSED and actual UNKNOWN until qualified feedback; no hardware adapter or actuator is registered.
+
+Exact-head GitHub Actions run 48872885405 at `e9304bd27727f9a5997cf9d2aa0d65fc26f9a555`: compile passed; **1,874 tests passed, 41 skipped, zero failures**. No Render, database/Matrix, Master/production, physical actuator, or deployment action occurred. Runtime, migration, backup/restore, owner auth, physical mapping, hardware/interlock and ingress acceptance remain open.
