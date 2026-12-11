@@ -339,61 +339,75 @@ class GateControlProtocolTests(unittest.TestCase):
 
 
     def test_program_bypass_holds_while_override_is_active(self):
-        self.prepare_outside_closed()
-        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
-        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
-            actor="owner", authorized=True, reason="approved visitor access", function_id="visitor-entry")
-        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
-            command_id=command["command_id"], observed_state="OPEN",
-            interlocks_verified=True, controller_id="SIMULATOR:test")
-        result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
-            program_id="access-program", function_id="visitor-entry")
+        gate_id = "GATE-0001"
+        self.g._gates[gate_id].update({
+            "program_id": "access-program", "observed_state": "CLOSED",
+            "desired_state": "CLOSED", "interlocks_verified": True,
+        })
+        command = self.g.request_override(
+            gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
+            reason="approved visitor access", function_id="visitor-entry",
+        )
+        self.g.record_simulated_feedback(
+            gate_id=gate_id, command_id=command["command_id"],
+            observed_state="OPEN", interlocks_verified=True,
+            controller_id="SIMULATOR:test",
+        )
+        result = self.g.program_bypass_check(
+            gate_id=gate_id, program_id="access-program", function_id="visitor-entry",
+        )
         self.assertEqual(result["decision"], "HOLD")
         self.assertEqual(result["hold_reason"], "administrative_override_active")
         self.assertFalse(result["operational_authorization"])
 
     def test_program_bypass_resumes_only_after_verified_handback(self):
-        self.prepare_outside_closed()
-        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
-        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
-            actor="owner", authorized=True, reason="approved visitor access", function_id="visitor-entry")
-        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
-            command_id=command["command_id"], observed_state="OPEN",
-            interlocks_verified=True, controller_id="SIMULATOR:test")
-        self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
-        result = self.g.program_bypass_check(gate_id=OUTSIDE_ACCESS_GATE_ID,
-            program_id="access-program", function_id="visitor-entry")
+        gate_id = "GATE-0001"
+        self.g._gates[gate_id].update({
+            "program_id": "access-program", "observed_state": "CLOSED",
+            "desired_state": "CLOSED", "interlocks_verified": True,
+        })
+        command = self.g.request_override(
+            gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
+            reason="approved visitor access", function_id="visitor-entry",
+        )
+        self.g.record_simulated_feedback(
+            gate_id=gate_id, command_id=command["command_id"],
+            observed_state="OPEN", interlocks_verified=True,
+            controller_id="SIMULATOR:test",
+        )
+        self.g.release_override(gate_id=gate_id, actor="owner", authorized=True)
+        result = self.g.program_bypass_check(
+            gate_id=gate_id, program_id="access-program", function_id="visitor-entry",
+        )
         self.assertEqual(result["decision"], "ALLOW_SIMULATED_FUNCTION")
         self.assertTrue(result["allowed_in_simulation"])
         self.assertFalse(result["operational_authorization"])
         self.assertFalse(result["physical_actuation_performed"])
 
     def test_program_bypass_is_bound_to_the_function_named_in_the_override(self):
-        self.prepare_outside_closed()
-        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "access-program"
+        gate_id = "GATE-0001"
+        self.g._gates[gate_id].update({
+            "program_id": "access-program", "observed_state": "CLOSED",
+            "desired_state": "CLOSED", "interlocks_verified": True,
+        })
         command = self.g.request_override(
-            gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN", actor="owner",
-            authorized=True, reason="approved visitor access",
-            function_id="visitor-entry",
+            gate_id=gate_id, action="OPEN", actor="owner", authorized=True,
+            reason="approved visitor access", function_id="visitor-entry",
         )
         self.g.record_simulated_feedback(
-            gate_id=OUTSIDE_ACCESS_GATE_ID, command_id=command["command_id"],
+            gate_id=gate_id, command_id=command["command_id"],
             observed_state="OPEN", interlocks_verified=True,
             controller_id="SIMULATOR:test",
         )
-        self.g.release_override(
-            gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True,
-        )
+        self.g.release_override(gate_id=gate_id, actor="owner", authorized=True)
         wrong_function = self.g.program_bypass_check(
-            gate_id=OUTSIDE_ACCESS_GATE_ID, program_id="access-program",
-            function_id="maintenance-mode",
+            gate_id=gate_id, program_id="access-program", function_id="maintenance-mode",
         )
         self.assertEqual(wrong_function["decision"], "HOLD")
         self.assertEqual(wrong_function["hold_reason"], "override_function_mismatch")
         self.assertFalse(wrong_function["operational_authorization"])
         approved_function = self.g.program_bypass_check(
-            gate_id=OUTSIDE_ACCESS_GATE_ID, program_id="access-program",
-            function_id="visitor-entry",
+            gate_id=gate_id, program_id="access-program", function_id="visitor-entry",
         )
         self.assertEqual(approved_function["decision"], "ALLOW_SIMULATED_FUNCTION")
         self.assertTrue(approved_function["allowed_in_simulation"])
@@ -455,7 +469,7 @@ class GateControlProtocolTests(unittest.TestCase):
         })
         with self.assertRaisesRegex(GateControlError, "durable_gate_state_write_failed"):
             controller.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
-                actor="owner", authorized=True, reason="approved visitor access", function_id="visitor-entry")
+                actor="owner", authorized=True, reason="approved visitor access", function_id="access")
         gate = controller._gates[OUTSIDE_ACCESS_GATE_ID]
         self.assertEqual(gate["observed_state"], "CLOSED")
         self.assertEqual(gate["desired_state"], "CLOSED")
