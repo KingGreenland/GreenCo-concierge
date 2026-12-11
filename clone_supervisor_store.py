@@ -38,6 +38,10 @@ def _event(conn, window_id: str, actor: str, event_type: str, details=None):
 
 def _row(row) -> dict:
     result = dict(row)
+    for key in ("started_at", "expires_at", "finished_at", "created_at", "updated_at"):
+        value = result.get(key)
+        if hasattr(value, "isoformat"):
+            result[key] = value.isoformat()
     snapshot = result.get("regular_mode_snapshot")
     if isinstance(snapshot, str):
         snapshot = json.loads(snapshot)
