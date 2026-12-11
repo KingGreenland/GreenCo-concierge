@@ -1,4 +1,5 @@
 import os
+import secrets
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -8,14 +9,14 @@ import owner_auth
 
 class OwnerPasswordAuthenticationTests(unittest.TestCase):
     def setUp(self):
-        self.password = "a-long-test-only-owner-password-987654"
+        self.password = secrets.token_urlsafe(32)
         self.secret_file = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
         self.secret_file.write(self.password + "\n")
         self.secret_file.close()
         self.env = patch.dict(os.environ, {
             "OWNER_EMAILS": "greenlandcommunications@gmail.com",
             "OWNER_PASSWORD_FILE": self.secret_file.name,
-            "OWNER_SESSION_SECRET": "test-only-independent-session-pepper-987654321",
+            "OWNER_SESSION_SECRET": secrets.token_urlsafe(48),
         }, clear=False)
         self.env.start()
         os.environ.pop("OWNER_PASSWORD", None)
@@ -42,7 +43,7 @@ class OwnerPasswordAuthenticationTests(unittest.TestCase):
         ))
 
     def test_environment_password_is_ignored(self):
-        os.environ["OWNER_PASSWORD"] = "environment-password-must-not-be-used"
+        os.environ["OWNER_PASSWORD"] = secrets.token_urlsafe(32)
         self.assertTrue(owner_auth.verify_owner_password(
             "greenlandcommunications@gmail.com", self.password
         ))
