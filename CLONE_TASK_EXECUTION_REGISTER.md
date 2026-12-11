@@ -1898,3 +1898,8 @@ Current known disposition:
 - Corrected HTML script/style closing-tag backreference and added a focused regression test. Source/test commits: `23fe2d3ce36e4049a455c5d96dff70adad0cea33`, `1b9de46e3aa2e1b9d2615df7b37879d6c775b8cc`.
 - CI is pending; keep related knowledge-ingestion tasks open until exact-head test evidence is inspected.
 - Identity issue remains open: `GREENCO_CLONE_DATABASE_SERVICE_ID` is only checked for non-empty text, not independently validated against the actual database resource. No DB credentials or settings were changed.
+
+
+### R-007 verification update (2026-12-11)
+- Librarian HTML parser repair passed exact-head CI run `48832514784`: 1,793 tests, 41 skipped, zero failures. The first regex attempt's failing test was preserved and led to replacing regex extraction with HTMLParser; see gate audit R-007.
+- Parser task closed at source/CI level only. Operational Matrix round-trip and G-006/G-007 scanner/DB acceptance remain open. No live Clone database access, mutation, migration, scanner activation, or deployment performed.
