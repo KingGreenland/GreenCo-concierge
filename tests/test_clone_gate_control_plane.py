@@ -90,6 +90,21 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertIn('gate_id:"clone_internal_test_window",action:"start"', html)
         self.assertIn('gate_id:"clone_internal_test_window",action:"end"', html)
 
+    def test_concierge_station_exposes_existing_license_and_permission_workflows(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "owner-console.html").read_text(encoding="utf-8")
+        for control in ("licensing", "commercialMemberId", "loadMemberCommercial",
+                        "stationLicenseCode", "stationPermissions", "stationTermsVersion",
+                        "stationAgreementRef", "stationApprovalRef", "issueStationLicense",
+                        "stationLicenseId", "stationLicenseStatus", "changeStationLicenseStatus"):
+            self.assertIn('id="' + control + '"', html)
+        self.assertIn("/api/admin/members/\"+encodeURIComponent(id)+\"/commercial", html)
+        self.assertIn("/api/admin/members/\"+encodeURIComponent(id)+\"/licenses", html)
+        self.assertIn('method:"PUT"', html)
+        self.assertIn("approval_ref", html)
+        self.assertIn("permissions", html)
+        self.assertIn("payments", html.lower())
+
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
             plane.actuate(gate_id="invented", action="open", actor="owner@example.test")
