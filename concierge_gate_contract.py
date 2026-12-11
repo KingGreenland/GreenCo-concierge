@@ -213,3 +213,46 @@ def evaluate_capability(*, capability_class: str, identity_verified: bool,
     return {"allowed": not missing, "required": False,
             "license_required": True, "reason": "optional_entitlement",
             "missing": missing}
+
+
+_registry: GateActuatorRegistry | None = None
+
+
+def _default_registry() -> GateActuatorRegistry:
+    global _registry
+    if _registry is None:
+        import owner_auth
+        import clone_supervisor_store
+
+        def audit(event: str, details: dict, actor: str, correlation_id: str) -> None:
+            clone_supervisor_store.audit(
+                event, {**details, "correlation_id": correlation_id},
+                actor=actor, window_id=correlation_id,
+            )
+
+        _registry = GateActuatorRegistry(
+            authorize_owner=lambda actor: (
+                isinstance(actor, str)
+                and actor.strip().lower() in owner_auth.allowed_emails()
+            ),
+            audit=audit,
+        )
+    return _registry
+
+
+def register_gate_actuator(spec: GateSpec, actuator: GateActuator) -> None:
+    """Register a real owner-subsystem adapter; call only from its Clone module."""
+    _default_registry().register(spec, actuator)
+
+
+def gate_actuator_inventory() -> list[dict]:
+    return _default_registry().inventory()
+
+
+def set_gate_state(*, gate_id: str, state: str, actor: str,
+                   purpose: str = "", expires_at: str | None = None,
+                   approval_ref: str = "") -> dict:
+    return _default_registry().set_state(
+        gate_id=gate_id, state=state, actor=actor, purpose=purpose,
+        expires_at=expires_at, approval_ref=approval_ref,
+    )
