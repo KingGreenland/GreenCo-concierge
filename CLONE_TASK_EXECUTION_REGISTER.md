@@ -1852,3 +1852,31 @@ Current known disposition:
 - No managed database or Matrix read/write/migration, no secret read/change, no worker activation, no egress/allowlist change, no paid provider, no spending, no Master/main action, and no production/customer data activity occurred.
 - Source repairs to #201 and #205 remain isolated on their PR branches until exact-head acceptance.
 - No source candidate has been installed on the hosted Clone during this checkpoint. The owner requested completed work be installed, but the standing no-Render restriction prevents that deployment route; keep installation as a blocked acceptance step rather than claiming completion.
+
+
+## CLONE-TASK-OWNER-ACCESS-01 — First-party founder authentication
+
+**Status: SOURCE IMPLEMENTED; CONFIGURATION AND LIVE ACCEPTANCE BLOCKED.**
+
+- Owner instruction: do not require Google Cloud; it is intentionally disabled on the owner's phone.
+- Branch: `feature/clone-founder-access-phone-concierge-voice`; PR #213 (draft, open, unmerged).
+- Added local password sign-in through `owner_auth.py` and `/auth/login`; allowlist remains `OWNER_EMAILS`; secret `OWNER_PASSWORD` must be set only in the isolated Clone host environment and must be at least 16 characters. Session is signed, eight-hour, Secure, HttpOnly, SameSite=Strict; password rotation invalidates sessions.
+- Protected `/admin` and `/owner-app` page routes as well as existing protected admin APIs.
+- Added owner login page, documentation, and focused unit tests.
+- Source read-back checks: 15/15 targeted invariants passed.
+- Automated test status: NOT RUN; no CI workflow run/status was returned for this exact head. Do not claim test acceptance.
+- Live status: NOT VERIFIED. Existing deployment was not changed. User must configure the secret on the isolated Clone service and perform live login.
+- Next action: set `OWNER_PASSWORD` as a secret on the isolated Clone host; verify `OWNER_EMAILS` contains only the intended founder address; deploy only after owner approval and the existing Clone isolation/release gates; test login, session persistence, logout, expired session and rejected unauthorized email.
+
+## CLONE-TASK-PHONE-CONCIERGE-01 — Mobile voice/text concierge
+
+**Status: SOURCE IMPLEMENTED; DEPLOYMENT AND DEVICE ACCEPTANCE BLOCKED.**
+
+- Branch: `feature/clone-founder-access-phone-concierge-voice`; PR #213.
+- Created installable mobile page and web manifest, optional speech input/output, text fallback, Clone endpoint/identity checks, and links from website and owner console.
+- Microphone permissions are limited to the two Concierge surfaces; unrelated pages remain microphone-denied.
+- Source read-back checks passed for route wiring, Clone-only guards, speech controls, website/owner-console links, manifest validity and runtime-manifest registration.
+- Focused tests committed but not run. No real iPhone/browser speech test, hosted API round-trip, PWA installation, or spoken response is claimed.
+- Next action: after approved isolated Clone deployment, install from HTTPS on owner's phone and test typed exchange, microphone permission, speech transcript, read-aloud, network failure fallback, and confirmation Master remains disconnected.
+
+**Release boundary:** PR #213 is draft/open/unmerged. No production/Master action, no deployment, no database/Matrix changes, no paid model activation, and no secret values committed.
