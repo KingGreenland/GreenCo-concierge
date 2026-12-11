@@ -6803,24 +6803,37 @@ def start_operational_log_audit_background():
             import urllib.error
             import urllib.parse
             import urllib.request
+            import trusted_proxy_headers as _trusted_proxy_headers
             token = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
+            proxy_secret = os.environ.get("GREENCO_PROXY_SHARED_SECRET", "")
             port = int(os.environ.get("PORT", "10001"))
             base = "http://127.0.0.1:%s/api/clone-interface/operating-logs" % port
+
+            def _signed_probe_headers(url, extra=None):
+                parsed = urllib.parse.urlsplit(url)
+                signed_path = parsed.path + (("?" + parsed.query) if parsed.query else "")
+                result = _trusted_proxy_headers.build_trusted_forward_headers(
+                    inbound_headers={"X-Forwarded-Proto": "https"},
+                    peer_ip="127.0.0.1", method="GET", path=signed_path,
+                    trusted_proxy_cidrs="127.0.0.1/32", secret=proxy_secret,
+                )
+                result.update(extra or {})
+                return result
+
             try:
                 urllib.request.urlopen(
-                    urllib.request.Request(base, headers={"X-Forwarded-Proto": "https"}),
+                    urllib.request.Request(base, headers=_signed_probe_headers(base)),
                     timeout=5,
                 )
                 api_smoke["unauthorized_status"] = 200
             except urllib.error.HTTPError as exc:
                 api_smoke["unauthorized_status"] = exc.code
-            headers = {
+            auth_headers = {
                 "Authorization": "Bearer " + token,
-                "X-Forwarded-Proto": "https",
                 "Accept": "application/json",
             }
             with urllib.request.urlopen(
-                urllib.request.Request(base, headers=headers), timeout=8
+                urllib.request.Request(base, headers=_signed_probe_headers(base, auth_headers)), timeout=8
             ) as response:
                 api_smoke["inventory_status"] = response.status
                 inventory = json.loads(response.read(100000).decode("utf-8"))
@@ -6834,7 +6847,9 @@ def start_operational_log_audit_background():
                 })
                 try:
                     urllib.request.urlopen(
-                        urllib.request.Request(denied_url, headers=headers), timeout=5
+                        urllib.request.Request(
+                            denied_url, headers=_signed_probe_headers(denied_url, auth_headers)
+                        ), timeout=5
                     )
                     api_smoke[key] = 200
                 except urllib.error.HTTPError as exc:
@@ -6843,7 +6858,9 @@ def start_operational_log_audit_background():
                 "system_id": "greenco-filing-system-clone", "limit": 5
             })
             with urllib.request.urlopen(
-                urllib.request.Request(librarian_url, headers=headers), timeout=8
+                urllib.request.Request(
+                    librarian_url, headers=_signed_probe_headers(librarian_url, auth_headers)
+                ), timeout=8
             ) as response:
                 api_smoke["read_status"] = response.status
                 page = json.loads(response.read(100000).decode("utf-8"))
