@@ -14,12 +14,34 @@ class SupervisorRuntimeTests(unittest.TestCase):
 
     def test_status_reports_durable_active_window(self):
         window = {"window_id": "window-1", "status": "active", "internal_open": True}
-        with patch.object(runtime.store, "verify_schema", return_value={"ready": True}), \
+        with patch.dict("os.environ", {"GREENCO_CLONE_RECOVERY_TOKEN": "x" * 32}), \
+             patch.object(runtime, "_RECOVERY_WORKER_STARTED", True), \
+             patch.object(runtime.store, "verify_schema", return_value={"ready": True}), \
              patch.object(runtime.store, "get_active_windows", return_value=[window]):
             result = runtime.status()
         self.assertTrue(result["ready"])
         self.assertEqual(result["state"], "open")
         self.assertEqual(result["active_window_count"], 1)
+
+    def test_status_keeps_failed_close_visible_and_unready(self):
+        window = {"window_id": "window-2", "status": "restore_failed", "internal_open": True}
+        with patch.dict("os.environ", {"GREENCO_CLONE_RECOVERY_TOKEN": "x" * 32}), \
+             patch.object(runtime, "_RECOVERY_WORKER_STARTED", True), \
+             patch.object(runtime.store, "verify_schema", return_value={"ready": True}), \
+             patch.object(runtime.store, "get_active_windows", return_value=[window]):
+            result = runtime.status()
+        self.assertEqual(result["state"], "open")
+        self.assertFalse(result["ready"])
+        self.assertIn("supervisor_window_close_or_restore_unresolved", result["blockers"])
+
+    def test_status_is_unready_without_expiry_recovery_worker(self):
+        with patch.dict("os.environ", {"GREENCO_CLONE_RECOVERY_TOKEN": "x" * 32}), \
+             patch.object(runtime, "_RECOVERY_WORKER_STARTED", False), \
+             patch.object(runtime.store, "verify_schema", return_value={"ready": True}), \
+             patch.object(runtime.store, "get_active_windows", return_value=[]):
+            result = runtime.status()
+        self.assertFalse(result["ready"])
+        self.assertIn("expiry_recovery_worker_not_started", result["blockers"])
 
     def test_recovery_principal_requires_dedicated_secret(self):
         backend = runtime.PostgresCloneGateBackend()
