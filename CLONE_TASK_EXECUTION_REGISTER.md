@@ -1886,3 +1886,12 @@ Current known disposition:
 7. Final whole-system exploration, route mapping, bypass cleanup, and physical acceptance remain pending.
 
 **Disposition:** SOURCE IMPLEMENTED / CI VERIFIED for the simulation feature. Overall issue #216 remains OPEN and the full task is not COMPLETE. No deployment, database/Matrix access, Render action, physical gate operation, or Master/production change was performed.
+
+
+## 2026-12-11 — Additional gate-control system audit
+
+**Related issues:** #216 and #217. **Scope:** isolated Clone branch only.
+
+Source review found and corrected additional gate workflow defects: the panel lacked a simulator feedback path; final-window expiry could create redundant close commands; authority handback did not require an associated program identity; child-side client IP throttling would see the loopback proxy peer; and the outside gate's default CLOSED intent was incorrectly represented as observed CLOSED state. The controller now reports actual state UNKNOWN until simulator feedback is received, requires verified interlocks for OPEN requests, requires verified CLOSED state and no pending command before opening a final test window, and blocks a second window until any expiry close command is acknowledged in simulation. Gate commands are POST-only and throttled by authenticated owner identity. Events are forwarded to the existing hash-chained operational log; durable status is true only if all event attempts in the current process are durably recorded. Gate state itself remains in memory.
+
+A separate system audit register was created at `docs/gate-control/ADDITIONAL_SYSTEM_AUDIT_REGISTER_2026-12-11.md`. It also records unresolved source/runtime risks: the parent proxy forwards caller-supplied X-Forwarded-Proto/X-Forwarded-For headers while the child trusts X-Forwarded-Proto for HTTPS determination; gate-state persistence; owner OAuth runtime configuration; actual 37-gate site inventory; hardware/interlock commissioning; and proof of single external ingress. No Render operation, live probe, database mutation, physical actuator operation, or Master/production change occurred. Full CI on the current source head remains pending.
