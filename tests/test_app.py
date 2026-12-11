@@ -1197,7 +1197,7 @@ class ConciergeHTTPTests(unittest.TestCase):
             connection.request("GET", "/auth/login")
             response = connection.getresponse()
             self.assertEqual(response.status, 503)
-            self.assertIn(b"Owner sign-in is not configured", response.read())
+            self.assertIn(b"Founder sign-in is not configured", response.read())
             connection.close()
 
     def test_huggingface_shortcut_redirects_to_profile(self):
