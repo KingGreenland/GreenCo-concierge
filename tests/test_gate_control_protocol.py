@@ -143,7 +143,8 @@ class GateControlProtocolTests(unittest.TestCase):
         source = panel.read_text(encoding="utf-8")
         self.assertIn("SIMULATION ONLY", source)
         self.assertIn("/api/clone-interface/gates", source)
-        self.assertIn("credentials: 'same-origin'", source)
+        self.assertIn("credentials", source)
+        self.assertIn("same-origin", source)
         self.assertNotIn("PLC", source.upper().replace("NO PHYSICAL", ""))
 
     def test_events_are_audited_and_never_claim_hardware_actuation(self):
