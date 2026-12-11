@@ -1292,6 +1292,23 @@ class Handler(BaseHTTPRequestHandler):
             if not greenco_clone_control.coordination_route_allowed("GET", path):
                 self.json_response(404, {"error": "Master-only or remote coordination endpoints are disabled in the isolated clone"})
                 return
+        if path == "/api/admin/gate-control-plane":
+            if not is_clone_deployment():
+                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
+                return
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin request rejected"})
+                return
+            if not self.authorized():
+                self.json_response(401, {"error": "Owner authentication required"})
+                return
+            try:
+                import clone_gate_control_plane
+                self.json_response(200, clone_gate_control_plane.status())
+            except Exception as exc:
+                self.json_response(503, {"error": "Clone Gate Control Plane status unavailable",
+                                         "reason": type(exc).__name__})
+            return
         if path == "/api/admin/gate-control-plane/actuate":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
@@ -1382,23 +1399,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(409, {"error": "Librarian gate action blocked", "reason": str(exc)})
             except Exception as exc:
                 self.json_response(503, {"error": "Librarian gate actuator unavailable",
-                                         "reason": type(exc).__name__})
-            return
-        if path == "/api/admin/gate-control-plane":
-            if not is_clone_deployment():
-                self.json_response(404, {"error": "Gate Control Plane is available only on the isolated Clone"})
-                return
-            if not self.same_origin_request():
-                self.json_response(403, {"error": "Cross-origin request rejected"})
-                return
-            if not self.authorized():
-                self.json_response(401, {"error": "Owner authentication required"})
-                return
-            try:
-                import clone_gate_control_plane
-                self.json_response(200, clone_gate_control_plane.status())
-            except Exception as exc:
-                self.json_response(503, {"error": "Clone Gate Control Plane status unavailable",
                                          "reason": type(exc).__name__})
             return
         if path == "/api/admin/connection-checker":
