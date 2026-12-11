@@ -1972,3 +1972,5 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 
 
 - [ ] FAIL-020: legacy GET paths that performed schema bootstrap, retention cleanup, baseline-license provisioning or identity creation. Source fix implemented: 12 component initializers and all core database initializers removed from GET; every GET schema preflight now uses Clone-attested read-only queries; no baseline license or identity is created by GET. Awaiting exact-head CI.
+
+- [ ] FAIL-021: federation message GET previously marked outbound messages delivered. Replaced with non-mutating read-only listing; acknowledgement remains explicit; route and function tests added. Awaiting exact-head CI.
