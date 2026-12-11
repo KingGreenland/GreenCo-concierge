@@ -1969,3 +1969,6 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 - [x] FAIL-019 outside gate could be opened without a dedicated exploration window. Future adapter registration requires the window policy; default authorizer denies.
 
 **Evidence:** exact-head regression run 48876196065 on source/test SHA `74c4512a2effce8edbce40738971e79fa8383b96`: 1,888 passed, 41 skipped, zero failures. CodeQL rerun for the same source/test SHA is in progress. No database/Matrix, Render, hardware or production operation.
+
+
+- [ ] FAIL-020: legacy GET paths that performed schema bootstrap, retention cleanup, baseline-license provisioning or identity creation. Source fix implemented: 12 component initializers and all core database initializers removed from GET; every GET schema preflight now uses Clone-attested read-only queries; no baseline license or identity is created by GET. Awaiting exact-head CI.
