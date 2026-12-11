@@ -1,7 +1,8 @@
-"""Google OIDC sign-in and short-lived, signed owner sessions for GreenCo admin.
+"""First-party founder password sign-in, optional Google OIDC, and signed sessions.
 
-Only exact, verified email addresses in OWNER_EMAILS can receive a session.
-No bearer-token fallback is provided for administrator routes.
+Only exact email addresses in OWNER_EMAILS can receive a session. Password login
+does not depend on Google or a third-party identity provider. No bearer-token
+fallback is provided for administrator routes.
 """
 import base64
 import binascii
