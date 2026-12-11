@@ -1256,9 +1256,9 @@ def build_default_adapters() -> dict[str, Callable[[dict], dict]]:
                     "execution_performed": False,
                 }
             report = payload.get("report")
-            assignment = clone_agent_training.build_training_assignment(
-                ai_id, job["work_order_id"]
-            )
+            assignment = payload.get("assignment")
+            if not isinstance(assignment, dict) or assignment.get("agent_id") != ai_id:
+                raise WorkOrderError("A matching prior training assignment is required for assessment.")
             assessment = clone_agent_training.validate_agent_report(assignment, report)
             return {
                 "verified": True,
