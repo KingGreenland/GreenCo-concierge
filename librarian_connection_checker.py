@@ -244,3 +244,74 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
         "results": results,
         "evidence_ref": "connection-checker-session:" + sid,
     }
+
+
+def owner_actuate_connection_checker(*, action: str, actor: str, purpose: str = "",
+                                     session_id: str | None = None) -> dict:
+    """Owner-only actuator for the existing Librarian Connection Checker session gate.
+
+    This thin delegation layer leaves readiness checks and session state with the
+    Librarian. It does not enable network egress or bypass transfer, scanner,
+    rights, or Matrix admission controls.
+    """
+    import owner_auth
+
+    actor = actor.strip().lower() if isinstance(actor, str) else ""
+    if not actor or actor not in owner_auth.allowed_emails():
+        raise PermissionError("clone_owner_authorization_required")
+    if action not in {"open", "close"}:
+        raise LibrarianCheckerError("unsupported_gate_action")
+
+    isolation = verify_clone_database_isolation()
+    checker.verify_schema()
+
+    if action == "open":
+        purpose = purpose.strip() if isinstance(purpose, str) else ""
+        if not purpose or len(purpose) > 500:
+            raise LibrarianCheckerError("bounded_owner_gate_purpose_required")
+        fetch.require_malware_scanner()
+        matrix.verify_schema()
+        active = [row for row in checker.recent() if row.get("status") == "active"]
+        if active:
+            raise LibrarianCheckerError("connection_checker_gate_already_open")
+        session = checker.activate("owner:" + actor, purpose)
+        observed = checker.status(session["session_id"])
+        if observed.get("status") != "active" or observed.get("opened_by") != "owner:" + actor:
+            raise LibrarianCheckerError("connection_checker_open_state_not_verified")
+        return {
+            "action": "open", "gate": "librarian_connection_checker_session",
+            "state": "open", "verified": True, "actor": actor,
+            "session": observed, "database_isolation": isolation,
+            "network_egress_enabled": False,
+        }
+
+    if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 80:
+        raise LibrarianCheckerError("connection_checker_session_id_required")
+    observed = checker.status(session_id)
+    if observed.get("status") == "closed":
+        return {
+            "action": "close", "gate": "librarian_connection_checker_session",
+            "state": "closed", "verified": True, "actor": actor,
+            "session": observed, "database_isolation": isolation,
+            "network_egress_enabled": False,
+        }
+    if observed.get("status") != "active":
+        raise LibrarianCheckerError("connection_checker_session_state_unknown")
+    if not observed.get("sealed"):
+        checker.request_owner_close(session_id, "owner:" + actor)
+        observed = checker.status(session_id)
+    if observed.get("status") == "active":
+        pending = [item for item in observed.get("transfers", [])
+                   if item.get("status") in {"requested", "transferring"}]
+        if pending:
+            raise LibrarianCheckerError("connection_checker_close_waiting_for_pending_transfers")
+        checker.close(session_id, "owner:" + actor)
+        observed = checker.status(session_id)
+    if observed.get("status") != "closed":
+        raise LibrarianCheckerError("connection_checker_close_state_not_verified")
+    return {
+        "action": "close", "gate": "librarian_connection_checker_session",
+        "state": "closed", "verified": True, "actor": actor,
+        "session": observed, "database_isolation": isolation,
+        "network_egress_enabled": False,
+    }
