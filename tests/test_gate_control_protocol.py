@@ -11,12 +11,22 @@ class GateControlProtocolTests(unittest.TestCase):
     def setUp(self):
         self.g = GateControlProtocol()
 
+    def prepare_outside_closed(self):
+        command = self.g.request_override(
+            gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSE", actor="owner",
+            authorized=True, reason="verify default closed state in simulator")
+        self.g.record_simulated_feedback(
+            gate_id=OUTSIDE_ACCESS_GATE_ID, command_id=command["command_id"],
+            observed_state="CLOSED", interlocks_verified=True,
+            controller_id="SIMULATOR:test")
+
     def test_baseline_inventory_and_outside_boundary_are_distinct(self):
         snap = self.g.snapshot()
         self.assertEqual(len(BASELINE_GATE_IDS), 37)
         self.assertEqual(snap["gate_count"], 38)
         self.assertNotIn(OUTSIDE_ACCESS_GATE_ID, BASELINE_GATE_IDS)
-        self.assertEqual(snap["outside_gate_observed_state"], "CLOSED")
+        self.assertEqual(snap["outside_gate_observed_state"], "UNKNOWN")
+        self.assertEqual(snap["outside_gate_default_state"], "CLOSED")
         self.assertFalse(snap["physical_actuation_enabled"])
         self.assertFalse(snap["audit_persistence"])
         self.assertFalse(snap["state_persistence"])
@@ -32,6 +42,7 @@ class GateControlProtocolTests(unittest.TestCase):
                 actor="owner", authorized=True, reason="routine test", function_id="routine_test")
 
     def test_authorized_access_can_request_open_but_does_not_actuate(self):
+        self.prepare_outside_closed()
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved visitor access", function_id="access")
         self.assertFalse(result["physical_actuator_commanded"])
@@ -41,12 +52,17 @@ class GateControlProtocolTests(unittest.TestCase):
     def test_final_test_window_is_authorized_and_time_limited(self):
         with self.assertRaises(GateControlError):
             self.g.open_final_test_window(actor="owner", authorized=False, reason="final test")
+        with self.assertRaisesRegex(GateControlError, "outside_gate_closed_state_and_interlocks"):
+            self.g.open_final_test_window(actor="owner", authorized=True,
+                reason="scheduled full system route mapping", duration_seconds=60)
+        self.prepare_outside_closed()
         window = self.g.open_final_test_window(actor="owner", authorized=True,
             reason="scheduled full system route mapping", duration_seconds=60)
         self.assertEqual(window["status"], "ACTIVE")
         self.assertTrue(self.g.snapshot()["test_window_active"])
 
     def test_wrong_or_stale_feedback_fails_closed(self):
+        self.prepare_outside_closed()
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved access")
         with self.assertRaisesRegex(GateControlError, "stale_or_conflicting"):
@@ -61,6 +77,7 @@ class GateControlProtocolTests(unittest.TestCase):
 
     def test_expired_final_window_requests_close_and_never_claims_physical_close(self):
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        self.prepare_outside_closed()
         with patch("gate_control_protocol._now", return_value=start):
             self.g.open_final_test_window(actor="owner", authorized=True,
                 reason="scheduled final exploration", duration_seconds=60)
@@ -81,6 +98,7 @@ class GateControlProtocolTests(unittest.TestCase):
                 actor="owner", authorized=True, reason="invalid action")
 
     def test_conflicting_command_rejected_while_feedback_pending(self):
+        self.prepare_outside_closed()
         self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
             actor="owner", authorized=True, reason="approved access")
         with self.assertRaisesRegex(GateControlError, "pending_command_blocks"):
@@ -116,6 +134,7 @@ class GateControlProtocolTests(unittest.TestCase):
 
     def test_window_expiry_does_not_create_redundant_close_command_when_already_closed(self):
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        self.prepare_outside_closed()
         with patch("gate_control_protocol._now", return_value=start):
             self.g.open_final_test_window(actor="owner", authorized=True,
                 reason="scheduled full system exploration", duration_seconds=60)
@@ -131,10 +150,11 @@ class GateControlProtocolTests(unittest.TestCase):
         with patch.object(greenco_operational_log, "record_event", return_value={
             "recorded": True, "durable": True, "event_id": "durable-test-event"
         }):
-            self.g._append_event("owner", "test_durable_audit", {"gate_id": OUTSIDE_ACCESS_GATE_ID})
-        snap = self.g.snapshot()
+            durable_controller = GateControlProtocol()
+            durable_controller._append_event("owner", "test_durable_audit", {"gate_id": OUTSIDE_ACCESS_GATE_ID})
+        snap = durable_controller.snapshot()
         self.assertTrue(snap["audit_persistence"])
-        self.assertGreaterEqual(snap["audit_durable_event_count"], 1)
+        self.assertGreaterEqual(snap["audit_durable_event_count"], 2)
         self.assertTrue(snap["recent_events"][-1]["audit"]["durable"])
 
     def test_internal_unknown_gate_fails_closed_for_open(self):
@@ -147,6 +167,10 @@ class GateControlProtocolTests(unittest.TestCase):
             self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
                 actor="owner", authorized=True, reason="test exploration",
                 function_id="final_full_system_exploration")
+        with self.assertRaisesRegex(GateControlError, "outside_gate_closed_state_and_interlocks"):
+            self.g.open_final_test_window(actor="owner", authorized=True,
+                reason="scheduled integrated exploration", duration_seconds=60)
+        self.prepare_outside_closed()
         self.g.open_final_test_window(actor="owner", authorized=True,
             reason="scheduled integrated exploration", duration_seconds=60)
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
