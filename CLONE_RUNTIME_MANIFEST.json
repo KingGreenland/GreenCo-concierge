@@ -279,7 +279,8 @@
     "docs/gate-control/DIAGNOSTIC_FIRST_WORKFLOW.md",
     "docs/gate-control/EXTERNAL_INGRESS_BOUNDARY.md",
     "docs/gate-control/INGRESS_SOURCE_REVIEW.md",
-    "docs/gate-control/GATE_CONTROL_TRAINING_AND_ACCEPTANCE.md"
+    "docs/gate-control/GATE_CONTROL_TRAINING_AND_ACCEPTANCE.md",
+    "docs/gate-control/ADDITIONAL_SYSTEM_AUDIT_REGISTER_2026-12-11.md"
   ],
   "excluded_paths": [
     ".git/",
