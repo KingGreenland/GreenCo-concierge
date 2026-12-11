@@ -7,7 +7,7 @@ each real gate must be mapped to its owning subsystem and independently tested.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import Callable, Protocol
 import threading
@@ -41,6 +41,7 @@ class GateSpec:
     capability_class: CapabilityClass = CapabilityClass.UNCLASSIFIED
     classification_evidence: str | None = None
     dependencies: tuple[str, ...] = ()
+    max_open_seconds: int = 1800
 
 
 class GateActuator(Protocol):
@@ -65,6 +66,8 @@ class GateActuatorRegistry:
             raise GateActuatorError("gate_identity_and_authority_required")
         if spec.gate_id in self._specs:
             raise GateActuatorError("gate_already_registered")
+        if isinstance(spec.max_open_seconds, bool) or not isinstance(spec.max_open_seconds, int) or not 1 <= spec.max_open_seconds <= 86400:
+            raise GateActuatorError("gate_open_duration_limit_invalid")
         if spec.capability_class != CapabilityClass.UNCLASSIFIED and not (
             isinstance(spec.classification_evidence, str)
             and spec.classification_evidence.strip()
@@ -130,8 +133,11 @@ class GateActuatorRegistry:
                 raise GateActuatorError("open_expiry_invalid") from None
             if expiry.tzinfo is None:
                 raise GateActuatorError("open_expiry_timezone_required")
-            if expiry <= datetime.now(expiry.tzinfo):
+            now = datetime.now(expiry.tzinfo)
+            if expiry <= now:
                 raise GateActuatorError("open_expiry_must_be_future")
+            if expiry - now > timedelta(seconds=spec.max_open_seconds):
+                raise GateActuatorError("open_expiry_exceeds_gate_limit")
         else:
             if expires_at is not None:
                 raise GateActuatorError("expiry_only_allowed_for_open")
