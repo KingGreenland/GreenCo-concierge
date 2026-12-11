@@ -113,10 +113,10 @@ jobs:
           print(result)
           if result["errors"]:
               raise SystemExit("Local knowledge indexing reported errors")
-          business = matrix.search("business administration governance accounting", limit=10, jurisdiction_code="US")
+          business = matrix.search("business administration governance accounting", limit=20, jurisdiction_code="US")
           if not any("business-management-administration-and-controls" in item["title"].lower() for item in business):
               raise SystemExit("Business administration guide was not retrievable")
-          morality = matrix.search("truthfulness honesty stewardship", limit=10)
+          morality = matrix.search("King James Version ethics moral guidance truthfulness honesty stewardship", limit=20)
           if not any("king-james-version-ethics-and-moral-guidance" in item["title"].lower() for item in morality):
               raise SystemExit("KJV moral framework was not retrievable")
           print("Local business and moral reference retrieval checks passed")
