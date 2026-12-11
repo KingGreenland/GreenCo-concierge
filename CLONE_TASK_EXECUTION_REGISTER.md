@@ -1627,3 +1627,42 @@ Build one integrated control system and add the appropriate control for each exi
 ### Acceptance rule
 
 No item may be marked complete from source presence or a successful mock alone. Each gate requires implementation, focused tests, regression tests, exact-head CI evidence and independent verification of its real enforcement point. Any unknown or unverified state blocks the dependent operation. Do not close CLONE-TASK-049 until every inventoried gate is accounted for and every permitted actuator has passed acceptance.
+
+
+### 2026-12-11 — CLONE-TASK-049 implementation checkpoint (continued)
+
+**Current state: IN PROGRESS. Do not mark complete.** The first real gate actuators and the central control-plane foundation are now authored on the isolated feature branch.
+
+#### Implemented in source
+- [x] Central typed gate registry and status endpoint: GET /api/admin/gate-control-plane.
+- [x] Central owner actuator endpoint: POST /api/admin/gate-control-plane/actuate, placed in the actual POST handler and restricted to Clone, same-origin, HTTPS, authenticated owner, rate-limited requests.
+- [x] Owner-console Gate Control section with Librarian OPEN/CLOSE and internal test-window START/END controls.
+- [x] Librarian owner actuator delegates to the existing Checker store; it does not create another gate or write around Librarian.
+- [x] Explicit owner CLOSE request is durably recorded; it seals first and refuses to claim closed while transfers remain pending.
+- [x] Supervisor now observes the Librarian gate only. It requires owner OPEN before internal window START and owner CLOSE before internal window END/normal-mode restoration.
+- [x] Durable supervisor PostgreSQL store, atomic single-active-window partial unique index, append-only event table, runtime adapter, and migration authored.
+- [x] Protected read-only diagnostics are gated by an active supervisor window at both HTTP route and function boundaries.
+- [x] Expanded registry to include DB identity, protected diagnostics, member external access, creator file ACL, Librarian content admission, AI evolution evidence, IP clearance, recovery eligibility, sandbox execution, agent work-order approval, backup/restore, and actual network-egress enforcement.
+- [x] SQL migration intentionally excluded from portable runtime bundle; it remains in source under migrations/ and is not applied.
+- [x] Updated docs and manifest for application modules and tests.
+
+#### Verification evidence and defects corrected
+- CI run #9902 (run ID 48846199050), commit 394a5f5a, completed SUCCESS with compile and full regression at that earlier checkpoint. It is not exact-head acceptance for the current changes.
+- Subsequent CI runs exposed two integration defects: the SQL migration was mistakenly added to the portable runtime bundle (the bundle policy correctly rejected SQL files), and a source-contract test incorrectly looked for a method name as a string literal. The migration was removed from the bundle and the AST test was corrected.
+- The route-placement test also caught the actuator code being placed in the GET handler. The route was moved into the actual POST handler and the test now verifies placement.
+- Exact latest-head CI is pending; no current pass is claimed.
+
+#### Remaining blockers before operational acceptance
+1. Run exact-head compile and full regression; fix every failure.
+2. Test the new supervisor store/migration against disposable PostgreSQL, including concurrent reservation, interrupted state, audit append, timestamp recovery and restore failure.
+3. Independently verify Clone-vs-Master database identity and a real backup/restore drill. Only after that, request separate owner approval to apply the migration to the Clone DB. Do not apply it automatically.
+4. Complete member external-connector grant enforcement; status currently reports this boundary pending.
+5. Verify private malware scanner readiness and Matrix schema against the actual Clone runtime.
+6. Verify protected diagnostics work only inside a valid owner-authorized test window and fail closed outside it.
+7. Configure a separately authenticated recovery principal; automatic expiry recovery is disabled until then.
+8. Prove network-level egress deny at the actual Render/network enforcement point, including bypass attempts. Closing the Librarian session is not proof of egress denial.
+9. Complete an exhaustive gate inventory and integrate any remaining real subsystem-owned actuators. Evidence/preflight gates remain non-toggleable.
+10. Only after all source tests pass, prerequisites are independently verified, and owner authorizes it, perform isolated Clone runtime acceptance. No Master/production changes.
+
+#### No-go boundaries preserved
+No migration applied, live gate opened, Matrix/DB data changed, Render deploy/restart/config changed, secret read or changed, network egress enabled, Master/production touched, or paid action taken. The new control plane and supervisor are source-only until the independent acceptance prerequisites are met.
