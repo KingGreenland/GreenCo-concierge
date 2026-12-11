@@ -228,7 +228,8 @@ def status() -> dict:
         evidence=supervisor,
         blockers=supervisor.get("blockers", []),
     )
-    recovery_ready = supervisor.get("recovery_principal_configured") is True
+    recovery_ready = (supervisor.get("recovery_principal_configured") is True
+                      and supervisor.get("recovery_worker_started") is True)
     states["supervisor_recovery_principal"].update(
         state="configured" if recovery_ready else "not_configured",
         ready=recovery_ready,
