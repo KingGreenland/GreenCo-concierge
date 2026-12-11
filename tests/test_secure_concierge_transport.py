@@ -248,6 +248,12 @@ class SecureConciergeTransportTests(unittest.TestCase):
         self.assertIn("secure_concierge_transport.list_outbound(", get_source)
         self.assertNotIn("secure_concierge_transport.poll_outbound(", get_source)
 
+    def test_state_changing_outbound_poll_rejects_get_before_nonce_or_database(self):
+        with patch.object(transport, "_verify_and_record_nonce") as nonce:
+            with self.assertRaisesRegex(transport.SecureCommunicationError, "require POST"):
+                transport.poll_outbound(COMPANY, {}, "GET", PATH)
+        nonce.assert_not_called()
+
     def test_get_outbound_listing_does_not_mark_messages_delivered(self):
         conn = MagicMock()
         conn.execute.return_value.fetchall.return_value = [{
