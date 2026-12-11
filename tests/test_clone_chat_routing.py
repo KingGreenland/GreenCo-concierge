@@ -27,7 +27,7 @@ class CloneChatRoutingTests(unittest.TestCase):
             result = greenco_clone_control.coordinate_chat(message, response=response)
 
         self.assertEqual(len(captured["objective"]), 500)
-        self.assertEqual(captured["payload"]["request"]["description"], message[:1800])
+        self.assertEqual(captured["payload"]["request"]["description"], message.strip()[:1800])
         self.assertEqual(result["dispatch_status"], "queued_for_owner_review")
         self.assertTrue(result["assignment_dispatch_enabled"])
         self.assertFalse(result["master_control_invoked"])
