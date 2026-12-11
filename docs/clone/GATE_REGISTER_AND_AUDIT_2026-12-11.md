@@ -1,7 +1,7 @@
 # GreenCo Clone — Gate Register and Gate Audit
 **Audit date:** 2026-12-11  
 **Scope:** Isolated Clone feature-development branch only. Master/public concierge excluded.  
-**Branch:** `feature/clone-gate-audit-register-2026-12-11`  
+**Current audit/repair branch:** `feature/clone-routing-repair-2026-12-11` (register originally seeded on `feature/clone-gate-audit-register-2026-12-11`).  
 **Audit status:** Initial source/documentation inventory; not yet a complete historical or runtime gate census.
 
 ## Purpose
@@ -197,3 +197,13 @@ These test names establish that test coverage was authored; they do **not** esta
 - **Repair:** normalized those paragraphs to point to the canonical master register, reflect the successful CI trigger, and distinguish source-level authorization closure from still-open runtime integration.
 - **Verification:** fetched and inspected the updated register before editing; successful CI run `48830359087` (run 9810) completed with job `150143003203` successful. Job log: 1,791 tests ran, 41 skipped, 0 failures.
 - **Status:** register consistency repair committed; source/CI only. It does not close any runtime gate.
+
+
+## R-006 — G-001 / G-002 Clone database identity and write-enable source audit
+- **Files inspected:** `database.py` (`expected_clone_database_name`, `expected_clone_database_host`, `database_url_host_matches`, `database_identity_matches`, `database_writes_enabled`, `connection`, `read_only_connection`, `initialize`, `initialize_once`); `tests/test_database_access_gate.py`; `internal_test_database.py`.
+- **Source findings:** normal DB writes require exact Clone Render service ID, explicit `GREENCO_CLONE_DB_ISOLATED=true`, a syntactically valid owner-configured database name and host. Before yielding a normal connection, code checks the URL scheme/host and queries `current_database()` for exact database-name match. Schema initialization is disabled when the write gate is closed. Protected read-only diagnostics have a separate Clone + owner-approval gate, host/name attestation and transaction-level read-only/statement/lock timeouts.
+- **Synthetic test coverage reviewed:** wrong service, missing isolation flag, missing name/host, wrong host before connection, non-Postgres scheme, mismatched actual database name, no-connection behavior when disabled, and read-only diagnostic owner gate. Tests use mocked/synthetic connections; they do not prove live Render DB identity.
+- **Gate decision:** G-001 **KEEP** (required identity/isolation boundary). G-002 **KEEP CLOSED** until exact DB identity/isolation is owner-attested; closed means writes are intentionally disabled, not that the feature is operational. Do not weaken either gate.
+- **Defect found in this review:** none established in the inspected source/tests. No speculative code change made.
+- **Status:** **SOURCE + MOCKED REGRESSION REVIEW COMPLETE; LIVE ATTESTATION OPEN/BLOCKED**. No DB URL, secret, environment setting, schema or data was read/changed by this audit. No DB query was issued.
+- **Mapped master tasks:** CLONE-TASK-001 (Clone-only DB/queue scope), CLONE-TASK-010 (acceptance suite), CLONE-TASK-016 (durable queue integration), CLONE-TASK-025 (master register/reconciliation).
