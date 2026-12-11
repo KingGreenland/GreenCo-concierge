@@ -73,3 +73,5 @@ A repository commit is not proof that the Matrix contains the material. Completi
 - Operating-log entries and exact evidence references.
 
 Until those checks pass, status remains **CONTENT COMMITTED / RUNTIME NOT VERIFIED**.
+
+| K-020 | `king-james-version-ethics-and-moral-guidance.md` | Founder-selected KJV moral reference, contextual interpretation, non-coercion, accountability, and human-review safeguards | All authorized agents; Librarian retrieval; human reviewers |
