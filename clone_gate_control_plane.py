@@ -158,6 +158,34 @@ GATES = (
     ),
 )
 
+# Physical site gates are inventoried separately from software/readiness gates.
+# These are placeholders until each site location, owner program and actuator
+# are physically verified. No physical adapter is registered by this inventory.
+PHYSICAL_BASELINE_GATE_IDS = tuple(f"GATE-{number:04d}" for number in range(1, 38))
+OUTSIDE_ACCESS_GATE_ID = "OUTSIDE-ACCESS-CONTROL"
+GATES = GATES + tuple(
+    GateDefinition(
+        gate_id,
+        "Physical gate " + gate_id,
+        "unassigned_until_site_verification",
+        "owner_actuator",
+        ("open", "close"),
+        "Inventory placeholder only. Actual state is unknown; desired/default is CLOSED. "
+        "No location, switch, controller, owning program or hardware adapter is verified.",
+    )
+    for gate_id in PHYSICAL_BASELINE_GATE_IDS
+) + (
+    GateDefinition(
+        OUTSIDE_ACCESS_GATE_ID,
+        "Outside access-control gate",
+        "unassigned_until_site_verification",
+        "owner_actuator",
+        ("open", "close"),
+        "Separate physical boundary gate. Desired/default is CLOSED; actual state is UNKNOWN "
+        "until verified feedback. No hardware adapter is registered.",
+    ),
+)
+
 
 class GateControlPlaneError(RuntimeError):
     pass
