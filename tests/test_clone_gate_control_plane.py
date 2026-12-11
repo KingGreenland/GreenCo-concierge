@@ -127,9 +127,8 @@ class GateControlPlaneTests(unittest.TestCase):
             "terms_version": "v1", "agreement_ref": "agreement-1",
         }
         with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
-             patch("member_accounts.initialize"), \
-             patch("member_accounts.get_member", return_value={"member_id": target}), \
-             patch("member_commercial.initialize"), \
+             patch.object(station, "_member", return_value=target), \
+             patch("member_commercial.initialize", side_effect=AssertionError("GET/POST must not run DDL")), \
              patch("member_commercial.grant_license", return_value=license_id) as grant, \
              patch("member_commercial.list_licenses", return_value=[record]):
             result = station.dispatch(actor="owner@example.test", payload=payload)
