@@ -271,7 +271,15 @@
     "content_governance.py",
     "docs/CONTENT_GOVERNANCE_POLICY.md",
     "tests/test_content_governance.py",
-    "tests/test_model_gateway_content_policy.py"
+    "tests/test_model_gateway_content_policy.py",
+    "gate_control_protocol.py",
+    "gate-control-panel.html",
+    "tests/test_gate_control_protocol.py",
+    "docs/gate-control/MASTER_GATE_REGISTER.md",
+    "docs/gate-control/DIAGNOSTIC_FIRST_WORKFLOW.md",
+    "docs/gate-control/EXTERNAL_INGRESS_BOUNDARY.md",
+    "docs/gate-control/INGRESS_SOURCE_REVIEW.md",
+    "docs/gate-control/GATE_CONTROL_TRAINING_AND_ACCEPTANCE.md"
   ],
   "excluded_paths": [
     ".git/",
