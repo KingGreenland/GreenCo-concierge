@@ -148,6 +148,18 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
         self.assertNotIn("secret_token", extracted)
         self.assertNotIn("private", extracted)
 
+    def test_html_extraction_handles_charset_and_hidden_nested_content(self):
+        extracted = librarian._extract_text(
+            b"<html><body>Matrix search<script>if (a) { secret(); }</script>"
+            b"<style>.private { color: red; }</style><noscript>fallback</noscript>"
+            b"<p>Approved reference</p></body></html>",
+            "text/html; charset=utf-8",
+        )
+        self.assertIn("Matrix search", extracted)
+        self.assertIn("Approved reference", extracted)
+        for hidden in ("secret", "private", "fallback"):
+            self.assertNotIn(hidden, extracted)
+
     def test_candidate_rights_evidence_is_mandatory(self):
         with self.assertRaisesRegex(librarian.LibrarianCheckerError, "source_provenance_required"):
             librarian._validate_candidates([self.candidate(rights_evidence="")])
