@@ -66,3 +66,6 @@ The gate audit stream now forwards every controller event to the existing hash-c
 - Exact-head GitHub Actions run 48872885405 at `e9304bd27727f9a5997cf9d2aa0d65fc26f9a555` passed: compile passed; **1,874 tests passed, 41 skipped, zero failures**.
 
 **Still open:** supervisor migration application, Clone DB isolation/least privilege, backup/restore, recovery principal secret/worker, owner OAuth runtime, real Librarian preflights, physical site mapping and qualified interlocks/hardware, trusted ingress/single-ingress proof, egress acceptance, and broader CSP/CSRF/session/rate-limit hardening. No Render, DB/Matrix, Master/production or physical operation occurred.
+
+
+**Review handoff:** Draft PR #218 opened from this reconciliation branch to `feature/clone-gate-audit-register-2026-12-11`: https://github.com/KingGreenland/GreenCo-concierge/pull/218. GitHub reports mergeable=true, mergeable_state=unstable. It remains draft and was not merged.
