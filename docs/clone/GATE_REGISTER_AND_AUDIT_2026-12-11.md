@@ -131,7 +131,7 @@ These test names establish that test coverage was authored; they do **not** esta
 ## Repair log — 2026-12-11 (cross-reference checkpoint)
 
 ### R-001 / G-022 — Clone chat work-order routing length mismatch
-- **Original master-list linkage:** coordinator/work-order routing and dispatch; the canonical master To-Do file has not yet been located in the repository, so this entry is retained here pending exact cross-reference rather than claiming the master item was updated.
+- **Original master-list linkage:** coordinator/work-order routing and dispatch; canonical controlling register is `CLONE_TASK_EXECUTION_REGISTER.md`. See its R-001 cross-reference to CLONE-TASK-014, CLONE-TASK-010 and CLONE-TASK-009.
 - **Finding:** Clone chat routing supplied a request objective longer than the durable work-order queue's 500-character contract. The full request description is separately bounded to 1,800 characters.
 - **Repair:** `greenco_clone_control.py` now sends a 500-character queue-safe objective while retaining the normalized full request description (up to 1,800 characters) in the request payload. Added focused regression coverage in `tests/test_clone_chat_routing.py`.
 - **Branch / PR:** `feature/clone-routing-repair-2026-12-11`; draft PR #214. No merge or deployment.
@@ -144,7 +144,7 @@ These test names establish that test coverage was authored; they do **not** esta
 - **Finding:** the Clone routing repair branch was omitted from the workflow's pull-request and push branch filters, preventing expected CI execution.
 - **Repair:** added the Clone audit and routing feature branches to the relevant workflow filters.
 - **Evidence:** run `48828098928` executed on push; compile step passed; regression suite exposed the R-001 test assertion mismatch.
-- **Status:** **PARTIAL — CI now triggers; final green verification awaits run `48829033959`**.
+- **Status:** **VERIFIED CLOSED at workflow-trigger/source level**; the follow-up run `48830359087` completed successfully on the audit-register update, and the branch trigger is working.
 
 ### Master To-Do reconciliation
 - Searched repository code/docs for the canonical master To-Do/checklist/register by the terms “TODO”, “master checklist”, and “development register”; no matching file was returned by GitHub code search.
@@ -172,9 +172,9 @@ These test names establish that test coverage was authored; they do **not** esta
 ### R-004 — Work-order approval, claim, and completion source audit
 - **Files inspected:** `coordinator_work_orders.py`, `greenco_clone_control.py`.
 - **Confirmed:** approval moves only `blocked_approval` to `queued` within the current service scope and writes an approval audit row; claim filters by service scope, approval requirement, supported domain/capabilities, dependency completion in the same scope, and fresh AI registry presence; completion requires the matching processing lease owner and writes a runtime checkpoint; failures retry or dead-letter with recorded error codes.
-- **Important unresolved check:** store-level `approve()` validates a non-empty actor string but does not itself establish that the actor is the authenticated founder/authorized approver. The route/API caller must enforce that authority before invoking it. That caller chain and its tests still need tracing before G-022 can close.
+- **Authority caller follow-up:** the API caller chain was traced in the later R-004 authority entry below. It requires same-origin validation and a signed, unexpired owner session whose email is in `OWNER_EMAILS` before calling the store. This closes the source-level authorization concern only.
 - **Decision:** do not weaken or remove approval, scope, dependency, or lease protections. Do not manually approve or dispatch work.
-- **Status:** **SOURCE REVIEW PARTIAL; AUTHORIZATION CALLER + INTEGRATION TEST OPEN**.
+- **Status:** **SOURCE REVIEW COMPLETE; DISPOSABLE-DB / HTTP / WORKER INTEGRATION TEST OPEN**.
 
 ### Master To-Do reconciliation checkpoint
 - Canonical master To-Do file remains unidentified in the connected repository search. This register remains the durable interim crosswalk. No master-list item is marked complete solely from source inspection.
@@ -190,3 +190,10 @@ These test names establish that test coverage was authored; they do **not** esta
 - **Confirmed caller boundary:** `app.py` approval endpoint enforces same-origin + `self.authorized()` + configured database + rate limit before calling the queue store. `self.authorized()` resolves a signed owner session through `owner_auth.session_email()`, which verifies HMAC signature, expiry and membership in `OWNER_EMAILS`. Owner session creation likewise rejects non-allowlisted emails. The queue store's non-empty `approved_by` validation is therefore backed by owner-session authorization at the API boundary.
 - **Worker-control endpoint:** same-origin and owner-session protected; Clone activation additionally requires the explicit Clone-only worker flag and configured DB URL.
 - **Closure nuance:** caller authority concern closed by source trace; no live HTTP auth flow or disposable DB lifecycle test has been run. G-020/G-022 remain open pending integration evidence.
+
+
+## R-005 — Audit-register consistency and CI follow-up
+- **Finding:** historical R-001/R-002/R-004 paragraphs retained stale statements after later evidence had closed the relevant source-level concerns, causing contradictions in the same register.
+- **Repair:** normalized those paragraphs to point to the canonical master register, reflect the successful CI trigger, and distinguish source-level authorization closure from still-open runtime integration.
+- **Verification:** fetched and inspected the updated register before editing; successful CI run `48830359087` (run 9810) completed with job `150143003203` successful. Job log: 1,791 tests ran, 41 skipped, 0 failures.
+- **Status:** register consistency repair committed; source/CI only. It does not close any runtime gate.
