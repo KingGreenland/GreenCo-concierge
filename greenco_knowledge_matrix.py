@@ -352,11 +352,11 @@ FROM knowledge_chunks c JOIN knowledge_documents d ON d.document_id=c.document_i
 WHERE d.document_status='active' AND s.review_status='approved'
 AND s.license_status IN ('approved_storage','public_domain','internal')
 AND (s.jurisdiction_code IS NULL OR %s::text IS NULL OR s.jurisdiction_code='GLOBAL' OR s.jurisdiction_code IN (SELECT code FROM jurisdiction_scope))
-AND to_tsvector('english',c.chunk_text) @@ plainto_tsquery('english',%s)
+AND to_tsvector('english',d.title || ' ' || c.chunk_text) @@ plainto_tsquery('english',%s)
 ORDER BY CASE s.authority_level WHEN 'primary' THEN 1 WHEN 'official_guidance' THEN 2 WHEN 'standards' THEN 3 WHEN 'secondary' THEN 4 WHEN 'community' THEN 5 ELSE 6 END,s.retrieved_at DESC LIMIT 500""",(jurisdiction_code,jurisdiction_code,query)).fetchall()
     ranked=[]
     for r in rows:
-        toks=_tokens(r["chunk_text"]); counts={t:toks.count(t) for t in terms}; matched=[t for t,n in counts.items() if n]
+        toks=_tokens(r["title"] + " " + r["chunk_text"]); counts={t:toks.count(t) for t in terms}; matched=[t for t,n in counts.items() if n]
         if not matched: continue
         authority_bonus={"primary":5,"official_guidance":4,"standards":3,"secondary":1,"community":0}.get(r["authority_level"],0)
         score=sum(min(counts[t],4) for t in matched)+2*len(matched)/len(terms)+authority_bonus
