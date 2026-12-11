@@ -73,6 +73,17 @@ class GateControlPlaneTests(unittest.TestCase):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "supervisor_window_id_required"):
             plane.actuate(gate_id="clone_internal_test_window", action="end", actor="owner")
 
+    def test_owner_console_exposes_ordered_librarian_and_supervisor_controls(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "owner-console.html").read_text(encoding="utf-8")
+        for control in ("openLibrarianGate", "closeLibrarianGate",
+                        "startInternalWindow", "endInternalWindow",
+                        "refreshGates", "gateInventory"):
+            self.assertIn('id="' + control + '"', html)
+        self.assertIn('gate_id:"librarian_connection_checker",action:"open"', html)
+        self.assertIn('gate_id:"clone_internal_test_window",action:"start"', html)
+        self.assertIn('gate_id:"clone_internal_test_window",action:"end"', html)
+
     def test_unknown_gate_is_not_operable(self):
         with self.assertRaisesRegex(plane.GateControlPlaneError, "no_operator_actuator"):
             plane.actuate(gate_id="invented", action="open", actor="owner@example.test")
