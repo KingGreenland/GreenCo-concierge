@@ -140,6 +140,7 @@ SOURCE_DOMAIN_OVERRIDES = {
     "clone_supervisor_gate_controller.py": "physical_control_safety",
     "clone_supervisor_runtime.py": "physical_control_safety",
     "clone_supervisor_store.py": "physical_control_safety",
+    "clone_gate_state_store.py": "physical_control_safety",
     "greenco_clone_interface_client.py": "concierge_interface",
     "greenco_conversation_blend.py": "conversation",
     "greenco_language_intelligence.py": "language",
