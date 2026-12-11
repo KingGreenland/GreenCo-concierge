@@ -40,6 +40,16 @@ class GateContractTests(unittest.TestCase):
             self.actuator,
         )
 
+    def test_registration_rejects_partial_state_contract(self):
+        with self.assertRaisesRegex(GateActuatorError, "all_three_gate_states_required"):
+            self.registry.register(
+                GateSpec(
+                    gate_id="partial_gate", authority="fixture",
+                    supported_states=(GateState.NORMAL_OPERATIONAL, GateState.CLOSED),
+                ),
+                FakeActuator(),
+            )
+
     def test_each_of_three_states_is_dispatched_and_read_back(self):
         expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
         for state in (GateState.NORMAL_OPERATIONAL, GateState.OPEN, GateState.CLOSED):
@@ -58,7 +68,7 @@ class GateContractTests(unittest.TestCase):
         with self.assertRaisesRegex(GateActuatorError, "bounded_open_purpose_required"):
             self.registry.set_state(
                 gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
-                expires_at="2030-01-01T00:00:00+00:00", approval_ref="a",
+                 expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(), approval_ref="a",
             )
         with self.assertRaisesRegex(GateActuatorError, "open_expiry_timezone_required"):
             self.registry.set_state(
