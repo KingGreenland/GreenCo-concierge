@@ -10,6 +10,7 @@ from __future__ import annotations
 import html
 import os
 import re
+from html.parser import HTMLParser
 from urllib.parse import urlparse
 
 import database
@@ -91,19 +92,55 @@ def _validate_candidates(candidates: list[dict]) -> list[dict]:
     return clean
 
 
+class _VisibleHTMLText(HTMLParser):
+    """Collect visible HTML text while discarding active and non-visible blocks."""
+    _HIDDEN = {"script", "style", "noscript", "template"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.hidden_depth = 0
+        self.hidden_tag = None
+
+    def handle_starttag(self, tag, attrs):
+        if self.hidden_depth:
+            if tag == self.hidden_tag:
+                self.hidden_depth += 1
+            return
+        if tag in self._HIDDEN:
+            self.hidden_tag = tag
+            self.hidden_depth = 1
+
+    def handle_endtag(self, tag):
+        if self.hidden_depth and tag == self.hidden_tag:
+            self.hidden_depth -= 1
+            if not self.hidden_depth:
+                self.hidden_tag = None
+
+    def handle_data(self, data):
+        if not self.hidden_depth and data:
+            self.parts.append(data)
+
+
 def _extract_text(body: bytes, content_type: str) -> str:
-    if content_type == "application/pdf":
+    if content_type.split(";", 1)[0].strip().lower() == "application/pdf":
         raise LibrarianCheckerError("pdf_text_extraction_not_enabled")
     try:
         value = body.decode("utf-8-sig", errors="strict")
     except UnicodeDecodeError as exc:
         raise LibrarianCheckerError("source_content_is_not_valid_utf8") from exc
-    if content_type == "text/html":
-        value = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", value)
-        value = re.sub(r"(?s)<[^>]+>", " ", value)
+    if content_type.split(";", 1)[0].strip().lower() in {"text/html", "application/xhtml+xml"}:
+        parser = _VisibleHTMLText()
+        try:
+            parser.feed(value)
+            parser.close()
+        except Exception as exc:
+            raise LibrarianCheckerError("source_html_parse_failed") from exc
+        value = " ".join(parser.parts)
+    else:
         value = html.unescape(value)
-    value = re.sub(r"[ \\t]+", " ", value)
-    if not value.strip():
+    value = re.sub(r"\\s+", " ", value).strip()
+    if not value:
         raise LibrarianCheckerError("source_content_is_empty")
     return value[:2_000_000]
 
