@@ -1874,3 +1874,33 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - [ ] Continue source/runtime inventory of remaining gate-bearing modules. Readiness, evidence/admission, permission and enforcement gates remain non-toggleable unless their owning module defines a safe action.
 
 **No live gate was actuated. No Render/Matrix connection, migration, deployment, Master/production change, credential change, network-egress change, purchase or paid resource action occurred.**
+
+
+
+## 2026-12-12 — CLONE-TASK-053: Clone supervisor three-state administrative override
+
+**Status: SOURCE IMPLEMENTATION AND EXACT-HEAD REGRESSION PASS; DATABASE/RUNTIME ACCEPTANCE BLOCKED.**  
+**Scope:** isolated Clone branch only.
+
+### Implemented and verified
+- [x] Registered the supervisor's real `NORMAL_OPERATIONAL`, `OPEN`, and `CLOSED` administrative override separately from the existing test-window START/END lifecycle.
+- [x] Supervisor START reads and acknowledges the durable override before preflight; CLOSED blocks the start before supervisor window activation.
+- [x] OPEN and NORMAL_OPERATIONAL are returned as acknowledged states while the supervisor's normal preflight requirements remain mandatory.
+- [x] CLOSED is persisted first to prevent new starts. If a test window is active, the adapter requires the Librarian gate to be confirmed closed before invoking the existing close/restore/recovery sequence.
+- [x] A failed close does not claim success; the CLOSED override remains in force and active/recovery-incomplete windows remain visible.
+- [x] Added the supervisor adapter to the central gate inventory and the universal owner-console controls, with readiness requiring both supervisor and override schemas.
+- [x] Added focused tests for adapter registration, OPEN acknowledgment, CLOSED start denial, active-window close ordering and no-window close.
+
+### Acceptance
+- Source-only tests passed in the exact-head regression run associated with commit `0cb4b37d43f26dc9a7584b44ea1aa2c4220af194` before the subsequent documentation/log commits.
+- Documentation and register changes are being revalidated on the latest exact branch head.
+- No database migration was applied and no live gate was actuated.
+
+### Remaining blockers
+- [ ] Verify Clone-vs-Master database identity and backup/restore independently.
+- [ ] Review and apply the shared override migration only to the attested isolated Clone database after explicit authorization.
+- [ ] Run disposable-PostgreSQL migration, concurrent transition, restart and recovery acceptance.
+- [ ] Verify the live Clone owner console reads back both persisted override states.
+- [ ] Independently verify network-egress enforcement; neither administrative override is a substitute for egress isolation.
+
+**Do not mark operationally complete until the database and runtime acceptance steps pass.**
