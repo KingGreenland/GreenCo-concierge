@@ -206,6 +206,8 @@
     "member_emergency_profile.py",
     "member_identity.py",
     "member_projects.py",
+    "migrations/20261211_clone_supervisor.sql",
+    "migrations/20261212_clone_gate_overrides.sql",
     "model_gateway.py",
     "owner-console.html",
     "owner_auth.py",
