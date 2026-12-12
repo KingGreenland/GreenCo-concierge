@@ -58,7 +58,7 @@ class GateControlProtocol:
                 "open_acceptance_items": list(OPEN_GATE_ACCEPTANCE_ITEMS),
                 "observed_state": "UNKNOWN", "desired_state": None,
                 "program_id": None, "switch_id": None, "actuator_id": None,
-                "commissioning_status": "OPEN", "override_active": False,
+                "commissioning_status": "OPEN", "override_active": False, "controller_mode": "NORMAL_OPERATION", "authority_command_id": None,
                 "interlocks_verified": False, "last_feedback_at": None,
                 "pending_command_id": None, "program_override_event": None,
             }
@@ -74,7 +74,7 @@ class GateControlProtocol:
             "open_acceptance_items": list(OPEN_GATE_ACCEPTANCE_ITEMS),
             "observed_state": "UNKNOWN", "desired_state": "CLOSED",
             "program_id": None, "switch_id": None, "actuator_id": None,
-            "commissioning_status": "OPEN", "override_active": False,
+            "commissioning_status": "OPEN", "override_active": False, "controller_mode": "NORMAL_OPERATION", "authority_command_id": None,
             "interlocks_verified": False, "last_feedback_at": None,
             "control_status": "DEFAULT_CLOSED_UNVERIFIED",
             "pending_command_id": None, "program_override_event": None,
@@ -283,7 +283,7 @@ class GateControlProtocol:
                 "acknowledged_at": None,
             } if isinstance(program_id, str) and program_id.strip() else None)
             gate.update({
-                "desired_state": target_state, "override_active": True,
+                "desired_state": target_state, "override_active": True, "controller_mode": "CONTROLLER_OVERRIDE", "authority_command_id": command_id,
                 "pending_command_id": command_id,
                 "program_override_event": program_event,
                 "control_status": "COMMAND_PENDING_SIMULATION_ONLY",
@@ -299,7 +299,8 @@ class GateControlProtocol:
                 "decision": "pending_simulated_feedback_and_interlock_validation",
             })
             return {"status": "command_pending_simulation_only",
-                    "command_id": command_id, "gate": deepcopy(gate),
+                    "command_id": command_id, "controller_mode": gate["controller_mode"],
+                    "gate": deepcopy(gate),
                     "physical_actuator_commanded": False, "bypass_authorized": False}
 
     def record_simulated_feedback(self, *, gate_id: str, command_id: str,
@@ -431,8 +432,39 @@ class GateControlProtocol:
                     "error_type": type(exc).__name__,
                     "physical_actuator_commanded": False}
 
+    def authorize_program_gate_command(self, *, gate_id: str, program_id: str,
+                                       command_id: str, requested_state: str) -> dict:
+        """Single enforcement point for an owning program's gate-command adapter."""
+        if not isinstance(program_id, str) or not program_id.strip():
+            raise GateControlError("associated_program_identity_required")
+        if not isinstance(command_id, str) or not command_id.strip():
+            raise GateControlError("program_command_identity_required")
+        if not isinstance(requested_state, str) or requested_state not in {"OPEN", "CLOSED"}:
+            raise GateControlError("program_gate_state_invalid")
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            if program_id != gate.get("program_id"):
+                raise GateControlError("program_identity_mismatch")
+            if gate.get("controller_mode") == "CONTROLLER_OVERRIDE" or gate.get("override_active"):
+                self._append_event(program_id, "program_gate_command_blocked_by_controller_authority", {
+                    "gate_id": gate_id, "program_command_id": command_id,
+                    "controller_command_id": gate.get("authority_command_id"),
+                    "requested_state": requested_state,
+                })
+                raise GateControlError("controller_authority_active_program_command_blocked")
+            if gate.get("controller_mode") != "NORMAL_OPERATION":
+                raise GateControlError("gate_authority_state_unverified")
+            self._append_event(program_id, "program_gate_command_authorized", {
+                "gate_id": gate_id, "program_command_id": command_id,
+                "requested_state": requested_state,
+            })
+            return {"authorized": True, "gate_id": gate_id, "program_id": program_id,
+                    "command_id": command_id, "requested_state": requested_state,
+                    "physical_actuator_commanded": False}
+
     def release_override(self, *, gate_id: str, actor: str,
                          authorized: bool) -> dict:
+        """Request NORMAL OPERATION and require an explicit owning-program handback ACK."""
         if authorized is not True:
             raise GateControlError("owner_authorization_required")
         with self._lock:
@@ -452,15 +484,69 @@ class GateControlProtocol:
             if program_event.get("program_id") != gate.get("program_id"):
                 gate["control_status"] = "HOLD_PROGRAM_OWNERSHIP_UNVERIFIED"
                 raise GateControlError("program_identity_mismatch")
+            program_id = gate["program_id"]
+            handler = self._program_handlers.get(program_id)
+            if handler is None:
+                gate["control_status"] = "HOLD_PROGRAM_HANDOFF_ACKNOWLEDGEMENT_REQUIRED"
+                self._append_event(actor, "normal_operation_handoff_blocked", {
+                    "gate_id": gate_id, "program_id": program_id,
+                    "command_id": program_event.get("command_id"),
+                    "reason": "program_handler_not_registered",
+                })
+                raise GateControlError("owning_program_handoff_handler_not_registered")
+            handoff_event = {
+                "action": "NORMAL_OPERATION_HAND_BACK",
+                "authority_state": "NORMAL_OPERATION_PENDING",
+                "gate_id": gate_id, "program_id": program_id,
+                "command_id": program_event.get("command_id"),
+                "affected_function_id": program_event.get("affected_function_id"),
+                "observed_state": gate["observed_state"],
+                "interlocks_verified": True,
+                "required_program_action": "ACKNOWLEDGE_GATE_COMMAND_AUTHORITY_RESTORED",
+            }
+            gate["controller_mode"] = "NORMAL_OPERATION_HANDOFF_PENDING"
+            gate["control_status"] = "HANDOFF_ACKNOWLEDGEMENT_PENDING"
+        try:
+            response = handler(deepcopy(handoff_event))
+            if (not isinstance(response, dict)
+                    or response.get("authority_returned") is not True
+                    or response.get("program_id") != program_id
+                    or response.get("command_id") != handoff_event["command_id"]):
+                raise GateControlError("owning_program_handoff_acknowledgement_invalid")
+        except Exception as exc:
+            with self._lock:
+                gate = self._require_gate(gate_id)
+                gate["controller_mode"] = "CONTROLLER_OVERRIDE"
+                gate["override_active"] = True
+                gate["control_status"] = "HOLD_PROGRAM_HANDOFF_ACKNOWLEDGEMENT_REQUIRED"
+                self._append_event("system", "normal_operation_handoff_failed", {
+                    "gate_id": gate_id, "program_id": program_id,
+                    "command_id": handoff_event["command_id"],
+                    "error_type": type(exc).__name__,
+                })
+            raise GateControlError("owning_program_handoff_acknowledgement_required") from exc
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            if gate.get("authority_command_id") != handoff_event["command_id"]:
+                gate["controller_mode"] = "CONTROLLER_OVERRIDE"
+                gate["override_active"] = True
+                raise GateControlError("stale_or_conflicting_program_handoff_acknowledgement")
             gate["override_active"] = False
+            gate["controller_mode"] = "NORMAL_OPERATION"
+            gate["authority_command_id"] = None
             gate["control_status"] = "RETURNED_TO_ASSOCIATED_PROGRAM"
+            program_event["handoff_status"] = "ACKNOWLEDGED"
+            program_event["handed_back_at"] = _iso()
             self._append_event(actor, "override_released_program_handoff", {
                 "gate_id": gate_id, "observed_state": gate["observed_state"],
-                "interlocks_verified": True, "associated_program_id": gate.get("program_id"),
+                "interlocks_verified": True, "associated_program_id": program_id,
                 "program_override_acknowledged": True,
+                "program_handoff_acknowledged": True,
                 "program_decision": program_event.get("program_decision"),
             })
-            return {"status": gate["control_status"], "gate": deepcopy(gate)}
+            return {"status": gate["control_status"], "controller_mode": gate["controller_mode"],
+                    "gate": deepcopy(gate)}
+
 
     def diagnose_gate(self, gate_id: str) -> dict:
         """Audit one gate record for missing evidence; never probes or actuates hardware."""
@@ -545,6 +631,11 @@ class GateControlProtocol:
                 "outside_gate_observed_state": self._gates[OUTSIDE_ACCESS_GATE_ID]["observed_state"],
                 "test_window": window, "test_window_active": active,
                 "gates": [deepcopy(v) for v in self._gates.values()],
+                "controller_authority_modes": {
+                    "OPEN": "controller commands gate open",
+                    "CLOSED": "controller commands gate closed and holds it closed",
+                    "NORMAL_OPERATION": "controller hands authority back to the assigned owning program",
+                },
                 "gate_diagnostics": self.diagnose_all(),
                 "recent_events": deepcopy(self._events[-100:]),
             }
