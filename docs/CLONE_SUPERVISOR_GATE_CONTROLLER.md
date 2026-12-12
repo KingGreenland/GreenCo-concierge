@@ -58,22 +58,21 @@ No live Render or Matrix activation is part of source development. Do not apply 
 
 ## Current implementation status
 
-- [x] Canonical gate inventory and typed classifications.
-- [x] Read-only central status endpoint and Clone-only route.
-- [x] Central dispatcher for explicitly allowed Librarian actuator actions.
-- [x] Librarian owner actuator for OPEN/CLOSE with preflight, audit and read-back.
-- [x] Clone-only owner actuator HTTP endpoint; legacy emergency-close route delegates to Librarian.
-- [x] Supervisor scaffold changed to require owner-operated Librarian gate state; removed supervisor external-gate open/close calls.
-- [x] Focused tests authored for actuator delegation and sequencing.
-- [x] Durable PostgreSQL store, atomic reservation index, append-only event records, read-back state and migration authored (migration not applied).
-- [x] Runtime adapter, owner-only start/end dispatch and protected-diagnostics window enforcement authored.
-- [x] Private expiry recovery worker authored; disabled until a dedicated service secret is configured and the worker is confirmed running.
-- [ ] Apply migration only after separate Clone DB isolation and backup/restore authorization; then test against disposable PostgreSQL and the isolated Clone.
-- [ ] Configure the dedicated Clone recovery secret through the approved secure environment workflow; verify worker startup and expiry recovery on disposable PostgreSQL.
-- [x] Owner console controls for Librarian OPEN/CLOSE and internal test-window START/END.
-- [ ] Integrate any additional subsystem-owned actuators discovered in the full inventory; readiness/evidence gates remain non-toggleable.
-- [ ] Full regression and exact-head CI verification after the latest changes.
-- [ ] Independent DB isolation/backup-restore, private scanner and network-egress acceptance.
-- [ ] Live Clone operational acceptance after explicit owner authorization.
+- [x] Canonical software gate inventory and typed control classifications; readiness, evidence/admission, permission and enforcement controls do not receive unsafe generic toggles.
+- [x] Clone-only Concierge Station status and authenticated owner dispatch.
+- [x] Shared three-state contract with owner authorization, bounded OPEN, durable audit, read-back and fail-closed behavior.
+- [x] Librarian administrative override adapter for NORMAL_OPERATIONAL / OPEN / CLOSED; the Librarian acknowledges the state before work and at guarded work boundaries.
+- [x] Clone supervisor administrative override adapter for NORMAL_OPERATIONAL / OPEN / CLOSED; CLOSED blocks new windows and coordinates safe closure only after the Librarian gate is confirmed closed.
+- [x] Ordinary Connection Checker session OPEN/CLOSE and supervisor test-window START/END remain separate subsystem-owned lifecycles.
+- [x] Durable override store and source-only migration authored; migration intentionally remains unapplied.
+- [x] Owner console exposes the two real three-state adapters and disables OPEN until each subsystem's own preflights pass.
+- [ ] Independently verify Clone-vs-Master database identity and backup/restore before any migration.
+- [ ] Obtain separate explicit authorization, then apply the migration only to the attested isolated Clone DB; run disposable PostgreSQL migration, concurrency, restart and recovery acceptance.
+- [ ] Verify live Clone persisted-state readback and owner-console reflection after the prior prerequisites pass.
+- [ ] Configure and independently verify the dedicated Clone recovery principal/worker and private malware scanner; verify Matrix readiness in the isolated Clone runtime.
+- [ ] Complete member external-connector grant enforcement at every connector operation.
+- [ ] Independently prove network-egress deny enforcement and bypass resistance at the real enforcement point; the Checker session and administrative overrides do not prove this.
+- [ ] Reconcile Work Order #216's 37 physical gate placeholders GATE-0001 through GATE-0037 one at a time, plus the separate outside-in gate. The durable register is `docs/WORK_ORDER_216_PHYSICAL_GATE_REGISTER.md`; all physical placeholders remain OPEN / UNIDENTIFIED until their location, controller/program, actuator, feedback, interlocks, override/hold, handback and independent test evidence are supplied.
+- [ ] Complete the final 37-gate isolated diagnostic and owner closeout after each physical record passes.
 
-**Disposition: IN PROGRESS.** Source commits and authored tests are not a claim that the full control system is complete or operational.
+**Disposition: SOURCE-ACCEPTED; OVERALL GATE PROJECT OPEN.** The 29-entry software control plane and the 37-entry physical-gate baseline are separate inventories. Two software administrative overrides are implemented and source-tested; two lifecycle controls remain subsystem-owned; the other 25 software entries remain read-only readiness, evidence/admission, permission or enforcement controls. Physical gate identification and live operational acceptance are not complete.
