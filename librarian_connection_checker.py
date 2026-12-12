@@ -109,6 +109,15 @@ def _extract_text(body: bytes, content_type: str) -> str:
     return value[:2_000_000]
 
 
+
+def _acknowledge_librarian_gate_override() -> str:
+    """Read the latest durable owner override at each guarded work boundary."""
+    state = gate_override_store.get_state("librarian_connection_checker_override")
+    if state == "CLOSED":
+        raise LibrarianCheckerError("librarian_gate_closed_by_owner_override")
+    return state
+
+
 def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: str = "greenco-librarian") -> dict:
     """Open, acquire, scan, register pending link-only candidates, seal and close."""
     objective = objective.strip() if isinstance(objective, str) else ""
@@ -125,9 +134,7 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
     # Acknowledge the central override before work. CLOSED blocks this function;
     # NORMAL_OPERATIONAL returns authority to the Librarian workflow; OPEN permits
     # only this bounded workflow and never bypasses local preflights.
-    override_state = gate_override_store.get_state("librarian_connection_checker_override")
-    if override_state == "CLOSED":
-        raise LibrarianCheckerError("librarian_gate_closed_by_owner_override")
+    override_state = _acknowledge_librarian_gate_override()
     fetch.require_malware_scanner()
     checker.verify_schema()
     matrix.verify_schema()
@@ -163,6 +170,7 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
     transfers = []
     try:
         for source in new_sources:
+            override_state = _acknowledge_librarian_gate_override()
             requested = checker.request_download(sid, ACTOR, source["url"])
             transfer = requested["transfers"][-1]
             transfers.append((source, transfer["transfer_id"]))
@@ -170,11 +178,14 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
 
         for source, transfer_id in transfers:
             try:
+                override_state = _acknowledge_librarian_gate_override()
                 staged = fetch.fetch_to_librarian_staging(sid, transfer_id, ACTOR)
+                override_state = _acknowledge_librarian_gate_override()
                 quarantine_id = staged["quarantine_id"]
                 # Scanner verdict applies to the exact bytes held in quarantine.
                 fetch.quarantine_review(quarantine_id, "approved", ACTOR, scanner=fetch.clamd_scanner)
 
+                override_state = _acknowledge_librarian_gate_override()
                 registered = matrix.register_source(
                     canonical_url=source["url"], title=source["title"],
                     publisher=source["publisher"], source_type=source["source_type"],
@@ -197,6 +208,7 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
                 # Full-text storage remains blocked until a separate rights review
                 # approves an eligible license; link-only candidates stay pending.
                 registration_ref = "matrix:source:" + registered["source_id"]
+                override_state = _acknowledge_librarian_gate_override()
                 checker.update_transfer(
                     sid, transfer_id, ACTOR, "complete",
                     content=staged["content"], registration_ref=registration_ref,
