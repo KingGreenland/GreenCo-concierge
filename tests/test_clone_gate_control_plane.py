@@ -10,7 +10,7 @@ import concierge_station_controller as station
 class GateControlPlaneTests(unittest.TestCase):
     def test_inventory_classifies_actuators_separately_from_preflights(self):
         gates = {item["gate_id"]: item for item in plane.inventory()}
-        self.assertEqual(gates["librarian_connection_checker"]["control_class"], "owner_actuator")
+        self.assertEqual(gates["librarian_connection_checker"]["control_class"], "subsystem_lifecycle")
         self.assertEqual(gates["librarian_connection_checker"]["actions"], ("open", "close"))
         self.assertEqual(gates["malware_scanner"]["control_class"], "readiness_preflight")
         self.assertEqual(gates["malware_scanner"]["actions"], ())
