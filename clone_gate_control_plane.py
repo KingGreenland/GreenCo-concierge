@@ -482,6 +482,21 @@ def status() -> dict:
             state="unknown", blockers=[type(exc).__name__],
         )
 
+    supervisor_override = states["clone_internal_test_window_override"]
+    supervisor_override_ready = (
+        supervisor_override.get("evidence", {}).get("persisted") is True
+        and supervisor.get("ready") is True
+        and not supervisor.get("blockers")
+        and states["supervisor_recovery_principal"]["ready"] is True
+        and states["backup_restore_verified"]["ready"] is True
+    )
+    supervisor_override.update(
+        ready=supervisor_override_ready,
+        blockers=[] if supervisor_override_ready else [
+            "supervisor_schema_recovery_and_backup_restore_prerequisites_not_ready"
+        ],
+    )
+
     return {
         "control_plane": "greenco_clone_gate_control_plane.v1",
         "service_scope": "isolated_clone_only",
