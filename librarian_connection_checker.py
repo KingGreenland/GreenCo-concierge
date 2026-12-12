@@ -349,6 +349,10 @@ class _LibrarianAdministrativeGateActuator:
     """Persist owner override separately from the Checker session lifecycle."""
     def set_state(self, state, *, actor, purpose, expires_at, approval_ref):
         verify_clone_database_isolation()
+        if state.value == "OPEN":
+            fetch.require_malware_scanner()
+            checker.verify_schema()
+            matrix.verify_schema()
         gate_override_store.set_state(
             gate_id="librarian_connection_checker_override",
             state=state.value, actor=actor, purpose=purpose,
