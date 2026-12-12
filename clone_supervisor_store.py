@@ -173,10 +173,15 @@ def finish_window(window_id: str, *, status: str, finished_at: str, actor: str,
     verify_schema()
     with database.connection() as conn:
         row = conn.execute(
-            """UPDATE clone_supervisor_windows SET status=%s,internal_open=FALSE,
-                      finished_at=%s,finish_reason=%s,updated_at=NOW()
+            """UPDATE clone_supervisor_windows
+               SET status=%s,
+                   internal_open=CASE
+                       WHEN %s IN ('restore_failed','rollback_incomplete') THEN internal_open
+                       ELSE FALSE
+                   END,
+                   finished_at=%s,finish_reason=%s,updated_at=NOW()
                WHERE window_id=%s RETURNING window_id""",
-            (status, finished_at, reason[:160], window_id),
+            (status, status, finished_at, reason[:160], window_id),
         ).fetchone()
         if not row:
             raise SupervisorStoreError("supervisor_window_not_found")
