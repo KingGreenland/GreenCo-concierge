@@ -493,8 +493,21 @@ def status() -> dict:
     supervisor_override.update(
         ready=supervisor_override_ready,
         blockers=[] if supervisor_override_ready else [
-            "supervisor_schema_recovery_and_backup_restore_prerequisites_not_ready"
+            "supervisor_schema_or_gate_override_store_unavailable"
         ],
+        open_ready=(
+            supervisor_override_ready
+            and states["supervisor_recovery_principal"]["ready"] is True
+            and states["backup_restore_verified"]["ready"] is True
+            and states["librarian_connection_checker"]["state"] == "open"
+        ),
+    )
+    librarian_override = states["librarian_connection_checker_override"]
+    librarian_override["open_ready"] = (
+        librarian_override.get("ready") is True
+        and states["malware_scanner"]["ready"] is True
+        and states["matrix_schema"]["ready"] is True
+        and states["librarian_connection_checker"]["ready"] is True
     )
 
     return {
