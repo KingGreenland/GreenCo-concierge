@@ -62,19 +62,32 @@ class GateActuatorRegistry:
         self._locks: dict[str, threading.RLock] = {}
 
     def register(self, spec: GateSpec, actuator: GateActuator) -> None:
-        if not spec.gate_id or not spec.authority:
+        if not isinstance(spec, GateSpec):
+            raise GateActuatorError("gate_spec_required")
+        if (not isinstance(spec.gate_id, str) or not spec.gate_id.strip()
+                or not isinstance(spec.authority, str) or not spec.authority.strip()):
             raise GateActuatorError("gate_identity_and_authority_required")
         if spec.gate_id in self._specs:
             raise GateActuatorError("gate_already_registered")
-        if isinstance(spec.max_open_seconds, bool) or not isinstance(spec.max_open_seconds, int) or not 1 <= spec.max_open_seconds <= 86400:
+        if not callable(getattr(actuator, "set_state", None)) or not callable(getattr(actuator, "get_state", None)):
+            raise GateActuatorError("gate_actuator_interface_incomplete")
+        if (isinstance(spec.max_open_seconds, bool) or not isinstance(spec.max_open_seconds, int)
+                or not 1 <= spec.max_open_seconds <= 86400):
             raise GateActuatorError("gate_open_duration_limit_invalid")
+        if not isinstance(spec.capability_class, CapabilityClass):
+            raise GateActuatorError("unknown_capability_class")
         if spec.capability_class != CapabilityClass.UNCLASSIFIED and not (
             isinstance(spec.classification_evidence, str)
             and spec.classification_evidence.strip()
         ):
             raise GateActuatorError("classification_evidence_required")
-        if set(spec.supported_states) != set(GateState):
+        if (not isinstance(spec.supported_states, tuple)
+                or any(not isinstance(state, GateState) for state in spec.supported_states)
+                or set(spec.supported_states) != set(GateState)):
             raise GateActuatorError("all_three_gate_states_required")
+        if (not isinstance(spec.dependencies, tuple)
+                or any(not isinstance(item, str) or not item.strip() for item in spec.dependencies)):
+            raise GateActuatorError("gate_dependencies_invalid")
         self._specs[spec.gate_id] = spec
         self._actuators[spec.gate_id] = actuator
         self._locks[spec.gate_id] = threading.RLock()
