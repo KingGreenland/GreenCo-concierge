@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import unittest
 
+import psycopg
 import database
 import clone_gate_override_store as store
 
@@ -121,15 +122,27 @@ class CloneGateOverridePostgresAcceptanceTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(row["total"], 1)
 
-    def test_database_constraints_reject_unbounded_open_state(self):
-        with self.assertRaises(Exception):
-            with database.connection() as conn:
-                conn.execute(
-                    """INSERT INTO clone_gate_overrides
-                       (gate_id,state,actor,purpose,approval_ref,expires_at)
-                       VALUES (%s,'OPEN','ci-owner@example.test','bad','ci-invalid',NULL)""",
-                    ("postgres-acceptance-invalid-open",),
-                )
+    def test_database_constraints_reject_missing_or_overlong_open_expiry(self):
+        invalid_rows = (
+            (
+                "postgres-acceptance-invalid-open-missing-expiry",
+                "INSERT INTO clone_gate_overrides "
+                "(gate_id,state,actor,purpose,approval_ref,expires_at) "
+                "VALUES (%s,'OPEN','ci-owner@example.test','bad','ci-invalid',NULL)",
+            ),
+            (
+                "postgres-acceptance-invalid-open-long-expiry",
+                "INSERT INTO clone_gate_overrides "
+                "(gate_id,state,actor,purpose,approval_ref,expires_at) "
+                "VALUES (%s,'OPEN','ci-owner@example.test','bad','ci-invalid',"
+                "NOW()+INTERVAL '31 minutes')",
+            ),
+        )
+        for gate_id, statement in invalid_rows:
+            with self.subTest(gate_id=gate_id):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    with database.connection() as conn:
+                        conn.execute(statement, (gate_id,))
 
 
 if __name__ == "__main__":
