@@ -80,3 +80,10 @@ The first full repository CI pass exposed missing Clone bundle-manifest and inte
 The owner panel's diagnostic column is a source-record completeness audit, not a physical diagnostic. It identifies missing location/label, program, switch, actuator, controller, communications, security, bypass, observed feedback, interlock, independent-review, commissioning, durable-state, and durable-audit evidence. Each unresolved gate receives a stable Gate-ID-scoped remediation work-order identifier. The diagnostic explicitly records that no physical inspection or actuation was performed. Do not change a gate to VERIFIED based on this source audit or on simulated feedback.
 
 **Exact-head source verification:** commit `7e382a4794025c901403c046eafc03e4a56b8af3`, GitHub Actions run `48903773979`: compile passed; **1,829 tests passed, 41 skipped, 0 failures**. Runtime and physical acceptance remain open.
+
+
+## Master-panel override program contract
+
+Every override creates a command-correlated program_override_event addressed to the gate's associated program_id, with the affected function_id, reason, requester, target state, and required action RUN_FUNCTION_SPECIFIC_BYPASS_CHECK_OR_HOLD_FUNCTION. The associated program must acknowledge the exact current command and its own identity with either BYPASS_CHECK_PASSED (only with a positive boolean check) or FUNCTION_HELD / SAFETY_HOLD (with bypass not passed). Stale command IDs, wrong program IDs, invalid decisions, or missing acknowledgements are rejected. Owner authority cannot hand back control until state/feedback/interlocks are verified and the owning program has acknowledged. This is a source-level acknowledgement contract; actual program dispatch, per-gate program mapping, durable outbox delivery, and physical actuation are not yet verified.
+
+The authorized bypass/recovery route matrix is maintained in MASTER_GATE_REGISTER.md. Physical egress, maintenance isolation, emergency access, and communications-loss routes require site-specific engineering and independent verification; software must not defeat life-safety interlocks.
