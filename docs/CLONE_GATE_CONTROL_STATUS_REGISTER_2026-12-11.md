@@ -88,3 +88,8 @@ The latest verified source/test tree is commit `4fea9e71d62c19b4865ddb85965178d6
 The separate simulation protocol was corrected so expiry or manual closure of an internal test window never issues a gate close or releases a gate override. The event records `gate_state_unchanged`, requires Master Control Switch release, and records that no physical actuation occurred. The owner must explicitly close the gate; the test supervisor may restore its own regular mode only after CLOSED feedback is confirmed. Regression coverage includes OPEN remaining OPEN after test-window expiry, then changing only after an explicit switch command.
 
 Exact-head GitHub Actions run **48973004407** at `e8984ca765c48d487649d9242c94e8474a0f4e8e` succeeded: **1,938 tests passed, 41 skipped, zero failures**. Compile and full test job passed. Software simulation behavior only; no physical actuators or runtime services were operated.
+
+
+## 2026-12-12 final latch hardening — failed verification does not actuate
+
+A further conflict was removed: after an OPEN/CLOSED command, an audit or read-back failure no longer causes the shared actuator contract to issue a second automatic command to the declared safe state. It records the actual/unknown state and failure, does not report success, and keeps program handoff blocked. A separate owner-authorized Master Control Switch command is required to change the latched gate state. Exact-head GitHub Actions run **48973329638** at `7c82d566a13102b2f1016d1f0498276a21ac96a8` succeeded: compile passed; **1,938 tests passed, 41 skipped, zero failures**.
