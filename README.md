@@ -1,4 +1,6 @@
 ## Master program audit and discrepancy control
+
+> **Current Clone audit:** [docs/CLONE_FULL_PROGRAM_AUDIT_2026-12-11.md](docs/CLONE_FULL_PROGRAM_AUDIT_2026-12-11.md). The full Clone audit and branch reconciliation are still in progress; only exact-head verified work may be marked complete.
 > Unified application map, module status and release gates: [MASTER_PRODUCT_INDEX.md](MASTER_PRODUCT_INDEX.md). Full virtual acceptance evidence: [docs/VIRTUAL_ACCEPTANCE_TEST_1.md](docs/VIRTUAL_ACCEPTANCE_TEST_1.md). Features marked blocked or not live must not be represented as operational.
 
 
