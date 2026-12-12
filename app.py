@@ -3281,6 +3281,12 @@ class Handler(BaseHTTPRequestHandler):
                         interlocks_verified=payload.get("interlocks_verified"),
                         controller_id="SIMULATOR:owner-panel",
                     )
+                elif action == "dispatch_program_override":
+                    allowed = {"action", "gate_id"}
+                    if set(payload) - allowed:
+                        raise gate_control_protocol.GateControlError("unsupported_fields")
+                    result = gate_controller.dispatch_pending_program_override(
+                        gate_id=payload.get("gate_id"))
                 elif action == "release_override":
                     allowed = {"action", "gate_id"}
                     if set(payload) - allowed:
