@@ -142,7 +142,7 @@ class GateActuatorRegistry:
                 raise GateActuatorError("open_expiry_required")
             try:
                 expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
-            except ValueError:
+            except (AttributeError, TypeError, ValueError):
                 raise GateActuatorError("open_expiry_invalid") from None
             if expiry.tzinfo is None:
                 raise GateActuatorError("open_expiry_timezone_required")
