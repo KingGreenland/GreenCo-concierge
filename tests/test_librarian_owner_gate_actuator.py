@@ -36,6 +36,23 @@ class OwnerGateActuatorTests(unittest.TestCase):
         self.assertEqual(result["state"], "open")
         self.assertFalse(result["network_egress_enabled"])
 
+    def test_administrative_closed_override_blocks_session_open(self):
+        with patch("owner_auth.allowed_emails", return_value={self.owner}), \
+             patch.object(librarian, "verify_clone_database_isolation", return_value=self.isolation), \
+             patch.object(librarian.checker, "verify_schema"), \
+             patch.object(librarian.gate_override_store, "get_state", return_value="CLOSED"), \
+             patch.object(librarian.fetch, "require_malware_scanner") as scanner, \
+             patch.object(librarian.checker, "activate") as activate:
+            with self.assertRaisesRegex(
+                librarian.LibrarianCheckerError,
+                "librarian_gate_closed_by_owner_override",
+            ):
+                librarian.owner_actuate_connection_checker(
+                    action="open", actor=self.owner, purpose="blocked by admin override"
+                )
+        scanner.assert_not_called()
+        activate.assert_not_called()
+
     def test_non_owner_is_denied_before_any_gate_operation(self):
         with patch("owner_auth.allowed_emails", return_value={self.owner}), \
              patch.object(librarian.checker, "activate") as activate:
