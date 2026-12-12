@@ -66,9 +66,14 @@ The audit will continue in this dependency order:
 | Clone coordinator queue could claim a capability-matching work order with no accountable ai_id, after which the worker rejected it at mandatory build-context validation and retried/dead-lettered it. The claim predicate and worker precondition disagreed. | Clone-scoped claim now requires a non-empty accountable ai_id before leasing; non-Clone scopes retain their prior missing-identity behavior. PostgreSQL acceptance test now registers a disposable synthetic Clone AI, records a fresh heartbeat, supplies its exact ID, and asserts matching-capability work without an accountable identity stays queued. | Source/test updated; rerun disposable PostgreSQL acceptance required. |
 | Browser smoke, disposable member acceptance and disposable PostgreSQL workflows did not target pull requests to the active Clone gate-audit branch, so the full acceptance suite did not run there. | Added the active Clone branch to push/pull_request filters for those workflows. | New full-audit PR #220 is being used to run the exact-head suite. |
 
-The first PostgreSQL run exposed the missing-ai_id inconsistency in test execution. The fix preserves the accountable-AI gate; it does not bypass mandatory build context or silently assign a generic owner.
+The first PostgreSQL run exposed the missing-ai_id inconsistency in test execution. The fix preserves the accountable-AI gate; it does not bypass mandatory build context or silently assign a generic owner. Latest exact-head candidate passed full Python regression (**1,846 tests, 41 skipped**), disposable PostgreSQL acceptance, disposable member acceptance and CodeQL. Browser smoke's final assertion update is awaiting its rerun.
 
 
 | Finding | Correction | Verification |
 |---|---|---|
 | Portable Clone manifest identified a different source branch from the active Clone feature branch, creating a risk that a bundle would be attributed to the wrong source baseline. | Updated source_branch to feature/clone-gate-audit-register-2026-12-11, added the full-program audit and new routing/Librarian/PostgreSQL regression files to required_files, and added a manifest branch-identity regression. | Included in full-audit candidate PR #220; exact-head full regression pending. |
+
+
+| Finding | Correction | Verification |
+|---|---|---|
+| Browser smoke still asserted the old fixed sentence even though the Clone Concierge now returns its structured local interpretation and reasoning response. The route was working; the assertion was stale. | Updated the browser test to assert the interpreted request and reasoning section, while retaining the request text check. | Browser smoke rerun pending. |
