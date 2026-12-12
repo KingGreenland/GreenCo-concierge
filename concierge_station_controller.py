@@ -179,7 +179,7 @@ def dispatch(*, actor: str, payload: dict) -> dict:
         return {"kind": "gate", "actor": actor, "result": result}
 
     if kind == "gate_state":
-        allowed = {"kind", "gate_id", "state", "purpose", "expires_at", "approval_ref"}
+        allowed = {"kind", "gate_id", "state", "purpose", "approval_ref"}
         required = {"kind", "gate_id", "state", "approval_ref"}
         if set(payload) - allowed or not required.issubset(payload):
             raise ConciergeStationError("gate_state_fields_required")
