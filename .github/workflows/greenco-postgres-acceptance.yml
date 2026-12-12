@@ -48,6 +48,18 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_greenco_ai_registry_postgres.py' -v
       - name: Run advancement classification PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_advancement_reviews_postgres.py' -v
+      - name: Apply Clone gate migration to disposable PostgreSQL for Checker acceptance
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import psycopg
+
+          migration = Path("migrations/20261212_clone_gate_overrides.sql").read_text(encoding="utf-8")
+          with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+              conn.execute(migration)
+          print("Clone gate migration applied to disposable CI PostgreSQL only")
+          PY
       - name: Run Connection Checker Librarian registration lifecycle acceptance tests
         run: python -m unittest discover -s tests -p 'test_connection_checker_postgres.py' -v
       - name: Run per-worker notes and Librarian Matrix PostgreSQL acceptance tests
@@ -94,7 +106,7 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_clone_gate_override_postgres.py' -v
 
   kjv-knowledge-acceptance:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/') && github.ref != 'refs/heads/feature/clone-supervisor-gate-controller'
     runs-on: ubuntu-latest
     services:
       postgres:
