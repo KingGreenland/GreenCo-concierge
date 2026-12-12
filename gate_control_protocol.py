@@ -463,6 +463,10 @@ class GateControlProtocol:
                 "site_zone_or_building": bool(gate.get("site_zone")),
                 "physical_gate_label": bool(gate.get("physical_label")),
                 "associated_program_identity": bool(gate.get("program_id")),
+                "owning_program_override_handler_registered": bool(
+                    isinstance(gate.get("program_id"), str)
+                    and callable(self._program_handlers.get(gate.get("program_id")))
+                ),
                 "switch_mapping": bool(gate.get("switch_id")),
                 "actuator_mapping": bool(gate.get("actuator_id")),
                 "controller_assignment": bool(gate.get("controller_id")),
