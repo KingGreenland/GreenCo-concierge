@@ -3,7 +3,6 @@ from unittest.mock import patch
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
 
 from concierge_gate_contract import (
     CapabilityClass, GateActuatorError, GateActuatorRegistry, GateSpec, GateState,
@@ -55,88 +54,47 @@ class GateContractTests(unittest.TestCase):
             )
 
     def test_each_of_three_states_is_dispatched_and_read_back(self):
-        expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
         for state in (GateState.NORMAL_OPERATIONAL, GateState.OPEN, GateState.CLOSED):
             result = self.registry.set_state(
                 gate_id="fixture_gate", state=state.value,
                 actor="owner@example.test",
                 purpose="bounded test" if state == GateState.OPEN else "",
-                expires_at=expiry if state == GateState.OPEN else None,
                 approval_ref="approval-123",
             )
             self.assertTrue(result["verified"])
             self.assertEqual(result["state"], state.value)
         self.assertEqual(len(self.actuator.calls), 3)
 
-    def test_open_requires_purpose_timezone_expiry_and_approval(self):
+    def test_open_requires_purpose_and_explicit_release(self):
         with self.assertRaisesRegex(GateActuatorError, "bounded_open_purpose_required"):
             self.registry.set_state(
                 gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
-                 expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(), approval_ref="a",
+                approval_ref="approval-123",
             )
-        with self.assertRaisesRegex(GateActuatorError, "open_expiry_timezone_required"):
-            self.registry.set_state(
-                gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
-                purpose="test", expires_at="2030-01-01T00:00:00", approval_ref="a",
-            )
-        with self.assertRaisesRegex(GateActuatorError, "approval_reference_required"):
-            self.registry.set_state(
-                gate_id="fixture_gate", state="CLOSED", actor="owner@example.test",
-            )
-
-    def test_due_open_expiry_closes_and_verifies_safe_state(self):
-        now = datetime.now(timezone.utc)
-        expiry = now + timedelta(minutes=5)
-        result = self.registry.set_state(
+        opened = self.registry.set_state(
             gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
-            purpose="bounded test", expires_at=expiry.isoformat(),
-            approval_ref="approval-expiry",
+            purpose="testing and mapping", approval_ref="approval-123",
         )
-        self.assertTrue(result["verified"])
-        closed = self.registry.expire_due_gates(now=expiry + timedelta(seconds=1))
-        self.assertEqual(closed, [{
-            "gate_id": "fixture_gate", "status": "CLOSED_AND_VERIFIED", "state": "CLOSED",
-        }])
-        self.assertEqual(self.actuator.state, GateState.CLOSED)
-        self.assertNotIn("fixture_gate", self.registry._open_expiries)
-        self.assertIn("gate_open_expired_closed", [event[0] for event in self.events])
+        self.assertTrue(opened["verified"])
+        self.assertEqual(self.actuator.get_state(), GateState.OPEN)
 
-    def test_expiry_audit_failure_keeps_retry_record(self):
-        fail_audit = {"enabled": True}
-        events = []
-        def audit(event, details, actor, correlation_id):
-            events.append(event)
-            if event == "gate_open_expired_closed" and fail_audit["enabled"]:
-                raise RuntimeError("audit temporarily unavailable")
-        actuator = FakeActuator()
-        registry = GateActuatorRegistry(
-            authorize_owner=lambda actor: actor == "owner@example.test",
-            audit=audit,
-        )
-        registry.register(GateSpec(gate_id="retry-expiry", authority="fixture"), actuator)
-        now = datetime.now(timezone.utc)
-        expiry = now + timedelta(minutes=5)
-        registry.set_state(
-            gate_id="retry-expiry", state="OPEN", actor="owner@example.test",
-            purpose="bounded test", expires_at=expiry.isoformat(),
-            approval_ref="approval-retry",
-        )
-        first = registry.expire_due_gates(now=expiry + timedelta(seconds=1))
-        self.assertEqual(first[0]["status"], "HOLD")
-        self.assertEqual(actuator.state, GateState.CLOSED)
-        self.assertIn("retry-expiry", registry._open_expiries)
-        fail_audit["enabled"] = False
-        second = registry.expire_due_gates(now=expiry + timedelta(seconds=2))
-        self.assertEqual(second[0]["status"], "CLOSED_AND_VERIFIED")
-        self.assertNotIn("retry-expiry", registry._open_expiries)
+        # The compatibility expiry sweep must never release a latched override.
+        self.assertEqual(self.registry.expire_due_gates(), [])
+        self.assertEqual(self.actuator.get_state(), GateState.OPEN)
 
-    def test_open_expiry_cannot_exceed_gate_specific_limit(self):
-        with self.assertRaisesRegex(GateActuatorError, "open_expiry_exceeds_gate_limit"):
+        released = self.registry.set_state(
+            gate_id="fixture_gate", state="NORMAL_OPERATIONAL",
+            actor="owner@example.test", approval_ref="switch-release",
+        )
+        self.assertTrue(released["verified"])
+        self.assertEqual(self.actuator.get_state(), GateState.NORMAL_OPERATIONAL)
+
+    def test_override_expiry_is_rejected(self):
+        with self.assertRaisesRegex(GateActuatorError, "gate_override_expiry_not_supported"):
             self.registry.set_state(
                 gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
-                purpose="bounded test",
-                expires_at=(datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
-                approval_ref="approval",
+                purpose="testing and mapping", expires_at="2030-01-01T00:00:00Z",
+                approval_ref="approval-123",
             )
 
     def test_non_owner_is_denied_before_actuator(self):
@@ -182,7 +140,6 @@ class GateContractTests(unittest.TestCase):
             registry.set_state(
                 gate_id="OUTSIDE-ACCESS-CONTROL", state="OPEN", actor="owner",
                 purpose="final exploration",
-                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
                 approval_ref=" " * 181,
             )
         window.assert_not_called()
@@ -202,7 +159,6 @@ class GateContractTests(unittest.TestCase):
             )
 
     def test_outside_access_gate_open_requires_independent_exploration_window(self):
-        expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
         actuator = FakeActuator(initial=GateState.CLOSED)
         denied = GateActuatorRegistry(
             authorize_owner=lambda actor: actor == "owner@example.test",
@@ -217,7 +173,7 @@ class GateContractTests(unittest.TestCase):
             denied.set_state(
                 gate_id="OUTSIDE-ACCESS-CONTROL", state="OPEN",
                 actor="owner@example.test", purpose="final route exploration",
-                expires_at=expiry, approval_ref="window-approval",
+                approval_ref="window-approval",
             )
         self.assertEqual(actuator.state, GateState.CLOSED)
 
@@ -236,7 +192,7 @@ class GateContractTests(unittest.TestCase):
         result = approved.set_state(
             gate_id="OUTSIDE-ACCESS-CONTROL", state="OPEN",
             actor="owner@example.test", purpose="final route exploration",
-            expires_at=expiry, approval_ref="window-approval",
+            approval_ref="window-approval",
         )
         self.assertTrue(result["verified"])
 
@@ -260,7 +216,6 @@ class GateContractTests(unittest.TestCase):
             registry.set_state(
                 gate_id="audit-gated", state="OPEN", actor="owner@example.test",
                 purpose="bounded test",
-                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
                 approval_ref="approval",
             )
         self.assertEqual(actuator.state, GateState.CLOSED)
@@ -327,7 +282,6 @@ class GateContractTests(unittest.TestCase):
             self.registry.set_state(
                 gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
                 purpose="bounded test",
-                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
                 approval_ref="a",
             )
         self.assertTrue(any(event[0] == "gate_state_failed" for event in self.events))
