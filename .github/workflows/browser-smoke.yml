@@ -33,7 +33,7 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Start local application
         run: |
-          PORT=10000 INTAKE_ENABLED=false python app.py > /tmp/greenco-app.log 2>&1 &
+          PORT=10000 INTAKE_ENABLED=false RENDER_SERVICE_ID=srv-dc9j8jou01pc73a9sa10 python app.py > /tmp/greenco-app.log 2>&1 &
           for attempt in $(seq 1 30); do
             if curl --fail http://127.0.0.1:10000/health; then
               exit 0
