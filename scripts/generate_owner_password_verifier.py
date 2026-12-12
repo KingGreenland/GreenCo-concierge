@@ -14,8 +14,8 @@ from argon2 import PasswordHasher
 def main() -> int:
     password = getpass("New GreenCo owner password (at least 16 characters): ")
     confirmation = getpass("Confirm owner password: ")
-    if len(password) < 16:
-        raise SystemExit("Password must contain at least 16 characters.")
+    if not 16 <= len(password) <= 256:
+        raise SystemExit("Password must contain 16 to 256 characters.")
     if not hmac.compare_digest(password, confirmation):
         raise SystemExit("Passwords do not match.")
     hasher = PasswordHasher(
