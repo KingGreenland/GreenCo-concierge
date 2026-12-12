@@ -220,6 +220,9 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
                     "quarantine_id": quarantine_id,
                 })
             except Exception as exc:
+                if (isinstance(exc, LibrarianCheckerError)
+                        and str(exc) == "librarian_gate_closed_by_owner_override"):
+                    raise
                 try:
                     checker.update_transfer(sid, transfer_id, ACTOR, "fail",
                                             error_code="librarian_" + type(exc).__name__.lower())
