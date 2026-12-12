@@ -14,7 +14,7 @@ class GateDefinition:
     gate_id: str
     title: str
     authority: str
-    control_class: Literal["owner_actuator", "readiness_preflight", "evidence_admission", "permission_boundary", "enforcement"]
+    control_class: Literal["owner_actuator", "subsystem_lifecycle", "readiness_preflight", "evidence_admission", "permission_boundary", "enforcement"]
     actions: tuple[str, ...]
     description: str
 
@@ -31,7 +31,7 @@ GATES = (
     ),
     GateDefinition(
         "librarian_connection_checker", "Librarian Connection Checker session",
-        "librarian_connection_checker.py", "owner_actuator", ("open", "close"),
+        "librarian_connection_checker.py", "subsystem_lifecycle", ("open", "close"),
         "Existing Librarian-owned session gate; owner actions delegate to Librarian.",
     ),
     GateDefinition(
@@ -58,7 +58,7 @@ GATES = (
     ),
     GateDefinition(
         "clone_internal_test_window", "Clone internal test window",
-        "clone_supervisor_gate_controller.py", "owner_actuator", ("start", "end"),
+        "clone_supervisor_gate_controller.py", "subsystem_lifecycle", ("start", "end"),
         "Bounded Clone-only test mode; requires owner-operated Librarian gate sequencing.",
     ),
     GateDefinition(
@@ -464,7 +464,7 @@ def status() -> dict:
         "gates": list(states.values()),
         "overall_ready": all(
             item["ready"] for item in states.values()
-            if (item["control_class"] in {"owner_actuator", "readiness_preflight", "permission_boundary"}
+            if (item["control_class"] in {"owner_actuator", "subsystem_lifecycle", "readiness_preflight", "permission_boundary"}
             or item["gate_id"] == "backup_restore_verified")
         ),
     }
