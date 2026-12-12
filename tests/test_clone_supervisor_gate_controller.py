@@ -18,6 +18,7 @@ class FakeBackend:
         self.fail_open = False
         self.fail_restore = False
         self.fail_close = False
+        self.fail_audit_event = None
 
     def authorize_owner(self, actor):
         return self.owner_allowed and actor == self.owner
@@ -73,6 +74,8 @@ class FakeBackend:
         self.windows[window_id]["finished_at"] = finished_at
 
     def audit(self, event, details):
+        if event == self.fail_audit_event:
+            raise RuntimeError("simulated audit failure")
         self.events.append((event, details))
 
 
@@ -122,6 +125,16 @@ class ControllerTests(unittest.TestCase):
                 controller.start_test_window(actor="founder", now=self.now)
             self.assertFalse(backend.internal_open)
             self.assertTrue(backend.librarian_open)
+
+    def test_audit_failure_finalizes_reserved_window_before_any_actuator_opens(self):
+        self.backend.fail_audit_event = "test_window_requested"
+        with self.assertRaisesRegex(GateControllerError, "test_window_audit_unavailable"):
+            self.controller.start_test_window(actor="founder", now=self.now)
+        self.assertFalse(self.backend.internal_open)
+        windows = list(self.backend.windows.values())
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["status"], "failed_closed")
+        self.assertEqual(self.backend.get_active_windows(), [])
 
     def test_open_failure_never_changes_librarian_gate(self):
         self.backend.fail_open = True
