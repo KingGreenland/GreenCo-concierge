@@ -142,13 +142,31 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         legacy_id = str(uuid.uuid4())
         clone_id = str(uuid.uuid4())
         self.ids.extend([legacy_id, clone_id])
+        ai_id = "greenco-scope-test-" + uuid.uuid4().hex[:12] + "-clone"
+        self.ai_ids.append(ai_id)
+        greenco_ai_registry.register_ai({
+            "ai_id": ai_id,
+            "name": "Synthetic PostgreSQL scope test agent",
+            "role": "Disposable test-only worker identity",
+            "domain": "operations",
+            "capabilities": ["clone_coordination"],
+            "availability": "available",
+        })
+        greenco_ai_registry.record_heartbeat(ai_id, note="disposable scope test heartbeat",
+            presence={"service_id": work_orders.CLONE_SERVICE_ID,
+                      "current_location": "GitHub Actions disposable PostgreSQL test",
+                      "current_activity": "synthetic scope acceptance test",
+                      "active_work_order_id": "none",
+                      "capabilities": ["clone_coordination"],
+                      "availability": "available",
+                      "evolution_state": "evolved"})
         base = {
             "source": "synthetic_scope_test",
             "domain": "operations",
             "objective": "Verify clone queue isolation.",
             "priority": 90,
             "required_capabilities": ["clone_coordination"],
-            "payload": {"synthetic": True},
+            "payload": {"synthetic": True, "ai_id": ai_id},
             "requires_approval": False,
         }
         store.enqueue({
