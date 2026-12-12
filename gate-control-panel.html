@@ -7,16 +7,16 @@
 <div class="warning"><strong>SIMULATION ONLY — NO PHYSICAL ACTUATION.</strong><br>This panel records authorized requests and simulated feedback only. It does not open, close, energize, or certify any real gate. The outside access gate is tracked separately and defaults to CLOSED. Physical commissioning remains a separate approved process.</div>
 <div class="panel"><div class="grid">
 <div><label for="gate">Gate</label><select id="gate"></select></div><div><label for="state">Requested state</label><select id="state"><option>OPEN</option><option selected>CLOSED</option></select></div>
-<div><label for="function">Purpose</label><select id="function"><option value="access">Authorized access</option><option value="final_full_system_exploration">Final full-system exploration</option></select></div>
+<div><label for="function">Affected function ID</label><input id="function" maxlength="120" value="access" placeholder="Exact function controlled by this gate"></div>
 <div><label for="reason">Reason</label><input id="reason" maxlength="500" placeholder="Required reason"></div></div>
-<button id="request">Submit override request</button><button id="release" class="secondary">Release override / hand back</button>
+<button id="request">Submit override request</button><button id="dispatch" class="secondary">Notify owning program / run bypass check</button><button id="release" class="secondary">Release override / hand back</button>
 <div class="warning" style="margin-top:18px"><strong>SIMULATOR FEEDBACK ONLY</strong><p>Use this only to exercise the software workflow. These values are not readings from a real switch, actuator, or safety interlock.</p>
 <div class="grid"><div><label for="commandId">Pending command ID</label><input id="commandId" placeholder="Filled from the latest pending command"></div><div><label for="observed">Simulated observed state</label><select id="observed"><option>OPEN</option><option selected>CLOSED</option></select></div><div><label for="interlocks">Simulated interlock result</label><select id="interlocks"><option value="false" selected>Not verified (hold)</option><option value="true">Verified in simulation only</option></select></div></div>
 <button id="feedback" class="secondary">Submit simulated feedback</button></div>
 <div class="grid" style="margin-top:18px"><div><label for="windowReason">Final test-window reason</label><input id="windowReason" maxlength="500" placeholder="Scheduled exploration and route mapping"></div><div><label for="duration">Window duration (seconds)</label><input id="duration" type="number" min="60" max="7200" value="1800"></div></div>
 <button id="openWindow">Open authorized test window</button><button id="closeWindow" class="secondary">Close test window</button><div id="status" class="status" role="status" aria-live="polite"></div></div>
 <div class="panel"><div class="grid"><div><strong>Controller status</strong><div id="mode" class="muted">Loading…</div></div><div><strong>Outside gate</strong><div id="outside" class="muted">Loading…</div></div><div><strong>Final test window</strong><div id="window" class="muted">Loading…</div></div></div><button id="refresh" class="secondary">Refresh status</button></div>
-<div class="panel"><h2>Gate register</h2><div class="scroll"><table><thead><tr><th>Gate ID</th><th>Location</th><th>Program</th><th>Controller</th><th>Observed</th><th>Desired</th><th>Control status</th><th>Inventory</th><th>Diagnostic</th><th>Open defects</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="panel"><h2>Gate register</h2><div class="scroll"><table><thead><tr><th>Gate ID</th><th>Location</th><th>Program</th><th>Controller</th><th>Observed</th><th>Desired</th><th>Control status</th><th>Inventory</th><th>Diagnostic</th><th>Open defects</th><th>Program override</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 <script>
 (() => {
  const $ = id => document.getElementById(id);
@@ -38,11 +38,12 @@
      if(options.includes(selected)) $('gate').value=selected;
      const selectedGate=data.gates.find(g=>g.gate_id===$('gate').value);
      $('commandId').value=selectedGate && selectedGate.pending_command_id ? selectedGate.pending_command_id : "";
-     $('rows').replaceChildren(...data.gates.map(g=>{const tr=document.createElement('tr');const diagnostic=(data.gate_diagnostics||[]).find(d=>d.gate_id===g.gate_id);[g.gate_id,g.site_location||'UNVERIFIED',g.program_id||'UNASSIGNED',g.controller_id||'UNASSIGNED',g.observed_state,g.desired_state||'—',g.control_status||'—',g.inventory_status||'UNKNOWN',diagnostic?diagnostic.status:'NOT CHECKED',String(diagnostic?diagnostic.missing_or_unverified.length:(g.open_acceptance_items||[]).length)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td);});return tr;}));
+     $('rows').replaceChildren(...data.gates.map(g=>{const tr=document.createElement('tr');const diagnostic=(data.gate_diagnostics||[]).find(d=>d.gate_id===g.gate_id);[g.gate_id,g.site_location||'UNVERIFIED',g.program_id||'UNASSIGNED',g.controller_id||'UNASSIGNED',g.observed_state,g.desired_state||'—',g.control_status||'—',g.inventory_status||'UNKNOWN',diagnostic?diagnostic.status:'NOT CHECKED',String(diagnostic?diagnostic.missing_or_unverified.length:(g.open_acceptance_items||[]).length),g.program_override_event?(g.program_override_event.status+' · '+(g.program_override_event.dispatch_status||'not dispatched')):'NONE'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td);});return tr;}));
    } catch(error){status('Status unavailable: '+error.message);}
  }
  async function submit(payload){try{const result=await api('POST',payload);status(JSON.stringify(result,null,2));await refresh();}catch(error){status('Request rejected: '+error.message);}}
  $('request').addEventListener('click',()=>submit({action:'request_override',gate_id:$('gate').value,state:$('state').value,reason:$('reason').value,function_id:$('function').value}));
+ $('dispatch').addEventListener('click',()=>submit({action:'dispatch_program_override',gate_id:$('gate').value}));
  $('release').addEventListener('click',()=>submit({action:'release_override',gate_id:$('gate').value}));
  $('openWindow').addEventListener('click',()=>submit({action:'open_final_test_window',reason:$('windowReason').value,duration_seconds:Number($('duration').value)}));
  $('closeWindow').addEventListener('click',()=>submit({action:'close_final_test_window',reason:'Owner closed final exploration window'}));
