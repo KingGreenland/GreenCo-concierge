@@ -25,7 +25,7 @@ A gate can close only after all fields below are supported by evidence:
 
 ## 37-gate baseline
 
-| Gate ID | Verified location | Function / protected boundary | Controller / program | Switch / board | Actuator | Feedback | Status |
+| Gate ID | Verified location | Function / protected boundary | Controller / program | Switch / board | Actuator | Feedback | Interlocks | Status |
 |---|---|---|---|---|---|---|---|
 | GATE-0001 | UNIDENTIFIED | UNIDENTIFIED | UNASSIGNED | UNMAPPED | UNMAPPED | UNMAPPED | UNMAPPED | OPEN — no evidence |
 | GATE-0002 | UNIDENTIFIED | UNIDENTIFIED | UNASSIGNED | UNMAPPED | UNMAPPED | UNMAPPED | UNMAPPED | OPEN — no evidence |
