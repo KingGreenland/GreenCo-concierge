@@ -17,6 +17,7 @@ class FakeBackend:
         self.snapshot = {"normal_mode": "enabled", "agent_mode": "regular"}
         self.fail_open = False
         self.fail_restore = False
+        self.fail_close = False
 
     def authorize_owner(self, actor):
         return self.owner_allowed and actor == self.owner
@@ -42,6 +43,8 @@ class FakeBackend:
         self.internal_open = True
 
     def close_internal_test_window(self, *, actor, window_id, reason):
+        if self.fail_close:
+            raise RuntimeError("simulated close failure")
         self.internal_open = False
 
     def restore_regular_mode(self, *, snapshot, actor, window_id):
@@ -189,6 +192,20 @@ class ControllerTests(unittest.TestCase):
     def test_naive_datetime_is_rejected(self):
         with self.assertRaisesRegex(GateControllerError, "timezone_aware_time_required"):
             self.controller.start_test_window(actor="founder", now=datetime(2026, 12, 11, 12, 0))
+
+    def test_close_failure_keeps_internal_gate_open_and_marks_recovery_incomplete(self):
+        window = self.controller.start_test_window(actor="founder", now=self.now)
+        self.backend.librarian_open = False
+        self.backend.fail_close = True
+        with self.assertRaisesRegex(GateControllerError, "test_window_restore_incomplete"):
+            self.controller.end_test_window(
+                actor="founder", window_id=window["window_id"],
+                now=self.now + timedelta(minutes=1),
+            )
+        self.assertTrue(self.backend.internal_open)
+        self.assertEqual(
+            self.backend.windows[window["window_id"]]["status"], "restore_failed"
+        )
 
 
 if __name__ == "__main__":
