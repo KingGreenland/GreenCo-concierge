@@ -41,43 +41,54 @@ def _event(conn, *, gate_id: str, actor: str, event_type: str,
     )
 
 
+def _read_state_row(conn, gate_id: str):
+    """Read and normalize one gate row under a single transaction lock."""
+    row = conn.execute(
+        "SELECT * FROM clone_gate_overrides WHERE gate_id=%s FOR UPDATE",
+        (gate_id,),
+    ).fetchone()
+    if not row:
+        return None, "NORMAL_OPERATIONAL"
+    state = row["state"]
+    expiry = row.get("expires_at")
+    if state == "OPEN":
+        if expiry is None:
+            raise GateOverrideStoreError("open_override_expiry_missing")
+        if expiry.tzinfo is None:
+            raise GateOverrideStoreError("open_override_expiry_timezone_invalid")
+        if expiry <= datetime.now(timezone.utc):
+            conn.execute(
+                """UPDATE clone_gate_overrides
+                   SET state='NORMAL_OPERATIONAL', expires_at=NULL,
+                       purpose='', revision=revision+1, updated_at=NOW()
+                   WHERE gate_id=%s""",
+                (gate_id,),
+            )
+            _event(
+                conn, gate_id=gate_id, actor="clone-gate-expiry-worker",
+                event_type="gate_override_expired", previous_state="OPEN",
+                requested_state="NORMAL_OPERATIONAL",
+                approval_ref=row["approval_ref"],
+                details={"expiry": expiry.isoformat()},
+            )
+            row = conn.execute(
+                "SELECT * FROM clone_gate_overrides WHERE gate_id=%s FOR UPDATE",
+                (gate_id,),
+            ).fetchone()
+            if not row:
+                return None, "NORMAL_OPERATIONAL"
+            state = row["state"]
+    if state not in STATES:
+        raise GateOverrideStoreError("persisted_gate_state_invalid")
+    return row, state
+
+
 def get_state(gate_id: str) -> str:
     if not isinstance(gate_id, str) or not gate_id.strip():
         raise GateOverrideStoreError("gate_id_required")
     with database.connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM clone_gate_overrides WHERE gate_id=%s FOR UPDATE",
-            (gate_id,),
-        ).fetchone()
-        if not row:
-            return "NORMAL_OPERATIONAL"
-        state = row["state"]
-        expiry = row.get("expires_at")
-        if state == "OPEN":
-            if expiry is None:
-                raise GateOverrideStoreError("open_override_expiry_missing")
-            if expiry.tzinfo is None:
-                raise GateOverrideStoreError("open_override_expiry_timezone_invalid")
-            if expiry <= datetime.now(timezone.utc):
-                conn.execute(
-                    """UPDATE clone_gate_overrides
-                       SET state='NORMAL_OPERATIONAL', expires_at=NULL,
-                           purpose='', revision=revision+1, updated_at=NOW()
-                       WHERE gate_id=%s""",
-                    (gate_id,),
-                )
-                _event(
-                    conn, gate_id=gate_id, actor="clone-gate-expiry-worker",
-                    event_type="gate_override_expired", previous_state="OPEN",
-                    requested_state="NORMAL_OPERATIONAL",
-                    approval_ref=row["approval_ref"],
-                    details={"expiry": expiry.isoformat()},
-                )
-                return "NORMAL_OPERATIONAL"
-        if state not in STATES:
-            raise GateOverrideStoreError("persisted_gate_state_invalid")
+        _, state = _read_state_row(conn, gate_id)
         return state
-
 
 def set_state(*, gate_id: str, state: str, actor: str, purpose: str,
               expires_at: str | None, approval_ref: str) -> dict:
@@ -166,18 +177,17 @@ def record_event(event: str, details: dict, actor: str, correlation_id: str) -> 
 
 
 def status(gate_id: str) -> dict:
+    if not isinstance(gate_id, str) or not gate_id.strip():
+        raise GateOverrideStoreError("gate_id_required")
     verify_schema()
-    state = get_state(gate_id)
+    # State and displayed metadata must come from the same locked row. A
+    # second, later query could otherwise pair an old state with new metadata.
     with database.connection() as conn:
-        row = conn.execute(
-            "SELECT gate_id,state,actor,purpose,approval_ref,expires_at,revision,updated_at "
-            "FROM clone_gate_overrides WHERE gate_id=%s",
-            (gate_id,),
-        ).fetchone()
-    if not row:
-        return {"gate_id": gate_id, "state": "NORMAL_OPERATIONAL",
-                "revision": 0, "persisted": True}
-    return {"gate_id": gate_id, "state": state, "actor": row["actor"],
-            "purpose": row["purpose"], "approval_ref": row["approval_ref"],
-            "expires_at": row["expires_at"].isoformat() if row["expires_at"] else None,
-            "revision": row["revision"], "persisted": True}
+        row, state = _read_state_row(conn, gate_id)
+        if not row:
+            return {"gate_id": gate_id, "state": "NORMAL_OPERATIONAL",
+                    "revision": 0, "persisted": True}
+        return {"gate_id": gate_id, "state": state, "actor": row["actor"],
+                "purpose": row["purpose"], "approval_ref": row["approval_ref"],
+                "expires_at": row["expires_at"].isoformat() if row["expires_at"] else None,
+                "revision": row["revision"], "persisted": True}
