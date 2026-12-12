@@ -140,7 +140,7 @@ def set_state(*, gate_id: str, state: str, actor: str, purpose: str,
 def record_event(event: str, details: dict, actor: str, correlation_id: str) -> None:
     """Persist the shared contract audit event in the same Clone gate ledger."""
     gate_id = details.get("gate_id") if isinstance(details, dict) else None
-    requested_state = details.get("requested_state") if isinstance(details, dict) else None
+    requested_state = (details.get("requested_state") or details.get("resulting_state")) if isinstance(details, dict) else None
     previous_state = details.get("previous_state") if isinstance(details, dict) else None
     approval_ref = details.get("approval_ref", "contract-audit") if isinstance(details, dict) else "contract-audit"
     if not isinstance(gate_id, str) or not gate_id.strip():
