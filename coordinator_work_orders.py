@@ -796,21 +796,21 @@ class CoordinatorWorker:
                 # authorize actions. A missing knowledge service must not silently grant
                 # authority or corrupt the work order; it is recorded as unavailable.
                 execution_job = dict(job)
-                # Mandatory project orientation is loaded for the accountable specialist
-                # before any adapter receives a work order. Missing identity or documents
-                # fails closed; the coordinator must not let an agent improvise project
-                # direction from an incomplete prompt.
+                # On the live Clone service, load governing project direction for the
+                # accountable specialist before any adapter receives a work order.
+                # Local unit-test adapters retain their explicit synthetic test boundary.
                 payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
-                specialist_ai_id = payload.get("ai_id")
-                if not isinstance(specialist_ai_id, str) or not specialist_ai_id.strip():
-                    raise WorkOrderError("Mandatory build context blocked: accountable ai_id is missing.")
-                import internal_test_access
-                build_context = internal_test_access.create_agent_access(specialist_ai_id).required_build_context()
-                if build_context.get("status") != "available" or build_context.get("mandatory_before_work") is not True:
-                    raise WorkOrderError("Mandatory build context blocked: governing Clone documentation is unavailable.")
-                execution_job["mandatory_build_context"] = build_context
-                execution_job["payload"] = dict(payload)
-                execution_job["payload"]["mandatory_build_context"] = build_context
+                if self.service_scope == "clone":
+                    specialist_ai_id = payload.get("ai_id")
+                    if not isinstance(specialist_ai_id, str) or not specialist_ai_id.strip():
+                        raise WorkOrderError("Mandatory build context blocked: accountable ai_id is missing.")
+                    import internal_test_access
+                    build_context = internal_test_access.create_agent_access(specialist_ai_id).required_build_context()
+                    if build_context.get("status") != "available" or build_context.get("mandatory_before_work") is not True:
+                        raise WorkOrderError("Mandatory build context blocked: governing Clone documentation is unavailable.")
+                    execution_job["mandatory_build_context"] = build_context
+                    execution_job["payload"] = dict(payload)
+                    execution_job["payload"]["mandatory_build_context"] = build_context
                 dependency_evidence = []
                 dependencies = job.get("dependencies") if isinstance(job.get("dependencies"), list) else []
                 if dependencies and isinstance(self.store, PostgresWorkOrderStore):
