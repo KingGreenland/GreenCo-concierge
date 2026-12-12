@@ -112,3 +112,15 @@ The Clone supervisor store uses two new tables and a partial unique index that a
 The runtime adapter fails closed when the migration or unique index is absent. Protected read-only diagnostics now require an active supervisor test window both at the route and function boundary. Expiry recovery is implemented but disabled until a dedicated service secret is configured and the private worker is confirmed running. It cannot reuse the owner's identity or close the Librarian gate.
 
 The test-window preflights include owner identity, Clone database and Matrix isolation, data/agent permission boundaries, scanner/quarantine and protected-diagnostics approval, audit readiness, and independent backup/restore verification. The backup/restore preflight currently blocks activation.
+
+## Three-state administrative override — implementation status
+
+The Librarian now has a separate owner administrative override, distinct from its ordinary Connection Checker session lifecycle:
+
+- `NORMAL_OPERATIONAL`: releases the administrative override; the Librarian program resumes its normal authority.
+- `OPEN`: permits the bounded Librarian workflow until its required expiry. It does not bypass Clone isolation, scanner, Checker schema, Matrix schema, quarantine, provenance, or rights checks.
+- `CLOSED`: the Librarian checks and acknowledges the override before work; it refuses to start a batch before scanner or download activity.
+
+The implementation is in `clone_gate_override_store.py`, `librarian_connection_checker.py`, and `concierge_gate_contract.py`. Durable state and event tables are defined in `migrations/20261212_clone_gate_overrides.sql`. The owner console's universal three-state controls dispatch through the Concierge Station. The old Connection Checker session OPEN/CLOSE buttons remain a separate, Librarian-owned session lifecycle and are not represented as the administrative override.
+
+**Deployment remains blocked:** the migration is intentionally unapplied. Until Clone-vs-Master database identity and backup/restore are independently verified and the migration is reviewed/applied to the isolated Clone database, runtime persistence, restart recovery, and live state acknowledgment remain unverified. No live gate has been actuated as part of this source-only work.
