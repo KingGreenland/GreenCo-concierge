@@ -70,7 +70,8 @@ class CloneSupervisorGateController:
         current = self._now(now)
         if not self.backend.authorize_owner(actor):
             raise GateControllerError("owner_authorization_required")
-        if not 1 <= duration_minutes <= 30:
+        if (isinstance(duration_minutes, bool) or not isinstance(duration_minutes, int)
+                or not 1 <= duration_minutes <= 30):
             raise GateControllerError("test_window_must_be_1_to_30_minutes")
         if self.backend.get_active_windows():
             raise GateControllerError("test_window_already_active")
@@ -220,7 +221,7 @@ class CloneSupervisorGateController:
                 expiry = datetime.fromisoformat(window["expires_at"])
                 if expiry.tzinfo is None:
                     raise ValueError("timezone_missing")
-            except (KeyError, ValueError):
+            except (KeyError, TypeError, ValueError):
                 self.backend.audit("test_window_recovery_blocked", {
                     "window_id": window.get("window_id"), "reason": "invalid_expiry_timestamp",
                 })
