@@ -153,6 +153,34 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
         scanner.assert_not_called()
         activate.assert_not_called()
 
+    def test_open_override_is_acknowledged_without_bypassing_librarian_preflights(self):
+        existing = {
+            "source_id": "source-existing", "review_status": "pending",
+            "license_status": "link_only", "document_id": None,
+        }
+        with patch.object(librarian, "verify_clone_database_isolation",
+                          return_value={"isolation_attested": True}), \
+             patch.object(librarian.gate_override_store, "get_state",
+                          return_value="OPEN"), \
+             patch.object(librarian.fetch, "require_malware_scanner") as scanner, \
+             patch.object(librarian.checker, "verify_schema") as checker_schema, \
+             patch.object(librarian.matrix, "verify_schema") as matrix_schema, \
+             patch.object(librarian.matrix, "get_source_by_canonical_url",
+                          return_value=existing), \
+             patch.object(librarian.checker, "activate") as activate:
+            result = librarian.run_bounded_batch(
+                objective="Verify temporary owner-open state acknowledgment",
+                candidates=[self.candidate()],
+            )
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["gate_override_state"], "OPEN")
+        self.assertTrue(result["gate_override_acknowledged"])
+        self.assertFalse(result["gate_opened"])
+        scanner.assert_called_once()
+        checker_schema.assert_called_once()
+        matrix_schema.assert_called_once()
+        activate.assert_not_called()
+
     def test_owner_close_during_batch_stops_before_next_source_fetch(self):
         active = {
             "status": "active", "sealed": True,
