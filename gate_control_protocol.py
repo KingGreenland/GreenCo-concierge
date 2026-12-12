@@ -273,6 +273,8 @@ class GateControlProtocol:
                 "program_id": program_id,
                 "affected_function_id": function_id,
                 "requested_state": target_state,
+                "authority_state": "CONTROLLER_OVERRIDE",
+                "authority_command_id": command_id,
                 "reason": reason.strip(),
                 "requested_by": str(actor)[:120],
                 "requested_at": _iso(),
