@@ -2001,3 +2001,18 @@ The reusable controller framework can now accept gate adapters one by one. This 
 **Still OPEN:** all 37 physical gate identities and controller/wiring mappings; external network-egress deny/bypass proof; connector-grant enforcement; private scanner and recovery readiness; Clone-vs-Master database identity and backup/restore; explicit authorization and disposable-PostgreSQL acceptance before migration; live Clone persisted readback and restart/recovery. No physical gate was actuated and no live resource was changed.
 
 **Verification boundary:** source and regression acceptance only. The migration remains source-only and unapplied; no Render/Matrix/Clone runtime activation, Master/production change, credential change, network-policy change or paid action occurred.
+
+
+### 2026-12-12 — CLONE-TASK-049 / Work Order #216 — consistent gate-state status and expiry-reset verification
+
+**Status: SOURCE HARDENING ACCEPTED BY EXACT-HEAD CI; LIVE OPERATIONAL ACCEPTANCE AND PHYSICAL GATE CLOSEOUT REMAIN OPEN.**
+
+- [x] Corrected a status-readback race: the reported gate state and its actor, purpose, approval reference, expiry and revision now come from the same locked database row in one transaction. The status path no longer reads state and metadata in separate transactions.
+- [x] Centralized locked state/expiry normalization so ordinary state reads and owner status use the same expiry rules.
+- [x] Added tests proving status uses one locked row and rejects an OPEN row with no expiry.
+- [x] Added a second fail-closed check after automatic expiry: the store now verifies that the persisted row actually changed to NORMAL_OPERATIONAL and cleared its expiry before acknowledging reset. A mismatched or missing reset readback raises `expired_override_reset_readback_mismatch`.
+- [x] Added regression coverage for a failed expiry-reset readback.
+- [x] Exact-head CI passed for transactionally consistent status on `fe703f88a07bb5f4862caa4bb9d13617f24763cd`, run `48966945470`, compile and regression successful.
+- [x] Exact-head CI passed for expiry-reset readback hardening on `ca1174a062bc6e3c655ceed8deaa26d81df95c08`, run `48966992782`, job `test`, compile and regression successful.
+
+**Still OPEN:** physical identification/mapping of all 37 gates; external network-egress enforcement and bypass proof; connector-grant enforcement; scanner and recovery prerequisites; Clone-vs-Master database and backup/restore attestation; owner authorization and disposable-PostgreSQL migration/restart acceptance; live Clone state readback and operational verification. No physical gate, live DB, Render/Matrix service, network policy, Master or production resource was changed.
