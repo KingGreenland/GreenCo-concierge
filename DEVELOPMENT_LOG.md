@@ -1494,3 +1494,15 @@ Verified issue #158's claimed unique modules against current Clone and PR #142 s
 ## 2026-12-09 — task 025 latest checkpoint
 
 Register updated with full PR/issue body audit, full #139/#166 changed-file inventories, issue #158 source correction, and exact-head workflow states. Latest security/regression run on `664f1d50c43ad93bf81f8cf09f35cd65fa21a0c7` was pending and component auto-connect queued; previous head `5f9d68b3e647a2ec340e756add01abe8905fa17e` had both workflows pass. Task 025 remains IN PROGRESS; task 024 remains OPEN. No merge, deployment, worker activation, DB write, Matrix gate change, or Master/main modification.
+
+
+
+## 2026-12-12 — Clone three-state Librarian override implementation
+
+Implemented the first real subsystem adapter for the shared gate controller on `feature/clone-supervisor-gate-controller` (source head `409f7f4de0a1f36774495d870b797a044f84ed97`). Added a separate durable owner override for the Librarian Connection Checker, with `NORMAL_OPERATIONAL`, bounded `OPEN`, and persistent `CLOSED` states; PostgreSQL state/event migration; advisory-lock serialization; owner/audit/readback dispatch through Concierge Station; and owner-console controls that remain disabled until the Clone override schema is ready.
+
+The Librarian now acknowledges the override before work and rechecks it at guarded batch boundaries. A `CLOSED` override blocks session opening and stops an active bounded batch before its next fetch/admission stage; pending transfer cleanup remains recorded. The ordinary Connection Checker session lifecycle and Clone supervisor test-window lifecycle are explicitly kept separate from the generic three-state override. Other readiness, evidence/admission, permission and enforcement gates remain non-toggleable.
+
+Exact-head GitHub Actions run `48918220335`: **SUCCESS**. Python compile passed; full regression: **1,715 tests, 0 failures, 40 skipped**. Source bundle integrity passed on the same branch history.
+
+**Not operationally accepted:** migration `migrations/20261212_clone_gate_overrides.sql` is intentionally unapplied. Clone-vs-Master database identity, independent backup/restore proof, migration review/application, database restart/recovery acceptance and separate network-egress enforcement proof remain blockers. No live gate operation, Render/Matrix access, Master/production change, credential change, deployment or paid resource action was performed.
