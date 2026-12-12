@@ -62,6 +62,12 @@ GATES = (
         "Bounded Clone-only test mode; requires owner-operated Librarian gate sequencing.",
     ),
     GateDefinition(
+        "clone_internal_test_window_override", "Clone supervisor administrative override",
+        "clone_supervisor_runtime.py / clone_gate_override_store.py",
+        "owner_actuator", ("NORMAL_OPERATIONAL", "OPEN", "CLOSED"),
+        "Durable three-state owner override; CLOSED blocks new windows and safely closes existing windows only after the Librarian gate is closed.",
+    ),
+    GateDefinition(
         "network_egress_enforcement", "Network egress enforcement",
         "Render/network policy", "enforcement", (),
         "Independent deny enforcement and bypass proof; not inferred from a Checker session.",
@@ -321,6 +327,22 @@ def status() -> dict:
         evidence=supervisor,
         blockers=supervisor.get("blockers", []),
     )
+    try:
+        import clone_gate_override_store
+        override = clone_gate_override_store.status("clone_internal_test_window_override")
+        override_ready = (
+            override.get("persisted") is True and supervisor.get("ready") is True
+        )
+        states["clone_internal_test_window_override"].update(
+            state=override.get("state", "unknown"),
+            ready=override_ready,
+            evidence=override,
+            blockers=[] if override_ready else ["supervisor_or_gate_override_store_unavailable"],
+        )
+    except Exception as exc:
+        states["clone_internal_test_window_override"].update(
+            state="unknown", blockers=[type(exc).__name__],
+        )
     recovery_ready = (supervisor.get("recovery_principal_configured") is True
                       and supervisor.get("recovery_worker_started") is True)
     states["supervisor_recovery_principal"].update(
