@@ -559,6 +559,9 @@ class GateControlProtocol:
                 "site_zone_or_building": bool(gate.get("site_zone")),
                 "physical_gate_label": bool(gate.get("physical_label")),
                 "associated_program_identity": bool(gate.get("program_id")),
+                "controller_authority_state": gate.get("controller_mode") in {
+                    "NORMAL_OPERATION", "CONTROLLER_OVERRIDE"
+                },
                 "owning_program_override_handler_registered": bool(
                     isinstance(gate.get("program_id"), str)
                     and callable(self._program_handlers.get(gate.get("program_id")))
