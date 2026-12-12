@@ -213,7 +213,7 @@ class GateContractTests(unittest.TestCase):
         )
         self.assertTrue(result["verified"])
 
-    def test_audit_failure_after_open_forces_declared_safe_state(self):
+    def test_audit_failure_after_open_does_not_issue_automatic_gate_command(self):
         events = []
         def audit(event, details, actor, correlation_id):
             events.append(event)
@@ -235,9 +235,10 @@ class GateContractTests(unittest.TestCase):
                 purpose="bounded test",
                 approval_ref="approval",
             )
-        self.assertEqual(actuator.state, GateState.CLOSED)
+        self.assertEqual(actuator.state, GateState.OPEN)
         self.assertIn("gate_state_failed", events)
-        self.assertEqual(actuator.calls[-1][0], GateState.CLOSED)
+        self.assertEqual(actuator.calls[-1][0], GateState.OPEN)
+        self.assertEqual([call[0] for call in actuator.calls].count(GateState.CLOSED), 0)
 
     def test_registration_requires_initial_state_audit(self):
         events = []
