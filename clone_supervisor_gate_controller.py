@@ -103,12 +103,20 @@ class CloneSupervisorGateController:
         }
         if not self.backend.reserve_window(window):
             raise GateControllerError("test_window_already_active")
-        self.backend.audit("test_window_requested", {
-            "window_id": window_id, "actor": actor, "scope": "clone_only",
-            "duration_minutes": duration_minutes, "preflights": checks,
-            "librarian_gate": "open",
-        })
         try:
+            # A durable reservation must not be left active if the required
+            # audit write fails before any actuator is called.
+            try:
+                self.backend.audit("test_window_requested", {
+                    "window_id": window_id, "actor": actor, "scope": "clone_only",
+                    "duration_minutes": duration_minutes, "preflights": checks,
+                    "librarian_gate": "open",
+                })
+            except Exception as exc:
+                self.backend.finish_window(
+                    window_id, status="failed_closed", finished_at=current.isoformat(),
+                )
+                raise GateControllerError("test_window_audit_unavailable") from exc
             self.backend.open_internal_test_window(
                 actor=actor, window_id=window_id, expires_at=expires.isoformat(),
             )
