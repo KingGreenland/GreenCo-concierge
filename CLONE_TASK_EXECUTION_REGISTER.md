@@ -1934,3 +1934,33 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - The shared override migration remains unapplied. No live DB, gate, Render/Matrix, network policy, Master/production, credential or paid resource was changed.
 
 **Operational completion remains OPEN** until independent Clone-vs-Master identity and backup/restore proof, authorized migration, disposable DB restart/recovery acceptance, live Clone readback and independent egress enforcement proof are completed.
+
+
+
+## 2026-12-11 — CLONE-TASK-049 / Work Order #216 — full gate-inventory reconciliation checkpoint
+
+**Status: INVENTORIES RECONCILED AS DISTINCT WORKSTREAMS; ALL PHYSICAL GATE CLOSEOUTS AND LIVE OPERATIONAL ACCEPTANCE REMAIN OPEN.**
+
+- Recovered the prior Work Order #216 baseline: 37 physical-gate placeholders, `GATE-0001` through `GATE-0037`, plus a separately tracked outside-in external gate.
+- Added `docs/WORK_ORDER_216_PHYSICAL_GATE_REGISTER.md` as the durable one-gate-at-a-time register. It records the required location, function, controller/program, switch/board, actuator, feedback, interlock, override, bypass/hold, handback, audit, test and independent-verification fields.
+- The source record available for this checkpoint does not identify the physical location or wiring/controller/program assignment for any of the 37 placeholders. All 37 therefore remain OPEN / UNIDENTIFIED. No location, actuator, feedback circuit or physical test result has been invented.
+- Reconciled the separate software inventory: `clone_gate_control_plane.py` contains 29 software controls — 2 administrative three-state owner actuators, 2 separate subsystem lifecycle controls, and 25 readiness, evidence/admission, permission-boundary or enforcement controls.
+- The 37 physical placeholders and 29 software controls are different inventories. Do not collapse their counts or claim one is the other's complete list. Cross-reference only when a verified physical-to-software/controller mapping exists.
+- Corrected stale gate-inventory documentation that still described only one real three-state adapter and described the supervisor store as not implemented.
+- The outside-in external gate remains a separate owner-operated prerequisite; the supervisor must not actuate it. Network-egress deny and bypass resistance require independent enforcement-point proof.
+
+### Remaining Work — must stay open
+
+1. Recover and verify the actual physical identity/location/function of GATE-0001 through GATE-0037, one gate at a time.
+2. Map each identified gate to its controlling program/controller, board/switch, actuator interface, independent feedback, interlocks and safe state.
+3. Implement owner-override recognition and actuator status reporting in each owning program; verify bypass/hold and handback/recovery behavior without conflicting controller commands.
+4. Run isolated positive, negative, conflict, failure, restart and handback tests for each mapped gate; obtain independent verification before closing each record.
+5. Complete a final 37-gate reconciliation and full isolated diagnostic after all individual records pass.
+6. Independently prove Clone-vs-Master database identity and backup/restore; obtain explicit authorization before applying the shared override migration to the attested Clone DB.
+7. Run disposable-PostgreSQL migration, transition, concurrency and restart/recovery acceptance; then verify live Clone persisted readback only after the prerequisites and separate authorization pass.
+8. Complete independent network-egress deny/bypass proof; the Checker session and administrative overrides do not provide firewall proof.
+9. Complete the remaining connector-grant enforcement, private scanner, Matrix readiness and recovery-principal acceptance before any dependent runtime test.
+
+**Exact source CI before this documentation reconciliation:** commit `0e902aad4bd154cdbbfb6942271cf752a8ae3e89`, GitHub Actions run `48919698365`, SUCCESS (Python compile PASS; 1,721 tests, 0 failures, 40 skipped). The subsequent register/documentation commits require their own latest-head workflow confirmation.
+
+**No physical actuator was operated. No database migration, live Clone/Render/Matrix test, network-policy change, deployment, credential change, Master/production action or paid action occurred.**
