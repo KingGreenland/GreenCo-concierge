@@ -6,8 +6,16 @@ import librarian_connection_checker as librarian
 
 class OwnerGateActuatorTests(unittest.TestCase):
     def setUp(self):
+        self.override_patch = patch(
+            "librarian_connection_checker.gate_override_store.get_state",
+            return_value="NORMAL_OPERATIONAL",
+        )
+        self.override_patch.start()
         self.owner = "founder@example.test"
         self.isolation = {"isolation_attested": True, "database_name": "clone", "database_host": "db.test"}
+
+    def tearDown(self):
+        self.override_patch.stop()
 
     def test_open_delegates_to_librarian_and_verifies_readback(self):
         session = {"session_id": "session-1", "status": "active",
