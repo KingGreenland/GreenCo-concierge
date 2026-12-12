@@ -138,8 +138,10 @@ class GateActuatorRegistry:
         if requested == GateState.OPEN:
             if not isinstance(purpose, str) or not purpose.strip() or len(purpose) > 500:
                 raise GateActuatorError("bounded_open_purpose_required")
-            if not isinstance(expires_at, str) or not expires_at.strip():
+            if expires_at is None or (isinstance(expires_at, str) and not expires_at.strip()):
                 raise GateActuatorError("open_expiry_required")
+            if not isinstance(expires_at, str):
+                raise GateActuatorError("open_expiry_invalid")
             try:
                 expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
             except (AttributeError, TypeError, ValueError):
