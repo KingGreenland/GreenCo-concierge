@@ -90,10 +90,17 @@ def verify_owner_password(email, password):
 
 
 def _secret():
-    """Use an independent high-entropy session key, never derive it from a password."""
+    """Use an independent high-entropy key and bind password sessions to the Argon2id verifier."""
     value = os.environ.get("OWNER_SESSION_SECRET", "")
     if len(value) < 32:
         raise RuntimeError("Independent owner session signing secret is not configured")
+    password_hash = _owner_password_hash()
+    if password_hash:
+        return hmac.new(
+            value.encode("utf-8"),
+            b"GreenCo owner session signing v1:" + password_hash.encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
     return value.encode("utf-8")
 
 
