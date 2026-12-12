@@ -59,9 +59,9 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
                     "DELETE FROM concierge_work_orders WHERE work_order_id = ANY(%s::uuid[])",
                     (self.ids,),
                 )
-            for ai_id in self.ai_ids:
-                conn.execute("DELETE FROM greenco_ai_registry_events WHERE ai_id=%s", (ai_id,))
-                conn.execute("DELETE FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,))
+                for ai_id in self.ai_ids:
+                    conn.execute("DELETE FROM greenco_ai_registry_events WHERE ai_id=%s", (ai_id,))
+                    conn.execute("DELETE FROM greenco_ai_registry WHERE ai_id=%s", (ai_id,))
 
     def test_recent_evolution_handoff_exposes_packet_and_clone_assessment_fields(self):
         work_id = str(uuid.uuid4())
