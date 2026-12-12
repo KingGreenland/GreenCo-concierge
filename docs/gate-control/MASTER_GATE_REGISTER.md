@@ -82,3 +82,21 @@ The outside access-control gate's own associated control program must implement 
 | OUTSIDE-ACCESS-CONTROL | NOT VISITED | NOT VERIFIED | NOT ASSIGNED | CLOSED | Master-panel OPEN/CLOSE request required in its owning program; owner authorization and safety checks required | OPEN |
 
 This is a separately tracked boundary asset, not one of the 37 baseline GATE-0001–GATE-0037 IDs unless an on-site inventory later proves the numbering relationship. Routine internal gate commissioning must not open it. The final full-system exploration requires a scheduled, authorized window. Ordinary access requests may use the authorized master-panel access override, but they are not the final exploration window. The source simulation is not proof of actual gate state, location, wiring, interlocks, or hardware readiness.
+
+
+## Authorized bypass and recovery route register
+
+This register documents permitted functional routes around a failed or overridden function. It does NOT authorize bypassing identity checks, physical safety interlocks, life-safety controls, or the designated external ingress gateway. No physical route is considered verified until its real location, owner, dependencies, and site evidence are recorded.
+
+| Route ID | Route / purpose | Permitted condition | Required controls and evidence | Current status |
+|---|---|---|---|---|
+| BYP-01 | Normal associated-program path | Normal operation; no override active | Owning program retains control; gate state and dependencies monitored | Design documented; per-gate mapping unverified |
+| BYP-02 | Owner master-panel override to owning gate program | Authenticated owner request for one identified gate and stated function | Owner authorization; exact Gate ID; reason; current state; interlocks; owning-program bypass check or function hold; command-correlated feedback; program acknowledgement; audit; explicit handback | Controller request/event and acknowledgement contract implemented in source; actual program dispatch and physical controller integration not verified |
+| BYP-03 | Function-specific safe hold | Bypass check fails, evidence is missing/stale, communications fail, or safety condition is uncertain | Hold only affected function; preserve safe state; alert owner; record cause; do not improvise a substitute path | Fail-closed design; per-function implementation unverified |
+| BYP-04 | Independent life-safety egress | Only where required by applicable code and engineered site design | Independent qualified design; never defeated by software override; site-specific inspection and acceptance | Not mapped; requires qualified site review |
+| BYP-05 | Maintenance isolation and recovery | Planned repair by authorized qualified personnel | Approved lockout/tagout and energy-isolation procedure; local verification; work permit; restoration checklist; independent retest | Procedure must be supplied/validated per installation |
+| BYP-06 | Emergency access/recovery | Exceptional emergency access only where explicitly configured and legally/safely permitted | Narrow scope; designated approver; time limit; local safeguards; event log; automatic expiry; closeout and actual-state confirmation | Not configured or verified |
+| BYP-07 | Communications-loss local safe mode | Loss of master link or stale command/feedback | Local controller maintains engineered safe state; no silent alternate network ingress; queue and reconcile events after secure reconnection | Architecture and hardware behavior unverified |
+| BYP-08 | External network ingress recovery | Recovery of designated internet gateway only | Single designated gateway; separately authenticated recovery procedure; alternate ingress disabled unless separately approved and audited | Gateway identity and alternate-route inventory unresolved |
+
+Route rules: never infer a route from a software label. Document source and destination asset IDs, owning program, purpose, authorization, safety dependencies, expiry, monitoring, audit event, and recovery before approval. A route is VERIFIED only after physical/site evidence and independent retest. A software override is a request to the owning program, not permission to skip its checks.
