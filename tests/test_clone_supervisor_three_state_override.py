@@ -84,6 +84,9 @@ class CloneSupervisorThreeStateOverrideTests(unittest.TestCase):
              patch.object(supervisor, "status", return_value={
                  "ready": True, "blockers": [],
              }), \
+             patch("internal_recovery_controller.recovery_manifest", return_value={
+                 "operational_log_store": {"backup_restore_verified": True},
+             }), \
              patch("clone_gate_override_store.set_state") as save:
             adapter.set_state(
                 contract.GateState.OPEN, actor="owner@example.test",
@@ -95,6 +98,9 @@ class CloneSupervisorThreeStateOverrideTests(unittest.TestCase):
         with patch("librarian_connection_checker.verify_clone_database_isolation"), \
              patch.object(supervisor, "status", return_value={
                  "ready": True, "blockers": ["separate_recovery_principal_not_ready"],
+             }), \
+             patch("internal_recovery_controller.recovery_manifest", return_value={
+                 "operational_log_store": {"backup_restore_verified": True},
              }), \
              patch("clone_gate_override_store.set_state") as save:
             with self.assertRaisesRegex(
