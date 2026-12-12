@@ -119,6 +119,28 @@ class CloneSupervisorThreeStateOverrideTests(unittest.TestCase):
                 )
         save.assert_not_called()
 
+        with patch("librarian_connection_checker.verify_clone_database_isolation"), \
+             patch.object(supervisor, "status", return_value={
+                 "ready": True, "blockers": [],
+             }), \
+             patch("internal_recovery_controller.recovery_manifest", return_value={
+                 "operational_log_store": {"backup_restore_verified": True},
+             }), \
+             patch.object(supervisor.PostgresCloneGateBackend,
+                          "librarian_gate_is_open", return_value=False), \
+             patch("clone_gate_override_store.set_state") as save:
+            with self.assertRaisesRegex(
+                supervisor.GateControllerError,
+                "librarian_gate_must_be_open_before_supervisor_override_open",
+            ):
+                adapter.set_state(
+                    contract.GateState.OPEN, actor="owner@example.test",
+                    purpose="blocked until Librarian is open",
+                    expires_at="2030-01-01T00:10:00+00:00",
+                    approval_ref="approval-librarian-closed",
+                )
+        save.assert_not_called()
+
     def test_supervisor_start_acknowledges_open_override_and_blocks_closed(self):
         with patch("librarian_connection_checker.verify_clone_database_isolation"), \
              patch("clone_gate_override_store.get_state", return_value="OPEN"), \
