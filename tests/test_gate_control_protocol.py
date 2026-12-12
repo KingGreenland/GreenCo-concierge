@@ -427,9 +427,15 @@ class GateControlProtocolTests(unittest.TestCase):
             "PENDING_PROGRAM_ACKNOWLEDGEMENT")
         received = []
         self.g.register_program_handler(program_id=program_id, handler=lambda event: (
-            received.append(event) or {
-                "decision": "FUNCTION_HELD", "bypass_checks_passed": False
-            }
+            received.append(event) or (
+                {
+                    "authority_returned": True,
+                    "program_id": event.get("program_id"),
+                    "command_id": event.get("command_id"),
+                } if event.get("action") == "NORMAL_OPERATION_HAND_BACK" else {
+                    "decision": "FUNCTION_HELD", "bypass_checks_passed": False
+                }
+            )
         ))
         dispatched = self.g.dispatch_pending_program_override(gate_id=gate_id)
         self.assertEqual(dispatched["status"], "PROGRAM_ACKNOWLEDGED")
