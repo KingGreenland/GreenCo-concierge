@@ -3,11 +3,13 @@ on:
   push:
     branches:
       - feature/concierge-evolution-coordinator
+      - feature/clone-gate-audit-register-2026-12-11
       - feature/knowledge-matrix-business-kjv-2026-12-06
       - 'fix/**'
   pull_request:
     branches:
       - feature/concierge-evolution-coordinator
+      - feature/clone-gate-audit-register-2026-12-11
       - fix/librarian-retrieval-observability-and-gap-gating
       - 'fix/**'
       - 'integration/**'
