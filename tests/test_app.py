@@ -9,6 +9,8 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from unittest.mock import patch
 
+from argon2 import PasswordHasher
+
 from app import Handler, rate_limited
 
 
@@ -1210,11 +1212,13 @@ class ConciergeHTTPTests(unittest.TestCase):
 
     def test_owner_password_login_sets_secure_http_only_owner_session(self):
         password = "test-only-owner-password-never-use-in-production-2026"
+        password_hash = PasswordHasher().hash(password)
         with (
             patch.dict("os.environ", {
                 "OWNER_EMAILS": "greenlandcommunications@gmail.com",
+                "OWNER_SESSION_SECRET": "test-only-independent-session-signing-secret-2026",
             }),
-            patch.object(app.owner_auth, "_owner_password", return_value=password),
+            patch.object(app.owner_auth, "_owner_password_hash", return_value=password_hash),
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "secure_transport_request", return_value=True),
             patch("app.rate_limited", return_value=False),
@@ -1234,11 +1238,13 @@ class ConciergeHTTPTests(unittest.TestCase):
         self.assertNotIn(password, body.decode())
 
     def test_owner_password_login_rejects_wrong_password_without_session(self):
+        password_hash = PasswordHasher().hash("test-only-owner-password-never-use-in-production-2026")
         with (
             patch.dict("os.environ", {
                 "OWNER_EMAILS": "greenlandcommunications@gmail.com",
+                "OWNER_SESSION_SECRET": "test-only-independent-session-signing-secret-2026",
             }),
-            patch.object(app.owner_auth, "_owner_password", return_value="test-only-owner-password-never-use-in-production-2026"),
+            patch.object(app.owner_auth, "_owner_password_hash", return_value=password_hash),
             patch.object(Handler, "same_origin_request", return_value=True),
             patch.object(Handler, "secure_transport_request", return_value=True),
             patch("app.rate_limited", return_value=False),
