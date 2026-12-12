@@ -172,7 +172,7 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
              patch.object(librarian.checker, "request_download",
                           return_value={"transfers": [{"transfer_id": "transfer-1"}]}) as request_download, \
              patch.object(librarian.checker, "seal"), \
-             patch.object(librarian.checker, "status", side_effect=[active, closed]), \
+             patch.object(librarian.checker, "status", side_effect=[active, closed, closed]), \
              patch.object(librarian.checker, "update_transfer") as update_transfer, \
              patch.object(librarian.fetch, "fetch_to_librarian_staging") as fetch_staging:
             with self.assertRaisesRegex(
