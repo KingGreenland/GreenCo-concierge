@@ -25,7 +25,7 @@ Make the Concierge Station the single owner-facing administration surface for th
 Every **operator-actuated gate** must expose the same three logical states through its own master switch:
 
 - `NORMAL_OPERATIONAL` — normal baseline policy is active. The gate is functioning in its ordinary approved configuration; this does not mean unrestricted access.
-- `OPEN` — a narrowly scoped, explicitly authorized allowance is active. It must have a purpose, actor, scope, expiry/limit, prerequisite checks and read-back.
+- `OPEN` — an explicitly authorized, latched override is active. It remains OPEN until the Master Control Switch explicitly issues `NORMAL_OPERATIONAL`; no timer or test-window expiry may release it. The command requires a purpose, actor, scope, prerequisite checks and subsystem read-back.
 - `CLOSED` — the controlled operation is denied/disabled and existing access paths are revoked or invalidated where applicable.
 
 State changes are requested through the Station and executed by the owning subsystem. The Station must not report a state change as successful until the owner adapter confirms it by read-back.
@@ -74,7 +74,7 @@ For every discovered control:
 4. Determine whether it is base, optional, or mandatory security using dependency evidence.
 5. Map the three-state contract only where a real safe actuator exists.
 6. Implement a typed adapter and Station presentation; reject unknown gate IDs/actions.
-7. Test normal/open/closed transitions, expiry, revocation, denial, restart, race conditions, read-back and rollback using isolated fixtures.
+7. Test normal/open/closed transitions, latched-state persistence, explicit release, license expiry, revocation, denial, restart, race conditions, read-back and rollback using isolated fixtures.
 8. Verify disabling optional functionality leaves base tests green.
 9. Record exact commit, test run, evidence, blockers and rollback. Do not claim operational completion from source presence or mocks alone.
 
@@ -129,10 +129,10 @@ The reusable controller framework is now implemented in `concierge_gate_contract
 ### Common master-switch contract
 Every registered operator-actuated gate adapter must implement exactly these three states:
 - `NORMAL_OPERATIONAL` — restore the subsystem's approved ordinary operating policy.
-- `OPEN` — permit only the bounded, authorized operation; requires owner identity, purpose, timezone-aware future expiry, approval reference and subsystem read-back.
+- `OPEN` — latch the authorized override until explicit `NORMAL_OPERATIONAL` release; requires owner identity, purpose, approval reference, prerequisite checks and subsystem read-back. Timed internal test-window expiry is separate and cannot release this gate state.
 - `CLOSED` — deny the controlled operation through the owning subsystem and verify the resulting state.
 
-An adapter that implements only one or two states is rejected at registration. Unknown gate IDs, unsupported states, missing approvals, expired/unbounded OPEN requests, non-owner actors, audit failures and read-back mismatches fail closed. The Station does not fabricate a gate state or silently substitute one state for another.
+An adapter that implements only one or two states is rejected at registration. Unknown gate IDs, unsupported states, missing approvals, timer-based gate release requests, non-owner actors, audit failures and read-back mismatches fail closed. The Station does not fabricate a gate state or silently substitute one state for another.
 
 ### Central Station integration
 - The Station has one universal three-state control panel.
@@ -150,7 +150,7 @@ The shared policy distinguishes `BASE`, `OPTIONAL`, `MANDATORY_SECURITY` and `UN
 - Classification requires a traceable evidence reference and dependency list; no classification is inferred from a feature name.
 
 ### Source-level acceptance
-The new tests cover all three transitions, strict adapter registration, owner denial, bounded OPEN requirements, audit/read-back failure, evidence-backed classification, base-function preservation, optional entitlement checks, mandatory-security invariance, Station dispatch and UI wiring.
+The new tests cover all three transitions, strict adapter registration, owner denial, latched OPEN and explicit-release requirements, audit/read-back failure, evidence-backed classification, base-function preservation, optional entitlement checks, mandatory-security invariance, Station dispatch and UI wiring.
 
 ### Explicit remaining work
 This completes the reusable controller foundation, not the gate inventory itself. The two current legacy actuators (Librarian Checker and internal test window) are still marked `adapter_pending` for the standardized three-state contract. They must be migrated one at a time by the owner subsystem. All other discovered controls must be inventoried and classified from source/dependency/runtime evidence. The supervisor database migration remains unapplied, and no live Clone acceptance or deployment has occurred.
@@ -162,7 +162,7 @@ This completes the reusable controller foundation, not the gate inventory itself
 - GitHub Actions run #9973 / `48856046125`: **SUCCESS**.
 - `python -m compileall -q .`: PASS.
 - Full regression: **1,691 tests, 0 failures, 40 skipped**.
-- This exact head includes the common three-state framework, bounded per-gate OPEN duration, serialized per-gate state transitions, Station universal controls, stale-control fail-safe behavior, and the new focused tests.
+- This exact head includes the common three-state framework, latched OPEN/CLOSED overrides and explicit handback, serialized per-gate state transitions, Station universal controls, stale-control fail-safe behavior, and the new focused tests.
 - No application source changes followed this tested head at the time of this record; subsequent updates are documentation only.
 - This is source/CI acceptance. No live gate adapter has been registered, no gate was opened/closed, and no runtime database migration or deployment occurred.
 
@@ -188,9 +188,9 @@ No migration has been applied, no physical adapter has been registered, and no r
 
 ## Outside access gate final-exploration lock
 
-The physical `OUTSIDE-ACCESS-CONTROL` gate is not allowed to use the Librarian Connection Checker session gate or the Clone internal supervisor test window as its authorization source. It remains desired CLOSED / actual UNKNOWN until its own qualified feedback and actuator adapter are commissioned. Any future actuator registration must set `requires_exploration_window=True`; the shared three-state contract rejects OPEN unless a separate, independent physical final-exploration-window authorizer approves the exact Gate ID and owner approval reference. The default authorizer is deny-all. No such physical window authority or hardware adapter is currently registered, so no physical OPEN command can succeed. The window must be time-bounded, owner-authorized, interlock-verified, and followed by CLOSED read-back before acceptance.
+The physical `OUTSIDE-ACCESS-CONTROL` gate is not allowed to use the Librarian Connection Checker session gate or the Clone internal supervisor test window as its authorization source. It remains desired CLOSED / actual UNKNOWN until its own qualified feedback and actuator adapter are commissioned. Any future actuator registration must set `requires_exploration_window=True`; the shared three-state contract rejects OPEN unless a separate, independent physical final-exploration-window authorizer approves the exact Gate ID and owner approval reference. The default authorizer is deny-all. No such physical window authority or hardware adapter is currently registered, so no physical OPEN command can succeed. The authorization window may be time-bounded, but it only authorizes the OPEN command; it must not automatically close or release the gate. The gate remains latched until the Master Control Switch explicitly issues NORMAL_OPERATIONAL. Interlocks and state read-back remain mandatory.
 
 
 ## Durable gate state and audit integration
 
-The shared three-state actuator contract is now wired to `clone_gate_state_store.py` for persistent gate events and last verified state. Registration requires a readable Clone gate-state migration, reconciles persisted state against actual adapter read-back, and records the initial state before accepting the adapter. Verified transitions persist state and audit in one transaction. If a post-transition audit/read-back fails, the adapter is driven to its declared safe state and that state is verified; failure to verify the safe state is a hard error. The outside access gate is constrained to CLOSED as its safe state, a maximum 30-minute OPEN duration, and a separate final-exploration-window authorization. The migration is source-only and unapplied; therefore no physical adapter can currently register or operate.
+The shared three-state actuator contract is now wired to `clone_gate_state_store.py` for persistent gate events and last verified state. Registration requires a readable Clone gate-state migration, reconciles persisted state against actual adapter read-back, and records the initial state before accepting the adapter. Verified transitions persist state and audit in one transaction. If a post-transition audit/read-back fails, the adapter is driven to its declared safe state and that state is verified; failure to verify the safe state is a hard error. The outside access gate is constrained to CLOSED as its safe state, a separate, owner-authorized exploration approval for the OPEN command; the gate remains latched until explicit NORMAL_OPERATIONAL release, and a separate final-exploration-window authorization. The migration is source-only and unapplied; therefore no physical adapter can currently register or operate.
