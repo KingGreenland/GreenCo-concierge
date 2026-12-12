@@ -46,7 +46,8 @@ class GateControlProtocol:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._program_handlers: dict[str, Any] = {}\n        self._gates: dict[str, dict[str, Any]] = {
+        self._program_handlers: dict[str, Any] = {}
+        self._gates: dict[str, dict[str, Any]] = {
             gate_id: {
                 "gate_id": gate_id, "kind": "internal_program_gate",
                 "site_location": None, "site_zone": None, "physical_label": None,
