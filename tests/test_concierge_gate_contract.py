@@ -89,6 +89,16 @@ class GateContractTests(unittest.TestCase):
             self.assertEqual(result["state"], state.value)
         self.assertEqual(len(self.actuator.calls), 3)
 
+    def test_open_rejects_non_string_expiry_without_leaking_type_error(self):
+        for expiry in (None, 5, True, [], {}):
+            with self.subTest(expiry=expiry):
+                with self.assertRaisesRegex(GateActuatorError, "open_expiry_invalid"):
+                    self.registry.set_state(
+                        gate_id="fixture_gate", state="OPEN",
+                        actor="owner@example.test", purpose="bounded test",
+                        expires_at=expiry, approval_ref="approval-123",
+                    )
+
     def test_open_requires_purpose_timezone_expiry_and_approval(self):
         with self.assertRaisesRegex(GateActuatorError, "bounded_open_purpose_required"):
             self.registry.set_state(
