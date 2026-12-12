@@ -132,6 +132,10 @@ def set_state(*, gate_id: str, state: str, actor: str, purpose: str,
             "SELECT state, revision FROM clone_gate_overrides WHERE gate_id=%s",
             (gate_id,),
         ).fetchone()
+        # A successful SQL statement is not enough: only report success when
+        # the committed-row readback matches the exact requested state.
+        if not row or row.get("state") != state:
+            raise GateOverrideStoreError("gate_override_readback_mismatch")
     return {"gate_id": gate_id, "state": row["state"], "previous_state": previous,
             "revision": row["revision"], "verified": True}
 
