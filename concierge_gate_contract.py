@@ -198,18 +198,11 @@ class GateActuatorRegistry:
                 actual_state = actuator.get_state()
             except Exception:
                 actual_state = None
-            # An audit/read-back failure after a transition is not success. Drive
-            # the adapter to its declared safe state and verify that state.
-            if actual_state != spec.safe_state:
-                try:
-                    actuator.set_state(
-                        spec.safe_state, actor=actor,
-                        purpose="fail-safe after unverified gate transition",
-                        expires_at=None, approval_ref=approval_ref,
-                    )
-                    actual_state = actuator.get_state()
-                except Exception:
-                    actual_state = None
+            # Never issue an automatic second gate command on audit/read-back
+            # failure. OPEN and CLOSED are latched overrides; an explicit,
+            # separately authorized Master Control Switch command is required.
+            # Keep the affected program on hold until state and interlocks are
+            # independently verified and authority is explicitly handed back.
             actual = actual_state.value if isinstance(actual_state, GateState) else "UNKNOWN"
             try:
                 self._audit("gate_state_failed", {
@@ -217,12 +210,15 @@ class GateActuatorRegistry:
                     "requested_state": requested.value, "actual_state": actual,
                     "safe_state": spec.safe_state.value,
                     "safe_state_verified": actual_state == spec.safe_state,
+                    "automatic_gate_recovery_commanded": False,
+                    "master_control_switch_action_required": actual_state in {GateState.OPEN, GateState.CLOSED},
+                    "program_handoff_permitted": False,
                     "error": type(exc).__name__, "correlation_id": correlation_id,
                 }, actor, correlation_id)
             except Exception:
                 pass
-            if actual_state != spec.safe_state:
-                raise GateActuatorError("gate_failure_safe_state_unverified") from exc
+            if actual_state is None:
+                raise GateActuatorError("gate_state_unknown_operator_action_required") from exc
             if isinstance(exc, (GateActuatorError, PermissionError)):
                 raise
             raise GateActuatorError("gate_actuation_failed") from exc
