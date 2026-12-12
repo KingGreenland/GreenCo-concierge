@@ -1580,3 +1580,10 @@ Additional GET scan found the federation message poll route updated outbound mes
 
 
 Final gate-review verification checkpoint: four earlier fixes plus system-wide GET side-effect cleanup, non-mutating federation GET, dedicated persistent gate state/audit integration, and the outside gate CLOSED-safe/30-minute/exploration-window constraints are implemented. Exact-head regression run 48881366030 on source/test SHA `965346ca1c85f015971067cb185c7cb4b936e3ad`: **1,923 passed, 41 skipped, zero failures**. CodeQL run 48881374483 completed successfully on the same source/test SHA.. The migration sources are included in the portable Clone bundle but have not been applied; no DB/Matrix, Render, physical actuator, Master/production, or deployment operation occurred.
+
+
+## 2026-12-12 — Latched gate override correction
+
+On isolated branch `feature/clone-station-reconcile-2026-12-11`, corrected the shared gate contract to match the owner's explicit latch rule. OPEN and CLOSED no longer carry a timed expiry; the automatic expiry-close routine was removed and its compatibility hook is inert. Only an owner-authorized `NORMAL_OPERATIONAL` command releases an override. The Station action handler rejects timed gate expiry fields, the owner console no longer asks for an OPEN expiry, and the architecture/inventory documentation was aligned. Internal Clone test-window expiry remains separate and cannot release a gate override.
+
+Exact-head GitHub Actions run **48972642903** at `dbe85ca9ed4a2984d265a523a456134e788af89c`: Python compilation passed; **1,938 tests passed, 41 skipped, zero failures**. This verifies source and regression behavior only. No database migration, Render configuration, Matrix access, Master/production change, deployment, external network opening, or physical actuator operation occurred. The 37 physical gate entries remain placeholders without verified locations, owning programs, hardware, feedback or interlocks.
