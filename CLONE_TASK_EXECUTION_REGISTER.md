@@ -1983,3 +1983,21 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - [x] Exact-head CI passed on `cbdfefd7198f8ed12cd73aa1a194b779cf3dd86d`: GitHub Actions run `48928530312`, job `test`, compile and regression steps successful.
 
 **Boundary:** this closes the source inventory count/uniqueness regression only. It does not identify physical gates, classify every control as BASE/OPTIONAL/MANDATORY_SECURITY, prove connector enforcement, or establish live Clone/runtime acceptance. Those remain open.
+
+
+### 2026-12-12 — CLONE-TASK-049 / Work Order #216 — gate-store fail-closed hardening and physical-register integrity
+
+**Status: SOURCE HARDENING ACCEPTED BY EXACT-HEAD CI; PHYSICAL AND LIVE OPERATIONAL ACCEPTANCE REMAIN OPEN.**
+
+- [x] Fixed the administrative override store so it does not report a successful transition when its persisted-row readback differs from the requested state. A mismatch now raises `gate_override_readback_mismatch`.
+- [x] Added regression coverage for mismatched persisted-state readback.
+- [x] Hardened state recovery so a persisted `OPEN` record with no expiry fails closed with `open_override_expiry_missing`; it is not silently treated as a valid unbounded OPEN override.
+- [x] Added a database constraint to the source-only migration requiring an OPEN expiry to be present and bounded to no more than 30 minutes after the record update. The migration remains unapplied.
+- [x] Corrected the physical-gate register table header to explicitly include the Interlocks column; the existing 37 rows already carried the corresponding UNMAPPED field.
+- [x] Added regression tests asserting exactly 37 ordered physical gate IDs, consistent nine-column rows, all records remaining OPEN until evidence exists, and the external gate remaining separate from supervisor operation.
+- [x] Exact-head CI passed on `ed402a8a9d906e0e2addd1f342c2d2a6d366fd82`: run `48966559635`, compile and regression steps successful.
+- [x] Exact-head CI passed on `45fe5d28c2c1d70ff0784bdf55880ecdee5c1660`: run `48966614637`, job `test`, Python compilation and regression steps successful.
+
+**Still OPEN:** all 37 physical gate identities and controller/wiring mappings; external network-egress deny/bypass proof; connector-grant enforcement; private scanner and recovery readiness; Clone-vs-Master database identity and backup/restore; explicit authorization and disposable-PostgreSQL acceptance before migration; live Clone persisted readback and restart/recovery. No physical gate was actuated and no live resource was changed.
+
+**Verification boundary:** source and regression acceptance only. The migration remains source-only and unapplied; no Render/Matrix/Clone runtime activation, Master/production change, credential change, network-policy change or paid action occurred.
