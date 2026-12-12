@@ -1594,3 +1594,10 @@ Exact-head GitHub Actions run **48972642903** at `dbe85ca9ed4a2984d265a523a45613
 Updated `gate_control_protocol.py`: internal test-window expiry now marks only the test window EXPIRED and writes an audit event explicitly stating the gate state is unchanged, release is required from the Master Control Switch, and no physical actuation occurred. `close_final_test_window` likewise closes only the software test window and preserves the outside gate's observed/desired state and override status. Regression tests assert OPEN remains OPEN after test-window expiry and only an explicit owner-authorized gate command changes it. Existing supervisor controller was inspected: it requires owner-confirmed CLOSED read-back before restoring its internal regular mode and does not itself actuate/release the Librarian gate.
 
 Exact-head GitHub Actions run **48973004407** at `e8984ca765c48d487649d9242c94e8474a0f4e8e`: compile passed; **1,938 tests passed, 41 skipped, zero failures**. This confirms the software test suite, not physical commissioning or runtime persistence. 37 physical gate identities/mappings remain placeholders and unverified. No Master/main/production change, Render/database/Matrix action, deployment, or physical operation.
+
+
+## 2026-12-12 — No automatic gate command on failed verification
+
+Removed the shared gate contract's automatic fallback actuation after audit/read-back failure. The controller now records the observed/unknown state, records that no automatic recovery command was issued, and prohibits program handoff. This preserves OPEN/CLOSED latch semantics; an explicit owner-authorized Master Control Switch command is required for any subsequent state change. Updated regression test asserts that an audit failure after OPEN does not issue an automatic CLOSED command.
+
+Exact-head GitHub Actions run **48973329638** at `7c82d566a13102b2f1016d1f0498276a21ac96a8`: compile passed; **1,938 tests passed, 41 skipped, zero failures**. No physical actuator, database, Render, Matrix, Master/main/production or deployment operation occurred.
