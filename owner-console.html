@@ -9,7 +9,7 @@
 <p class="muted small">Clone-only controls. Owner actions are delegated to the subsystem that owns each gate. Readiness and evidence gates cannot be manually bypassed. A closed Librarian session is not proof of network egress denial.</p>
 <div class="panel">
 <h3>Universal three-state gate actuator</h3>
-<p class="muted small">This master switch is available only for gates with a registered, tested subsystem adapter. OPEN and CLOSED are latched overrides. Only an explicit NORMAL_OPERATIONAL command releases the override and returns control to the assigned program. Unregistered gates remain unavailable here.</p>
+<p class="muted small">The Master Control Switch is available only for gates with a registered, tested subsystem adapter. OPEN and CLOSED are latched overrides. Only an explicit NORMAL_OPERATIONAL command releases the override and returns control to the assigned program. Unregistered gates remain unavailable here.</p>
 <label for="standardGateId">Registered gate actuator</label><select id="standardGateId" disabled><option value="">No three-state adapters registered</option></select>
 <label for="standardGatePurpose">Purpose (required for OPEN)</label><input id="standardGatePurpose" maxlength="500" placeholder="Reason for testing or mapping">
 <p class="muted small">OPEN remains latched until the Master Control Switch explicitly issues NORMAL_OPERATIONAL.</p>
