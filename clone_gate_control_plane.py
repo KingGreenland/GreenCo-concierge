@@ -171,6 +171,8 @@ class GateControlPlaneError(RuntimeError):
 
 def _registered_state_adapters() -> set[str]:
     try:
+        # Import the owning Clone modules so only their real adapters register.
+        import librarian_connection_checker
         import concierge_gate_contract
         return {item["gate_id"] for item in concierge_gate_contract.gate_actuator_inventory()}
     except Exception:
