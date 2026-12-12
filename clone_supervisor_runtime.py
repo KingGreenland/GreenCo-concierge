@@ -268,6 +268,10 @@ class _CloneSupervisorAdministrativeGateActuator:
             readiness = status()
             if readiness.get("ready") is not True or readiness.get("blockers"):
                 raise GateControllerError("supervisor_open_preflight_not_ready")
+            import internal_recovery_controller
+            recovery = internal_recovery_controller.recovery_manifest()
+            if recovery.get("operational_log_store", {}).get("backup_restore_verified") is not True:
+                raise GateControllerError("supervisor_backup_restore_preflight_not_verified")
         clone_gate_override_store.set_state(
             gate_id="clone_internal_test_window_override",
             state=state.value, actor=actor, purpose=purpose,
