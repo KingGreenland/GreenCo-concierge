@@ -1,7 +1,11 @@
-"""Google OIDC sign-in and short-lived, signed owner sessions for GreenCo admin.
+"""First-party founder password sign-in, optional Google OIDC, and signed sessions.
 
-Only exact, verified email addresses in OWNER_EMAILS can receive a session.
-No bearer-token fallback is provided for administrator routes.
+Only exact email addresses in OWNER_EMAILS can receive a session. Password login
+does not depend on Google or a third-party identity provider. No bearer-token
+fallback is provided for administrator routes.
+
+The owner password is read only from a mounted secret file. Its contents are
+never copied into process environment variables, logged, or returned by an API.
 """
 import base64
 import binascii
@@ -15,18 +19,50 @@ from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urlencode
 from urllib.request import Request as URLRequest, urlopen
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
 SESSION_COOKIE = "greenco_owner_session"
 STATE_COOKIE = "greenco_oauth_state"
 SESSION_TTL_SECONDS = 8 * 60 * 60
 STATE_TTL_SECONDS = 10 * 60
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+DEFAULT_OWNER_PASSWORD_FILE = "/etc/secrets/OWNER_PASSWORD"
+MAX_OWNER_PASSWORD_FILE_BYTES = 4096
+_PASSWORD_HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2, hash_len=32, salt_len=16)
+
+
 def allowed_emails():
     configured = os.environ.get("OWNER_EMAILS", "")
     return {item.strip().lower() for item in configured.split(",") if item.strip()}
 
 
-def configured():
+def _owner_password_hash():
+    """Read only an Argon2id verifier from the mounted secret file."""
+    path = os.environ.get("OWNER_PASSWORD_FILE", DEFAULT_OWNER_PASSWORD_FILE)
+    try:
+        with open(path, "r", encoding="utf-8") as secret_file:
+            value = secret_file.read(MAX_OWNER_PASSWORD_FILE_BYTES + 1)
+    except (OSError, UnicodeError):
+        return ""
+    if len(value.encode("utf-8")) > MAX_OWNER_PASSWORD_FILE_BYTES:
+        return ""
+    value = value.strip()
+    if not value.startswith("$argon2id$"):
+        return ""
+    return value
+
+
+def password_login_configured():
+    return bool(
+        allowed_emails()
+        and _owner_password_hash()
+        and len(os.environ.get("OWNER_SESSION_SECRET", "")) >= 32
+    )
+
+
+def google_login_configured():
     return bool(
         os.environ.get("GOOGLE_CLIENT_ID")
         and os.environ.get("GOOGLE_CLIENT_SECRET")
@@ -36,10 +72,38 @@ def configured():
     )
 
 
+def configured():
+    return password_login_configured() or google_login_configured()
+
+
+def verify_owner_password(email, password):
+    email = str(email or "").strip().lower()
+    candidate = password if isinstance(password, str) else ""
+    expected_hash = _owner_password_hash()
+    if not 16 <= len(candidate) <= 256:
+        hmac.compare_digest(candidate.encode("utf-8"), b"invalid-owner-password")
+        return False
+    if not expected_hash or email not in allowed_emails():
+        hmac.compare_digest(candidate.encode("utf-8"), b"invalid-owner-password")
+        return False
+    try:
+        return _PASSWORD_HASHER.verify(expected_hash, candidate)
+    except (VerifyMismatchError, VerificationError, InvalidHashError, TypeError, ValueError):
+        return False
+
+
 def _secret():
+    """Use an independent high-entropy key and bind password sessions to the Argon2id verifier."""
     value = os.environ.get("OWNER_SESSION_SECRET", "")
     if len(value) < 32:
-        raise RuntimeError("Owner session signing secret is not configured")
+        raise RuntimeError("Independent owner session signing secret is not configured")
+    password_hash = _owner_password_hash()
+    if password_hash:
+        return hmac.new(
+            value.encode("utf-8"),
+            b"GreenCo owner session signing v1:" + password_hash.encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
     return value.encode("utf-8")
 
 
@@ -86,7 +150,7 @@ def session_email(cookie_header, now=None):
 
 
 def login_url(state, nonce):
-    if not configured():
+    if not google_login_configured():
         raise RuntimeError("Google owner sign-in is not configured")
     params = {
         "client_id": os.environ["GOOGLE_CLIENT_ID"],
@@ -101,7 +165,7 @@ def login_url(state, nonce):
 
 
 def exchange_and_verify(code, expected_nonce):
-    if not configured():
+    if not google_login_configured():
         raise RuntimeError("Google owner sign-in is not configured")
     body = urlencode({
         "code": code,

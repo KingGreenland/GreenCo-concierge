@@ -1469,9 +1469,9 @@ def start_program_sandbox_job(run_id, owner_email, artifact_id, source_text):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, content_type, body, no_store=False, head_only=False):
+    def respond(self, status, content_type, body, no_store=False, head_only=False, extra_headers=None):
         request_path = urlparse(self.path).path
-        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app"}
+        private_pages = {"/admin", "/admin/complaints", "/ip-clearance", "/concierge-widget", "/emergency-call", "/member", "/owner-app", "/auth/login"}
         if content_type == "text/html" and request_path not in private_pages and "</body>" in body:
             body = body.replace(
                 "</body>",
@@ -1481,7 +1481,7 @@ class Handler(BaseHTTPRequestHandler):
                 'style="border:0;border-radius:24px;padding:13px 18px;background:#baf477;color:#102016;font-weight:800;box-shadow:0 8px 24px #0008">Ask GreenCo</button></div>'
                 '<iframe id="greenco-concierge-frame" title="GreenCo conversational concierge" src="/concierge-widget" '
                 'style="display:none;position:fixed;right:16px;bottom:16px;width:360px;height:520px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);border:0;z-index:9999;background:transparent" '
-                'allow="clipboard-read; clipboard-write"></iframe>'
+                'allow="clipboard-read; clipboard-write; microphone"></iframe>'
                 '<script>window.addEventListener("message",function(e){if(e.data&&e.data.type==="greenco-concierge-minimize"){document.getElementById("greenco-concierge-frame").style.display="none";document.getElementById("greenco-concierge-launcher").style.display="block";document.getElementById("greenco-concierge-launcher").querySelector("button").style.display="block";}});</script>'
                 "</body>"
             )
@@ -1499,9 +1499,11 @@ class Handler(BaseHTTPRequestHandler):
             "base-uri 'self'; form-action 'self' mailto:; "
             + ("frame-ancestors 'self'" if request_path == "/concierge-widget" else "frame-ancestors 'none'")
         )
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=()" if request_path in {"/concierge-widget", "/phone-concierge"} else ("camera=(), microphone=(), geolocation=(self)" if request_path == "/emergency-call" else "camera=(), microphone=(), geolocation=()"))
         if no_store or content_type == "application/json":
             self.send_header("Cache-Control", "no-store")
+        for header_name, header_value in (extra_headers or []):
+            self.send_header(header_name, header_value)
         self.end_headers()
         if not head_only:
             try:
@@ -1509,8 +1511,8 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 return
 
-    def json_response(self, status, payload):
-        self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True)
+    def json_response(self, status, payload, extra_headers=None):
+        self.respond(status, "application/json", json.dumps(payload, default=str), no_store=True, extra_headers=extra_headers)
 
     def read_raw_body(self, max_bytes=16000):
         try:
@@ -1583,14 +1585,12 @@ class Handler(BaseHTTPRequestHandler):
                     and hmac.compare_digest(supplied[7:], expected))
 
     def clone_interface_authorized(self):
-        expected = os.environ.get("GREENCO_CLONE_INTERFACE_TOKEN", "").strip()
-        supplied = self.headers.get("Authorization", "")
-        if expected and supplied.startswith("Bearer "):
-            if hmac.compare_digest(supplied[7:], expected):
-                return True
-        origin = self.headers.get("Origin")
-        host = self.headers.get("Host", "")
-        return bool(origin) and origin in ("https://" + host, "http://" + host)
+        # Same-origin is a CSRF boundary, not proof of identity. Browser access
+        # requires a signed GreenCo owner session; trusted service callers may
+        # use the separate high-entropy interface token.
+        return self.clone_interface_token_authorized() or (
+            self.authorized() and self.same_origin_request()
+        )
 
     def secure_transport_request(self):
         """Trust TLS termination only at the configured HTTPS reverse proxy."""
@@ -2354,21 +2354,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.member_json_response(503, {"error": "Member profile service is unavailable"})
             return
         if path == "/auth/login":
-            if not owner_auth.configured():
-                self.respond(503, "text/plain", "Owner sign-in is not configured. Contact the GreenCo administrator.", no_store=True)
+            if owner_auth.password_login_configured():
+                try:
+                    page = (ROOT / "owner-login.html").read_text(encoding="utf-8")
+                    self.respond(200, "text/html", page, no_store=True)
+                except OSError:
+                    self.respond(503, "text/plain", "GreenCo owner sign-in page is unavailable.", no_store=True)
                 return
-            try:
-                state, nonce = owner_auth.new_state()
-                location = owner_auth.login_url(state, nonce)
-                self.send_response(302)
-                self.send_header("Location", location)
-                self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                return
-            except Exception:
-                self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
-                return
+            if owner_auth.google_login_configured():
+                try:
+                    state, nonce = owner_auth.new_state()
+                    location = owner_auth.login_url(state, nonce)
+                    self.send_response(302)
+                    self.send_header("Location", location)
+                    self.send_header("Set-Cookie", owner_auth.STATE_COOKIE + "=" + state + "." + nonce + "; Max-Age=" + str(owner_auth.STATE_TTL_SECONDS) + "; Path=/auth/callback; Secure; HttpOnly; SameSite=Lax")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                except Exception:
+                    self.respond(503, "text/plain", "Google owner sign-in is unavailable.", no_store=True)
+                    return
+            self.respond(503, "text/plain", "Founder sign-in is not configured. GreenCo owner password setup is required.", no_store=True)
+            return
         elif path == "/auth/callback":
             query = parse_qs(urlparse(self.path).query)
             state = (query.get("state") or [""])[0]
@@ -2506,6 +2513,12 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.respond(500, "text/plain", "Funding and Markets page unavailable")
         elif path == "/owner-app":
+            if not self.authorized():
+                self.send_response(303)
+                self.send_header("Location", "/auth/login")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             try:
                 page = (ROOT / "owner-console.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
@@ -2523,6 +2536,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, "image/svg+xml", icon, no_store=True)
             except OSError:
                 self.respond(500, "text/plain", "Owner app icon unavailable", no_store=True)
+        elif path == "/phone-concierge":
+            if not self.authorized():
+                self.send_response(303)
+                self.send_header("Location", "/auth/login")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+            try:
+                page = (ROOT / "phone-concierge.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page, no_store=True)
+            except OSError:
+                self.respond(500, "text/plain", "Phone Concierge unavailable", no_store=True)
+        elif path == "/phone-concierge.webmanifest":
+            try:
+                manifest = (ROOT / "phone-concierge.webmanifest").read_text(encoding="utf-8")
+                self.respond(200, "application/manifest+json", manifest, no_store=True)
+            except OSError:
+                self.respond(500, "application/json", '{"error":"Phone Concierge manifest unavailable"}', no_store=True)
         elif path == "/dev-workspace":
             if os.environ.get("GREENCO_DEV_WORKSPACE_ENABLED", "").strip().lower() != "true":
                 self.respond(404, "text/plain", "Development workspace is disabled", no_store=True)
@@ -2533,6 +2564,12 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     self.respond(500, "text/plain", "Development workspace unavailable", no_store=True)
         elif path == "/admin":
+            if not self.authorized():
+                self.send_response(303)
+                self.send_header("Location", "/auth/login")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             try:
                 page = (ROOT / "admin.html").read_text(encoding="utf-8")
                 self.respond(200, "text/html", page, no_store=True)
@@ -3160,6 +3197,35 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
+        if path == "/auth/login":
+            if not self.same_origin_request():
+                self.json_response(403, {"error": "Cross-origin sign-in rejected"})
+                return
+            if not self.secure_transport_request():
+                self.json_response(403, {"error": "HTTPS is required for founder sign-in"})
+                return
+            if not owner_auth.password_login_configured():
+                self.json_response(503, {"error": "GreenCo owner password sign-in is not configured"})
+                return
+            if rate_limited(self.client_address[0], bucket_name="owner-password-login", maximum=5):
+                self.json_response(429, {"error": "Too many sign-in attempts. Wait before trying again."})
+                return
+            payload = self.read_json(4000)
+            if not isinstance(payload, dict):
+                self.json_response(400, {"error": "Enter your GreenCo owner email and password"})
+                return
+            email = str(payload.get("email", "")).strip().lower()
+            password = payload.get("password", "")
+            if not isinstance(password, str) or not owner_auth.verify_owner_password(email, password):
+                self.json_response(401, {"error": "The owner email or password is incorrect"})
+                return
+            try:
+                session = owner_auth.make_session(email)
+                cookie = owner_auth.SESSION_COOKIE + "=" + session + "; Max-Age=" + str(owner_auth.SESSION_TTL_SECONDS) + "; Path=/; Secure; HttpOnly; SameSite=Strict"
+                self.json_response(200, {"authenticated": True, "email": email}, [("Set-Cookie", cookie)])
+            except Exception:
+                self.json_response(503, {"error": "Founder session could not be created"})
+            return
         if path == "/api/admin/connection-checker":
             if not is_clone_deployment():
                 self.json_response(404, {"error": "Connection Checker is available only on the isolated Clone"})

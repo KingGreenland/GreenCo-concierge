@@ -9,6 +9,8 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from unittest.mock import patch
 
+from argon2 import PasswordHasher
+
 from app import Handler, rate_limited
 
 
@@ -1197,8 +1199,63 @@ class ConciergeHTTPTests(unittest.TestCase):
             connection.request("GET", "/auth/login")
             response = connection.getresponse()
             self.assertEqual(response.status, 503)
-            self.assertIn(b"Owner sign-in is not configured", response.read())
+            self.assertIn(b"Founder sign-in is not configured", response.read())
             connection.close()
+
+    def test_owner_login_page_is_served_when_password_auth_is_configured(self):
+        with patch.object(app.owner_auth, "password_login_configured", return_value=True):
+            status, headers, body = self.get("/auth/login")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertIn(b"GREENCO GLOBAL", body)
+        self.assertIn(b"Your private owner password", body)
+
+    def test_owner_password_login_sets_secure_http_only_owner_session(self):
+        password = "test-only-owner-password-never-use-in-production-2026"
+        password_hash = PasswordHasher().hash(password)
+        with (
+            patch.dict("os.environ", {
+                "OWNER_EMAILS": "greenlandcommunications@gmail.com",
+                "OWNER_SESSION_SECRET": "test-only-independent-session-signing-secret-2026",
+            }),
+            patch.object(app.owner_auth, "_owner_password_hash", return_value=password_hash),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, headers, body = self.post("/auth/login", {
+                "email": "GREENLANDCOMMUNICATIONS@gmail.com",
+                "password": password,
+            })
+        result = json.loads(body)
+        cookie = headers.get("Set-Cookie", "")
+        self.assertEqual(status, 200)
+        self.assertTrue(result["authenticated"])
+        self.assertEqual(result["email"], "greenlandcommunications@gmail.com")
+        self.assertIn("Secure", cookie)
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Strict", cookie)
+        self.assertNotIn(password, body.decode())
+
+    def test_owner_password_login_rejects_wrong_password_without_session(self):
+        password_hash = PasswordHasher().hash("test-only-owner-password-never-use-in-production-2026")
+        with (
+            patch.dict("os.environ", {
+                "OWNER_EMAILS": "greenlandcommunications@gmail.com",
+                "OWNER_SESSION_SECRET": "test-only-independent-session-signing-secret-2026",
+            }),
+            patch.object(app.owner_auth, "_owner_password_hash", return_value=password_hash),
+            patch.object(Handler, "same_origin_request", return_value=True),
+            patch.object(Handler, "secure_transport_request", return_value=True),
+            patch("app.rate_limited", return_value=False),
+        ):
+            status, headers, body = self.post("/auth/login", {
+                "email": "greenlandcommunications@gmail.com",
+                "password": "incorrect-test-password",
+            })
+        self.assertEqual(status, 401)
+        self.assertNotIn("Set-Cookie", headers)
+        self.assertIn("incorrect", json.loads(body)["error"].lower())
 
     def test_huggingface_shortcut_redirects_to_profile(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=3)

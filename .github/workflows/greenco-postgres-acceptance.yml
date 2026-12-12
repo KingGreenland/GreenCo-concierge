@@ -60,7 +60,7 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_member_commercial_postgres.py' -v
 
   kjv-knowledge-acceptance:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/'))
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -78,6 +78,15 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/greenco_kjv_acceptance
+      GREENCO_CLONE_MATRIX_READONLY_DATABASE_URL: postgresql://greenco_matrix_reader:ci_matrix_reader_pw_2026@localhost:5432/greenco_kjv_acceptance
+      GREENCO_CLONE_INTERNAL_TEST_OWNER_APPROVED: "true"
+      GREENCO_CLONE_MATRIX_ENABLED: "true"
+      GREENCO_CLONE_MATRIX_ISOLATED: "true"
+      RENDER_SERVICE_ID: srv-dc9j8jou01pc73a9sa10
+      GREENCO_CLONE_DB_ISOLATED: "true"
+      GREENCO_CLONE_DATABASE_NAME: greenco_kjv_acceptance
+      GREENCO_CLONE_DATABASE_HOST: localhost
+      GREENCO_CLONE_DATABASE_SERVICE_ID: ci-disposable-postgres
       GREENCO_KJV_LICENSE_JURISDICTION: US
     steps:
       - name: Check out source
@@ -90,29 +99,58 @@ jobs:
         run: pip install -r requirements.txt
       - name: Test KJV parser and rights guard
         run: python -m unittest discover -s tests -p 'test_kjv_knowledge_seed.py' -v
-      - name: Download, fingerprint, and ingest all KJV books into disposable PostgreSQL
-        run: python scripts/seed_kjv_knowledge.py
+      - name: Test KJV ethics policy safeguards
+        run: python -m unittest discover -s tests -p 'test_kjv_ethics_policy.py' -v
+      - name: Keep full KJV corpus ingestion gated on an explicitly supplied local corpus
+        run: echo "Full KJV corpus ingestion is intentionally not run in CI; it requires a locally supplied, fingerprint-verified corpus file and approved Matrix write gate."
 
       - name: Test business-source extraction and host allowlist
         run: python -m unittest discover -s tests -p 'test_us_business_knowledge_seed.py' -v
-      - name: Download and index official U.S. business guidance into disposable PostgreSQL
-        env:
-          GREENCO_BUSINESS_KNOWLEDGE_JURISDICTION: US
-        run: python scripts/seed_us_business_knowledge.py
+      - name: Keep full official-source ingestion gated on an explicitly supplied local corpus
+        run: echo "External business-source full-text ingestion is not part of this CI run; it requires a separately supplied, reviewed local corpus."
 
       - name: Index local business and morality guides into the disposable knowledge matrix
         run: |
           python - <<'PY'
+          import os
           import greenco_knowledge_matrix as matrix
           result = matrix.index_local_library()
           print(result)
           if result["errors"]:
               raise SystemExit("Local knowledge indexing reported errors")
-          business = matrix.search("business administration governance accounting", limit=10, jurisdiction_code="US")
-          if not any("business_administration" in item["title"].lower() for item in business):
+
+          # Provision a disposable, least-privilege reader only after the test
+          # database schema and seed data exist. This role is never used outside CI.
+          import psycopg
+          with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as admin:
+              role_exists = admin.execute(
+                  "SELECT 1 FROM pg_roles WHERE rolname = 'greenco_matrix_reader'"
+              ).fetchone()
+              if not role_exists:
+                  admin.execute(
+                      "CREATE ROLE greenco_matrix_reader LOGIN PASSWORD 'ci_matrix_reader_pw_2026' "
+                      "NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS"
+                  )
+              admin.execute("ALTER ROLE greenco_matrix_reader WITH LOGIN PASSWORD 'ci_matrix_reader_pw_2026' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS")
+              admin.execute("REVOKE CREATE ON SCHEMA public FROM greenco_matrix_reader")
+              admin.execute("REVOKE ALL ON SCHEMA public FROM greenco_matrix_reader")
+              admin.execute("GRANT CONNECT ON DATABASE greenco_kjv_acceptance TO greenco_matrix_reader")
+              admin.execute("GRANT USAGE ON SCHEMA public TO greenco_matrix_reader")
+              admin.execute("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM greenco_matrix_reader")
+              admin.execute("""
+                  GRANT SELECT ON TABLE
+                    public.knowledge_sources,
+                    public.knowledge_documents,
+                    public.knowledge_chunks,
+                    public.knowledge_jurisdictions
+                  TO greenco_matrix_reader
+              """)
+
+          business = matrix.search("business management administration controls", limit=20, jurisdiction_code="US")
+          if not any("business-management-administration-and-controls" in item["title"].lower() for item in business):
               raise SystemExit("Business administration guide was not retrievable")
-          morality = matrix.search("truthfulness honesty stewardship", limit=10)
-          if not any("kjv_moral_reference_framework" in item["title"].lower() for item in morality):
+          morality = matrix.search("King James Version ethics moral guidance", limit=20)
+          if not any("king-james-version-ethics-and-moral-guidance" in item["title"].lower() for item in morality):
               raise SystemExit("KJV moral framework was not retrievable")
           print("Local business and moral reference retrieval checks passed")
           PY

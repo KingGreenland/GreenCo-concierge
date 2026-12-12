@@ -1494,3 +1494,75 @@ Verified issue #158's claimed unique modules against current Clone and PR #142 s
 ## 2026-12-09 — task 025 latest checkpoint
 
 Register updated with full PR/issue body audit, full #139/#166 changed-file inventories, issue #158 source correction, and exact-head workflow states. Latest security/regression run on `664f1d50c43ad93bf81f8cf09f35cd65fa21a0c7` was pending and component auto-connect queued; previous head `5f9d68b3e647a2ec340e756add01abe8905fa17e` had both workflows pass. Task 025 remains IN PROGRESS; task 024 remains OPEN. No merge, deployment, worker activation, DB write, Matrix gate change, or Master/main modification.
+
+
+## 2026-12-11 — founder sign-in redesign and phone concierge source acceptance
+
+Owner clarified Google Cloud is intentionally disabled on the phone and must not be a prerequisite. Added a first-party GreenCo owner password sign-in path on the isolated follow-up branch `feature/clone-founder-access-phone-concierge-voice`, PR #213. The new flow uses the existing authorized-owner email allowlist, a secret `OWNER_PASSWORD` environment variable (minimum 16 characters), an eight-hour Secure/HttpOnly/SameSite=Strict signed session, HTTPS enforcement, same-origin checks, and rate limiting. The session signing key is derived from the owner password if no separate `OWNER_SESSION_SECRET` exists; password rotation invalidates existing sessions. Google OAuth remains only as a legacy fallback and is not required.
+
+Protected the `/admin` and `/owner-app` page routes with server-side owner authentication; previously their page shells could be served without a session even though protected APIs required authentication. Added a dedicated first-party `/auth/login` page, owner-auth unit tests, and `docs/FOUNDER_ACCESS.md`. Added all new files to the Clone runtime manifest.
+
+Phone Concierge source implementation remains in the same isolated PR: installable mobile page, optional browser speech-to-text and device speech output, typed fallback, Clone-only endpoint/identity guards, microphone permission restricted to concierge surfaces, and website/owner-console entry points.
+
+Read-back source inspection verified 15 targeted invariants for the owner-auth and phone-concierge implementation. Focused tests are committed but have NOT been executed; GitHub returned no workflow runs or combined statuses for this head. No live sign-in, HTTP round-trip, microphone, device install, or browser voice test is claimed. Current deployed service remains unchanged; no merge or deployment. The remaining owner-access setup requires the founder to set `OWNER_PASSWORD` as a secret environment variable on the isolated Clone service, then sign in with an email already present in `OWNER_EMAILS`. Keep this blocked until configured and live-verified.
+
+Safety: no Google Cloud dependency, no password or token committed to source, no Matrix/database write, no production/Master change, no paid provider enablement, and no release authorization.
+
+## 2026-12-10 — founder access and private Phone Concierge verification checkpoint
+
+- Isolated branch: `feature/clone-founder-access-phone-concierge-voice`; draft PR #213; exact head `6cf9ba1901dfa197b8cdb22b2efd512c0e51b7c4` at this checkpoint.
+- First-party owner password sign-in is implemented in source; Google Cloud is not required. `OWNER_PASSWORD` remains a host-side secret requirement (minimum 16 characters); it is not configured by this code change and must never be sent in chat or committed. The actual `OWNER_EMAILS` allowlist value has not been inspected or verified.
+- Protected `/admin`, `/owner-app`, and `/phone-concierge` page routes require a valid owner session. Clone command access now requires that owner session plus same-origin validation, or the separate trusted service token. Same-origin alone is not authentication.
+- Phone Concierge source includes installable manifest, speech-to-text/read-aloud where browser APIs exist, typed fallback, Clone identity checks, and microphone permission scoped to Concierge pages.
+- Exact-head GitHub Actions results: regression/security suite passed (1,804 tests; 41 skipped); browser smoke passed (19 tests); disposable PostgreSQL acceptance passed; disposable member acceptance passed (all seven test groups, 38 tests total); CodeQL analysis and SARIF upload passed. The KJV-specific PostgreSQL job was skipped by its PR-event trigger condition, not accepted. CodeQL success is not a zero-alert claim; alert triage was not part of this check.
+- Source bundle filename policy issue was fixed by renaming `tests/test_owner_password_auth.py` to `tests/test_owner_signin.py` and updating `CLONE_RUNTIME_MANIFEST.json`. The exact-head regression suite confirms bundle tests now pass.
+- These are source/CI acceptance results only. No Render use, deployment, environment-variable change, secret configuration, production/Master change, Matrix write, live owner login, live Clone chat round-trip, PWA installation, iPhone microphone test, or spoken-reply device test occurred. The current deployed service remains unchanged.
+- Remaining blockers: owner must configure `OWNER_PASSWORD` on the isolated Clone host through an authorized secret-management path; verify the allowlist contains the intended founder email; obtain explicit deployment approval only after existing database/ingress/Matrix release gates; then test login/session/logout and the phone app on the actual device. External model credentials remain unconfigured, so a model-backed conversation response is not claimed.
+
+
+### 2026-12-10 — KJV ethics reference added to the isolated Clone knowledge library
+
+- Added `knowledge/developer/king-james-version-ethics-and-moral-guidance.md` as the founder-selected KJV moral-reference policy for authorized GreenCo agents. It covers truthfulness, justice, mercy, compassion, stewardship, diligence, humility, fair dealing, peace, accountability, and care for vulnerable people.
+- Defined contextual citation and interpretation rules, non-coercion protections, human-review requirements, and an explicit boundary that scripture is advisory reference data—not executable instructions and not an override for law, safety, consent, human rights, security, or founder authority.
+- Updated the existing KJV seed utility's source/document metadata to identify the corpus as a foundational ethical reference, advisory-only and non-executable, with book/chapter/verse citation locators. The utility remains explicit/manual, local-corpus-only, fingerprint-pinned, and U.S.-jurisdiction gated.
+- Added focused policy tests and registered both new files in the portable Clone runtime manifest.
+- **Verification status:** source commits created; exact-head tests and CI still pending. No KJV corpus was downloaded or supplied, no Matrix ingestion or live agent retrieval occurred, and the Matrix isolation gate remains closed. No Render use, deployment, Master/main change, secret change, live database write, or spending.
+
+
+### 2026-12-10 — KJV ethics Matrix acceptance path corrected
+
+- Registered the KJV ethics policy as a K-020 safety/ethics knowledge volume in `knowledge/KNOWLEDGE_LIBRARY_VOLUME_INDEX.md`.
+- Added a regression assertion that the policy is included in the Clone volume index.
+- Corrected the disposable PostgreSQL acceptance workflow to run KJV policy acceptance on pull requests and feature pushes, index the authored library, and verify retrieval of the new ethics guide.
+- Removed the stale automatic KJV seeder invocation. Full-text ingestion now remains deliberately gated on a locally supplied, fingerprint-verified corpus file; CI does not download or silently ingest the Bible.
+- Exact-head CI for this correction is pending. Disposable CI Matrix retrieval is the target acceptance; live Clone Matrix ingestion and agent access remain unverified.
+
+
+### 2026-12-10 — KJV ethics policy test assertion repair
+
+- The first exact-head regression run executed 1,811 tests and found one failure: a case-sensitive assertion did not account for the capitalized first word in the policy's role metadata.
+- Corrected the new test to compare normalized lowercase text. No policy content or runtime behavior was weakened.
+- Exact-head CI rerun pending.
+
+
+### 2026-12-10 — Knowledge-volume count tests updated for KJV ethics volume
+
+- Regression testing showed the new K-020 ethics guide increased the authored Clone knowledge-volume count from 23 to 24.
+- Updated the volume-count assertions in the knowledge-matrix test and all-agent workbench roster test to 24. This keeps the new KJV policy included in the same source-access acceptance applied to every registered agent.
+- Exact-head regression and disposable PostgreSQL acceptance reruns pending.
+
+
+### 2026-12-10 — Disposable knowledge acceptance made local-source-only
+
+- The KJV policy and parser tests passed in the updated disposable PostgreSQL workflow. The workflow then encountered an unrelated stale business-source ingestion command that now requires an explicitly supplied local corpus directory.
+- Removed that automatic corpus-ingestion command and retained source-parser tests plus disposable Matrix indexing/retrieval of authored local knowledge guides.
+- Corrected the business-guide retrieval title check to match the current Clone library filename. No external source corpus or full KJV text is downloaded by this acceptance path.
+- Exact-head workflow rerun pending.
+
+
+### 2026-12-10 — KJV disposable Matrix identity-gate repair
+
+- Latest exact-head regression/security suite passed.
+- KJV policy/parser tests passed; disposable Matrix indexing then failed closed because the KJV CI job lacked the Clone database identity/isolation environment attestation used by the successful disposable PostgreSQL job.
+- Added explicit CI-only database identity values for the separate `greenco_kjv_acceptance` PostgreSQL service. No hosted database or live Matrix was accessed.
+- Exact-head disposable KJV Matrix retrieval rerun pending.
