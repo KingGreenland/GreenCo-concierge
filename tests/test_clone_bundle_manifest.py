@@ -23,6 +23,16 @@ class CloneBundleManifestTests(unittest.TestCase):
         self.assertFalse(report["repository_mutated"])
         self.assertIn("bundle_integrity_is_not_clean_install_or_runtime_acceptance", report["warnings"])
 
+    def test_portable_manifest_tracks_the_active_clone_feature_branch(self):
+        manifest = json.loads((ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            manifest["source_branch"],
+            "feature/clone-gate-audit-register-2026-12-11",
+        )
+        self.assertIn("docs/CLONE_FULL_PROGRAM_AUDIT_2026-12-11.md", manifest["required_files"])
+        self.assertIn("tests/test_clone_chat_routing.py", manifest["required_files"])
+        self.assertIn("tests/test_librarian_connection_checker.py", manifest["required_files"])
+
     def test_manifest_includes_every_local_app_import(self):
         app_source = (ROOT / "app.py").read_text(encoding="utf-8")
         manifest = json.loads((ROOT / "CLONE_RUNTIME_MANIFEST.json").read_text(encoding="utf-8"))
