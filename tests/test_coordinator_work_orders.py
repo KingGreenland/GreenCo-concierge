@@ -65,6 +65,77 @@ def job(priority, created, domain="software", **kwargs):
 
 
 class CoordinatorWorkerTests(unittest.TestCase):
+    def test_clone_dispatch_loads_mandatory_build_context_before_adapter(self):
+        class Store:
+            def __init__(self):
+                self.completed = None
+                self.failed = None
+            def complete(self, work_order_id, worker_id, result):
+                self.completed = result
+                return True
+            def fail(self, work_order_id, worker_id, attempts, max_attempts, error_code):
+                self.failed = error_code
+                return "retry_wait"
+
+        expected_context = {
+            "status": "available", "mandatory_before_work": True,
+            "agent_id": "greenco-program-evolution-ai", "scope": "clone_only",
+            "documents": [{"path": "CLONE_STANDING_OPERATING_INSTRUCTIONS.md"}],
+        }
+        class Facade:
+            def required_build_context(self):
+                return expected_context
+
+        seen = {}
+        def adapter(item):
+            seen.update(item)
+            return {"verified": True, "evidence_ref": "test://build-context"}
+
+        store = Store()
+        worker = CoordinatorWorker(
+            store=store, adapters={"software": adapter}, service_scope="clone"
+        )
+        job_data = {
+            "work_order_id": "00000000-0000-4000-8000-000000000011",
+            "domain": "software", "objective": "test mandatory context",
+            "attempts": 1, "max_attempts": 3,
+            "payload": {"ai_id": "greenco-program-evolution-ai"},
+        }
+        with patch("internal_test_access.create_agent_access", return_value=Facade()) as create:
+            result = worker._dispatch_claimed(job_data)
+        self.assertEqual(result["completed"], 1)
+        create.assert_called_once_with("greenco-program-evolution-ai")
+        self.assertEqual(seen["mandatory_build_context"], expected_context)
+        self.assertEqual(seen["payload"]["mandatory_build_context"], expected_context)
+
+    def test_clone_dispatch_fails_closed_when_accountable_agent_identity_is_missing(self):
+        class Store:
+            def __init__(self):
+                self.failed = None
+            def complete(self, *args):
+                self.fail("unexpected_complete")
+                return False
+            def fail(self, work_order_id, worker_id, attempts, max_attempts, error_code):
+                self.failed = error_code
+                return "retry_wait"
+
+        called = []
+        store = Store()
+        worker = CoordinatorWorker(
+            store=store, adapters={"software": lambda item: called.append(item) or {"verified": True}},
+            service_scope="clone",
+        )
+        job_data = {
+            "work_order_id": "00000000-0000-4000-8000-000000000012",
+            "domain": "software", "objective": "must not run without ai identity",
+            "attempts": 1, "max_attempts": 3, "payload": {},
+        }
+        result = worker._dispatch_claimed(job_data)
+        self.assertEqual(result["completed"], 0)
+        self.assertEqual(result["retried"], 1)
+        self.assertEqual(called, [])
+        self.assertTrue(store.failed.startswith("adapter_error_"))
+
     def test_long_running_adapter_renews_its_work_order_lease(self):
         import time
 
