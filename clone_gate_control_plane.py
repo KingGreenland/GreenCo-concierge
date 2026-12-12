@@ -331,7 +331,8 @@ def status() -> dict:
         import clone_gate_override_store
         override = clone_gate_override_store.status("clone_internal_test_window_override")
         override_ready = (
-            override.get("persisted") is True and supervisor.get("ready") is True\n            and not supervisor.get("blockers")
+            override.get("persisted") is True and supervisor.get("ready") is True
+            and not supervisor.get("blockers")
         )
         states["clone_internal_test_window_override"].update(
             state=override.get("state", "unknown"),
