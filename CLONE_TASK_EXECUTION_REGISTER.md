@@ -2014,3 +2014,15 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 **Evidence:** exact-head GitHub Actions run 48972642903 at `dbe85ca9ed4a2984d265a523a456134e788af89c`: Python compile passed; **1,938 passed, 41 skipped, zero failures**. No CodeQL result is claimed for this change. No runtime database, Render, Matrix, Master/production, deployment or physical operation occurred.
 
 **Still OPEN:** durable database migrations remain unapplied; no actual hardware adapters or physical feedback/interlock evidence exists; all 37 gate placeholders still require location and owning-program reconciliation. Software latch behavior is CI-verified, not physically commissioned.
+
+
+## CLONE-GATE-216 follow-up — latch semantics complete in simulation source (2026-12-12)
+
+- [x] Removed timer-based OPEN-to-CLOSED gate transition from shared gate actuator contract.
+- [x] OPEN and CLOSED remain latched until explicit owner-authorized Master Control Switch release to NORMAL_OPERATIONAL.
+- [x] Internal test-window expiry now changes only test-window status; gate state and override are preserved.
+- [x] Manual test-window close changes only test-window status; no gate actuation/release occurs.
+- [x] Regression tests cover OPEN latch, CLOSED latch, inert expiry sweep, explicit release and test-window expiry isolation.
+- [x] Exact-head CI run 48973004407 at `e8984ca765c48d487649d9242c94e8474a0f4e8e`: compile passed; **1,938 tests passed, 41 skipped, zero failures**.
+
+**Remaining acceptance:** durable gate state/audit store and restart recovery; all 37 real gate IDs, precise locations, assigned programs and actuators reconciled; owner runtime authentication and ingress verification; physical interlock/hardware qualification and commissioning. All 37 physical gates and the separate outside boundary remain UNVERIFIED; do not enable hardware actuation or close issue 216. No physical or production action was taken.
