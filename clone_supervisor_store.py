@@ -92,10 +92,14 @@ def save_window(window: dict) -> None:
         row = conn.execute(
             """UPDATE clone_supervisor_windows
                SET status=%s,regular_mode_snapshot=%s::jsonb,rollback_errors=%s::jsonb,
-                   internal_open=%s,updated_at=NOW()
+                   internal_open=CASE
+                       WHEN %s IN ('rollback_incomplete','restore_failed') THEN internal_open
+                       ELSE %s
+                   END,
+                   updated_at=NOW()
                WHERE window_id=%s RETURNING window_id""",
             (status, json.dumps(window.get("regular_mode_snapshot") or {}, sort_keys=True),
-             json.dumps(errors, sort_keys=True), status == "active", window["window_id"]),
+             json.dumps(errors, sort_keys=True), status, status == "active", window["window_id"]),
         ).fetchone()
         if not row:
             raise SupervisorStoreError("supervisor_window_not_found")
@@ -161,7 +165,7 @@ def internal_window_is_open() -> bool:
     verify_schema()
     with database.connection() as conn:
         row = conn.execute(
-            "SELECT EXISTS(SELECT 1 FROM clone_supervisor_windows WHERE internal_open=TRUE AND status='active') AS active"
+            "SELECT EXISTS(SELECT 1 FROM clone_supervisor_windows WHERE internal_open=TRUE) AS active"
         ).fetchone()
     return bool(row and row.get("active"))
 
