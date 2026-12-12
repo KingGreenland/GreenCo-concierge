@@ -332,6 +332,7 @@ def owner_actuate_connection_checker(*, action: str, actor: str, purpose: str = 
 class _LibrarianAdministrativeGateActuator:
     """Persist owner override separately from the Checker session lifecycle."""
     def set_state(self, state, *, actor, purpose, expires_at, approval_ref):
+        verify_clone_database_isolation()
         gate_override_store.set_state(
             gate_id="librarian_connection_checker_override",
             state=state.value, actor=actor, purpose=purpose,
@@ -339,6 +340,7 @@ class _LibrarianAdministrativeGateActuator:
         )
 
     def get_state(self):
+        verify_clone_database_isolation()
         from concierge_gate_contract import GateState
         return GateState(gate_override_store.get_state(
             "librarian_connection_checker_override"
