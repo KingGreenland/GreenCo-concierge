@@ -77,3 +77,16 @@ The first PostgreSQL run exposed the missing-ai_id inconsistency in test executi
 | Finding | Correction | Verification |
 |---|---|---|
 | Browser smoke still asserted the old fixed sentence even though the Clone Concierge now returns its structured local interpretation and reasoning response. The route was working; the assertion was stale. | Updated the browser test to assert the interpreted request and reasoning section, while retaining the request text check. | Browser smoke rerun pending. |
+
+
+## 7. Critical Concierge Station branch findings — do not merge or enable as-is
+
+The #218 Station branch adds useful owner-console, licensing, supervisor and durable-store foundations, but source review found two gate-contract blockers:
+
+| Finding | Risk | Required correction |
+|---|---|---|
+| AUD-GATE-029 — Concierge Station defines NORMAL_OPERATIONAL as a GateState and sends it through GateActuator.set_state like OPEN/CLOSED. Its owner console says it restores a physical baseline. | This directly conflicts with the approved control model: NORMAL OPERATION is authority handback, not a physical position. If an actuator is later registered, this path could bypass the owning-program handback acknowledgement. | Split physical position (UNKNOWN/OPEN/CLOSED) from authority mode (NORMAL_OPERATION/CONTROLLER_OVERRIDE). Physical actuators may receive only OPEN/CLOSED. NORMAL_OPERATION must call the command-correlated owning-program handback path and require positive acknowledgement before clearing controller authority. Update owner-console and gate inventory accordingly. |
+| AUD-GATE-030 — Station GateActuatorRegistry keeps OPEN expiry records only in process memory. clone_gate_state_store persists gate state/events but not the expiry/approval record or startup recovery state. | A restart can lose the bounded OPEN expiry record; the software must not assume the gate will automatically return to its safe state after restart. | Persist expiry, actor, approval reference and command/correlation identity atomically with gate state; reload and validate on startup; recover overdue OPEN states through verified actuator read-back; fail closed if persistence/recovery evidence is missing. Add restart/expiry/failure tests. |
+| AUD-GATE-031 — Station exposes a second gate actuator path alongside gate_control_protocol. | Two independent authority paths can diverge; Station gate_state currently does not share the protocol's per-gate owner-program override lock and handback acknowledgement. | Unify Station dispatch, program ownership, physical adapter and durable store behind one authority state machine. No second path may issue physical gate commands or return authority independently. |
+
+These findings are source-level review of the draft #218 branch. No actuator is currently registered and no physical actuation occurred. The branch remains draft/unmerged and must not be treated as a completed master gate controller until these contracts and exact-head tests are corrected.
