@@ -264,6 +264,10 @@ class _CloneSupervisorAdministrativeGateActuator:
         import clone_gate_override_store
 
         librarian_connection_checker.verify_clone_database_isolation()
+        if state.value == "OPEN":
+            readiness = status()
+            if readiness.get("ready") is not True or readiness.get("blockers"):
+                raise GateControllerError("supervisor_open_preflight_not_ready")
         clone_gate_override_store.set_state(
             gate_id="clone_internal_test_window_override",
             state=state.value, actor=actor, purpose=purpose,
