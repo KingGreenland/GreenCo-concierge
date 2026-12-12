@@ -2026,3 +2026,13 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 - [x] Exact-head CI run 48973004407 at `e8984ca765c48d487649d9242c94e8474a0f4e8e`: compile passed; **1,938 tests passed, 41 skipped, zero failures**.
 
 **Remaining acceptance:** durable gate state/audit store and restart recovery; all 37 real gate IDs, precise locations, assigned programs and actuators reconciled; owner runtime authentication and ingress verification; physical interlock/hardware qualification and commissioning. All 37 physical gates and the separate outside boundary remain UNVERIFIED; do not enable hardware actuation or close issue 216. No physical or production action was taken.
+
+
+## CLONE-GATE-216 latch failure-path hardening (2026-12-12)
+
+- [x] A failed audit/read-back after OPEN or CLOSED no longer triggers an automatic second gate actuator command.
+- [x] The controller records the observed/unknown state and failure; it does not report success or permit program handoff.
+- [x] Only a separate owner-authorized Master Control Switch command may change the latched gate state.
+- [x] Regression suite exact-head run 48973329638 at `7c82d566a13102b2f1016d1f0498276a21ac96a8`: compile passed; **1,938 passed, 41 skipped, zero failures**.
+
+**Physical/runtime acceptance remains OPEN** for durable state migration/restore, owner runtime authentication and ingress, actual 37-gate mapping, actuator feedback/interlocks and qualified commissioning.
