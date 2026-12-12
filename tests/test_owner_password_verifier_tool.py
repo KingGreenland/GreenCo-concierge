@@ -22,7 +22,7 @@ class OwnerPasswordVerifierToolTests(unittest.TestCase):
     def test_rejects_short_password_without_printing_any_value(self):
         output = io.StringIO()
         with patch.object(generator, "getpass", side_effect=["short", "short"]), redirect_stdout(output):
-            with self.assertRaisesRegex(SystemExit, "at least 16"):
+            with self.assertRaisesRegex(SystemExit, "16 to 256"):
                 generator.main()
         self.assertEqual(output.getvalue(), "")
 
