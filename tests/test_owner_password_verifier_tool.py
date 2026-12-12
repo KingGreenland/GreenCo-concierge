@@ -26,6 +26,14 @@ class OwnerPasswordVerifierToolTests(unittest.TestCase):
                 generator.main()
         self.assertEqual(output.getvalue(), "")
 
+    def test_rejects_password_longer_than_login_limit(self):
+        output = io.StringIO()
+        long_password = "x" * 257
+        with patch.object(generator, "getpass", side_effect=[long_password, long_password]), redirect_stdout(output):
+            with self.assertRaisesRegex(SystemExit, "16 to 256"):
+                generator.main()
+        self.assertEqual(output.getvalue(), "")
+
     def test_rejects_mismatched_confirmation_without_printing_any_value(self):
         output = io.StringIO()
         with patch.object(generator, "getpass", side_effect=["test-only-password-never-use", "different-test-password"]), redirect_stdout(output):
