@@ -440,7 +440,9 @@ class GateControlProtocol:
             gate["control_status"] = "RETURNED_TO_ASSOCIATED_PROGRAM"
             self._append_event(actor, "override_released_program_handoff", {
                 "gate_id": gate_id, "observed_state": gate["observed_state"],
-                "interlocks_verified": True, "associated_program_id": gate.get("program_id"),\n                "program_override_acknowledged": True,\n                "program_decision": program_event.get("program_decision"),
+                "interlocks_verified": True, "associated_program_id": gate.get("program_id"),
+                "program_override_acknowledged": True,
+                "program_decision": program_event.get("program_decision"),
             })
             return {"status": gate["control_status"], "gate": deepcopy(gate)}
 
