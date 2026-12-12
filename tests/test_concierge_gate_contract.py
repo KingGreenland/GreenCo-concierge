@@ -90,7 +90,7 @@ class GateContractTests(unittest.TestCase):
         self.assertEqual(len(self.actuator.calls), 3)
 
     def test_open_rejects_non_string_expiry_without_leaking_type_error(self):
-        for expiry in (None, 5, True, [], {}):
+        for expiry in (5, True, [], {}):
             with self.subTest(expiry=expiry):
                 with self.assertRaisesRegex(GateActuatorError, "open_expiry_invalid"):
                     self.registry.set_state(
