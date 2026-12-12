@@ -2034,3 +2034,18 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - [x] Exact-head Python compilation and full regression workflow passed on commit `466518eaa58288045a0535024d9046872f356e4d`, run `48967296485`.
 
 **Boundary:** these are disposable CI PostgreSQL tests only. They do not verify Clone-vs-Master identity, production backup/restore, live Clone persistence, Render/Matrix runtime, hardware, or network egress. The migration remains unapplied to every live database. No physical gate was actuated, no live credentials or network policies were changed, and Master/production remain untouched.
+
+
+
+### 2026-12-12 — CLONE-TASK-049 — supervisor audit-failure reservation cleanup
+
+**Status: SOURCE FIX AND EXACT-HEAD REGRESSION / DISPOSABLE DATABASE CI ACCEPTED; LIVE OPERATIONAL WORK REMAINS OPEN.**
+
+- [x] Closed a failure-path gap in `CloneSupervisorGateController.start_test_window`: if the durable `test_window_requested` audit write fails after reservation but before any actuator call, the reservation is now finalized as `failed_closed`.
+- [x] The audit-failure path returns the specific `test_window_audit_unavailable` error rather than allowing the general open-failure rollback handler to obscure the cause.
+- [x] Added a regression test proving the internal window is never opened and no active reservation remains after this failure.
+- [x] Exact-head security/regression workflow passed on `8873c7e8a7e68ab76ed83f4ccdd329dacfa81b7e`: run `48969472985`, compile PASS, regression **1,735 tests, 0 failures, 45 skipped**.
+- [x] Exact-head disposable PostgreSQL workflow passed on the same commit: run `48969473005`; both the general PostgreSQL acceptance and Clone gate PostgreSQL acceptance jobs SUCCESS. KJV ingestion was skipped on this gate-focused branch.
+- [x] The first regression run exposed an exception-wrapping defect in the initial fix; corrected it and reran the complete workflows successfully on the exact final commit.
+
+**Boundary:** source and disposable-CI acceptance only. No live Clone database, Render/Matrix runtime, physical gate, external network policy, credential, Master/production resource or paid service was changed. Physical gate identification/mapping, Clone-vs-Master database identity and backup/restore attestation, authorized live migration/readback, independent network-egress deny/bypass proof, and remaining connector/scanner/recovery/Matrix runtime acceptance remain OPEN.
