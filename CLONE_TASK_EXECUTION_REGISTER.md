@@ -2016,3 +2016,21 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - [x] Exact-head CI passed for expiry-reset readback hardening on `ca1174a062bc6e3c655ceed8deaa26d81df95c08`, run `48966992782`, job `test`, compile and regression successful.
 
 **Still OPEN:** physical identification/mapping of all 37 gates; external network-egress enforcement and bypass proof; connector-grant enforcement; scanner and recovery prerequisites; Clone-vs-Master database and backup/restore attestation; owner authorization and disposable-PostgreSQL migration/restart acceptance; live Clone state readback and operational verification. No physical gate, live DB, Render/Matrix service, network policy, Master or production resource was changed.
+
+
+### 2026-12-12 — CLONE-TASK-049 / Work Order #216 — disposable PostgreSQL migration and lifecycle acceptance
+
+**Status: DISPOSABLE DATABASE ACCEPTANCE PASSED; LIVE CLONE DATABASE ACCEPTANCE STILL BLOCKED ON OWNER IDENTITY/BACKUP EVIDENCE AND EXPLICIT AUTHORIZATION.**
+
+- [x] Added an opt-in PostgreSQL 18 acceptance suite that runs only when `GREENCO_GATE_POSTGRES_ACCEPTANCE=true` in a dedicated CI service database.
+- [x] The suite applies the gate migration twice to prove repeatability, then verifies NORMAL_OPERATIONAL → OPEN → CLOSED → NORMAL_OPERATIONAL persistence and status readback using fresh connections.
+- [x] Verified concurrent OPEN/CLOSED transitions serialize through the transaction advisory lock and both audit events persist.
+- [x] Verified expired OPEN overrides reset to NORMAL_OPERATIONAL, clear expiry and append the expiry event.
+- [x] Verified PostgreSQL rejects OPEN rows with missing expiry and expiry beyond the 30-minute bound.
+- [x] Exact-head disposable PostgreSQL run `48967296501` passed on commit `466518eaa58288045a0535024d9046872f356e4d`: dedicated Clone gate acceptance job SUCCESS.
+- [x] The same disposable PostgreSQL run also passed the existing coordinator, AI registry, advancement classification, Connection Checker/Librarian lifecycle, worker-notes/Matrix and member commercial acceptance steps.
+- [x] The existing Connection Checker PostgreSQL acceptance had been failing because its disposable database did not apply the newly required gate migration. Added an explicit migration step immediately before that test; the rerun passed.
+- [x] Disabled the unrelated KJV data-ingestion job on this gate-only branch so this workflow run does not perform unrelated external-source ingestion.
+- [x] Exact-head Python compilation and full regression workflow passed on commit `466518eaa58288045a0535024d9046872f356e4d`, run `48967296485`.
+
+**Boundary:** these are disposable CI PostgreSQL tests only. They do not verify Clone-vs-Master identity, production backup/restore, live Clone persistence, Render/Matrix runtime, hardware, or network egress. The migration remains unapplied to every live database. No physical gate was actuated, no live credentials or network policies were changed, and Master/production remain untouched.
