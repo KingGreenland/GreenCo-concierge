@@ -43,6 +43,28 @@ class GateContractTests(unittest.TestCase):
             self.actuator,
         )
 
+    def test_registration_rejects_incomplete_or_malformed_actuators(self):
+        class MissingReadback:
+            def set_state(self, *args, **kwargs):
+                pass
+
+        with self.assertRaisesRegex(GateActuatorError, "gate_actuator_interface_incomplete"):
+            self.registry.register(
+                GateSpec(gate_id="missing_readback", authority="fixture"),
+                MissingReadback(),
+            )
+        with self.assertRaisesRegex(GateActuatorError, "gate_identity_and_authority_required"):
+            self.registry.register(
+                GateSpec(gate_id="", authority="fixture"),
+                FakeActuator(),
+            )
+        with self.assertRaisesRegex(GateActuatorError, "gate_dependencies_invalid"):
+            self.registry.register(
+                GateSpec(gate_id="bad_dependencies", authority="fixture",
+                         dependencies=("valid", 42)),
+                FakeActuator(),
+            )
+
     def test_registration_rejects_partial_state_contract(self):
         with self.assertRaisesRegex(GateActuatorError, "all_three_gate_states_required"):
             self.registry.register(
