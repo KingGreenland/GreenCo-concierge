@@ -1516,3 +1516,13 @@ Added a second real three-state adapter for the Clone supervisor test-window gat
 The adapter uses the same Clone-only override state/event ledger as the Librarian. The control-plane inventory registers both adapters; owner-console controls remain unavailable until the relevant durable schemas are ready. Dedicated tests cover registration, OPEN acknowledgment, CLOSED start denial, safe close ordering, and no-window closure.
 
 Source implementation is on the isolated Clone branch. The shared override migration remains unapplied, so live persistence, restart/recovery and runtime acceptance are still blocked. No live gate, Render/Matrix, Master/production, credential, network policy or paid resource was changed.
+
+
+
+## 2026-12-12 — combined gate adapter exact-head acceptance
+
+Revalidated both registered three-state administrative overrides together. The owner console now distinguishes durable-store readiness from permission to request OPEN: NORMAL_OPERATIONAL and CLOSED remain available when the store is ready; OPEN is disabled until the subsystem-specific preflights pass. Librarian OPEN requires scanner, Checker and Matrix readiness. Supervisor OPEN additionally requires the recovery principal/worker and independent backup/restore evidence; the test-window start still requires the Librarian gate open and all runtime preflights.
+
+Exact source head `91e9ed7adda28387788f8b3c131162e9b9ca988a`, GitHub Actions run `48919155294`: **SUCCESS**; compile PASS; **1,721 tests, 0 failures, 40 skipped**.
+
+This is source-level acceptance only. The shared override migration remains unapplied. No live DB, Render/Matrix, gate, network policy, Master/production, credentials or paid resource was changed. Operational acceptance remains blocked by independent Clone-vs-Master DB/backup proof, authorized migration, disposable DB restart/recovery tests, live Clone readback and separate egress enforcement proof.
