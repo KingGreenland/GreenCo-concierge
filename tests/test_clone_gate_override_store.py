@@ -15,8 +15,9 @@ class Cursor:
 
 
 class FakeConnection:
-    def __init__(self, rows=None):
+    def __init__(self, rows=None, persisted_row=None):
         self.rows = list(rows or [])
+        self.persisted_row = persisted_row or {"state": "CLOSED", "revision": 4}
         self.calls = []
 
     def execute(self, sql, params=None):
@@ -27,7 +28,7 @@ class FakeConnection:
         if "SELECT * FROM clone_gate_overrides" in sql:
             return Cursor(self.rows.pop(0) if self.rows else None)
         if "SELECT state, revision" in sql:
-            return Cursor({"state": "CLOSED", "revision": 4})
+            return Cursor(self.persisted_row)
         return Cursor()
 
 
@@ -72,6 +73,29 @@ class GateOverrideStoreTests(unittest.TestCase):
         self.assertIn("UPDATE clone_gate_overrides", sql)
         self.assertIn("INSERT INTO clone_gate_override_events", sql)
 
+    def test_set_state_rejects_readback_that_differs_from_requested_state(self):
+        schema_conn = FakeConnection()
+        write_conn = FakeConnection(
+            [None], persisted_row={"state": "NORMAL_OPERATIONAL", "revision": 4}
+        )
+        conns = iter([schema_conn, write_conn])
+
+        @contextmanager
+        def connection():
+            yield next(conns)
+
+        expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        with patch.object(store.database, "connection", connection):
+            with self.assertRaisesRegex(
+                store.GateOverrideStoreError, "gate_override_readback_mismatch"
+            ):
+                store.set_state(
+                    gate_id="librarian_connection_checker_override",
+                    state="OPEN", actor="owner@example.test",
+                    purpose="bounded internal test", expires_at=expiry,
+                    approval_ref="approval-readback-mismatch",
+                )
+
     def test_contract_verified_event_uses_resulting_state_as_observed_state(self):
         conn = FakeConnection()
 
@@ -96,7 +120,7 @@ class GateOverrideStoreTests(unittest.TestCase):
 
     def test_set_state_uses_transaction_lock_and_persists_readback(self):
         schema_conn = FakeConnection()
-        write_conn = FakeConnection([None])
+        write_conn = FakeConnection([None], persisted_row={"state": "OPEN", "revision": 4})
         conns = iter([schema_conn, write_conn])
 
         @contextmanager
@@ -112,7 +136,7 @@ class GateOverrideStoreTests(unittest.TestCase):
                 approval_ref="approval-2",
             )
         self.assertTrue(result["verified"])
-        self.assertEqual(result["state"], "CLOSED")
+        self.assertEqual(result["state"], "OPEN")
         self.assertEqual(result["revision"], 4)
         sql = " ".join(call[0] for call in write_conn.calls)
         self.assertIn("pg_advisory_xact_lock", sql)
