@@ -53,7 +53,9 @@ def get_state(gate_id: str) -> str:
             return "NORMAL_OPERATIONAL"
         state = row["state"]
         expiry = row.get("expires_at")
-        if state == "OPEN" and expiry is not None:
+        if state == "OPEN":
+            if expiry is None:
+                raise GateOverrideStoreError("open_override_expiry_missing")
             if expiry.tzinfo is None:
                 raise GateOverrideStoreError("open_override_expiry_timezone_invalid")
             if expiry <= datetime.now(timezone.utc):
