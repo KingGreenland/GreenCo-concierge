@@ -19,6 +19,9 @@ from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urlencode
 from urllib.request import Request as URLRequest, urlopen
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
 SESSION_COOKIE = "greenco_owner_session"
 STATE_COOKIE = "greenco_oauth_state"
 SESSION_TTL_SECONDS = 8 * 60 * 60
@@ -27,6 +30,7 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 DEFAULT_OWNER_PASSWORD_FILE = "/etc/secrets/OWNER_PASSWORD"
 MAX_OWNER_PASSWORD_FILE_BYTES = 4096
+_PASSWORD_HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2, hash_len=32, salt_len=16)
 
 
 def allowed_emails():
@@ -34,8 +38,8 @@ def allowed_emails():
     return {item.strip().lower() for item in configured.split(",") if item.strip()}
 
 
-def _owner_password():
-    """Read the password from the mounted secret file; never fall back to env."""
+def _owner_password_hash():
+    """Read only an Argon2id verifier from the mounted secret file."""
     path = os.environ.get("OWNER_PASSWORD_FILE", DEFAULT_OWNER_PASSWORD_FILE)
     try:
         with open(path, "r", encoding="utf-8") as secret_file:
@@ -44,12 +48,18 @@ def _owner_password():
         return ""
     if len(value.encode("utf-8")) > MAX_OWNER_PASSWORD_FILE_BYTES:
         return ""
-    # Secret files commonly end with one newline; preserve all other characters.
-    return value.rstrip("\r\n")
+    value = value.strip()
+    if not value.startswith("$argon2id$"):
+        return ""
+    return value
 
 
 def password_login_configured():
-    return bool(allowed_emails() and len(_owner_password()) >= 16)
+    return bool(
+        allowed_emails()
+        and _owner_password_hash()
+        and len(os.environ.get("OWNER_SESSION_SECRET", "")) >= 32
+    )
 
 
 def google_login_configured():
@@ -69,26 +79,22 @@ def configured():
 def verify_owner_password(email, password):
     email = str(email or "").strip().lower()
     candidate = str(password or "")
-    expected = _owner_password()
-    if not expected or len(expected) < 16 or email not in allowed_emails():
+    expected_hash = _owner_password_hash()
+    if not expected_hash or email not in allowed_emails():
         hmac.compare_digest(candidate.encode("utf-8"), b"invalid-owner-password")
         return False
-    return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
+    try:
+        return _PASSWORD_HASHER.verify(expected_hash, candidate)
+    except (VerifyMismatchError, VerificationError, InvalidHashError, TypeError, ValueError):
+        return False
 
 
 def _secret():
-    password = _owner_password()
+    """Use an independent high-entropy session key, never derive it from a password."""
     value = os.environ.get("OWNER_SESSION_SECRET", "")
-    if len(password) >= 16:
-        pepper = value.encode("utf-8") if len(value) >= 32 else b"greenco-owner-session-default-pepper-v1"
-        return hmac.new(
-            pepper,
-            b"GreenCo owner session signing v1:" + password.encode("utf-8"),
-            hashlib.sha256,
-        ).digest()
-    if len(value) >= 32:
-        return value.encode("utf-8")
-    raise RuntimeError("Owner session signing secret or owner password file is not configured")
+    if len(value) < 32:
+        raise RuntimeError("Independent owner session signing secret is not configured")
+    return value.encode("utf-8")
 
 
 def _b64(data):
