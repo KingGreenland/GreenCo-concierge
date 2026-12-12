@@ -48,6 +48,10 @@ gate_control_protocol.py is an in-memory simulation state machine. It does not p
 - [x] Main owner console navigation links to the dedicated Clone gate-control panel.
 - [x] Panel resolves pending simulator command IDs for whichever gate is selected.
 - [x] Unit tests added for the simulation protocol.
+- [x] Strict literal-boolean owner authorization enforced by all four state-changing controller methods.
+- [x] Malformed simulator feedback types and empty simulator identities rejected as validation errors.
+- [x] Every baseline and outside-boundary gate record exposes unverified site identity, controller mapping, and its open acceptance checklist.
+- [x] Diagnostic-first source audit reports each gate's missing evidence and Gate-ID-scoped remediation work-order ID; owner panel displays diagnostic status and unresolved defect count.
 - [ ] Independent agent training evidence and proficiency sign-off (curriculum is written; no trainee has been certified).
 - [x] Audit events forwarded to the existing hash-chained operational log; each event reports whether durable DB recording succeeded.
 - [ ] Durable gate-state persistence with backup/restore tests; in-memory state is not durable across restart.
@@ -69,3 +73,10 @@ No runtime installation, live route test, durable database persistence test, hos
 ## Regression integration findings
 
 The first full repository CI pass exposed missing Clone bundle-manifest and internal source-domain registrations for the new controller. Those were added: the controller, panel, focused test, and gate-control documents are now in the portable manifest; the controller is a named internal-test component and has an explicit source-domain classification. Subsequent full runs caught and corrected: the panel/controller CLOSED-versus-CLOSE value mismatch; repeated window-close command ID replacement; panel feedback command ID selection for non-outside gates; and a POST-only guard accidentally placed in the GET handler. The latest exact-head run above passes after these corrections.
+
+
+## Per-gate diagnostic audit
+
+The owner panel's diagnostic column is a source-record completeness audit, not a physical diagnostic. It identifies missing location/label, program, switch, actuator, controller, communications, security, bypass, observed feedback, interlock, independent-review, commissioning, durable-state, and durable-audit evidence. Each unresolved gate receives a stable Gate-ID-scoped remediation work-order identifier. The diagnostic explicitly records that no physical inspection or actuation was performed. Do not change a gate to VERIFIED based on this source audit or on simulated feedback.
+
+**Exact-head source verification:** commit `7e382a4794025c901403c046eafc03e4a56b8af3`, GitHub Actions run `48903773979`: compile passed; **1,829 tests passed, 41 skipped, 0 failures**. Runtime and physical acceptance remain open.
