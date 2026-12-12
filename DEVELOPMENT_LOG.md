@@ -1578,3 +1578,6 @@ Found that browser smoke, disposable member acceptance and disposable PostgreSQL
 
 
 Full-audit exact-head checkpoint: Python compile/full regression passed 1,846 tests (41 skipped); disposable PostgreSQL acceptance passed all enabled jobs; disposable member acceptance passed; CodeQL passed. Browser smoke found a stale assertion expecting the old fixed concierge reply, while the app returned the newer structured local interpretation/reasoning response. Updated the browser assertion to the current response contract; final browser rerun pending.
+
+
+Concierge Station PR #218 source audit found three additional gate blockers. The Station's NORMAL_OPERATIONAL enum is sent to the physical actuator, contrary to the approved authority-handback semantics. Its open-expiry records are in memory only and are not recovered after restart. It also has a separate actuator path beside gate_control_protocol. Added AUD-GATE-029 through 031 to the audit register: separate physical state from authority mode, persist/recover expiry, and unify the Station and gate protocol under one authority state machine. PR #218 remains draft/unmerged and must not be merged or enabled as-is. No physical actuation occurred.
