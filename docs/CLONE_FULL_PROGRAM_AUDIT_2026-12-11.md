@@ -67,3 +67,8 @@ The audit will continue in this dependency order:
 | Browser smoke, disposable member acceptance and disposable PostgreSQL workflows did not target pull requests to the active Clone gate-audit branch, so the full acceptance suite did not run there. | Added the active Clone branch to push/pull_request filters for those workflows. | New full-audit PR #220 is being used to run the exact-head suite. |
 
 The first PostgreSQL run exposed the missing-ai_id inconsistency in test execution. The fix preserves the accountable-AI gate; it does not bypass mandatory build context or silently assign a generic owner.
+
+
+| Finding | Correction | Verification |
+|---|---|---|
+| Portable Clone manifest identified a different source branch from the active Clone feature branch, creating a risk that a bundle would be attributed to the wrong source baseline. | Updated source_branch to feature/clone-gate-audit-register-2026-12-11, added the full-program audit and new routing/Librarian/PostgreSQL regression files to required_files, and added a manifest branch-identity regression. | Included in full-audit candidate PR #220; exact-head full regression pending. |
