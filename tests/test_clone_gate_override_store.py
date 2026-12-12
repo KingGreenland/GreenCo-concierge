@@ -112,6 +112,50 @@ class GateOverrideStoreTests(unittest.TestCase):
             ):
                 store.get_state("librarian_connection_checker_override")
 
+    def test_status_reads_state_and_metadata_from_one_locked_row(self):
+        row = {
+            "gate_id": "librarian_connection_checker_override",
+            "state": "CLOSED", "actor": "owner@example.test",
+            "purpose": "", "approval_ref": "approval-status",
+            "expires_at": None, "revision": 9, "updated_at": datetime.now(timezone.utc),
+        }
+        conn = FakeConnection([row])
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        with patch.object(store, "verify_schema"), \
+             patch.object(store.database, "connection", connection), \
+             patch.object(store, "get_state", side_effect=AssertionError("separate state read")):
+            result = store.status("librarian_connection_checker_override")
+
+        self.assertEqual(result["state"], "CLOSED")
+        self.assertEqual(result["actor"], "owner@example.test")
+        self.assertEqual(result["approval_ref"], "approval-status")
+        self.assertEqual(result["revision"], 9)
+        reads = [sql for sql, _ in conn.calls if "SELECT * FROM clone_gate_overrides" in sql]
+        self.assertEqual(len(reads), 1)
+        self.assertIn("FOR UPDATE", reads[0])
+
+    def test_status_rejects_open_row_without_expiry(self):
+        conn = FakeConnection([{
+            "gate_id": "librarian_connection_checker_override",
+            "state": "OPEN", "expires_at": None,
+            "approval_ref": "approval-status-open",
+        }])
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        with patch.object(store, "verify_schema"), \
+             patch.object(store.database, "connection", connection):
+            with self.assertRaisesRegex(
+                store.GateOverrideStoreError, "open_override_expiry_missing"
+            ):
+                store.status("librarian_connection_checker_override")
+
     def test_contract_verified_event_uses_resulting_state_as_observed_state(self):
         conn = FakeConnection()
 
