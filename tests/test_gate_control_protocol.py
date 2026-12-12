@@ -99,7 +99,7 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertEqual(failed["status"], "HOLD_FAIL_CLOSED")
         self.assertFalse(failed["physical_actuator_commanded"])
 
-    def test_expired_final_window_requests_close_and_never_claims_physical_close(self):
+    def test_expired_final_window_leaves_gate_override_unchanged(self):
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
         self.prepare_outside_closed()
         with patch("gate_control_protocol._now", return_value=start):
@@ -112,8 +112,10 @@ class GateControlProtocolTests(unittest.TestCase):
             snap = self.g.snapshot()
         self.assertEqual(snap["test_window"]["status"], "EXPIRED")
         outside = next(row for row in snap["gates"] if row["gate_id"] == OUTSIDE_ACCESS_GATE_ID)
-        self.assertEqual(outside["desired_state"], "CLOSED")
-        self.assertEqual(outside["control_status"], "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED")
+        self.assertEqual(outside["desired_state"], "OPEN")
+        self.assertEqual(outside["control_status"], "COMMAND_PENDING_SIMULATION_ONLY")
+        self.assertIsNotNone(outside["pending_command_id"])
+        self.assertTrue(outside["override_active"])
         self.assertFalse(snap["physical_actuation_enabled"])
 
     def test_open_request_rejected_when_closed_state_has_unverified_interlocks(self):
@@ -126,26 +128,42 @@ class GateControlProtocolTests(unittest.TestCase):
             self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
                 actor="owner", authorized=True, reason="do not open with unverified interlocks")
 
-    def test_expired_window_cannot_be_reopened_until_close_feedback_is_verified(self):
+    def test_expired_window_requires_explicit_gate_close_and_release_before_reopen(self):
         self.prepare_outside_closed()
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "TEST-OUTSIDE-ACCESS-PROGRAM"
         with patch("gate_control_protocol._now", return_value=start):
             self.g.open_final_test_window(actor="owner", authorized=True,
                 reason="scheduled final exploration", duration_seconds=60)
             opened = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="OPEN",
                 actor="owner", authorized=True, reason="final exploration",
                 function_id="final_full_system_exploration")
+            self.g.record_simulated_feedback(
+                gate_id=OUTSIDE_ACCESS_GATE_ID, command_id=opened["command_id"],
+                observed_state="OPEN", interlocks_verified=True,
+                controller_id="SIMULATOR:test")
         with patch("gate_control_protocol._now", return_value=start + timedelta(seconds=61)):
             snap = self.g.snapshot()
+            self.assertEqual(snap["test_window"]["status"], "EXPIRED")
             with self.assertRaisesRegex(GateControlError, "outside_gate_closed_state_and_interlocks"):
                 self.g.open_final_test_window(actor="owner", authorized=True,
                     reason="second final exploration", duration_seconds=60)
         outside = next(row for row in snap["gates"] if row["gate_id"] == OUTSIDE_ACCESS_GATE_ID)
-        close_command_id = outside["pending_command_id"]
-        self.assertNotEqual(close_command_id, opened["command_id"])
-        self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
-            command_id=close_command_id, observed_state="CLOSED",
-            interlocks_verified=True, controller_id="SIMULATOR:test")
+        self.assertEqual(outside["observed_state"], "OPEN")
+        self.assertEqual(outside["desired_state"], "OPEN")
+        self.assertTrue(outside["override_active"])
+        self.assertIsNone(outside["pending_command_id"])
+
+        # Only an explicit switch command may change the latched gate state.
+        closed = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
+            actor="owner", authorized=True, reason="owner switch close")
+        self.g.record_simulated_feedback(
+            gate_id=OUTSIDE_ACCESS_GATE_ID, command_id=closed["command_id"],
+            observed_state="CLOSED", interlocks_verified=True,
+            controller_id="SIMULATOR:test")
+        handed = self.g.release_override(
+            gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
+        self.assertEqual(handed["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
         with patch("gate_control_protocol._now", return_value=start + timedelta(seconds=62)):
             reopened = self.g.open_final_test_window(actor="owner", authorized=True,
                 reason="verified second final exploration", duration_seconds=60)
@@ -220,7 +238,7 @@ class GateControlProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(GateControlError, "associated_program_identity_required"):
             self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
 
-    def test_repeated_window_close_preserves_existing_pending_close_command(self):
+    def test_closing_test_window_does_not_change_pending_gate_command(self):
         self.prepare_outside_closed()
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
         with patch("gate_control_protocol._now", return_value=start):
@@ -237,7 +255,7 @@ class GateControlProtocolTests(unittest.TestCase):
             after = self.g._gates[OUTSIDE_ACCESS_GATE_ID]["pending_command_id"]
         self.assertEqual(before, after)
 
-    def test_window_expiry_does_not_create_redundant_close_command_when_already_closed(self):
+    def test_window_expiry_leaves_already_closed_gate_unchanged(self):
         start = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
         self.prepare_outside_closed()
         with patch("gate_control_protocol._now", return_value=start):
