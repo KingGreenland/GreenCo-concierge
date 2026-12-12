@@ -75,8 +75,12 @@ def _read_state_row(conn, gate_id: str):
                 "SELECT * FROM clone_gate_overrides WHERE gate_id=%s FOR UPDATE",
                 (gate_id,),
             ).fetchone()
-            if not row:
-                return None, "NORMAL_OPERATIONAL"
+            if (
+                not row
+                or row.get("state") != "NORMAL_OPERATIONAL"
+                or row.get("expires_at") is not None
+            ):
+                raise GateOverrideStoreError("expired_override_reset_readback_mismatch")
             state = row["state"]
     if state not in STATES:
         raise GateOverrideStoreError("persisted_gate_state_invalid")
