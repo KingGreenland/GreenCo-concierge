@@ -78,6 +78,19 @@ class SupervisorRuntimeTests(unittest.TestCase):
                 backend.restore_regular_mode(snapshot={"mode": "normal", "clone_service_id": "master"}, actor="owner", window_id="window-1")
         audit.assert_not_called()
 
+    def test_status_keeps_restore_failed_open_window_visible(self):
+        window = {
+            "window_id": "window-restore-failed",
+            "status": "restore_failed",
+            "internal_open": True,
+        }
+        with patch.object(runtime.store, "verify_schema", return_value={"ready": True}), \
+             patch.object(runtime.store, "get_active_windows", return_value=[window]):
+            result = runtime.status()
+        self.assertEqual(result["state"], "open")
+        self.assertEqual(result["active_window_count"], 1)
+        self.assertEqual(result["active_windows"], [window])
+
 
 if __name__ == "__main__":
     unittest.main()
