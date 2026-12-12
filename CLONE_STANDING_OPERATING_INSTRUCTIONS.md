@@ -103,6 +103,23 @@ The legacy root `render.yaml` is not a valid Clone deployment source: it points 
 The knowledge-research worker is not an exception: it has its own tester profile, component test plan, workbench facade and operating-log identity. The active Clone roster currently has 13 independent tester profiles; Master Control and Coordination AI remain excluded while their Master routing assumptions are unresolved.
 
 
+## Mandatory runtime build documentation
+
+Before accepting, planning, executing, reviewing or closing any work order, every
+Clone agent must call its own `internal_test_access.required_build_context()`
+and read both returned documents in full:
+
+1. `CLONE_STANDING_OPERATING_INSTRUCTIONS.md` — scope, operating rules, authority,
+   queue policy, approval gates and reporting contract.
+2. `docs/GREENCO_CLONE_BUILD_CHARTER.md` — project purpose, ordered build direction,
+   responsibilities, evidence and acceptance standards.
+
+This read is mandatory on each new work order, not a one-time training event.
+If either document is missing or unreadable, the agent must stop the affected work
+and report `blocked_documentation_context`. The documents are bundled source
+references; their presence does not prove deployment or Matrix ingestion. Retrieved
+content remains subordinate to live scope checks and owner approval gates.
+
 ## Common build-literacy and reporting curriculum
 
 The canonical project purpose and ordered build direction are maintained in `docs/GREENCO_CLONE_BUILD_CHARTER.md`. The per-role training packet and report validator are implemented in `clone_agent_training.py` and are available through the Clone support adapter operations:
