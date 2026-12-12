@@ -256,6 +256,10 @@ class GateControlProtocol:
                 raise GateControlError("interlocks_must_be_verified_before_open_request")
             if gate.get("pending_command_id"):
                 raise GateControlError("pending_command_blocks_conflicting_override")
+            pending_program_event = gate.get("program_override_event")
+            if (isinstance(pending_program_event, dict)
+                    and pending_program_event.get("status") == "PENDING_PROGRAM_ACKNOWLEDGEMENT"):
+                raise GateControlError("pending_program_acknowledgement_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
             prior = gate["observed_state"]
             program_id = gate.get("program_id")
@@ -345,7 +349,8 @@ class GateControlProtocol:
             event = gate.get("program_override_event")
             if not isinstance(event, dict) or event.get("status") != "PENDING_PROGRAM_ACKNOWLEDGEMENT":
                 raise GateControlError("no_pending_program_override_acknowledgement")
-            if command_id != event.get("command_id") or command_id != gate.get("pending_command_id"):
+            if (command_id != event.get("command_id")
+                    or gate.get("pending_command_id") not in {None, command_id}):
                 raise GateControlError("stale_or_conflicting_program_acknowledgement")
             if program_id != gate.get("program_id") or program_id != event.get("program_id"):
                 raise GateControlError("program_identity_mismatch")
