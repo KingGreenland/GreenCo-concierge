@@ -40,7 +40,6 @@ class GateSpec:
     capability_class: CapabilityClass = CapabilityClass.UNCLASSIFIED
     classification_evidence: str | None = None
     dependencies: tuple[str, ...] = ()
-    max_open_seconds: int = 1800
     requires_exploration_window: bool = False
     safe_state: GateState = GateState.CLOSED
 
