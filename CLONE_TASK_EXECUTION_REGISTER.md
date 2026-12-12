@@ -1952,3 +1952,15 @@ The first disposable PostgreSQL acceptance run found that Clone work-order claim
 ### Acceptance workflow coverage correction
 
 Added the active Clone gate-audit branch to the pull_request and push filters for browser smoke, disposable member acceptance and disposable PostgreSQL acceptance. A verification-only draft PR #220 is running the full exact-head suite against the isolated Clone branch. No hosted DB/Matrix, Render, Master/production, paid provider or physical hardware action is involved.
+
+
+### Full-audit CI checkpoint — 2026-12-11
+
+Verification candidate PR #220 exact head e42096e3044b984ed68bc94e4770dfeb6dd361fe passed:
+- Python compile and full regression: **1,846 passed, 41 skipped**.
+- Disposable PostgreSQL acceptance: passed all enabled jobs, including coordinator queue, registry, connection checker, worker notes/Matrix, evidence ledger and member-income tests.
+- Disposable member acceptance: passed.
+- CodeQL: passed.
+- Browser smoke exposed one stale assertion expecting the old fixed concierge sentence; the live local response now contains a structured request interpretation and reasoning section. Updated the test to assert the current response contract. Browser rerun is pending on the latest candidate.
+
+The Clone work-order queue now rejects missing accountable AI identities before lease, while non-Clone scopes retain prior behavior. The PostgreSQL test uses a disposable registered Clone AI with a fresh heartbeat and verifies identity-less matching-capability work remains queued.
