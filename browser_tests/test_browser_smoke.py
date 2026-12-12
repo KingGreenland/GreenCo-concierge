@@ -268,6 +268,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertTrue(self.page.locator("#handoff-send").is_visible())
 
     def test_member_concierge_handoff_calls_fix_coding_ai_route(self):
+        captured = {}
         def handoff(route):
             captured["payload"] = route.request.post_data_json
             route.fulfill(status=200, content_type="application/json", body=json.dumps({
