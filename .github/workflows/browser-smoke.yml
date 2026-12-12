@@ -3,9 +3,9 @@ name: GreenCo browser smoke tests
 on:
   workflow_dispatch:
   push:
-    branches: ['main']
+    branches: ['main', 'feature/clone-gate-audit-register-2026-12-11']
   pull_request:
-    branches: ['main', 'integration/**']
+    branches: ['main', 'integration/**', 'feature/clone-gate-audit-register-2026-12-11']
     types: [opened, synchronize, reopened]
 
 concurrency:
