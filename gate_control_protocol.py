@@ -136,7 +136,7 @@ class GateControlProtocol:
 
     def open_final_test_window(self, *, actor: str, authorized: bool,
                                reason: str, duration_seconds: int = 1800) -> dict:
-        if not authorized:
+        if authorized is not True:
             raise GateControlError("owner_authorization_required")
         if not isinstance(reason, str) or len(reason.strip()) < 8 or len(reason) > 500:
             raise GateControlError("specific_test_window_reason_required")
@@ -168,7 +168,7 @@ class GateControlProtocol:
 
     def close_final_test_window(self, *, actor: str, authorized: bool,
                                 reason: str = "test window closed") -> dict:
-        if not authorized:
+        if authorized is not True:
             raise GateControlError("owner_authorization_required")
         with self._lock:
             if not self._test_window:
@@ -210,7 +210,7 @@ class GateControlProtocol:
     def request_override(self, *, gate_id: str, action: str, actor: str,
                          authorized: bool, reason: str,
                          function_id: str = "access") -> dict:
-        if not authorized:
+        if authorized is not True:
             raise GateControlError("owner_authorization_required")
         if not isinstance(action, str) or action not in {"OPEN", "CLOSED", "CLOSE"}:
             raise GateControlError("action_must_be_OPEN_or_CLOSED")
@@ -256,9 +256,10 @@ class GateControlProtocol:
     def record_simulated_feedback(self, *, gate_id: str, command_id: str,
                                   observed_state: str, interlocks_verified: bool,
                                   controller_id: str) -> dict:
-        if not isinstance(controller_id, str) or not controller_id.startswith("SIMULATOR:"):
+        if (not isinstance(controller_id, str) or not controller_id.startswith("SIMULATOR:")
+                or not controller_id.split(":", 1)[1].strip()):
             raise GateControlError("only_explicit_simulator_feedback_is_supported")
-        if observed_state not in {"OPEN", "CLOSED"}:
+        if not isinstance(observed_state, str) or observed_state not in {"OPEN", "CLOSED"}:
             raise GateControlError("feedback_state_invalid")
         if not isinstance(interlocks_verified, bool):
             raise GateControlError("interlocks_verified_must_be_boolean")
@@ -289,7 +290,7 @@ class GateControlProtocol:
 
     def release_override(self, *, gate_id: str, actor: str,
                          authorized: bool) -> dict:
-        if not authorized:
+        if authorized is not True:
             raise GateControlError("owner_authorization_required")
         with self._lock:
             gate = self._require_gate(gate_id)
