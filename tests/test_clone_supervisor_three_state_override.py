@@ -78,6 +78,37 @@ class CloneSupervisorThreeStateOverrideTests(unittest.TestCase):
             reason="owner_supervisor_gate_override_closed",
         )
 
+    def test_open_override_requires_supervisor_recovery_and_preflight_readiness(self):
+        adapter = supervisor._CloneSupervisorAdministrativeGateActuator()
+        with patch("librarian_connection_checker.verify_clone_database_isolation"), \
+             patch.object(supervisor, "status", return_value={
+                 "ready": True, "blockers": [],
+             }), \
+             patch("clone_gate_override_store.set_state") as save:
+            adapter.set_state(
+                contract.GateState.OPEN, actor="owner@example.test",
+                purpose="bounded supervisor test", expires_at="2030-01-01T00:10:00+00:00",
+                approval_ref="approval-open",
+            )
+        save.assert_called_once()
+
+        with patch("librarian_connection_checker.verify_clone_database_isolation"), \
+             patch.object(supervisor, "status", return_value={
+                 "ready": True, "blockers": ["separate_recovery_principal_not_ready"],
+             }), \
+             patch("clone_gate_override_store.set_state") as save:
+            with self.assertRaisesRegex(
+                supervisor.GateControllerError,
+                "supervisor_open_preflight_not_ready",
+            ):
+                adapter.set_state(
+                    contract.GateState.OPEN, actor="owner@example.test",
+                    purpose="blocked supervisor test",
+                    expires_at="2030-01-01T00:10:00+00:00",
+                    approval_ref="approval-open-blocked",
+                )
+        save.assert_not_called()
+
     def test_supervisor_start_acknowledges_open_override_and_blocks_closed(self):
         with patch("librarian_connection_checker.verify_clone_database_isolation"), \
              patch("clone_gate_override_store.get_state", return_value="OPEN"), \
