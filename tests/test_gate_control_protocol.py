@@ -350,6 +350,7 @@ class GateControlProtocolTests(unittest.TestCase):
             self.assertFalse(result["physical_inspection_performed"])
             self.assertFalse(result["physical_actuation_performed"])
             self.assertIn("associated_program_identity", result["missing_or_unverified"])
+            self.assertIn("owning_program_override_handler_registered", result["missing_or_unverified"])
             self.assertIn("switch_mapping", result["missing_or_unverified"])
             self.assertIn("actuator_mapping", result["missing_or_unverified"])
             self.assertIn("durable_gate_state_and_restart_recovery", result["missing_or_unverified"])
