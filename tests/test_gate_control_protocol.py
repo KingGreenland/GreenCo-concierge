@@ -336,6 +336,7 @@ class GateControlProtocolTests(unittest.TestCase):
             self.assertIsNone(gate["site_zone"])
             self.assertIsNone(gate["physical_label"])
             self.assertIsNone(gate["controller_id"])
+            self.assertIsNone(gate["program_override_event"])
             self.assertIn("associated_program_identity_and_ownership", gate["open_acceptance_items"])
             self.assertIn("interlock_and_function_specific_bypass_validation", gate["open_acceptance_items"])
             self.assertIn("independent_commissioning_and_retest", gate["open_acceptance_items"])
