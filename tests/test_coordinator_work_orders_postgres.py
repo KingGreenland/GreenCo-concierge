@@ -186,6 +186,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
     def test_worker_claims_only_nonempty_matching_capabilities(self):
         unsupported = self.enqueue(["general_code_repair"], 100)
         empty = self.enqueue([], 90)
+        missing_identity = self.enqueue(["supervised_training"], 85)
         ai_id = "greenco-capability-test-" + uuid.uuid4().hex[:12] + "-clone"
         self.ai_ids.append(ai_id)
         greenco_ai_registry.register_ai({
@@ -230,6 +231,7 @@ class CoordinatorWorkOrdersPostgresTests(unittest.TestCase):
         self.assertNotIn("knowledge_followup_work_order", by_id[supported["work_order_id"]]["result"])
         self.assertEqual(status[unsupported["work_order_id"]], "queued")
         self.assertEqual(status[empty["work_order_id"]], "queued")
+        self.assertEqual(status[missing_identity["work_order_id"]], "queued")
 
 
 if __name__ == "__main__":
