@@ -1964,3 +1964,13 @@ Verification candidate PR #220 exact head e42096e3044b984ed68bc94e4770dfeb6dd361
 - Browser smoke exposed one stale assertion expecting the old fixed concierge sentence; the live local response now contains a structured request interpretation and reasoning section. Updated the test to assert the current response contract. Browser rerun is pending on the latest candidate.
 
 The Clone work-order queue now rejects missing accountable AI identities before lease, while non-Clone scopes retain prior behavior. The PostgreSQL test uses a disposable registered Clone AI with a fresh heartbeat and verifies identity-less matching-capability work remains queued.
+
+
+### Concierge Station branch audit — new critical gate blockers
+
+Source review of draft PR #218 found:
+- AUD-GATE-029: Station defines NORMAL_OPERATIONAL as a physical GateState and sends it through the actuator like OPEN/CLOSED. This contradicts the approved control contract. Separate physical position UNKNOWN/OPEN/CLOSED from authority NORMAL_OPERATION/CONTROLLER_OVERRIDE; only physical OPEN/CLOSED may reach an actuator. NORMAL_OPERATION must require command-correlated owning-program handback acknowledgement.
+- AUD-GATE-030: Station actuator OPEN expiry records are held only in process memory; the state store does not persist/recover expiry/approval/command metadata. A restart could lose bounded-open recovery. Persist and restore the expiry record and test overdue restart recovery before hardware enablement.
+- AUD-GATE-031: Station currently exposes a second actuator path beside gate_control_protocol. Unify Station, owning-program lock/handback, physical adapter and durable store behind one authoritative state machine. No parallel actuator path may bypass the lock or handback acknowledgement.
+
+PR #218 remains draft/unmerged. These are source-level findings only; no physical adapter is registered and no actuation occurred. Do not merge or enable its three-state actuator contract as-is.
