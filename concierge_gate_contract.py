@@ -302,12 +302,11 @@ def _default_registry() -> GateActuatorRegistry:
     global _registry
     if _registry is None:
         import owner_auth
-        import clone_supervisor_store
+        import clone_gate_override_store
 
         def audit(event: str, details: dict, actor: str, correlation_id: str) -> None:
-            clone_supervisor_store.audit(
-                event, {**details, "correlation_id": correlation_id},
-                actor=actor, window_id=correlation_id,
+            clone_gate_override_store.record_event(
+                event, details, actor, correlation_id,
             )
 
         _registry = GateActuatorRegistry(
