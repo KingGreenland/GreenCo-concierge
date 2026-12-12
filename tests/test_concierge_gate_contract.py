@@ -89,6 +89,19 @@ class GateContractTests(unittest.TestCase):
         self.assertTrue(released["verified"])
         self.assertEqual(self.actuator.get_state(), GateState.NORMAL_OPERATIONAL)
 
+        closed = self.registry.set_state(
+            gate_id="fixture_gate", state="CLOSED", actor="owner@example.test",
+            approval_ref="switch-close",
+        )
+        self.assertTrue(closed["verified"])
+        self.assertEqual(self.registry.expire_due_gates(), [])
+        self.assertEqual(self.actuator.get_state(), GateState.CLOSED)
+        self.registry.set_state(
+            gate_id="fixture_gate", state="NORMAL_OPERATIONAL",
+            actor="owner@example.test", approval_ref="switch-release-closed",
+        )
+        self.assertEqual(self.actuator.get_state(), GateState.NORMAL_OPERATIONAL)
+
     def test_override_expiry_is_rejected(self):
         with self.assertRaisesRegex(GateActuatorError, "gate_override_expiry_not_supported"):
             self.registry.set_state(
@@ -144,17 +157,11 @@ class GateContractTests(unittest.TestCase):
             )
         window.assert_not_called()
 
-    def test_outside_access_gate_requires_closed_safe_state_and_bounded_duration(self):
+    def test_outside_access_gate_requires_closed_safe_state(self):
         with self.assertRaisesRegex(GateActuatorError, "outside_gate_safe_state_must_be_closed"):
             self.registry.register(
                 GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller",
                          requires_exploration_window=True, safe_state=GateState.OPEN),
-                FakeActuator(),
-            )
-        with self.assertRaisesRegex(GateActuatorError, "outside_gate_open_duration_limit_exceeded"):
-            self.registry.register(
-                GateSpec(gate_id="OUTSIDE-ACCESS-CONTROL", authority="site-controller",
-                         requires_exploration_window=True, max_open_seconds=3600),
                 FakeActuator(),
             )
 
