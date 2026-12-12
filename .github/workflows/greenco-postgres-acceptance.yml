@@ -4,6 +4,7 @@ on:
     branches:
       - feature/concierge-evolution-coordinator
       - feature/knowledge-matrix-business-kjv-2026-12-06
+      - feature/clone-supervisor-gate-controller
       - 'fix/**'
   pull_request:
     branches:
@@ -53,6 +54,44 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_greenco_worker_notes.py' -v
       - name: Run member program-income attribution PostgreSQL acceptance tests
         run: python -m unittest discover -s tests -p 'test_member_commercial_postgres.py' -v
+
+
+  clone-gate-postgres-acceptance:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/clone-supervisor-gate-controller'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: greenco_test
+          POSTGRES_PASSWORD: greenco_test
+          POSTGRES_DB: greenco_gate_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greenco_test -d greenco_gate_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://greenco_test:greenco_test@localhost:5432/greenco_gate_acceptance
+      RENDER_SERVICE_ID: srv-dc9j8jou01pc73a9sa10
+      GREENCO_CLONE_DB_ISOLATED: "true"
+      GREENCO_CLONE_DATABASE_NAME: greenco_gate_acceptance
+      GREENCO_CLONE_DATABASE_HOST: localhost
+      GREENCO_CLONE_DATABASE_SERVICE_ID: ci-disposable-postgres
+      GREENCO_GATE_POSTGRES_ACCEPTANCE: "true"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application dependencies
+        run: pip install -r requirements.txt
+      - name: Run Clone gate migration and PostgreSQL acceptance tests
+        run: python -m unittest discover -s tests -p 'test_clone_gate_override_postgres.py' -v
 
   kjv-knowledge-acceptance:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
