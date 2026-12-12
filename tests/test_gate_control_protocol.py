@@ -319,5 +319,20 @@ class GateControlProtocolTests(unittest.TestCase):
                 interlocks_verified=True, controller_id="SIMULATOR:")
 
 
+    def test_every_gate_has_explicit_unverified_inventory_and_open_defect_checklist(self):
+        snap = self.g.snapshot()
+        self.assertEqual(len(snap["gates"]), 38)
+        for gate in snap["gates"]:
+            self.assertEqual(gate["inventory_status"], "NOT_VISITED")
+            self.assertEqual(gate["installation_status"], "NOT_VERIFIED")
+            self.assertIsNone(gate["site_location"])
+            self.assertIsNone(gate["site_zone"])
+            self.assertIsNone(gate["physical_label"])
+            self.assertIsNone(gate["controller_id"])
+            self.assertIn("associated_program_identity_and_ownership", gate["open_acceptance_items"])
+            self.assertIn("interlock_and_function_specific_bypass_validation", gate["open_acceptance_items"])
+            self.assertIn("independent_commissioning_and_retest", gate["open_acceptance_items"])
+
+
 if __name__ == "__main__":
     unittest.main()
