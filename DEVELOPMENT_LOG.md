@@ -1506,3 +1506,13 @@ The Librarian now acknowledges the override before work and rechecks it at guard
 Exact-head GitHub Actions run `48918220335`: **SUCCESS**. Python compile passed; full regression: **1,715 tests, 0 failures, 40 skipped**. Source bundle integrity passed on the same branch history.
 
 **Not operationally accepted:** migration `migrations/20261212_clone_gate_overrides.sql` is intentionally unapplied. Clone-vs-Master database identity, independent backup/restore proof, migration review/application, database restart/recovery acceptance and separate network-egress enforcement proof remain blockers. No live gate operation, Render/Matrix access, Master/production change, credential change, deployment or paid resource action was performed.
+
+
+
+## 2026-12-12 — Clone supervisor three-state administrative override
+
+Added a second real three-state adapter for the Clone supervisor test-window gate. The supervisor now checks the durable owner override before starting a test window, acknowledges OPEN/NORMAL_OPERATIONAL in its result, and refuses new starts while CLOSED. A CLOSED transition persists the override first, then safely ends active windows only after the Librarian gate is confirmed closed; a failed close remains visibly blocked for recovery rather than reporting success.
+
+The adapter uses the same Clone-only override state/event ledger as the Librarian. The control-plane inventory registers both adapters; owner-console controls remain unavailable until the relevant durable schemas are ready. Dedicated tests cover registration, OPEN acknowledgment, CLOSED start denial, safe close ordering, and no-window closure.
+
+Source implementation is on the isolated Clone branch. The shared override migration remains unapplied, so live persistence, restart/recovery and runtime acceptance are still blocked. No live gate, Render/Matrix, Master/production, credential, network policy or paid resource was changed.
