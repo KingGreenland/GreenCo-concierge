@@ -102,7 +102,7 @@ def coordinate_chat(message: str, conversation: Any = None, response: dict | Non
             request_title = re.sub(r"\s+", " ", message).strip()[:100]
             assignment = submit_coordinated_work_order({
                 "domain": "program_creation",
-                "objective": message.strip()[:1800],
+                "objective": message.strip()[:500],
                 "required_capabilities": ["program_design", "program_scaffolding", "api_design"],
                 "priority": 65,
                 "idempotency_key": "clone-chat-program-request:v1:" + hashlib.sha256(
