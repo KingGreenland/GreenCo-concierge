@@ -60,6 +60,9 @@ class GateOverrideStoreTests(unittest.TestCase):
         conn = FakeConnection([{
             "state": "OPEN", "expires_at": expired,
             "approval_ref": "approval-1",
+        }, {
+            "state": "NORMAL_OPERATIONAL", "expires_at": None,
+            "approval_ref": "approval-1", "purpose": "", "revision": 5,
         }])
 
         @contextmanager
@@ -95,6 +98,27 @@ class GateOverrideStoreTests(unittest.TestCase):
                     purpose="bounded internal test", expires_at=expiry,
                     approval_ref="approval-readback-mismatch",
                 )
+
+    def test_expired_open_override_rejects_failed_reset_readback(self):
+        expired = datetime.now(timezone.utc) - timedelta(seconds=1)
+        conn = FakeConnection([{
+            "state": "OPEN", "expires_at": expired,
+            "approval_ref": "approval-expiry-readback",
+        }, {
+            "state": "OPEN", "expires_at": expired,
+            "approval_ref": "approval-expiry-readback",
+        }])
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        with patch.object(store.database, "connection", connection):
+            with self.assertRaisesRegex(
+                store.GateOverrideStoreError,
+                "expired_override_reset_readback_mismatch",
+            ):
+                store.get_state("librarian_connection_checker_override")
 
     def test_open_state_without_expiry_fails_closed(self):
         conn = FakeConnection([{
