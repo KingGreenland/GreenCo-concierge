@@ -277,7 +277,9 @@
     "video_worker_client.py",
     "workforce_role_adapter.py",
     "knowledge/developer/king-james-version-ethics-and-moral-guidance.md",
-    "tests/test_kjv_ethics_policy.py"
+    "tests/test_kjv_ethics_policy.py",
+    "scripts/generate_owner_password_verifier.py",
+    "tests/test_owner_password_verifier_tool.py"
   ],
   "excluded_paths": [
     ".git/",
