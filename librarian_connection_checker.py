@@ -242,6 +242,8 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
         "completion_kind": "librarian_connection_checker_batch",
         "session": final_state,
         "database_isolation": isolation,
+        "gate_override_state": override_state,
+        "gate_override_acknowledged": True,
         "scanner_ready": True,
         "gate_opened": True,
         "registered_count": sum(x["status"] == "registered_pending_review" for x in results),
