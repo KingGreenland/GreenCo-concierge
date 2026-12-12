@@ -218,14 +218,13 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertEqual(result["result"], expected)
         setter.assert_called_once_with(
             gate_id="fixture_gate", state="CLOSED", actor="owner@example.test",
-            purpose="", expires_at=None, approval_ref="approval-1",
+            purpose="", approval_ref="approval-1",
         )
 
     def test_station_rejects_unverified_three_state_result(self):
         payload = {
             "kind": "gate_state", "gate_id": "fixture_gate",
             "state": "OPEN", "purpose": "test",
-            "expires_at": "2030-01-01T00:00:00+00:00",
             "approval_ref": "approval-1",
         }
         with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
