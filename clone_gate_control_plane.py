@@ -35,6 +35,12 @@ GATES = (
         "Existing Librarian-owned session gate; owner actions delegate to Librarian.",
     ),
     GateDefinition(
+        "librarian_connection_checker_override", "Librarian administrative override",
+        "librarian_connection_checker.py / clone_gate_override_store.py",
+        "owner_actuator", ("NORMAL_OPERATIONAL", "OPEN", "CLOSED"),
+        "Durable three-state owner override acknowledged by the Librarian before bounded work; does not bypass subsystem preflights.",
+    ),
+    GateDefinition(
         "malware_scanner", "Malware scanner readiness",
         "connection_checker_fetch.py", "readiness_preflight", (),
         "Private scanner self-test; missing or unhealthy scanner blocks acquisition.",
@@ -257,6 +263,19 @@ def status() -> dict:
             )
         except Exception as exc:
             states["librarian_connection_checker"].update(
+                state="unknown", blockers=[type(exc).__name__],
+            )
+        try:
+            import clone_gate_override_store
+            override = clone_gate_override_store.status("librarian_connection_checker_override")
+            states["librarian_connection_checker_override"].update(
+                state=override.get("state", "unknown"),
+                ready=override.get("persisted") is True,
+                evidence=override,
+                blockers=[] if override.get("persisted") is True else ["gate_override_store_unavailable"],
+            )
+        except Exception as exc:
+            states["librarian_connection_checker_override"].update(
                 state="unknown", blockers=[type(exc).__name__],
             )
         try:
