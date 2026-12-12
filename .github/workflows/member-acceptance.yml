@@ -3,9 +3,9 @@ name: GreenCo disposable member acceptance
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'feature/concierge-evolution-coordinator']
+    branches: ['main', 'feature/concierge-evolution-coordinator', 'feature/clone-gate-audit-register-2026-12-11']
   pull_request:
-    branches: ['main', 'integration/**']
+    branches: ['main', 'integration/**', 'feature/clone-gate-audit-register-2026-12-11']
     types: [opened, synchronize, reopened]
 
 concurrency:
