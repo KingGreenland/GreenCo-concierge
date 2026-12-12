@@ -77,7 +77,7 @@ class GateControlProtocol:
             "commissioning_status": "OPEN", "override_active": False,
             "interlocks_verified": False, "last_feedback_at": None,
             "control_status": "DEFAULT_CLOSED_UNVERIFIED",
-            "pending_command_id": None,
+            "pending_command_id": None, "program_override_event": None,
         }
         self._test_window: dict[str, Any] | None = None
         self._events: list[dict[str, Any]] = []
