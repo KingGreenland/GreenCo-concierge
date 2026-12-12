@@ -160,8 +160,21 @@ class CloneSupervisorGateController:
         if not matches:
             raise GateControllerError("active_test_window_not_found")
         window = matches[0]
-        if not (self.backend.authorize_owner(actor) or self.backend.authorize_recovery(actor)):
+        owner_authorized = self.backend.authorize_owner(actor)
+        recovery_authorized = self.backend.authorize_recovery(actor)
+        if not (owner_authorized or recovery_authorized):
             raise GateControllerError("owner_or_recovery_authorization_required")
+        # The dedicated recovery identity is for expiry recovery only. It must
+        # never be able to terminate an owner's still-valid test window early.
+        if recovery_authorized and not owner_authorized:
+            try:
+                expiry = datetime.fromisoformat(window["expires_at"])
+                if expiry.tzinfo is None:
+                    raise ValueError("timezone_missing")
+            except (KeyError, TypeError, ValueError) as exc:
+                raise GateControllerError("recovery_expiry_timestamp_invalid") from exc
+            if current < expiry.astimezone(timezone.utc):
+                raise GateControllerError("recovery_not_permitted_before_expiry")
 
         # Ordering is intentional: owner closes the Librarian gate first. Only
         # after read-back confirms CLOSED may the supervisor restore regular mode.
