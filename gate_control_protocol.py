@@ -389,6 +389,10 @@ class GateControlProtocol:
             if handler is None:
                 event["dispatch_status"] = "BLOCKED_PROGRAM_HANDLER_NOT_REGISTERED"
                 gate["program_override_event"]["dispatch_status"] = event["dispatch_status"]
+                self._append_event("system", "associated_program_override_dispatch_blocked", {
+                    "gate_id": gate_id, "command_id": event.get("command_id"),
+                    "program_id": program_id, "reason": "program_handler_not_registered",
+                })
                 return {"status": event["dispatch_status"], "program_override_event": event,
                         "physical_actuator_commanded": False}
         try:
@@ -411,6 +415,10 @@ class GateControlProtocol:
                     current["dispatch_status"] = "PROGRAM_HANDLER_FAILED_HOLD"
                     current["dispatch_error_type"] = type(exc).__name__
                     self._require_gate(gate_id)["control_status"] = "HOLD_PROGRAM_ACKNOWLEDGEMENT_REQUIRED"
+                    self._append_event("system", "associated_program_override_dispatch_failed", {
+                        "gate_id": gate_id, "command_id": event.get("command_id"),
+                        "program_id": program_id, "error_type": type(exc).__name__,
+                    })
             return {"status": "PROGRAM_HANDLER_FAILED_HOLD",
                     "error_type": type(exc).__name__,
                     "physical_actuator_commanded": False}
