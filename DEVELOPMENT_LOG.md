@@ -1570,3 +1570,8 @@ Owner/phone feature PR #213 had plaintext password storage and password-derived 
 Reconciliation: PR #218 contains richer Concierge Station, licensing/permissions, gate control plane and durable state-store foundations; draft/unmerged and conflict-bearing, with migration unapplied. PR #214 chat/Librarian fixes were selectively ported. PR #212/#211 English volume and direct agent messaging remain to be reconciled. No blind merges.
 
 No Render, DB/Matrix mutation, secret retrieval/change, worker activation, Master/main/production action, spending, or physical gate operation. Full Clone audit remains open.
+
+
+Additional full-suite issue: disposable PostgreSQL acceptance showed a Clone work-order claim could lease an item without an accountable ai_id, but the worker later rejected it because mandatory Clone build context requires a named AI. The Clone claim SQL now refuses missing identities before leasing; a non-Clone scope retains its previous behavior. The PostgreSQL regression now registers a synthetic disposable Clone AI, records a heartbeat, supplies the identity, and asserts an otherwise matching work order without identity stays queued. Full rerun pending.
+
+Found that browser smoke, disposable member acceptance and disposable PostgreSQL workflows omitted pull requests to the active Clone gate-audit branch. Added that branch to the workflow filters. Draft verification PR #220 is running full exact-head acceptance; it is not a deployment.
