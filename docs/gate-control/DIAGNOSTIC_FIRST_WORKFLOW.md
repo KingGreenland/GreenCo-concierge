@@ -45,3 +45,8 @@ Implement the authorized master-control-panel OPEN/CLOSE override in the outside
 ## Master-panel access versus final exploration window
 
 The master panel's owner-authenticated OPEN/CLOSE request is a control request, not direct hardware authority. The outside gate's owning program must validate the requester, purpose, current state, interlocks, and feedback before any real controller integration can be considered. A normal authorized access request is separate from the scheduled final full-system exploration window. The final exploration window is time-bounded and owner-authorized; expiry/close requests CLOSED and requires actual-state evidence. Missing/stale feedback or unverified interlocks hold the affected function. The current Clone API and controller are simulation-only and cannot operate a physical gate.
+
+
+## Bypass route documentation requirement
+
+Before accepting any gate as commissioned, reconcile its legitimate operating and recovery routes against the Authorized bypass and recovery route register in MASTER_GATE_REGISTER.md. Identify the exact source/destination, owning program, purpose, authorization, safety dependencies, expiry, monitoring, audit, and recovery. Missing route evidence is a blocker. Never document an authentication bypass or a way to defeat a physical safety interlock as an approved route.
