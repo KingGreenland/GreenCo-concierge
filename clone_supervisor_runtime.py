@@ -167,7 +167,9 @@ def status() -> dict:
     try:
         schema = store.verify_schema()
         windows = store.get_active_windows()
-        active = [item for item in windows if item.get("status") in {"opening", "active", "closing"}]
+        # Recovery-incomplete records remain active and visible. Never hide a
+        # gate that may still be open merely because its close/restore failed.
+        active = windows
         return {
             "state": "open" if any(item.get("internal_open") for item in active) else "closed",
             "ready": True,
