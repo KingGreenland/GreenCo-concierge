@@ -308,6 +308,7 @@ class PostgresWorkOrderStore:
                       AND q.required_capabilities <@ COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
                       AND q.required_capabilities @> COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
                       AND NOT q.requires_approval
+                      AND (%s::text IS DISTINCT FROM 'clone' OR q.payload->>'ai_id' IS NOT NULL)
                       AND (
                         q.payload->>'ai_id' IS NULL
                         OR EXISTS (
@@ -352,6 +353,7 @@ class PostgresWorkOrderStore:
                 domains,
                 json.dumps(capabilities_by_domain or {}),
                 json.dumps(minimum_capabilities_by_domain or {}),
+                scope,
                 worker,
                 lease_seconds,
             )).fetchone()
