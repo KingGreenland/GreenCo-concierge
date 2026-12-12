@@ -305,7 +305,8 @@ def _register_clone_supervisor_administrative_gate():
         GateSpec(
             gate_id="clone_internal_test_window_override",
             authority="clone_supervisor_runtime.py",
-            dependencies=("clone_database_isolation", "librarian_connection_checker",\n                          "supervisor_recovery_principal", "backup_restore_verified"),
+            dependencies=("clone_database_isolation", "librarian_connection_checker",
+                          "supervisor_recovery_principal", "backup_restore_verified"),
         ),
         _CloneSupervisorAdministrativeGateActuator(),
     )
