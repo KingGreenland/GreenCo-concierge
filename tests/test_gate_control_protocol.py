@@ -401,5 +401,47 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertEqual(ack["program_override_event"]["program_decision"], "FUNCTION_HELD")
 
 
+    def test_override_dispatches_only_to_registered_associated_program(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        program_id = "OUTSIDE-PROGRAM"
+        self.g._gates[gate_id]["program_id"] = program_id
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="maintenance override",
+            function_id="vehicle_access")
+        blocked = self.g.dispatch_pending_program_override(gate_id=gate_id)
+        self.assertEqual(blocked["status"], "BLOCKED_PROGRAM_HANDLER_NOT_REGISTERED")
+        self.assertEqual(self.g._gates[gate_id]["program_override_event"]["status"],
+            "PENDING_PROGRAM_ACKNOWLEDGEMENT")
+        received = []
+        self.g.register_program_handler(program_id=program_id, handler=lambda event: (
+            received.append(event) or {
+                "decision": "FUNCTION_HELD", "bypass_checks_passed": False
+            }
+        ))
+        dispatched = self.g.dispatch_pending_program_override(gate_id=gate_id)
+        self.assertEqual(dispatched["status"], "PROGRAM_ACKNOWLEDGED")
+        self.assertEqual(received[0]["command_id"], result["command_id"])
+        self.assertEqual(received[0]["affected_function_id"], "vehicle_access")
+        feedback = self.g.record_simulated_feedback(gate_id=gate_id,
+            command_id=result["command_id"], observed_state="CLOSED",
+            interlocks_verified=True, controller_id="SIMULATOR:test")
+        self.assertEqual(feedback["status"], "SIMULATED_STATE_CONFIRMED")
+        handoff = self.g.release_override(gate_id=gate_id, actor="owner", authorized=True)
+        self.assertEqual(handoff["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
+
+    def test_program_handler_failure_keeps_gate_in_acknowledgement_hold(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        program_id = "OUTSIDE-PROGRAM"
+        self.g._gates[gate_id]["program_id"] = program_id
+        self.g.register_program_handler(program_id=program_id,
+            handler=lambda event: (_ for _ in ()).throw(RuntimeError("program unavailable")))
+        self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="maintenance override")
+        result = self.g.dispatch_pending_program_override(gate_id=gate_id)
+        self.assertEqual(result["status"], "PROGRAM_HANDLER_FAILED_HOLD")
+        self.assertEqual(self.g._gates[gate_id]["control_status"],
+            "HOLD_PROGRAM_ACKNOWLEDGEMENT_REQUIRED")
+
+
 if __name__ == "__main__":
     unittest.main()
