@@ -290,5 +290,34 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertFalse(event["details"]["physical_actuator_commanded"])
 
 
+    def test_all_owner_authorization_guards_require_literal_true(self):
+        with self.assertRaisesRegex(GateControlError, "owner_authorization_required"):
+            self.g.open_final_test_window(actor="owner", authorized="false",
+                reason="malformed authorization value")
+        with self.assertRaisesRegex(GateControlError, "owner_authorization_required"):
+            self.g.close_final_test_window(actor="owner", authorized=1)
+        with self.assertRaisesRegex(GateControlError, "owner_authorization_required"):
+            self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
+                actor="owner", authorized="yes", reason="malformed authorization value")
+        with self.assertRaisesRegex(GateControlError, "owner_authorization_required"):
+            self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=[])
+    
+    def test_simulator_feedback_rejects_untyped_state_without_crashing(self):
+        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
+            actor="owner", authorized=True, reason="validate malformed simulator state")
+        with self.assertRaisesRegex(GateControlError, "feedback_state_invalid"):
+            self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+                command_id=command["command_id"], observed_state=[],
+                interlocks_verified=True, controller_id="SIMULATOR:test")
+    
+    def test_simulator_feedback_requires_named_simulator_identity(self):
+        command = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
+            actor="owner", authorized=True, reason="validate simulator identity")
+        with self.assertRaisesRegex(GateControlError, "only_explicit_simulator"):
+            self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
+                command_id=command["command_id"], observed_state="CLOSED",
+                interlocks_verified=True, controller_id="SIMULATOR:")
+
+
 if __name__ == "__main__":
     unittest.main()
