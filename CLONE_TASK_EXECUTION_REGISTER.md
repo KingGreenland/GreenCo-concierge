@@ -1920,3 +1920,17 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - The shared migration remains source-only and unapplied. No live Clone database state, Render/Matrix connection, gate actuator, network policy, Master or production resource was changed.
 
 **Remaining operational blockers are unchanged:** independent Clone-vs-Master database identity and backup/restore proof; authorized application of the override migration to the isolated Clone DB; disposable database migration/restart acceptance; live Clone readback; and separate network-egress deny/bypass proof. Do not mark the overall gate system operational until those steps are independently verified.
+
+
+
+### 2026-12-12 — final gate-state preflight revalidation
+
+- Exact tested source head: `4146bfce982ca2b49b86f3b5b3bfc89417f3eb86`.
+- GitHub Actions run `48919453499`: **SUCCESS**.
+- Python compile: PASS; full regression: **1,721 tests, 0 failures, 40 skipped**.
+- Supervisor administrative OPEN now requires the recovery principal/worker, independent backup/restore proof, and a confirmed OPEN Librarian gate. Direct Station/API calls receive the same checks as the owner UI.
+- The owner UI enables NORMAL_OPERATIONAL/CLOSED when the durable adapter store is ready and enables OPEN only when that subsystem's preflights pass.
+- Both actual three-state adapters remain source-accepted; the remaining 27 inventory controls are preflight, evidence/admission, permission or enforcement gates and are not given an unsafe generic override.
+- The shared override migration remains unapplied. No live DB, gate, Render/Matrix, network policy, Master/production, credential or paid resource was changed.
+
+**Operational completion remains OPEN** until independent Clone-vs-Master identity and backup/restore proof, authorized migration, disposable DB restart/recovery acceptance, live Clone readback and independent egress enforcement proof are completed.
