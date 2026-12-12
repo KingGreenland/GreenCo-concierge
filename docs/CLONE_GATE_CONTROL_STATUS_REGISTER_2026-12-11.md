@@ -22,7 +22,7 @@ Scope: isolated Clone/development branch only. This register distinguishes sourc
 
 ## Physical gate inventory
 
-OPEN and CLOSED are administrative override states, not timed sessions. Internal test-window expiry is separate and cannot release a gate override. The Station API rejects a gate `expires_at` field; the owner panel no longer requests one.\n\nThe 37 entries below are **software placeholder keys only**, not permanent physical gate IDs. Permanent sequential identifiers GATE-0001 through GATE-0037 must be assigned only after the 37 existing physical records have been reconciled, duplicates and aliases resolved, and the source register checked. The current keys are retained only so the simulator and audit records have stable provisional references.
+OPEN and CLOSED are administrative override states, not timed sessions. Internal test-window expiry is separate and cannot release a gate override. The independent simulation protocol now expires/closes only its software test window; it records that the outside gate state is unchanged and requires explicit Master Control Switch action for gate release. The Station API rejects a gate `expires_at` field; the owner panel no longer requests one.\n\nThe 37 entries below are **software placeholder keys only**, not permanent physical gate IDs. Permanent sequential identifiers GATE-0001 through GATE-0037 must be assigned only after the 37 existing physical records have been reconciled, duplicates and aliases resolved, and the source register checked. The current keys are retained only so the simulator and audit records have stable provisional references.
 
 No physical location, existing panel/board, switch/channel label, owning controller program, actuator, feedback source, or interlock mapping has been verified. Do not infer or populate these fields from placeholder order. Each field remains open until supported by a source record and independent verification.
 
@@ -81,3 +81,10 @@ No physical location, existing panel/board, switch/channel label, owning control
 ## Latest verified test baseline
 
 The latest verified source/test tree is commit `4fea9e71d62c19b4865ddb85965178d60fc83d9f`: **1,938 tests passed, 41 skipped, zero failures** (run 10231); Python compilation passed. CodeQL analysis completed successfully on that same commit (run 6009). Current branch head `a61484e6549b722f1a6a80c33fa8c02720157273` is a documentation-only update after those checks; no source or test files changed after the verified tree. These results validate source and tests only; they do not establish physical gate mapping, hardware actuation, database installation, deployment, or runtime commissioning.
+
+
+## 2026-12-12 follow-up verification — test-window isolation
+
+The separate simulation protocol was corrected so expiry or manual closure of an internal test window never issues a gate close or releases a gate override. The event records `gate_state_unchanged`, requires Master Control Switch release, and records that no physical actuation occurred. The owner must explicitly close the gate; the test supervisor may restore its own regular mode only after CLOSED feedback is confirmed. Regression coverage includes OPEN remaining OPEN after test-window expiry, then changing only after an explicit switch command.
+
+Exact-head GitHub Actions run **48973004407** at `e8984ca765c48d487649d9242c94e8474a0f4e8e` succeeded: **1,938 tests passed, 41 skipped, zero failures**. Compile and full test job passed. Software simulation behavior only; no physical actuators or runtime services were operated.
