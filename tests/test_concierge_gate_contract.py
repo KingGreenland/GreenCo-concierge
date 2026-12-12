@@ -65,7 +65,7 @@ class GateContractTests(unittest.TestCase):
             self.assertEqual(result["state"], state.value)
         self.assertEqual(len(self.actuator.calls), 3)
 
-    def test_open_requires_purpose_and_explicit_release(self):
+    def test_open_remains_latched_until_explicit_release(self):
         with self.assertRaisesRegex(GateActuatorError, "bounded_open_purpose_required"):
             self.registry.set_state(
                 gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
@@ -77,11 +77,6 @@ class GateContractTests(unittest.TestCase):
         )
         self.assertTrue(opened["verified"])
         self.assertEqual(self.actuator.get_state(), GateState.OPEN)
-
-        # The compatibility expiry sweep must never release a latched override.
-        self.assertEqual(self.registry.expire_due_gates(), [])
-        self.assertEqual(self.actuator.get_state(), GateState.OPEN)
-
         released = self.registry.set_state(
             gate_id="fixture_gate", state="NORMAL_OPERATIONAL",
             actor="owner@example.test", approval_ref="switch-release",
@@ -89,18 +84,33 @@ class GateContractTests(unittest.TestCase):
         self.assertTrue(released["verified"])
         self.assertEqual(self.actuator.get_state(), GateState.NORMAL_OPERATIONAL)
 
+    def test_closed_remains_latched_until_explicit_release(self):
         closed = self.registry.set_state(
             gate_id="fixture_gate", state="CLOSED", actor="owner@example.test",
             approval_ref="switch-close",
         )
         self.assertTrue(closed["verified"])
-        self.assertEqual(self.registry.expire_due_gates(), [])
         self.assertEqual(self.actuator.get_state(), GateState.CLOSED)
-        self.registry.set_state(
+        released = self.registry.set_state(
             gate_id="fixture_gate", state="NORMAL_OPERATIONAL",
             actor="owner@example.test", approval_ref="switch-release-closed",
         )
+        self.assertTrue(released["verified"])
         self.assertEqual(self.actuator.get_state(), GateState.NORMAL_OPERATIONAL)
+
+    def test_expiry_sweep_never_changes_open_or_closed_override(self):
+        self.registry.set_state(
+            gate_id="fixture_gate", state="OPEN", actor="owner@example.test",
+            purpose="testing and mapping", approval_ref="approval-open",
+        )
+        self.assertEqual(self.registry.expire_due_gates(now="2099-01-01T00:00:00Z"), [])
+        self.assertEqual(self.actuator.get_state(), GateState.OPEN)
+        self.registry.set_state(
+            gate_id="fixture_gate", state="CLOSED", actor="owner@example.test",
+            approval_ref="approval-close",
+        )
+        self.assertEqual(self.registry.expire_due_gates(now="2099-01-01T00:00:00Z"), [])
+        self.assertEqual(self.actuator.get_state(), GateState.CLOSED)
 
     def test_override_expiry_is_rejected(self):
         with self.assertRaisesRegex(GateActuatorError, "gate_override_expiry_not_supported"):
