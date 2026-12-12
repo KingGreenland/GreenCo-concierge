@@ -1904,3 +1904,19 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - [ ] Independently verify network-egress enforcement; neither administrative override is a substitute for egress isolation.
 
 **Do not mark operationally complete until the database and runtime acceptance steps pass.**
+
+
+
+### 2026-12-12 — CLONE-TASK-052/053 combined exact-head revalidation
+
+**Status: TWO SOURCE-LEVEL THREE-STATE ADAPTERS ACCEPTED; LIVE OPERATIONAL ACCEPTANCE OPEN.**
+
+- Exact tested head: `91e9ed7adda28387788f8b3c131162e9b9ca988a`.
+- GitHub Actions run `48919155294`: **SUCCESS**.
+- Python compile: PASS.
+- Full regression: **1,721 tests, 0 failures, 40 skipped**.
+- Revalidated the Librarian and supervisor adapters together, including supervisor OPEN's recovery/backup prerequisites, Librarian-open sequencing, immediate CLOSED enforcement at Librarian work boundaries, and owner-console OPEN gating.
+- NORMAL_OPERATIONAL and CLOSED remain available when the relevant durable store is ready; OPEN is disabled until each subsystem's own readiness requirements pass.
+- The shared migration remains source-only and unapplied. No live Clone database state, Render/Matrix connection, gate actuator, network policy, Master or production resource was changed.
+
+**Remaining operational blockers are unchanged:** independent Clone-vs-Master database identity and backup/restore proof; authorized application of the override migration to the isolated Clone DB; disposable database migration/restart acceptance; live Clone readback; and separate network-egress deny/bypass proof. Do not mark the overall gate system operational until those steps are independently verified.
