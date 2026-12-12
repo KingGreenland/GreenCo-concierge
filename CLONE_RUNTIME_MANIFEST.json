@@ -52,6 +52,7 @@
     "central_concierge_connector.py",
     "central_federation_worker.py",
     "clone_gate_control_plane.py",
+    "clone_gate_override_store.py",
     "clone_operating_cycle.py",
     "clone_supervisor_gate_controller.py",
     "clone_supervisor_runtime.py",
