@@ -51,6 +51,8 @@ class GateControlProtocol:
                 "gate_id": gate_id, "kind": "internal_program_gate",
                 "site_location": None, "site_zone": None, "physical_label": None,
                 "controller_id": None, "inventory_status": "NOT_VISITED",
+                "communications_status": "UNVERIFIED", "security_status": "UNVERIFIED",
+                "bypass_status": "UNVERIFIED", "independent_review_status": "NOT_REVIEWED",
                 "installation_status": "NOT_VERIFIED",
                 "open_acceptance_items": list(OPEN_GATE_ACCEPTANCE_ITEMS),
                 "observed_state": "UNKNOWN", "desired_state": None,
@@ -65,6 +67,8 @@ class GateControlProtocol:
             "gate_id": OUTSIDE_ACCESS_GATE_ID, "kind": "outside_access_boundary",
             "site_location": None, "site_zone": None, "physical_label": None,
             "controller_id": None, "inventory_status": "NOT_VISITED",
+            "communications_status": "UNVERIFIED", "security_status": "UNVERIFIED",
+            "bypass_status": "UNVERIFIED", "independent_review_status": "NOT_REVIEWED",
             "installation_status": "NOT_VERIFIED",
             "open_acceptance_items": list(OPEN_GATE_ACCEPTANCE_ITEMS),
             "observed_state": "UNKNOWN", "desired_state": "CLOSED",
@@ -329,6 +333,60 @@ class GateControlProtocol:
             })
             return {"status": gate["control_status"], "gate": deepcopy(gate)}
 
+    def diagnose_gate(self, gate_id: str) -> dict:
+        """Audit one gate record for missing evidence; never probes or actuates hardware."""
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            requirements = {
+                "physical_site_location": bool(gate.get("site_location")),
+                "site_zone_or_building": bool(gate.get("site_zone")),
+                "physical_gate_label": bool(gate.get("physical_label")),
+                "associated_program_identity": bool(gate.get("program_id")),
+                "switch_mapping": bool(gate.get("switch_id")),
+                "actuator_mapping": bool(gate.get("actuator_id")),
+                "controller_assignment": bool(gate.get("controller_id")),
+                "secure_communications_verification": gate.get("communications_status") == "VERIFIED",
+                "controller_security_review": gate.get("security_status") == "VERIFIED",
+                "function_specific_bypass_validation": gate.get("bypass_status") == "VERIFIED",
+                "observed_state_feedback": gate.get("observed_state") in {"OPEN", "CLOSED"},
+                "interlock_verification": gate.get("interlocks_verified") is True,
+                "independent_review": gate.get("independent_review_status") == "VERIFIED",
+                "commissioning_acceptance": gate.get("commissioning_status") == "VERIFIED",
+            }
+            missing = [name for name, passed in requirements.items() if not passed]
+            if not self.snapshot_persistence_status()["state_persistence"]:
+                missing.append("durable_gate_state_and_restart_recovery")
+            if not self.snapshot_persistence_status()["audit_persistence"]:
+                missing.append("durable_gate_audit_evidence")
+            status = "BLOCKED" if missing else "VERIFIED"
+            return {
+                "gate_id": gate_id,
+                "status": status,
+                "diagnostic_type": "source_record_completeness_only",
+                "physical_inspection_performed": False,
+                "physical_actuation_performed": False,
+                "configuration_revision": None,
+                "diagnosed_at": _iso(),
+                "required_dependencies": list(requirements),
+                "missing_or_unverified": missing,
+                "recommended_work_order_id": f"{gate_id}-GATE-REMEDIATION",
+                "evidence_reference": None,
+            }
+
+    def snapshot_persistence_status(self) -> dict:
+        """Return persistence facts without claiming that in-memory state is durable."""
+        return {
+            "state_persistence": False,
+            "audit_persistence": (
+                self._audit_attempt_count > 0
+                and self._audit_durable_count == self._audit_attempt_count
+            ),
+        }
+
+    def diagnose_all(self) -> list[dict]:
+        with self._lock:
+            return [self.diagnose_gate(gate_id) for gate_id in self._gates]
+
     def snapshot(self) -> dict:
         with self._lock:
             active = self._window_active()
@@ -354,6 +412,7 @@ class GateControlProtocol:
                 "outside_gate_observed_state": self._gates[OUTSIDE_ACCESS_GATE_ID]["observed_state"],
                 "test_window": window, "test_window_active": active,
                 "gates": [deepcopy(v) for v in self._gates.values()],
+                "gate_diagnostics": self.diagnose_all(),
                 "recent_events": deepcopy(self._events[-100:]),
             }
 
