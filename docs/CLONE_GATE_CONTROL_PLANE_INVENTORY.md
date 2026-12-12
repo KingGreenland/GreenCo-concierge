@@ -17,7 +17,7 @@ A gate is not complete because it appears in a dashboard. Each control must have
 
 ## Initial source-verified inventory
 
-This is the initial inventory from the current feature-branch source review. It is deliberately not described as exhaustive until the remaining gate-bearing modules and routes are reviewed.
+This is the software/control-plane inventory from the current feature-branch source review. It is distinct from the 37 physical-gate placeholders GATE-0001 through GATE-0037 in `docs/WORK_ORDER_216_PHYSICAL_GATE_REGISTER.md`; the external gate is tracked separately. Neither inventory may be substituted for the other. Software inventory exhaustiveness and physical identification are separate acceptance tasks.
 
 | Control / gate | Current authority | Current behavior found | Control-plane treatment |
 |---|---|---|---|
@@ -29,7 +29,7 @@ This is the initial inventory from the current feature-branch source review. It 
 | Quarantine and source admission | `connection_checker_fetch.py`, `greenco_librarian_admission.py`, `librarian_connection_checker.py` | Quarantine, scanner review, source provenance/rights checks, and pending human rights review | Owning subsystem retains decisions; control plane reports state and permitted review actions only. |
 | Matrix schema/readiness | `greenco_knowledge_matrix.py` and Librarian integration | Read-only schema verification before bounded acquisition | Readiness/preflight; no schema mutation from the control plane. |
 | AI evolution completion | `greenco_ai_evolution_gate.py` | Requires source, curriculum, domain, unit/integration/regression, security, and zero-critical-finding evidence | Evidence gate; cannot be manually marked passed. |
-| Internal Clone test window | `clone_supervisor_gate_controller.py` | Current scaffold has bounded owner-authorized window, grouped preflights, snapshot/restore contract and fake-backend tests | Central supervisor actuator for the internal window. Durable backend and runtime adapters are not yet implemented. |
+| Internal Clone test window | `clone_supervisor_gate_controller.py`, `clone_supervisor_runtime.py` | Bounded owner-authorized window, grouped preflights, snapshot/restore, durable store and runtime adapter are authored | Separate subsystem lifecycle; runtime remains blocked until migration, backup/restore, recovery-principal and Clone acceptance prerequisites pass. |
 
 ## Critical design correction
 
@@ -65,7 +65,7 @@ The current admin POST route is emergency-close-only. The Librarian batch itself
 
 ## Current disposition
 
-**OPEN — source implementation is in place for the first real three-state subsystem override, but operational acceptance is not complete.** The shared registry and contract are implemented; the Librarian administrative override is registered with durable state/event storage, owner-console dispatch and program acknowledgment. The ordinary Connection Checker session and Clone supervisor test window remain distinct subsystem lifecycle controls. The override migration is intentionally unapplied; restart recovery, live Clone database readback and network-egress enforcement have not been accepted. No live gate was opened, no external network access was enabled, and no Render, Matrix, Master, production, credential, database or paid resource was changed by this source-only work.
+**OPEN — source implementation is in place for two real three-state administrative override adapters, but operational acceptance is not complete.** The Librarian and Clone supervisor each have a registered durable adapter, owner-console dispatch, audit events and subsystem acknowledgment. The ordinary Connection Checker session and Clone supervisor test-window START/END remain separate subsystem lifecycle controls. The override migration is intentionally unapplied; restart recovery, live Clone database readback and network-egress enforcement have not been accepted. No live gate was opened, no external network access was enabled, and no Render, Matrix, Master, production, credential, database or paid resource was changed by this source-only work.
 
 
 ## Expanded source inventory (review pass 2)
