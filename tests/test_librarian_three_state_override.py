@@ -38,7 +38,7 @@ class LibrarianThreeStateOverrideTests(unittest.TestCase):
 
     def test_contract_dispatches_owner_override_through_registered_subsystem(self):
         with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
-             patch.object(librarian.gate_override_store, "get_state", return_value="NORMAL_OPERATIONAL"), \
+             patch.object(librarian.gate_override_store, "get_state", side_effect=["NORMAL_OPERATIONAL", "CLOSED"]), \
              patch.object(librarian.gate_override_store, "set_state") as save, \
              patch("clone_supervisor_store.audit"):
             result = contract.set_gate_state(
