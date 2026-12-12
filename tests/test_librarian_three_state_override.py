@@ -22,7 +22,8 @@ class LibrarianThreeStateOverrideTests(unittest.TestCase):
 
     def test_actuator_persists_state_and_reads_it_back(self):
         adapter = librarian._LibrarianAdministrativeGateActuator()
-        with patch.object(librarian.gate_override_store, "set_state") as save, \
+        with patch.object(librarian, "verify_clone_database_isolation", return_value={"isolation_attested": True}), \
+             patch.object(librarian.gate_override_store, "set_state") as save, \
              patch.object(librarian.gate_override_store, "get_state", return_value="CLOSED"):
             adapter.set_state(
                 contract.GateState.CLOSED, actor="owner@example.test",
@@ -38,6 +39,7 @@ class LibrarianThreeStateOverrideTests(unittest.TestCase):
 
     def test_contract_dispatches_owner_override_through_registered_subsystem(self):
         with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
+             patch.object(librarian, "verify_clone_database_isolation", return_value={"isolation_attested": True}), \
              patch.object(librarian.gate_override_store, "get_state", side_effect=["NORMAL_OPERATIONAL", "CLOSED"]), \
              patch.object(librarian.gate_override_store, "set_state") as save, \
              patch.object(librarian.gate_override_store, "record_event"):
