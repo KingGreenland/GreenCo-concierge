@@ -380,6 +380,9 @@ class GateControlProtocolTests(unittest.TestCase):
             actor="owner", authorized=True, reason="maintenance override")
         args = dict(gate_id=gate_id, command_id=result["command_id"],
             decision="BYPASS_CHECK_PASSED", bypass_checks_passed=True)
+        with self.assertRaisesRegex(GateControlError, "pending_program_acknowledgement_blocks"):
+            self.g.request_override(gate_id=gate_id, action="CLOSED",
+                actor="owner", authorized=True, reason="conflicting command")
         with self.assertRaisesRegex(GateControlError, "program_identity_mismatch"):
             self.g.acknowledge_program_override(program_id="OTHER-PROGRAM", **args)
         with self.assertRaisesRegex(GateControlError, "stale_or_conflicting"):
