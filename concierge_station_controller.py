@@ -189,7 +189,6 @@ def dispatch(*, actor: str, payload: dict) -> dict:
             state=payload["state"],
             actor=actor,
             purpose=payload.get("purpose", ""),
-            expires_at=payload.get("expires_at"),
             approval_ref=payload["approval_ref"],
         )
         if not isinstance(result, dict) or result.get("verified") is not True:
