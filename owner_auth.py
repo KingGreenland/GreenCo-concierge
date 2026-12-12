@@ -78,8 +78,11 @@ def configured():
 
 def verify_owner_password(email, password):
     email = str(email or "").strip().lower()
-    candidate = str(password or "")
+    candidate = password if isinstance(password, str) else ""
     expected_hash = _owner_password_hash()
+    if not 16 <= len(candidate) <= 256:
+        hmac.compare_digest(candidate.encode("utf-8"), b"invalid-owner-password")
+        return False
     if not expected_hash or email not in allowed_emails():
         hmac.compare_digest(candidate.encode("utf-8"), b"invalid-owner-password")
         return False
