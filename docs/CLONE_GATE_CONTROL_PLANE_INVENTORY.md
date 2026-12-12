@@ -57,15 +57,15 @@ The current admin POST route is emergency-close-only. The Librarian batch itself
 ## Build order
 
 - **Phase 0 — Inventory:** enumerate every gate-bearing module, route, UI control, permission boundary and enforcement point; identify authority and state owner.
-- **Phase 1 — Shared control-plane contract:** typed gate IDs, state/readiness/failure states, action allowlists, actor context, correlation IDs, audit contract and Clone-only enforcement.
-- **Phase 2 — First actuator:** integrate the Librarian Connection Checker owner actuator into its existing gate; update admin route and owner UI only after backend tests pass.
-- **Phase 3 — Internal test-window actuator:** connect the supervisor to durable Clone-only storage and real preflight adapters; remove the conflicting external-gate force-close behavior.
-- **Phase 4 — Remaining controls:** add status and permitted actuators one subsystem at a time. Preflight/evidence gates remain non-toggleable unless their owner module explicitly defines a safe action.
-- **Phase 5 — Acceptance:** focused tests, full regression, concurrency/restart/failure tests, exact-head CI, Clone-vs-Master isolation, and separate network-egress proof. No live Render/Matrix activation until the independent prerequisites are met.
+- **Phase 1 — Shared control-plane contract:** implemented in source with typed states, owner authorization, action allowlists, correlation IDs, audit callbacks, readback verification and fail-closed compensation.
+- **Phase 2 — Librarian administrative override:** implemented in source as a separate durable three-state override, registered to the Librarian subsystem and exposed through the Concierge Station owner console. The Librarian acknowledges the state before work and at guarded work boundaries.
+- **Phase 3 — Internal test-window lifecycle:** the supervisor remains a separate bounded start/end lifecycle with durable storage, preflights and recovery. It is not misrepresented as a generic three-state override.
+- **Phase 4 — Remaining controls:** the source inventory classifies readiness, evidence/admission, permission-boundary and enforcement gates. They remain non-toggleable unless their owning module defines a safe, tested action.
+- **Phase 5 — Acceptance:** source-level regression is passing on the current Clone branch. Database migration, restart/recovery acceptance, Clone-vs-Master isolation proof, and independent network-egress proof remain blocked pending their separate prerequisites. No live Render/Matrix activation until those prerequisites are met.
 
 ## Current disposition
 
-**OPEN — inventory and implementation are incomplete.** Source review confirms the existing Librarian session lifecycle and a Clone-only emergency-close endpoint, but does not yet provide a complete owner actuator, durable central registry/backend, exhaustive gate inventory, or operational acceptance. No live gate was opened, no external network access was enabled, and no Render, Matrix, Master, production, credential, database or paid resource was changed by this source review.
+**OPEN — source implementation is in place for the first real three-state subsystem override, but operational acceptance is not complete.** The shared registry and contract are implemented; the Librarian administrative override is registered with durable state/event storage, owner-console dispatch and program acknowledgment. The ordinary Connection Checker session and Clone supervisor test window remain distinct subsystem lifecycle controls. The override migration is intentionally unapplied; restart recovery, live Clone database readback and network-egress enforcement have not been accepted. No live gate was opened, no external network access was enabled, and no Render, Matrix, Master, production, credential, database or paid resource was changed by this source-only work.
 
 
 ## Expanded source inventory (review pass 2)
@@ -96,8 +96,9 @@ The member external-integration registry currently reports connector enforcement
 The Clone owner console now contains a Gate Control section:
 - refreshes the central read-only inventory;
 - displays the Librarian gate state and session list;
-- allows the authenticated owner to request OPEN with a bounded purpose;
-- allows the authenticated owner to request CLOSE for a selected session;
+- enables the universal three-state controls only when a real adapter is registered and its durable store is ready;
+- allows the authenticated owner to set the Librarian administrative override to NORMAL_OPERATIONAL, OPEN (bounded expiry), or CLOSED with an approval reference;
+- keeps the ordinary Connection Checker session OPEN/CLOSE lifecycle separate from the administrative override;
 - allows the owner to start a bounded 1–30 minute internal test window only after the Librarian gate is confirmed open and all preflights pass;
 - allows the owner to end the internal window only after the Librarian gate is confirmed closed;
 - displays blocked pending-transfer close outcomes without claiming closure.
