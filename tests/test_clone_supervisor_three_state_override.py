@@ -87,6 +87,8 @@ class CloneSupervisorThreeStateOverrideTests(unittest.TestCase):
              patch("internal_recovery_controller.recovery_manifest", return_value={
                  "operational_log_store": {"backup_restore_verified": True},
              }), \
+             patch.object(supervisor.PostgresCloneGateBackend,
+                          "librarian_gate_is_open", return_value=True), \
              patch("clone_gate_override_store.set_state") as save:
             adapter.set_state(
                 contract.GateState.OPEN, actor="owner@example.test",
@@ -102,6 +104,8 @@ class CloneSupervisorThreeStateOverrideTests(unittest.TestCase):
              patch("internal_recovery_controller.recovery_manifest", return_value={
                  "operational_log_store": {"backup_restore_verified": True},
              }), \
+             patch.object(supervisor.PostgresCloneGateBackend,
+                          "librarian_gate_is_open", return_value=True), \
              patch("clone_gate_override_store.set_state") as save:
             with self.assertRaisesRegex(
                 supervisor.GateControllerError,
