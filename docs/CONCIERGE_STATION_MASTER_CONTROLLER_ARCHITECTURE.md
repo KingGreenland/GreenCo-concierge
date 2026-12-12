@@ -1,6 +1,6 @@
 # Concierge Station Master Controller Architecture
 
-**Status:** SHARED CONTROLLER FRAMEWORK IMPLEMENTED AND SOURCE-TESTED; real gate adapters and isolated runtime acceptance remain open.  
+**Status:** SHARED CONTROLLER FRAMEWORK AND TWO REAL THREE-STATE SUBSYSTEM ADAPTERS SOURCE-TESTED; isolated database/runtime acceptance remains open.  
 **Scope:** isolated Clone feature branch only. Master Concierge, production, live services, and external infrastructure are excluded.
 
 ## 1. Purpose
@@ -165,3 +165,17 @@ This completes the reusable controller foundation, not the gate inventory itself
 - This exact head includes the common three-state framework, bounded per-gate OPEN duration, serialized per-gate state transitions, Station universal controls, stale-control fail-safe behavior, and the new focused tests.
 - No application source changes followed this tested head at the time of this record; subsequent updates are documentation only.
 - This is source/CI acceptance. No live gate adapter has been registered, no gate was opened/closed, and no runtime database migration or deployment occurred.
+
+
+## 13. 2026-12-12 — two real subsystem override adapters
+
+The generic three-state framework now has two real owner-subsystem adapters registered on the isolated Clone branch:
+
+1. **Librarian administrative override** — separate from the ordinary Connection Checker session lifecycle. The Librarian acknowledges NORMAL_OPERATIONAL/OPEN/CLOSED before work and rechecks at guarded batch boundaries. CLOSED prevents session opening and aborts a batch before its next guarded fetch/admission stage. OPEN requires Clone isolation, scanner, Checker and Matrix schema readiness.
+2. **Clone supervisor administrative override** — separate from the bounded test-window START/END lifecycle. CLOSED blocks new windows and closes active windows only after the Librarian gate is confirmed closed. OPEN requires the recovery principal/worker, independent backup/restore evidence and an OPEN Librarian gate; test-window start still runs every supervisor preflight.
+
+Both adapters use the shared durable state/event ledger in `clone_gate_override_store.py` and the source-only migration `migrations/20261212_clone_gate_overrides.sql`. The owner console keeps NORMAL_OPERATIONAL/CLOSED available when the relevant durable store is ready and disables OPEN until that subsystem's preflights pass. The other inventoried controls remain readiness, evidence/admission, permission or enforcement gates and are not given an unsafe generic override.
+
+**Exact source acceptance:** head `4146bfce982ca2b49b86f3b5b3bfc89417f3eb86`, GitHub Actions run `48919453499`: SUCCESS; Python compile PASS; 1,721 tests, 0 failures, 40 skipped. The later documentation/log checkpoint also passed exact-head regression on head `8f0e25335568abd7fafb1e9c3c9f5bdee33d6739`, run `48919585079`.
+
+**Operational acceptance remains open.** The override migration is intentionally unapplied. Clone-vs-Master database identity and backup/restore must be independently verified, migration applied only after explicit authorization, and disposable DB restart/recovery plus live Clone readback and independent network-egress proof must pass. No live gate, Render/Matrix, Master, production, credential or paid resource was changed.
