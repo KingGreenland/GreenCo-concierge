@@ -254,16 +254,19 @@ class GateControlProtocol:
                 raise GateControlError("unknown_observed_state_fails_closed")
             if target_state == "OPEN" and not gate.get("interlocks_verified"):
                 raise GateControlError("interlocks_must_be_verified_before_open_request")
-            if gate.get("pending_command_id"):
-                raise GateControlError("pending_command_blocks_conflicting_override")
             pending_program_event = gate.get("program_override_event")
             if (isinstance(pending_program_event, dict)
                     and pending_program_event.get("status") == "PENDING_PROGRAM_ACKNOWLEDGEMENT"):
                 raise GateControlError("pending_program_acknowledgement_blocks_conflicting_override")
+            if gate.get("pending_command_id"):
+                raise GateControlError("pending_command_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
             prior = gate["observed_state"]
             program_id = gate.get("program_id")
-            program_event = {
+            # Only create a routable acknowledgement event when an owning program
+            # is actually assigned. Unmapped gates remain unverified and cannot
+            # return control to a program (release_override enforces that hold).
+            program_event = ({
                 "event_id": str(uuid.uuid4()),
                 "command_id": command_id,
                 "gate_id": gate_id,
@@ -278,7 +281,7 @@ class GateControlProtocol:
                 "program_decision": None,
                 "bypass_checks_passed": None,
                 "acknowledged_at": None,
-            }
+            } if isinstance(program_id, str) and program_id.strip() else None)
             gate.update({
                 "desired_state": target_state, "override_active": True,
                 "pending_command_id": command_id,
