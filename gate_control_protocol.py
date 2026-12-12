@@ -46,7 +46,7 @@ class GateControlProtocol:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._gates: dict[str, dict[str, Any]] = {
+        self._program_handlers: dict[str, Any] = {}\n        self._gates: dict[str, dict[str, Any]] = {
             gate_id: {
                 "gate_id": gate_id, "kind": "internal_program_gate",
                 "site_location": None, "site_zone": None, "physical_label": None,
@@ -335,7 +335,7 @@ class GateControlProtocol:
         """Record the owning program's function-specific bypass/hold decision."""
         if not isinstance(program_id, str) or not program_id.strip():
             raise GateControlError("associated_program_identity_required")
-        if decision not in {"BYPASS_CHECK_PASSED", "FUNCTION_HELD", "SAFETY_HOLD"}:
+        if not isinstance(decision, str) or decision not in {"BYPASS_CHECK_PASSED", "FUNCTION_HELD", "SAFETY_HOLD"}:
             raise GateControlError("program_override_decision_invalid")
         if not isinstance(bypass_checks_passed, bool):
             raise GateControlError("bypass_check_result_must_be_boolean")
@@ -364,6 +364,54 @@ class GateControlProtocol:
                 "decision": decision, "bypass_checks_passed": bypass_checks_passed,
             })
             return {"status": event["status"], "program_override_event": deepcopy(event),
+                    "physical_actuator_commanded": False}
+
+    def register_program_handler(self, *, program_id: str, handler) -> dict:
+        """Register an in-process handler for one exact associated program identity."""
+        if not isinstance(program_id, str) or not program_id.strip() or len(program_id) > 120:
+            raise GateControlError("associated_program_identity_required")
+        if not callable(handler):
+            raise GateControlError("program_handler_must_be_callable")
+        with self._lock:
+            self._program_handlers[program_id] = handler
+        return {"registered": True, "program_id": program_id}
+
+    def dispatch_pending_program_override(self, *, gate_id: str) -> dict:
+        """Deliver one pending event to its exact local program handler, if registered."""
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            event = deepcopy(gate.get("program_override_event"))
+            if not isinstance(event, dict) or event.get("status") != "PENDING_PROGRAM_ACKNOWLEDGEMENT":
+                raise GateControlError("no_pending_program_override_acknowledgement")
+            program_id = event.get("program_id")
+            handler = self._program_handlers.get(program_id) if isinstance(program_id, str) else None
+            if handler is None:
+                event["dispatch_status"] = "BLOCKED_PROGRAM_HANDLER_NOT_REGISTERED"
+                gate["program_override_event"]["dispatch_status"] = event["dispatch_status"]
+                return {"status": event["dispatch_status"], "program_override_event": event,
+                        "physical_actuator_commanded": False}
+        try:
+            response = handler(event)
+            if not isinstance(response, dict):
+                raise GateControlError("program_handler_response_invalid")
+            ack = self.acknowledge_program_override(
+                gate_id=gate_id,
+                command_id=event["command_id"],
+                program_id=program_id,
+                decision=response.get("decision"),
+                bypass_checks_passed=response.get("bypass_checks_passed"),
+            )
+            return {"status": "PROGRAM_ACKNOWLEDGED", "acknowledgement": ack,
+                    "physical_actuator_commanded": False}
+        except Exception as exc:
+            with self._lock:
+                current = self._require_gate(gate_id).get("program_override_event")
+                if isinstance(current, dict) and current.get("command_id") == event.get("command_id"):
+                    current["dispatch_status"] = "PROGRAM_HANDLER_FAILED_HOLD"
+                    current["dispatch_error_type"] = type(exc).__name__
+                    self._require_gate(gate_id)["control_status"] = "HOLD_PROGRAM_ACKNOWLEDGEMENT_REQUIRED"
+            return {"status": "PROGRAM_HANDLER_FAILED_HOLD",
+                    "error_type": type(exc).__name__,
                     "physical_actuator_commanded": False}
 
     def release_override(self, *, gate_id: str, actor: str,
