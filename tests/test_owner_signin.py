@@ -83,6 +83,14 @@ class OwnerPasswordAuthenticationTests(unittest.TestCase):
         )
         self.assertIsNone(owner_auth.session_email(cookie, now=1000 + owner_auth.SESSION_TTL_SECONDS))
 
+    def test_password_length_outside_supported_range_is_rejected(self):
+        self.assertFalse(owner_auth.verify_owner_password(
+            "greenlandcommunications@gmail.com", "short"
+        ))
+        self.assertFalse(owner_auth.verify_owner_password(
+            "greenlandcommunications@gmail.com", "x" * 257
+        ))
+
     def test_password_rotation_invalidates_existing_session(self):
         token = owner_auth.make_session("greenlandcommunications@gmail.com", now=1000)
         cookie = owner_auth.SESSION_COOKIE + "=" + token
