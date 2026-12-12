@@ -1930,7 +1930,7 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - Python compile: PASS; full regression: **1,721 tests, 0 failures, 40 skipped**.
 - Supervisor administrative OPEN now requires the recovery principal/worker, independent backup/restore proof, and a confirmed OPEN Librarian gate. Direct Station/API calls receive the same checks as the owner UI.
 - The owner UI enables NORMAL_OPERATIONAL/CLOSED when the durable adapter store is ready and enables OPEN only when that subsystem's preflights pass.
-- Both actual three-state adapters remain source-accepted; the remaining 27 inventory controls are preflight, evidence/admission, permission or enforcement gates and are not given an unsafe generic override.
+- Both actual three-state adapters remain source-accepted; the two existing session/test-window controls remain separate subsystem lifecycles, while the other 25 inventory controls are preflight, evidence/admission, permission or enforcement gates and are not given an unsafe generic override.
 - The shared override migration remains unapplied. No live DB, gate, Render/Matrix, network policy, Master/production, credential or paid resource was changed.
 
 **Operational completion remains OPEN** until independent Clone-vs-Master identity and backup/restore proof, authorized migration, disposable DB restart/recovery acceptance, live Clone readback and independent egress enforcement proof are completed.
