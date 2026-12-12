@@ -272,6 +272,8 @@ class _CloneSupervisorAdministrativeGateActuator:
             recovery = internal_recovery_controller.recovery_manifest()
             if recovery.get("operational_log_store", {}).get("backup_restore_verified") is not True:
                 raise GateControllerError("supervisor_backup_restore_preflight_not_verified")
+            if not PostgresCloneGateBackend().librarian_gate_is_open():
+                raise GateControllerError("librarian_gate_must_be_open_before_supervisor_override_open")
         clone_gate_override_store.set_state(
             gate_id="clone_internal_test_window_override",
             state=state.value, actor=actor, purpose=purpose,
