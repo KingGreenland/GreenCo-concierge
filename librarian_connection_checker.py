@@ -16,6 +16,7 @@ import database
 import connection_checker_store as checker
 import connection_checker_fetch as fetch
 import greenco_knowledge_matrix as matrix
+import clone_gate_override_store as gate_override_store
 
 ACTOR = "greenco-librarian"
 MAX_BATCH = 20
@@ -121,6 +122,12 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
     # This check is deliberately first: no DB calls, schema creation, or gate
     # activation are allowed until the Clone's isolated DB identity is attested.
     isolation = verify_clone_database_isolation()
+    # Acknowledge the central override before work. CLOSED blocks this function;
+    # NORMAL_OPERATIONAL returns authority to the Librarian workflow; OPEN permits
+    # only this bounded workflow and never bypasses local preflights.
+    override_state = gate_override_store.get_state("librarian_connection_checker_override")
+    if override_state == "CLOSED":
+        raise LibrarianCheckerError("librarian_gate_closed_by_owner_override")
     fetch.require_malware_scanner()
     checker.verify_schema()
     matrix.verify_schema()
@@ -145,7 +152,7 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
         return {
             "verified": True, "completion_kind": "librarian_connection_checker_batch",
             "session": None, "gate_opened": False,
-            "database_isolation": isolation, "scanner_ready": True,
+            "database_isolation": isolation, "scanner_ready": True,\n            "gate_override_state": override_state, "gate_override_acknowledged": True,
             "registered_count": 0, "existing_count": len(results), "failed_count": 0,
             "results": results, "evidence_ref": "matrix-existing-source-check",
         }
@@ -317,3 +324,34 @@ def owner_actuate_connection_checker(*, action: str, actor: str, purpose: str = 
         "session": observed, "database_isolation": isolation,
         "network_egress_enabled": False,
     }
+
+
+class _LibrarianAdministrativeGateActuator:
+    """Persist owner override separately from the Checker session lifecycle."""
+    def set_state(self, state, *, actor, purpose, expires_at, approval_ref):
+        gate_override_store.set_state(
+            gate_id="librarian_connection_checker_override",
+            state=state.value, actor=actor, purpose=purpose,
+            expires_at=expires_at, approval_ref=approval_ref,
+        )
+
+    def get_state(self):
+        from concierge_gate_contract import GateState
+        return GateState(gate_override_store.get_state(
+            "librarian_connection_checker_override"
+        ))
+
+
+def _register_librarian_administrative_gate():
+    from concierge_gate_contract import GateSpec, register_gate_actuator
+    register_gate_actuator(
+        GateSpec(
+            gate_id="librarian_connection_checker_override",
+            authority="librarian_connection_checker.py",
+            dependencies=("clone_database_isolation", "malware_scanner", "matrix_schema"),
+        ),
+        _LibrarianAdministrativeGateActuator(),
+    )
+
+
+_register_librarian_administrative_gate()
