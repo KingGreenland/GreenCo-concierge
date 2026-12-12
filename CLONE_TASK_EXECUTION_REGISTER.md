@@ -1943,3 +1943,12 @@ PR #213 is still open/unmerged. Its owner password file now stores an Argon2id v
 - No Render, DB/Matrix mutation, worker activation, Master/main/production change, paid provider action or physical operation occurred.
 
 **Disposition:** Partial source fixes. Gate verification candidate passed its stated CI/security scope. Full Clone program audit, branch integration and runtime acceptance remain OPEN.
+
+
+### Additional full-suite finding — coordinator accountable identity
+
+The first disposable PostgreSQL acceptance run found that Clone work-order claiming allowed a missing payload ai_id, while CoordinatorWorker later rejected the claimed job because mandatory Clone build context requires an accountable AI identity. Corrected the Clone-scoped claim predicate to require ai_id before leasing; non-Clone scopes retain their previous behavior. Updated the integration test to register a disposable synthetic Clone AI, record a fresh heartbeat, assign its identity to the eligible work order, and assert a matching-capability order without an identity remains queued. This preserves the mandatory build-context gate; it does not relax it. Exact rerun pending.
+
+### Acceptance workflow coverage correction
+
+Added the active Clone gate-audit branch to the pull_request and push filters for browser smoke, disposable member acceptance and disposable PostgreSQL acceptance. A verification-only draft PR #220 is running the full exact-head suite against the isolated Clone branch. No hosted DB/Matrix, Render, Master/production, paid provider or physical hardware action is involved.
