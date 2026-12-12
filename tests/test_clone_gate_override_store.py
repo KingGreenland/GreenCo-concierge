@@ -96,6 +96,22 @@ class GateOverrideStoreTests(unittest.TestCase):
                     approval_ref="approval-readback-mismatch",
                 )
 
+    def test_open_state_without_expiry_fails_closed(self):
+        conn = FakeConnection([{
+            "state": "OPEN", "expires_at": None,
+            "approval_ref": "approval-no-expiry",
+        }])
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        with patch.object(store.database, "connection", connection):
+            with self.assertRaisesRegex(
+                store.GateOverrideStoreError, "open_override_expiry_missing"
+            ):
+                store.get_state("librarian_connection_checker_override")
+
     def test_contract_verified_event_uses_resulting_state_as_observed_state(self):
         conn = FakeConnection()
 
