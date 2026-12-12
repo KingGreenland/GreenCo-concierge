@@ -160,6 +160,13 @@ class GateControlProtocolTests(unittest.TestCase):
         self.g.record_simulated_feedback(gate_id=OUTSIDE_ACCESS_GATE_ID,
             command_id=result["command_id"], observed_state="CLOSED", interlocks_verified=True,
             controller_id="SIMULATOR:test")
+        with self.assertRaisesRegex(GateControlError, "associated_program_override_acknowledgement_required"):
+            self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
+        ack = self.g.acknowledge_program_override(
+            gate_id=OUTSIDE_ACCESS_GATE_ID, command_id=result["command_id"],
+            program_id="TEST-OUTSIDE-ACCESS-PROGRAM",
+            decision="BYPASS_CHECK_PASSED", bypass_checks_passed=True)
+        self.assertEqual(ack["status"], "ACKNOWLEDGED")
         handed = self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
         self.assertEqual(handed["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
 
@@ -347,6 +354,51 @@ class GateControlProtocolTests(unittest.TestCase):
             self.assertIn("actuator_mapping", result["missing_or_unverified"])
             self.assertIn("durable_gate_state_and_restart_recovery", result["missing_or_unverified"])
             self.assertTrue(result["recommended_work_order_id"].endswith("-GATE-REMEDIATION"))
+
+
+    def test_override_creates_program_specific_bypass_or_hold_notification(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        self.g._gates[gate_id]["program_id"] = "OUTSIDE-PROGRAM"
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="maintenance override",
+            function_id="vehicle_access")
+        event = result["gate"]["program_override_event"]
+        self.assertEqual(event["program_id"], "OUTSIDE-PROGRAM")
+        self.assertEqual(event["affected_function_id"], "vehicle_access")
+        self.assertEqual(event["status"], "PENDING_PROGRAM_ACKNOWLEDGEMENT")
+        self.assertEqual(event["required_program_action"],
+            "RUN_FUNCTION_SPECIFIC_BYPASS_CHECK_OR_HOLD_FUNCTION")
+        self.assertFalse(result["bypass_authorized"])
+        self.assertFalse(result["physical_actuator_commanded"])
+
+    def test_program_ack_requires_exact_program_and_current_command(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        self.g._gates[gate_id]["program_id"] = "OUTSIDE-PROGRAM"
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="maintenance override")
+        args = dict(gate_id=gate_id, command_id=result["command_id"],
+            decision="BYPASS_CHECK_PASSED", bypass_checks_passed=True)
+        with self.assertRaisesRegex(GateControlError, "program_identity_mismatch"):
+            self.g.acknowledge_program_override(program_id="OTHER-PROGRAM", **args)
+        with self.assertRaisesRegex(GateControlError, "stale_or_conflicting"):
+            self.g.acknowledge_program_override(program_id="OUTSIDE-PROGRAM",
+                **{**args, "command_id":"stale"})
+        with self.assertRaisesRegex(GateControlError, "positive_check"):
+            self.g.acknowledge_program_override(program_id="OUTSIDE-PROGRAM",
+                **{**args, "bypass_checks_passed":False})
+
+    def test_program_can_acknowledge_safe_function_hold_without_bypass(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        self.g._gates[gate_id]["program_id"] = "OUTSIDE-PROGRAM"
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="unsafe route held",
+            function_id="loading_bay")
+        ack = self.g.acknowledge_program_override(
+            gate_id=gate_id, command_id=result["command_id"],
+            program_id="OUTSIDE-PROGRAM", decision="FUNCTION_HELD",
+            bypass_checks_passed=False)
+        self.assertEqual(ack["status"], "ACKNOWLEDGED")
+        self.assertEqual(ack["program_override_event"]["program_decision"], "FUNCTION_HELD")
 
 
 if __name__ == "__main__":
