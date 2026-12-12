@@ -83,21 +83,31 @@ def set_state(*, gate_id: str, state: str, actor: str, purpose: str,
         raise GateOverrideStoreError("unknown_gate_state")
     if not all(isinstance(v, str) and v.strip() for v in (gate_id, actor, approval_ref)):
         raise GateOverrideStoreError("gate_actor_and_approval_required")
+    if len(gate_id) > 120 or len(actor) > 180 or len(approval_ref) > 180:
+        raise GateOverrideStoreError("gate_override_field_too_long")
+    if not isinstance(purpose, str) or len(purpose) > 500:
+        raise GateOverrideStoreError("gate_override_purpose_invalid")
     if state == "OPEN":
-        if not isinstance(purpose, str) or not purpose.strip() or not isinstance(expires_at, str):
+        if not purpose.strip() or not isinstance(expires_at, str):
             raise GateOverrideStoreError("bounded_open_purpose_and_expiry_required")
         try:
             expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
         except (TypeError, ValueError):
             raise GateOverrideStoreError("open_expiry_invalid") from None
-        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+        now = datetime.now(timezone.utc)
+        if expiry.tzinfo is None or expiry <= now:
             raise GateOverrideStoreError("open_expiry_must_be_future_and_timezone_aware")
+        if (expiry - now).total_seconds() > 1800:
+            raise GateOverrideStoreError("open_expiry_exceeds_gate_limit")
     else:
         if expires_at is not None:
             raise GateOverrideStoreError("expiry_only_allowed_for_open")
         expiry = None
     verify_schema()
     with database.connection() as conn:
+        # Serialize even the first insert for a gate; row locks cannot protect
+        # a row that does not exist yet.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (gate_id,))
         prior = conn.execute(
             "SELECT state FROM clone_gate_overrides WHERE gate_id=%s FOR UPDATE",
             (gate_id,),
@@ -128,6 +138,7 @@ def set_state(*, gate_id: str, state: str, actor: str, purpose: str,
 
 def status(gate_id: str) -> dict:
     verify_schema()
+    state = get_state(gate_id)
     with database.connection() as conn:
         row = conn.execute(
             "SELECT gate_id,state,actor,purpose,approval_ref,expires_at,revision,updated_at "
@@ -137,7 +148,6 @@ def status(gate_id: str) -> dict:
     if not row:
         return {"gate_id": gate_id, "state": "NORMAL_OPERATIONAL",
                 "revision": 0, "persisted": True}
-    state = get_state(gate_id)
     return {"gate_id": gate_id, "state": state, "actor": row["actor"],
             "purpose": row["purpose"], "approval_ref": row["approval_ref"],
             "expires_at": row["expires_at"].isoformat() if row["expires_at"] else None,
