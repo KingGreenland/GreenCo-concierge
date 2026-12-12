@@ -57,3 +57,13 @@ The audit will continue in this dependency order:
 - Owner OAuth, durable gate state/audit, trusted proxy ingress, physical inventory, hardware adapters and final commissioning remain unverified.
 
 **Acceptance verdict:** Partial source fixes and one passing gate verification candidate. Full Clone program audit and integration remain OPEN.
+
+
+## 6. Additional acceptance defects found during full-suite execution
+
+| Finding | Correction | Verification |
+|---|---|---|
+| Clone coordinator queue could claim a capability-matching work order with no accountable ai_id, after which the worker rejected it at mandatory build-context validation and retried/dead-lettered it. The claim predicate and worker precondition disagreed. | Clone-scoped claim now requires a non-empty accountable ai_id before leasing; non-Clone scopes retain their prior missing-identity behavior. PostgreSQL acceptance test now registers a disposable synthetic Clone AI, records a fresh heartbeat, supplies its exact ID, and asserts matching-capability work without an accountable identity stays queued. | Source/test updated; rerun disposable PostgreSQL acceptance required. |
+| Browser smoke, disposable member acceptance and disposable PostgreSQL workflows did not target pull requests to the active Clone gate-audit branch, so the full acceptance suite did not run there. | Added the active Clone branch to push/pull_request filters for those workflows. | New full-audit PR #220 is being used to run the exact-head suite. |
+
+The first PostgreSQL run exposed the missing-ai_id inconsistency in test execution. The fix preserves the accountable-AI gate; it does not bypass mandatory build context or silently assign a generic owner.
