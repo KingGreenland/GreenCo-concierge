@@ -486,9 +486,6 @@ def status() -> dict:
     supervisor_override_ready = (
         supervisor_override.get("evidence", {}).get("persisted") is True
         and supervisor.get("ready") is True
-        and not supervisor.get("blockers")
-        and states["supervisor_recovery_principal"]["ready"] is True
-        and states["backup_restore_verified"]["ready"] is True
     )
     supervisor_override.update(
         ready=supervisor_override_ready,
@@ -497,6 +494,7 @@ def status() -> dict:
         ],
         open_ready=(
             supervisor_override_ready
+            and not supervisor.get("blockers")
             and states["supervisor_recovery_principal"]["ready"] is True
             and states["backup_restore_verified"]["ready"] is True
             and states["librarian_connection_checker"]["state"] == "open"
