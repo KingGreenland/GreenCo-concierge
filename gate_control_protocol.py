@@ -16,6 +16,17 @@ BASELINE_GATE_IDS = tuple(f"GATE-{number:04d}" for number in range(1, 38))
 OUTSIDE_ACCESS_GATE_ID = "OUTSIDE-ACCESS-CONTROL"
 CLONE_ID = "greenco-concierge-evolution-test"
 MAX_TEST_WINDOW_SECONDS = 2 * 60 * 60
+OPEN_GATE_ACCEPTANCE_ITEMS = (
+    "physical_identity_and_site_location",
+    "physical_label_and_zone_reconciliation",
+    "associated_program_identity_and_ownership",
+    "switch_and_actuator_identity_mapping",
+    "controller_assignment_and_secure_communications",
+    "interlock_and_function_specific_bypass_validation",
+    "observed_feedback_and_authority_handback",
+    "durable_state_and_audit_recovery",
+    "independent_commissioning_and_retest",
+)
 
 
 class GateControlError(ValueError):
@@ -38,6 +49,10 @@ class GateControlProtocol:
         self._gates: dict[str, dict[str, Any]] = {
             gate_id: {
                 "gate_id": gate_id, "kind": "internal_program_gate",
+                "site_location": None, "site_zone": None, "physical_label": None,
+                "controller_id": None, "inventory_status": "NOT_VISITED",
+                "installation_status": "NOT_VERIFIED",
+                "open_acceptance_items": list(OPEN_GATE_ACCEPTANCE_ITEMS),
                 "observed_state": "UNKNOWN", "desired_state": None,
                 "program_id": None, "switch_id": None, "actuator_id": None,
                 "commissioning_status": "OPEN", "override_active": False,
@@ -48,6 +63,10 @@ class GateControlProtocol:
         }
         self._gates[OUTSIDE_ACCESS_GATE_ID] = {
             "gate_id": OUTSIDE_ACCESS_GATE_ID, "kind": "outside_access_boundary",
+            "site_location": None, "site_zone": None, "physical_label": None,
+            "controller_id": None, "inventory_status": "NOT_VISITED",
+            "installation_status": "NOT_VERIFIED",
+            "open_acceptance_items": list(OPEN_GATE_ACCEPTANCE_ITEMS),
             "observed_state": "UNKNOWN", "desired_state": "CLOSED",
             "program_id": None, "switch_id": None, "actuator_id": None,
             "commissioning_status": "OPEN", "override_active": False,
