@@ -1974,3 +1974,12 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - [ ] Physical gate identities/mappings, external network-egress proof, connector-grant integration, private scanner/recovery readiness, Clone DB identity/backup-restore, authorized migration and live Clone acceptance remain OPEN. Passing source CI does not close these operational items.
 
 **Verification boundary:** this is exact-head source/CI acceptance only. No physical actuator, live database, Matrix, Render configuration, network policy, credential, Master/production resource or paid service was changed.
+
+
+### 2026-12-12 — CLONE-TASK-049 — software-inventory regression guard
+
+- [x] Added a deterministic regression test asserting exactly 29 unique software controls, exactly 2 administrative three-state actuators, exactly 2 separate subsystem lifecycle controls, and 25 non-toggleable readiness/evidence/permission/enforcement controls.
+- [x] The test also asserts that non-actuator controls expose no operator actions and cannot be presented as generic state actuators.
+- [x] Exact-head CI passed on `cbdfefd7198f8ed12cd73aa1a194b779cf3dd86d`: GitHub Actions run `48928530312`, job `test`, compile and regression steps successful.
+
+**Boundary:** this closes the source inventory count/uniqueness regression only. It does not identify physical gates, classify every control as BASE/OPTIONAL/MANDATORY_SECURITY, prove connector enforcement, or establish live Clone/runtime acceptance. Those remain open.
