@@ -3,7 +3,7 @@
   "product": "GreenCo Clone Concierge",
   "release_track": "isolated_feature_development",
   "source_repository": "KingGreenland/GreenCo-concierge",
-  "source_branch": "fix/librarian-retrieval-observability-and-gap-gating",
+  "source_branch": "feature/clone-gate-audit-register-2026-12-11",
   "service_scope": "clone",
   "service_id": "srv-dc9j8jou01pc73a9sa10",
   "entrypoint": "app.py",
@@ -283,7 +283,11 @@
     "tests/test_video_worker_client.py",
     "video_evolution.py",
     "video_worker_client.py",
-    "workforce_role_adapter.py"
+    "workforce_role_adapter.py",
+    "docs/CLONE_FULL_PROGRAM_AUDIT_2026-12-11.md",
+    "tests/test_clone_chat_routing.py",
+    "tests/test_librarian_connection_checker.py",
+    "tests/test_coordinator_work_orders_postgres.py"
   ],
   "excluded_paths": [
     ".git/",
