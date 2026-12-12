@@ -90,6 +90,25 @@ class SupervisorStoreTests(unittest.TestCase):
         self.assertEqual(normalized["regular_mode_snapshot"], {})
         self.assertEqual(normalized["rollback_errors"], [])
 
+    def test_finish_window_preserves_open_state_when_recovery_is_incomplete(self):
+        conn = Connection([
+            Result({"windows":"clone_supervisor_windows","events":"clone_supervisor_events",
+                    "active_window_index":"clone_supervisor_one_active_window_idx"}),
+            Result({"window_id":"w1"}),
+            Result({}),
+        ])
+        with patch.object(store.database, "connection", return_value=conn):
+            store.finish_window(
+                "w1", status="restore_failed",
+                finished_at="2026-12-11T12:30:00+00:00",
+                actor="owner@example.test",
+            )
+        update_sql, params = conn.queries[1]
+        self.assertIn("WHEN %s IN ('restore_failed','rollback_incomplete') THEN internal_open", update_sql)
+        self.assertEqual(params[0], "restore_failed")
+        self.assertEqual(params[1], "restore_failed")
+        self.assertIn("INSERT INTO clone_supervisor_events", conn.queries[2][0])
+
 
 if __name__ == "__main__":
     unittest.main()
