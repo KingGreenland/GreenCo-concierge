@@ -29,6 +29,9 @@ class LibrarianThreeStateOverrideTests(unittest.TestCase):
             with self.subTest(state=state.value), \
                  patch.object(librarian, "verify_clone_database_isolation",
                               return_value={"isolation_attested": True}), \
+                 patch.object(librarian.fetch, "require_malware_scanner"), \
+                 patch.object(librarian.checker, "verify_schema"), \
+                 patch.object(librarian.matrix, "verify_schema"), \
                  patch.object(librarian.gate_override_store, "set_state") as save, \
                  patch.object(librarian.gate_override_store, "get_state",
                               return_value=state.value):
