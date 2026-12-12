@@ -1601,3 +1601,14 @@ Exact-head GitHub Actions run **48973004407** at `e8984ca765c48d487649d9242c94e8
 Removed the shared gate contract's automatic fallback actuation after audit/read-back failure. The controller now records the observed/unknown state, records that no automatic recovery command was issued, and prohibits program handoff. This preserves OPEN/CLOSED latch semantics; an explicit owner-authorized Master Control Switch command is required for any subsequent state change. Updated regression test asserts that an audit failure after OPEN does not issue an automatic CLOSED command.
 
 Exact-head GitHub Actions run **48973329638** at `7c82d566a13102b2f1016d1f0498276a21ac96a8`: compile passed; **1,938 tests passed, 41 skipped, zero failures**. No physical actuator, database, Render, Matrix, Master/main/production or deployment operation occurred.
+
+
+## 2026-12-12 — current-head verification and Clone integration boundary
+
+- Current isolated gate-development branch head: `032a9340641fdc2ffa9841fd7a5e5b6dbbdbed9a`. GitHub Actions run `48973461038` completed successfully: Python compilation passed; **1,938 tests passed, 41 skipped, zero failures**.
+- The gate-control changes remain in draft PR #218 and are not merged or deployed. The PR remains isolated from `main`/Master.
+- Read-only Render inspection found the configured Clone service (`srv-dc9j8jou01pc73a9sa10`) still tracks `fix/librarian-retrieval-observability-and-gap-gating` at `93a469ff3ffaa668597168437cbdf0ce37ae05a8`, with auto-deploy disabled. The gate controller files are not present on that configured branch. Therefore, passing CI on the gate-development branch is not evidence that the deployed Clone is running these changes.
+- Render Postgres reports available status, Free plan, and recorded expiry 2027-01-01. Its external IP allowlist is empty, so the Render read-only SQL tool could not connect. This is not proof that the same-region application connection is unavailable. No allowlist change was made; actual runtime schema/migration status remains unverified.
+- The two gate-state migration files exist in source but have not been applied. Durable database restart recovery remains open until Clone database identity, backup/restore, migration status and restart behavior are verified through an approved Clone-only path.
+- All 37 physical gate entries and the separate outside boundary remain placeholders without verified site locations, owning programs, controller/switch IDs, actuator adapters, feedback or interlock evidence. No hardware operation or commissioning is claimed.
+- No branch switch, merge, deployment, database/Matrix mutation, public ingress/egress change, spending, Master/production modification or physical actuation occurred.
