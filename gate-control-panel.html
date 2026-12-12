@@ -9,13 +9,13 @@
 <div><label for="gate">Gate</label><select id="gate"></select></div><div><label for="state">Requested state</label><select id="state"><option>OPEN</option><option selected>CLOSED</option></select></div>
 <div><label for="function">Affected function ID</label><input id="function" maxlength="120" value="access" placeholder="Exact function controlled by this gate"></div>
 <div><label for="reason">Reason</label><input id="reason" maxlength="500" placeholder="Required reason"></div></div>
-<button id="request">Submit override request</button><button id="dispatch" class="secondary">Notify owning program / run bypass check</button><button id="release" class="secondary">Release override / hand back</button>
+<button id="request">Submit override request</button><button id="dispatch" class="secondary">Notify owning program / run bypass check</button><button id="release" class="secondary">NORMAL OPERATION — return authority to owning program</button>
 <div class="warning" style="margin-top:18px"><strong>SIMULATOR FEEDBACK ONLY</strong><p>Use this only to exercise the software workflow. These values are not readings from a real switch, actuator, or safety interlock.</p>
 <div class="grid"><div><label for="commandId">Pending command ID</label><input id="commandId" placeholder="Filled from the latest pending command"></div><div><label for="observed">Simulated observed state</label><select id="observed"><option>OPEN</option><option selected>CLOSED</option></select></div><div><label for="interlocks">Simulated interlock result</label><select id="interlocks"><option value="false" selected>Not verified (hold)</option><option value="true">Verified in simulation only</option></select></div></div>
 <button id="feedback" class="secondary">Submit simulated feedback</button></div>
 <div class="grid" style="margin-top:18px"><div><label for="windowReason">Final test-window reason</label><input id="windowReason" maxlength="500" placeholder="Scheduled exploration and route mapping"></div><div><label for="duration">Window duration (seconds)</label><input id="duration" type="number" min="60" max="7200" value="1800"></div></div>
 <button id="openWindow">Open authorized test window</button><button id="closeWindow" class="secondary">Close test window</button><div id="status" class="status" role="status" aria-live="polite"></div></div>
-<div class="panel"><div class="grid"><div><strong>Controller status</strong><div id="mode" class="muted">Loading…</div></div><div><strong>Outside gate</strong><div id="outside" class="muted">Loading…</div></div><div><strong>Final test window</strong><div id="window" class="muted">Loading…</div></div></div><button id="refresh" class="secondary">Refresh status</button></div>
+<div class="panel"><div class="warning"><strong>Controller authority modes</strong><p><b>OPEN</b> commands the gate open. <b>CLOSED</b> commands and holds it closed. <b>NORMAL OPERATION</b> hands gate-command authority back to its assigned owning program, and is not a physical gate position. Handback requires that program to acknowledge the return.</p></div><div class="grid"><div><strong>Controller status</strong><div id="mode" class="muted">Loading…</div></div><div><strong>Outside gate</strong><div id="outside" class="muted">Loading…</div></div><div><strong>Final test window</strong><div id="window" class="muted">Loading…</div></div></div><button id="refresh" class="secondary">Refresh status</button></div>
 <div class="panel"><h2>Gate register</h2><div class="scroll"><table><thead><tr><th>Gate ID</th><th>Location</th><th>Program</th><th>Controller</th><th>Observed</th><th>Desired</th><th>Control status</th><th>Inventory</th><th>Diagnostic</th><th>Open defects</th><th>Program override</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 <script>
 (() => {
@@ -30,7 +30,7 @@
  async function refresh() {
    try {
      const data=await api('GET');
-     $('mode').textContent=data.mode+' · hardware enabled: '+data.physical_actuation_enabled;
+     $('mode').textContent=data.mode+' · hardware enabled: '+data.physical_actuation_enabled+' · OPEN/CLOSED are controller commands; NORMAL OPERATION is authority handback';
      $('outside').textContent=data.outside_access_gate_id+' · observed: '+data.outside_gate_observed_state+' · default: '+data.outside_gate_default_state;
      $('window').textContent=data.test_window?data.test_window.status+' · expires '+data.test_window.expires_at:'No test window scheduled';
      const options=[data.outside_access_gate_id,...data.baseline_gate_ids], selected=$('gate').value;
