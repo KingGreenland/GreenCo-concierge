@@ -59,7 +59,7 @@ class GateControlProtocol:
                 "program_id": None, "switch_id": None, "actuator_id": None,
                 "commissioning_status": "OPEN", "override_active": False,
                 "interlocks_verified": False, "last_feedback_at": None,
-                "pending_command_id": None,
+                "pending_command_id": None, "program_override_event": None,
             }
             for gate_id in BASELINE_GATE_IDS
         }
@@ -257,9 +257,27 @@ class GateControlProtocol:
                 raise GateControlError("pending_command_blocks_conflicting_override")
             command_id = str(uuid.uuid4())
             prior = gate["observed_state"]
+            program_id = gate.get("program_id")
+            program_event = {
+                "event_id": str(uuid.uuid4()),
+                "command_id": command_id,
+                "gate_id": gate_id,
+                "program_id": program_id,
+                "affected_function_id": function_id,
+                "requested_state": target_state,
+                "reason": reason.strip(),
+                "requested_by": str(actor)[:120],
+                "requested_at": _iso(),
+                "required_program_action": "RUN_FUNCTION_SPECIFIC_BYPASS_CHECK_OR_HOLD_FUNCTION",
+                "status": "PENDING_PROGRAM_ACKNOWLEDGEMENT",
+                "program_decision": None,
+                "bypass_checks_passed": None,
+                "acknowledged_at": None,
+            }
             gate.update({
                 "desired_state": target_state, "override_active": True,
                 "pending_command_id": command_id,
+                "program_override_event": program_event,
                 "control_status": "COMMAND_PENDING_SIMULATION_ONLY",
                 "last_override_actor": str(actor)[:120],
                 "last_override_reason": reason.strip(),
@@ -311,6 +329,43 @@ class GateControlProtocol:
             return {"status": gate["control_status"], "gate": deepcopy(gate),
                     "decision": decision, "physical_actuator_commanded": False}
 
+    def acknowledge_program_override(self, *, gate_id: str, command_id: str,
+                                     program_id: str, decision: str,
+                                     bypass_checks_passed: bool) -> dict:
+        """Record the owning program's function-specific bypass/hold decision."""
+        if not isinstance(program_id, str) or not program_id.strip():
+            raise GateControlError("associated_program_identity_required")
+        if decision not in {"BYPASS_CHECK_PASSED", "FUNCTION_HELD", "SAFETY_HOLD"}:
+            raise GateControlError("program_override_decision_invalid")
+        if not isinstance(bypass_checks_passed, bool):
+            raise GateControlError("bypass_check_result_must_be_boolean")
+        with self._lock:
+            gate = self._require_gate(gate_id)
+            event = gate.get("program_override_event")
+            if not isinstance(event, dict) or event.get("status") != "PENDING_PROGRAM_ACKNOWLEDGEMENT":
+                raise GateControlError("no_pending_program_override_acknowledgement")
+            if command_id != event.get("command_id") or command_id != gate.get("pending_command_id"):
+                raise GateControlError("stale_or_conflicting_program_acknowledgement")
+            if program_id != gate.get("program_id") or program_id != event.get("program_id"):
+                raise GateControlError("program_identity_mismatch")
+            if decision == "BYPASS_CHECK_PASSED" and bypass_checks_passed is not True:
+                raise GateControlError("bypass_pass_decision_requires_positive_check")
+            if decision in {"FUNCTION_HELD", "SAFETY_HOLD"} and bypass_checks_passed is not False:
+                raise GateControlError("held_function_requires_bypass_not_passed")
+            event.update({
+                "status": "ACKNOWLEDGED",
+                "program_decision": decision,
+                "bypass_checks_passed": bypass_checks_passed,
+                "acknowledged_at": _iso(),
+            })
+            self._append_event(program_id, "associated_program_override_acknowledged", {
+                "gate_id": gate_id, "command_id": command_id,
+                "affected_function_id": event["affected_function_id"],
+                "decision": decision, "bypass_checks_passed": bypass_checks_passed,
+            })
+            return {"status": event["status"], "program_override_event": deepcopy(event),
+                    "physical_actuator_commanded": False}
+
     def release_override(self, *, gate_id: str, actor: str,
                          authorized: bool) -> dict:
         if authorized is not True:
@@ -325,11 +380,18 @@ class GateControlProtocol:
             if not isinstance(gate.get("program_id"), str) or not gate["program_id"].strip():
                 gate["control_status"] = "HOLD_PROGRAM_OWNERSHIP_UNVERIFIED"
                 raise GateControlError("associated_program_identity_required_before_handoff")
+            program_event = gate.get("program_override_event")
+            if not isinstance(program_event, dict) or program_event.get("status") != "ACKNOWLEDGED":
+                gate["control_status"] = "HOLD_PROGRAM_ACKNOWLEDGEMENT_REQUIRED"
+                raise GateControlError("associated_program_override_acknowledgement_required")
+            if program_event.get("program_id") != gate.get("program_id"):
+                gate["control_status"] = "HOLD_PROGRAM_OWNERSHIP_UNVERIFIED"
+                raise GateControlError("program_identity_mismatch")
             gate["override_active"] = False
             gate["control_status"] = "RETURNED_TO_ASSOCIATED_PROGRAM"
             self._append_event(actor, "override_released_program_handoff", {
                 "gate_id": gate_id, "observed_state": gate["observed_state"],
-                "interlocks_verified": True, "associated_program_id": gate.get("program_id"),
+                "interlocks_verified": True, "associated_program_id": gate.get("program_id"),\n                "program_override_acknowledged": True,\n                "program_decision": program_event.get("program_decision"),
             })
             return {"status": gate["control_status"], "gate": deepcopy(gate)}
 
