@@ -358,6 +358,7 @@ class GateControlProtocolTests(unittest.TestCase):
             self.assertFalse(result["physical_inspection_performed"])
             self.assertFalse(result["physical_actuation_performed"])
             self.assertIn("associated_program_identity", result["missing_or_unverified"])
+            self.assertIn("controller_authority_state", result["required_dependencies"])
             self.assertIn("owning_program_override_handler_registered", result["missing_or_unverified"])
             self.assertIn("switch_mapping", result["missing_or_unverified"])
             self.assertIn("actuator_mapping", result["missing_or_unverified"])
@@ -465,6 +466,19 @@ class GateControlProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(GateControlError, "controller_authority_active_program_command_blocked"):
             self.g.authorize_program_gate_command(gate_id=gate_id, program_id=program_id,
                 command_id="program-command-1", requested_state="OPEN")
+
+    def test_controller_open_override_also_blocks_owning_program_commands(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        program_id = "OUTSIDE-PROGRAM"
+        self.g._gates[gate_id]["program_id"] = program_id
+        self.g._gates[gate_id]["observed_state"] = "CLOSED"
+        self.g._gates[gate_id]["interlocks_verified"] = True
+        result = self.g.request_override(gate_id=gate_id, action="OPEN",
+            actor="owner", authorized=True, reason="controller takes open authority")
+        self.assertEqual(result["controller_mode"], "CONTROLLER_OVERRIDE")
+        with self.assertRaisesRegex(GateControlError, "controller_authority_active_program_command_blocked"):
+            self.g.authorize_program_gate_command(gate_id=gate_id, program_id=program_id,
+                command_id="program-open-command", requested_state="CLOSED")
 
     def test_controller_override_does_not_lock_unrelated_gate_program(self):
         gate_id = OUTSIDE_ACCESS_GATE_ID
