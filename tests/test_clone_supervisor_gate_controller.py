@@ -189,6 +189,22 @@ class ControllerTests(unittest.TestCase):
         with self.assertRaisesRegex(GateControllerError, "test_window_must_be_1_to_30_minutes"):
             self.controller.start_test_window(actor="founder", duration_minutes=31, now=self.now)
 
+    def test_window_duration_rejects_boolean_and_fractional_values(self):
+        for invalid in (True, False, 1.5, "5"):
+            with self.subTest(duration_minutes=invalid):
+                with self.assertRaisesRegex(GateControllerError, "test_window_must_be_1_to_30_minutes"):
+                    self.controller.start_test_window(
+                        actor="founder", duration_minutes=invalid, now=self.now,
+                    )
+
+    def test_expiry_recovery_rejects_missing_or_non_string_expiry(self):
+        window = self.controller.start_test_window(actor="founder", now=self.now)
+        self.backend.windows[window["window_id"]]["expires_at"] = None
+        recovered = self.controller.recover_expired_windows(now=self.now + timedelta(hours=1))
+        self.assertEqual(recovered, [])
+        self.assertTrue(self.backend.internal_open)
+        self.assertTrue(any(event[0] == "test_window_recovery_blocked" for event in self.backend.events))
+
     def test_naive_datetime_is_rejected(self):
         with self.assertRaisesRegex(GateControllerError, "timezone_aware_time_required"):
             self.controller.start_test_window(actor="founder", now=datetime(2026, 12, 11, 12, 0))
