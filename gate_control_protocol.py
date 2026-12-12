@@ -184,6 +184,7 @@ class GateControlProtocol:
         return self._gates[gate_id]
 
     def _window_active(self) -> bool:
+        """Expire only the software test window; never alter a gate override."""
         if not self._test_window:
             return False
         expires = datetime.fromisoformat(self._test_window["expires_at"])
@@ -193,29 +194,14 @@ class GateControlProtocol:
             prior_window = deepcopy(self._test_window)
             self._test_window["status"] = "EXPIRED"
             self._test_window["expired_at"] = _iso()
-            outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
-            needs_close = (
-                outside["observed_state"] != "CLOSED"
-                or outside.get("pending_command_id") is not None
-                or outside.get("desired_state") != "CLOSED"
-            )
-            prior_gate = deepcopy(outside)
-            outside["desired_state"] = "CLOSED"
-            close_command_id = None
-            if needs_close:
-                close_command_id = str(uuid.uuid4())
-                outside["pending_command_id"] = close_command_id
-                outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
             try:
-                self._append_event("system", "final_test_window_expired_close_requested", {
+                self._append_event("system", "final_test_window_expired", {
                     "window_id": self._test_window["window_id"],
-                    "outside_gate_observed_state": outside["observed_state"],
-                    "close_command_id": close_command_id,
-                    "close_feedback_required": needs_close,
-                    "physical_close_performed": False,
-                }, gate_id=OUTSIDE_ACCESS_GATE_ID)
+                    "gate_state_unchanged": True,
+                    "gate_release_required_from_master_control_switch": True,
+                    "physical_actuation_performed": False,
+                })
             except Exception:
-                self._gates[OUTSIDE_ACCESS_GATE_ID] = prior_gate
                 self._test_window = prior_window
                 raise
         return False
@@ -258,52 +244,35 @@ class GateControlProtocol:
 
     def close_final_test_window(self, *, actor: str, authorized: bool,
                                 reason: str = "test window closed") -> dict:
+        """Close only the software window; gate override remains independently latched."""
         if not authorized:
             raise GateControlError("owner_authorization_required")
         with self._lock:
             if not self._test_window:
                 raise GateControlError("no_test_window")
-            outside = self._gates[OUTSIDE_ACCESS_GATE_ID]
             prior_window = deepcopy(self._test_window)
-            prior_gate = deepcopy(outside)
             self._test_window["status"] = "CLOSED"
             self._test_window["closed_at"] = _iso()
             self._test_window["closed_by"] = str(actor)[:120]
             self._test_window["close_reason"] = str(reason)[:300]
-            needs_close_confirmation = (
-                outside["observed_state"] != "CLOSED"
-                or outside.get("pending_command_id") is not None
-                or outside.get("desired_state") != "CLOSED"
-            )
-            pending_close_already_exists = (
-                bool(outside.get("pending_command_id"))
-                and outside.get("desired_state") == "CLOSED"
-            )
-            outside["desired_state"] = "CLOSED"
-            close_command_id = None
-            if needs_close_confirmation:
-                if pending_close_already_exists:
-                    close_command_id = outside["pending_command_id"]
-                else:
-                    close_command_id = str(uuid.uuid4())
-                    outside["pending_command_id"] = close_command_id
-                outside["control_status"] = "CLOSE_REQUIRED_FEEDBACK_UNVERIFIED"
+            outside = deepcopy(self._gates[OUTSIDE_ACCESS_GATE_ID])
             try:
                 self._append_event(actor, "final_test_window_closed", {
                     "window_id": self._test_window["window_id"],
+                    "outside_gate_state_unchanged": True,
                     "outside_gate_observed_state": outside["observed_state"],
-                    "close_command_id": close_command_id,
-                    "close_feedback_required": needs_close_confirmation,
-                    "physical_close_performed": False,
-                }, gate_id=OUTSIDE_ACCESS_GATE_ID)
+                    "outside_gate_desired_state": outside.get("desired_state"),
+                    "outside_gate_override_active": outside.get("override_active") is True,
+                    "gate_release_required_from_master_control_switch": True,
+                    "physical_actuation_performed": False,
+                })
             except Exception:
-                self._gates[OUTSIDE_ACCESS_GATE_ID] = prior_gate
                 self._test_window = prior_window
                 raise
             return {"window": deepcopy(self._test_window),
-                    "outside_gate": deepcopy(outside),
-                    "physical_close_performed": False}
-
+                    "outside_gate": outside,
+                    "physical_actuation_performed": False}
+            
     def request_override(self, *, gate_id: str, action: str, actor: str,
                          authorized: bool, reason: str,
                          function_id: str = "access") -> dict:
