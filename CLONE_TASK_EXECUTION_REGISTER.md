@@ -1840,3 +1840,37 @@ The reusable controller framework can now accept gate adapters one by one. This 
 - No deployment, database migration, live gate action, Matrix write, credential change, Master or production action occurred.
 
 **Framework task outcome:** The common controller is now ready to receive actual gate adapters one at a time. Do not close the separate gate-identification/adapter tasks or claim the full gate system operational until each real subsystem passes its own three-state acceptance.
+
+
+
+## 2026-12-12 — CLONE-TASK-052: Librarian three-state administrative override adapter
+
+**Status: SOURCE IMPLEMENTATION AND EXACT-HEAD REGRESSION PASS; DATABASE/RUNTIME ACCEPTANCE BLOCKED.**  
+**Scope:** isolated Clone branch `feature/clone-supervisor-gate-controller` only. Master/production untouched.
+
+### Implemented and verified
+- [x] Registered a real Librarian-owned adapter for `NORMAL_OPERATIONAL`, `OPEN`, and `CLOSED`; the existing Checker session and supervisor test-window lifecycles remain separate.
+- [x] Added durable override state and audit-event storage in `clone_gate_override_store.py` with an isolated Clone migration.
+- [x] Added transaction-scoped advisory locking for concurrent first inserts/state changes, revision readback, bounded OPEN expiry and expiry-to-NORMAL_OPERATIONAL recovery on read.
+- [x] Routed shared gate-contract audit events to the dedicated Clone gate event ledger rather than depending on the supervisor-window event table.
+- [x] Wired the Librarian to acknowledge the override before batch work and recheck at request/fetch/admission boundaries. CLOSED blocks session opening and aborts an active batch before its next guarded fetch/admission step.
+- [x] Routed owner state changes through the Concierge Station's authenticated Clone-only action endpoint.
+- [x] Exposed the new adapter in the central gate inventory and universal owner-console controls. The UI enables state changes only when the adapter is registered and its durable store reports ready.
+- [x] Included the new store module in the Clone runtime manifest and documented the migration boundary.
+- [x] Added tests for all three adapter state mappings, owner authorization, station dispatch, expiry, durable audit, concurrency lock, CLOSED blocking, mid-batch stop, and OPEN/NORMAL_OPERATIONAL acknowledgment.
+
+### Exact-head acceptance
+- Source head: `409f7f4de0a1f36774495d870b797a044f84ed97`.
+- GitHub Actions run `48918220335`: **SUCCESS**.
+- Python compilation: PASS.
+- Full regression: **1,715 tests, 0 failures, 40 skipped**.
+
+### Remaining blockers — do not mark operationally complete
+- [ ] Independently prove Clone-vs-Master database identity and backup/restore readiness.
+- [ ] Review and apply `migrations/20261212_clone_gate_overrides.sql` only to the independently attested isolated Clone database after explicit authorization. It remains unapplied.
+- [ ] Run disposable-PostgreSQL migration, transition, concurrency and restart/recovery acceptance.
+- [ ] Verify the running Clone reads back the persisted state and the owner console reflects it.
+- [ ] Separately prove network-egress deny enforcement and bypass resistance; a Checker session or administrative override is not network isolation.
+- [ ] Continue source/runtime inventory of remaining gate-bearing modules. Readiness, evidence/admission, permission and enforcement gates remain non-toggleable unless their owning module defines a safe action.
+
+**No live gate was actuated. No Render/Matrix connection, migration, deployment, Master/production change, credential change, network-egress change, purchase or paid resource action occurred.**
