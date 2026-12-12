@@ -290,6 +290,7 @@ def owner_actuate_connection_checker(*, action: str, actor: str, purpose: str = 
     checker.verify_schema()
 
     if action == "open":
+        _acknowledge_librarian_gate_override()
         purpose = purpose.strip() if isinstance(purpose, str) else ""
         if not purpose or len(purpose) > 500:
             raise LibrarianCheckerError("bounded_owner_gate_purpose_required")
