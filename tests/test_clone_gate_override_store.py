@@ -1,0 +1,102 @@
+import unittest
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+import clone_gate_override_store as store
+
+
+class Cursor:
+    def __init__(self, row=None):
+        self.row = row
+
+    def fetchone(self):
+        return self.row
+
+
+class FakeConnection:
+    def __init__(self, rows=None):
+        self.rows = list(rows or [])
+        self.calls = []
+
+    def execute(self, sql, params=None):
+        self.calls.append((sql, params))
+        if "to_regclass" in sql:
+            return Cursor({"overrides": "clone_gate_overrides",
+                           "events": "clone_gate_override_events"})
+        if "SELECT * FROM clone_gate_overrides" in sql:
+            return Cursor(self.rows.pop(0) if self.rows else None)
+        if "SELECT state, revision" in sql:
+            return Cursor({"state": "CLOSED", "revision": 4})
+        return Cursor()
+
+
+class GateOverrideStoreTests(unittest.TestCase):
+    def test_open_expiry_is_bounded_even_when_store_called_directly(self):
+        expiry = (datetime.now(timezone.utc) + timedelta(minutes=31)).isoformat()
+        with patch.object(store, "verify_schema") as schema:
+            with self.assertRaisesRegex(store.GateOverrideStoreError,
+                                        "open_expiry_exceeds_gate_limit"):
+                store.set_state(
+                    gate_id="test", state="OPEN", actor="owner@example.test",
+                    purpose="bounded test", expires_at=expiry, approval_ref="approval",
+                )
+        schema.assert_not_called()
+
+    def test_non_open_state_rejects_expiry(self):
+        with patch.object(store, "verify_schema") as schema:
+            with self.assertRaisesRegex(store.GateOverrideStoreError,
+                                        "expiry_only_allowed_for_open"):
+                store.set_state(
+                    gate_id="test", state="CLOSED", actor="owner@example.test",
+                    purpose="", expires_at="2030-01-01T00:00:00+00:00",
+                    approval_ref="approval",
+                )
+        schema.assert_not_called()
+
+    def test_expired_open_override_returns_to_normal_and_is_audited(self):
+        expired = datetime.now(timezone.utc) - timedelta(seconds=1)
+        conn = FakeConnection([{
+            "state": "OPEN", "expires_at": expired,
+            "approval_ref": "approval-1",
+        }])
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        with patch.object(store.database, "connection", connection):
+            self.assertEqual(store.get_state("librarian_connection_checker_override"),
+                             "NORMAL_OPERATIONAL")
+        sql = " ".join(call[0] for call in conn.calls)
+        self.assertIn("UPDATE clone_gate_overrides", sql)
+        self.assertIn("INSERT INTO clone_gate_override_events", sql)
+
+    def test_set_state_uses_transaction_lock_and_persists_readback(self):
+        schema_conn = FakeConnection()
+        write_conn = FakeConnection([None])
+        conns = iter([schema_conn, write_conn])
+
+        @contextmanager
+        def connection():
+            yield next(conns)
+
+        expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        with patch.object(store.database, "connection", connection):
+            result = store.set_state(
+                gate_id="librarian_connection_checker_override",
+                state="OPEN", actor="owner@example.test",
+                purpose="bounded internal test", expires_at=expiry,
+                approval_ref="approval-2",
+            )
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["state"], "CLOSED")
+        self.assertEqual(result["revision"], 4)
+        sql = " ".join(call[0] for call in write_conn.calls)
+        self.assertIn("pg_advisory_xact_lock", sql)
+        self.assertIn("INSERT INTO clone_gate_overrides", sql)
+        self.assertIn("INSERT INTO clone_gate_override_events", sql)
+
+
+if __name__ == "__main__":
+    unittest.main()
