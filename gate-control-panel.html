@@ -16,7 +16,7 @@
 <div class="grid" style="margin-top:18px"><div><label for="windowReason">Final test-window reason</label><input id="windowReason" maxlength="500" placeholder="Scheduled exploration and route mapping"></div><div><label for="duration">Window duration (seconds)</label><input id="duration" type="number" min="60" max="7200" value="1800"></div></div>
 <button id="openWindow">Open authorized test window</button><button id="closeWindow" class="secondary">Close test window</button><div id="status" class="status" role="status" aria-live="polite"></div></div>
 <div class="panel"><div class="grid"><div><strong>Controller status</strong><div id="mode" class="muted">Loading…</div></div><div><strong>Outside gate</strong><div id="outside" class="muted">Loading…</div></div><div><strong>Final test window</strong><div id="window" class="muted">Loading…</div></div></div><button id="refresh" class="secondary">Refresh status</button></div>
-<div class="panel"><h2>Gate register</h2><div class="scroll"><table><thead><tr><th>Gate ID</th><th>Location</th><th>Program</th><th>Controller</th><th>Observed</th><th>Desired</th><th>Control status</th><th>Inventory</th><th>Open acceptance items</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="panel"><h2>Gate register</h2><div class="scroll"><table><thead><tr><th>Gate ID</th><th>Location</th><th>Program</th><th>Controller</th><th>Observed</th><th>Desired</th><th>Control status</th><th>Inventory</th><th>Diagnostic</th><th>Open defects</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 <script>
 (() => {
  const $ = id => document.getElementById(id);
@@ -38,7 +38,7 @@
      if(options.includes(selected)) $('gate').value=selected;
      const selectedGate=data.gates.find(g=>g.gate_id===$('gate').value);
      $('commandId').value=selectedGate && selectedGate.pending_command_id ? selectedGate.pending_command_id : "";
-     $('rows').replaceChildren(...data.gates.map(g=>{const tr=document.createElement('tr');[g.gate_id,g.site_location||'UNVERIFIED',g.program_id||'UNASSIGNED',g.controller_id||'UNASSIGNED',g.observed_state,g.desired_state||'—',g.control_status||'—',g.inventory_status||'UNKNOWN',String((g.open_acceptance_items||[]).length)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td);});return tr;}));
+     $('rows').replaceChildren(...data.gates.map(g=>{const tr=document.createElement('tr');const diagnostic=(data.gate_diagnostics||[]).find(d=>d.gate_id===g.gate_id);[g.gate_id,g.site_location||'UNVERIFIED',g.program_id||'UNASSIGNED',g.controller_id||'UNASSIGNED',g.observed_state,g.desired_state||'—',g.control_status||'—',g.inventory_status||'UNKNOWN',diagnostic?diagnostic.status:'NOT CHECKED',String(diagnostic?diagnostic.missing_or_unverified.length:(g.open_acceptance_items||[]).length)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td);});return tr;}));
    } catch(error){status('Status unavailable: '+error.message);}
  }
  async function submit(payload){try{const result=await api('POST',payload);status(JSON.stringify(result,null,2));await refresh();}catch(error){status('Request rejected: '+error.message);}}
