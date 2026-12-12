@@ -199,10 +199,23 @@ def status() -> dict:
 
 def actuate(*, action: str, actor: str, window_id: str | None = None,
             duration_minutes: int = 15, reason: str = "testing_window_complete") -> dict:
+    override_state = None
+    if action == "start":
+        import librarian_connection_checker
+        import clone_gate_override_store
+        librarian_connection_checker.verify_clone_database_isolation()
+        override_state = clone_gate_override_store.get_state(
+            "clone_internal_test_window_override"
+        )
+        if override_state == "CLOSED":
+            raise GateControllerError("supervisor_gate_closed_by_owner_override")
     store.verify_schema()
     controller = CloneSupervisorGateController(PostgresCloneGateBackend())
     if action == "start":
-        return controller.start_test_window(actor=actor, duration_minutes=duration_minutes)
+        result = controller.start_test_window(actor=actor, duration_minutes=duration_minutes)
+        result["gate_override_state"] = override_state
+        result["gate_override_acknowledged"] = True
+        return result
     if action == "end":
         if not isinstance(window_id, str) or not window_id.strip():
             raise GateControllerError("test_window_id_required")
@@ -242,3 +255,56 @@ def start_recovery_worker() -> bool:
         thread.start()
         _RECOVERY_WORKER_STARTED = True
     return True
+
+
+class _CloneSupervisorAdministrativeGateActuator:
+    """Three-state owner override for the bounded Clone test-window lifecycle."""
+    def set_state(self, state, *, actor, purpose, expires_at, approval_ref):
+        import librarian_connection_checker
+        import clone_gate_override_store
+
+        librarian_connection_checker.verify_clone_database_isolation()
+        clone_gate_override_store.set_state(
+            gate_id="clone_internal_test_window_override",
+            state=state.value, actor=actor, purpose=purpose,
+            expires_at=expires_at, approval_ref=approval_ref,
+        )
+        if state.value == "CLOSED":
+            store.verify_schema()
+            active_windows = store.get_active_windows()
+            if active_windows and not PostgresCloneGateBackend().librarian_gate_is_closed():
+                raise GateControllerError(
+                    "librarian_gate_must_be_closed_before_supervisor_override_close"
+                )
+            for window in active_windows:
+                result = actuate(
+                    action="end", actor=actor, window_id=window["window_id"],
+                    reason="owner_supervisor_gate_override_closed",
+                )
+                if result.get("status") != "closed_and_restored":
+                    raise GateControllerError("supervisor_override_close_not_verified")
+
+    def get_state(self):
+        import librarian_connection_checker
+        import clone_gate_override_store
+        from concierge_gate_contract import GateState
+
+        librarian_connection_checker.verify_clone_database_isolation()
+        return GateState(clone_gate_override_store.get_state(
+            "clone_internal_test_window_override"
+        ))
+
+
+def _register_clone_supervisor_administrative_gate():
+    from concierge_gate_contract import GateSpec, register_gate_actuator
+    register_gate_actuator(
+        GateSpec(
+            gate_id="clone_internal_test_window_override",
+            authority="clone_supervisor_runtime.py",
+            dependencies=("clone_database_isolation", "librarian_connection_checker"),
+        ),
+        _CloneSupervisorAdministrativeGateActuator(),
+    )
+
+
+_register_clone_supervisor_administrative_gate()
