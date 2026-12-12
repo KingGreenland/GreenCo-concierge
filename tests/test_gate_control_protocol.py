@@ -167,8 +167,15 @@ class GateControlProtocolTests(unittest.TestCase):
             program_id="TEST-OUTSIDE-ACCESS-PROGRAM",
             decision="BYPASS_CHECK_PASSED", bypass_checks_passed=True)
         self.assertEqual(ack["status"], "ACKNOWLEDGED")
+        self.g.register_program_handler(program_id="TEST-OUTSIDE-ACCESS-PROGRAM",
+            handler=lambda event: {
+                "authority_returned": event.get("action") == "NORMAL_OPERATION_HAND_BACK",
+                "program_id": event.get("program_id"),
+                "command_id": event.get("command_id"),
+            })
         handed = self.g.release_override(gate_id=OUTSIDE_ACCESS_GATE_ID, actor="owner", authorized=True)
         self.assertEqual(handed["status"], "RETURNED_TO_ASSOCIATED_PROGRAM")
+        self.assertEqual(handed["controller_mode"], "NORMAL_OPERATION")
 
     def test_handoff_requires_verified_associated_program_identity(self):
         result = self.g.request_override(gate_id=OUTSIDE_ACCESS_GATE_ID, action="CLOSED",
@@ -447,6 +454,88 @@ class GateControlProtocolTests(unittest.TestCase):
         self.assertEqual(self.g._gates[gate_id]["control_status"],
             "HOLD_PROGRAM_ACKNOWLEDGEMENT_REQUIRED")
 
+
+    def test_controller_override_blocks_assigned_program_command_for_that_gate(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        program_id = "OUTSIDE-PROGRAM"
+        self.g._gates[gate_id]["program_id"] = program_id
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="controller takes gate authority")
+        self.assertEqual(result["controller_mode"], "CONTROLLER_OVERRIDE")
+        with self.assertRaisesRegex(GateControlError, "controller_authority_active_program_command_blocked"):
+            self.g.authorize_program_gate_command(gate_id=gate_id, program_id=program_id,
+                command_id="program-command-1", requested_state="OPEN")
+
+    def test_controller_override_does_not_lock_unrelated_gate_program(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        other_gate = "GATE-0001"
+        self.g._gates[gate_id]["program_id"] = "OUTSIDE-PROGRAM"
+        self.g._gates[other_gate]["program_id"] = "INTERNAL-PROGRAM"
+        self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="only this gate is overridden")
+        allowed = self.g.authorize_program_gate_command(gate_id=other_gate,
+            program_id="INTERNAL-PROGRAM", command_id="other-gate-command",
+            requested_state="OPEN")
+        self.assertTrue(allowed["authorized"])
+
+    def test_foreign_program_cannot_command_gate_even_in_normal_operation(self):
+        self.g._gates[OUTSIDE_ACCESS_GATE_ID]["program_id"] = "OUTSIDE-PROGRAM"
+        with self.assertRaisesRegex(GateControlError, "program_identity_mismatch"):
+            self.g.authorize_program_gate_command(gate_id=OUTSIDE_ACCESS_GATE_ID,
+                program_id="FOREIGN-PROGRAM", command_id="foreign-command",
+                requested_state="CLOSED")
+
+    def test_normal_operation_handback_requires_registered_program_acknowledgement(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        program_id = "OUTSIDE-PROGRAM"
+        self.g._gates[gate_id]["program_id"] = program_id
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="prepare handback check")
+        self.g.record_simulated_feedback(gate_id=gate_id, command_id=result["command_id"],
+            observed_state="CLOSED", interlocks_verified=True, controller_id="SIMULATOR:test")
+        self.g.acknowledge_program_override(gate_id=gate_id, command_id=result["command_id"],
+            program_id=program_id, decision="FUNCTION_HELD", bypass_checks_passed=False)
+        with self.assertRaisesRegex(GateControlError, "owning_program_handoff_handler_not_registered"):
+            self.g.release_override(gate_id=gate_id, actor="owner", authorized=True)
+        self.assertEqual(self.g._gates[gate_id]["controller_mode"], "CONTROLLER_OVERRIDE")
+        self.assertTrue(self.g._gates[gate_id]["override_active"])
+
+    def test_normal_operation_handback_handler_failure_keeps_controller_authority(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        program_id = "OUTSIDE-PROGRAM"
+        self.g._gates[gate_id]["program_id"] = program_id
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="prepare failed handback")
+        self.g.record_simulated_feedback(gate_id=gate_id, command_id=result["command_id"],
+            observed_state="CLOSED", interlocks_verified=True, controller_id="SIMULATOR:test")
+        self.g.acknowledge_program_override(gate_id=gate_id, command_id=result["command_id"],
+            program_id=program_id, decision="FUNCTION_HELD", bypass_checks_passed=False)
+        self.g.register_program_handler(program_id=program_id,
+            handler=lambda event: {"authority_returned": False,
+                "program_id": program_id, "command_id": result["command_id"]})
+        with self.assertRaisesRegex(GateControlError, "owning_program_handoff_acknowledgement_required"):
+            self.g.release_override(gate_id=gate_id, actor="owner", authorized=True)
+        self.assertEqual(self.g._gates[gate_id]["controller_mode"], "CONTROLLER_OVERRIDE")
+        self.assertTrue(self.g._gates[gate_id]["override_active"])
+
+    def test_normal_operation_handback_reopens_gate_commands_only_after_exact_ack(self):
+        gate_id = OUTSIDE_ACCESS_GATE_ID
+        program_id = "OUTSIDE-PROGRAM"
+        self.g._gates[gate_id]["program_id"] = program_id
+        result = self.g.request_override(gate_id=gate_id, action="CLOSED",
+            actor="owner", authorized=True, reason="prepare successful handback")
+        self.g.record_simulated_feedback(gate_id=gate_id, command_id=result["command_id"],
+            observed_state="CLOSED", interlocks_verified=True, controller_id="SIMULATOR:test")
+        self.g.acknowledge_program_override(gate_id=gate_id, command_id=result["command_id"],
+            program_id=program_id, decision="FUNCTION_HELD", bypass_checks_passed=False)
+        self.g.register_program_handler(program_id=program_id,
+            handler=lambda event: {"authority_returned": True,
+                "program_id": program_id, "command_id": result["command_id"]})
+        handed = self.g.release_override(gate_id=gate_id, actor="owner", authorized=True)
+        self.assertEqual(handed["controller_mode"], "NORMAL_OPERATION")
+        self.assertTrue(self.g.authorize_program_gate_command(gate_id=gate_id,
+            program_id=program_id, command_id="resumed-program-command",
+            requested_state="CLOSED")["authorized"])
 
 if __name__ == "__main__":
     unittest.main()
