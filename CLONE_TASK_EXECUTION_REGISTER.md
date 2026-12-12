@@ -1911,3 +1911,35 @@ A separate system audit register was created at `docs/gate-control/ADDITIONAL_SY
 Architecture reconciliation: PR #215 already contains a richer draft Concierge Station controller, three-state subsystem gate contract, durable internal test-window store/migration, licensing/permissions orchestration and owner-console UI. Its exact-head CI run 48856227555 passed 1,691 tests/40 skipped, but its branch is 279 commits ahead and 135 behind the current branch. Do not merge blindly. The current gate protocol is a separate physical-gate simulation and must be integrated as a distinct physical outside-access gate, not confused with the Librarian external-source gate or internal test-window supervisor.
 
 Open system audit: parent proxy forwarding-header trust, global CSP/CSRF hardening, process-local rate limiter behavior, owner-session revocation, gate-state persistence, runtime owner auth, actual 37-gate identity mapping, physical actuator/interlock engineering, and platform single-ingress proof. No Render, DB/Matrix, Master, production, or physical actuator action occurred.
+
+
+## 2026-12-11 — Full Clone program audit continuation (CLONE-TASK-025 / gate issues #216–#217)
+
+**Audit document:** docs/CLONE_FULL_PROGRAM_AUDIT_2026-12-11.md.  
+**Working branch:** feature/clone-gate-audit-register-2026-12-11.  
+**Scope:** isolated Clone only; no Master/main/production/Render/physical gate action.
+
+### Gate authority correction
+- Added per-gate controller authority mode and command identity.
+- Added an owning-program command guard that blocks commands to a gate while controller authority is active, without locking unrelated gates.
+- NORMAL OPERATION handback now requires the exact owning program to positively acknowledge return of command authority after state/interlock checks.
+- Updated the panel to distinguish OPEN/CLOSED controller commands from NORMAL OPERATION authority handback.
+- Corrected the regression handler to acknowledge both override and handback events.
+- Verification candidate PR #219, head a9b47f7d553471765f7be7ec6a389ceaa47670e3: full regression passed **1,841 tests, 41 skipped**; Python compile passed; CodeQL run 6017 passed. This verifies source/tests only.
+
+### Additional source defects found and corrected
+- Chat work-order objective could exceed the coordinator queue's 500-character field limit. It is now bounded to 500; full request text remains in the bounded payload description. Added long/short request tests.
+- Librarian HTML extraction used an incorrectly escaped regular-expression backreference and could include script/style content in extracted text. Replaced with an HTMLParser that excludes script, style, noscript and template blocks, normalizes media types with charset parameters and handles XHTML. Added regression tests.
+- Regression workflow target filter omitted pull requests to this Clone gate-audit branch; added the branch so PR verification runs.
+
+### Separate owner/phone feature security repair
+PR #213 is still open/unmerged. Its owner password file now stores an Argon2id verifier rather than plaintext; password verification uses Argon2id; an independent high-entropy session secret is required; password sessions are bound to the verifier so rotation invalidates prior sessions. App and owner-auth tests were updated. Exact-head regression/CodeQL rerun is pending; earlier CI exposed stale tests patching the removed plaintext password reader and a session-rotation expectation, which were corrected. Do not claim this branch accepted until its new runs pass and it is reconciled into the active Clone source.
+
+### Branch reconciliation and blockers
+- PR #218 contains the richer Concierge Station controller, license/permission UI, gate control plane, durable gate-state store and supervisor foundations. Its latest documented source/test checkpoint passed 1,923 tests/41 skipped and CodeQL, but the PR remains draft/unmerged and conflict-bearing. Its database migration is unapplied. Reconcile selectively; do not merge blindly.
+- PR #214's chat and Librarian fixes were selectively ported; its branch remains separate.
+- PR #212/#211 language-volume and direct agent messaging work remains to be reconciled and accepted before declaring all agents trained or operational.
+- Actual gate-owning handlers and dispatcher enforcement are not yet registered/integrated in the running app. Physical mappings, feedback, hardware, state-store migration/runtime, owner OAuth, trusted ingress and commissioning remain open.
+- No Render, DB/Matrix mutation, worker activation, Master/main/production change, paid provider action or physical operation occurred.
+
+**Disposition:** Partial source fixes. Gate verification candidate passed its stated CI/security scope. Full Clone program audit, branch integration and runtime acceptance remain OPEN.
