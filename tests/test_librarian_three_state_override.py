@@ -40,7 +40,7 @@ class LibrarianThreeStateOverrideTests(unittest.TestCase):
         with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
              patch.object(librarian.gate_override_store, "get_state", side_effect=["NORMAL_OPERATIONAL", "CLOSED"]), \
              patch.object(librarian.gate_override_store, "set_state") as save, \
-             patch("clone_supervisor_store.audit"):
+             patch.object(librarian.gate_override_store, "record_event"):
             result = contract.set_gate_state(
                 gate_id="librarian_connection_checker_override",
                 state="CLOSED", actor="owner@example.test",
