@@ -161,6 +161,27 @@ class ControllerTests(unittest.TestCase):
                 actor="founder", window_id=window["window_id"], now=self.now + timedelta(minutes=1),
             )
 
+    def test_recovery_identity_cannot_close_a_window_before_expiry(self):
+        window = self.controller.start_test_window(
+            actor="founder", duration_minutes=10, now=self.now,
+        )
+        self.backend.owner_allowed = False
+        self.backend.librarian_open = False
+        with self.assertRaisesRegex(GateControllerError, "recovery_not_permitted_before_expiry"):
+            self.controller.end_test_window(
+                actor="clone-supervisor-recovery", window_id=window["window_id"],
+                now=self.now + timedelta(minutes=2),
+            )
+        self.assertTrue(self.backend.internal_open)
+        self.assertEqual(self.backend.windows[window["window_id"]]["status"], "active")
+
+        result = self.controller.end_test_window(
+            actor="clone-supervisor-recovery", window_id=window["window_id"],
+            now=self.now + timedelta(minutes=11), reason="automatic_expiry_recovery",
+        )
+        self.assertEqual(result["status"], "closed_and_restored")
+        self.assertFalse(self.backend.internal_open)
+
     def test_window_duration_is_bounded(self):
         with self.assertRaisesRegex(GateControllerError, "test_window_must_be_1_to_30_minutes"):
             self.controller.start_test_window(actor="founder", duration_minutes=31, now=self.now)
