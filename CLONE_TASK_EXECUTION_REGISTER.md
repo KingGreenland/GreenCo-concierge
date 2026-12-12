@@ -2002,3 +2002,15 @@ Regression tests and CodeQL are being rerun on the latest exact branch head. No 
 - No Render access/action, DB or Matrix operation, Master/production change, deployment, or physical gate operation occurred.
 
 **Disposition:** Gate-control source and regression suite verified; overall gate system and issue #216 remain OPEN pending actual record reconciliation, runtime evidence and qualified physical commissioning.
+
+## 2026-12-12 — FAIL-023: gate override expiry violated owner latch rule
+
+- [x] Removed automatic time-based release/close of OPEN from the shared three-state gate contract.
+- [x] OPEN and CLOSED remain latched until the Master Control Switch explicitly issues owner-authorized `NORMAL_OPERATIONAL`.
+- [x] Station API no longer accepts timed gate expiry; owner panel no longer requests one.
+- [x] Added regression tests for OPEN latch, CLOSED latch, inert expiry sweeps and explicit release.
+- [x] Updated gate architecture, inventory and status documentation.
+
+**Evidence:** exact-head GitHub Actions run 48972642903 at `dbe85ca9ed4a2984d265a523a456134e788af89c`: Python compile passed; **1,938 passed, 41 skipped, zero failures**. No CodeQL result is claimed for this change. No runtime database, Render, Matrix, Master/production, deployment or physical operation occurred.
+
+**Still OPEN:** durable database migrations remain unapplied; no actual hardware adapters or physical feedback/interlock evidence exists; all 37 gate placeholders still require location and owning-program reconciliation. Software latch behavior is CI-verified, not physically commissioned.
