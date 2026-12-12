@@ -841,6 +841,8 @@ class CoordinatorWorker:
                         # Keep the same bounded context at both levels so current
                         # adapters and future specialist modules can consume it.
                         execution_job["payload"] = dict(payload)
+                        if "mandatory_build_context" in execution_job:
+                            execution_job["payload"]["mandatory_build_context"] = execution_job["mandatory_build_context"]
                         execution_job["payload"]["shared_knowledge_context"] = execution_job["knowledge_context"]
                     except Exception as exc:
                         execution_job["knowledge_context"] = {
