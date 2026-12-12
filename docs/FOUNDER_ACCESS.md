@@ -7,12 +7,12 @@ The isolated Clone supports a first-party owner sign-in that does not depend on 
 On the isolated Clone service only, configure:
 
 - `OWNER_EMAILS`: the exact authorized founder email address(es), comma-separated. Keep this list limited to people who should hold owner authority.
-- A Render Secret File named exactly `OWNER_PASSWORD`, containing a unique, high-entropy password of at least 16 characters. The application reads it from `/etc/secrets/OWNER_PASSWORD`. Do not put the password in source control, issue comments, chat, environment variables, or logs.
-- Optional `OWNER_SESSION_SECRET`: a separate high-entropy server-side secret. Keep it in the hosting provider's protected secret configuration.
+- A Render Secret File named exactly `OWNER_PASSWORD`, containing an Argon2id encoded password verifier (the `$argon2id$...` string), not the raw password. The application reads it from `/etc/secrets/OWNER_PASSWORD`. Never put the raw password in source control, issue comments, chat, environment variables, or logs.
+- `OWNER_SESSION_SECRET`: a separate, high-entropy server-side signing secret of at least 32 characters. It is required for password login and must remain in the hosting provider's protected secret configuration.
 
-The application fails closed when the password file is missing, unreadable, oversized, or too short. It does not fall back to an `OWNER_PASSWORD` environment variable. A final newline in the secret file is ignored; other password characters are preserved. The file path can be overridden for isolated tests with `OWNER_PASSWORD_FILE`; production should use the default mounted path.
+Generate the Argon2id verifier locally with a password-hashing tool and enter the resulting verifier into the protected Secret File. Do not paste the raw password into ChatGPT, GitHub, application logs, or a normal environment variable. The application fails closed when the verifier file is missing, unreadable, oversized, malformed, or not an Argon2id verifier. It does not fall back to a plaintext `OWNER_PASSWORD` environment variable. The file path can be overridden for isolated tests with `OWNER_PASSWORD_FILE`; production should use the default mounted path.
 
-The Clone derives its owner-session signing key from the password file, optionally combined with `OWNER_SESSION_SECRET` as a second server-side key factor. Changing the password invalidates all existing owner sessions. Sessions are eight hours and use Secure, HttpOnly, SameSite=Strict cookies. Login requires HTTPS, same-origin requests, and is rate-limited.
+Password verification uses Argon2id. The owner-session signing key is derived from the independent `OWNER_SESSION_SECRET` and the Argon2id verifier, so changing the verifier invalidates existing password sessions. Sessions last eight hours and use Secure, HttpOnly, SameSite=Strict cookies. Login requires HTTPS, same-origin requests, and rate limiting. The raw password is never stored by the application.
 
 Google OAuth remains an optional legacy fallback only; local owner password authentication takes precedence when configured. No Google Cloud project or phone setting is required.
 
