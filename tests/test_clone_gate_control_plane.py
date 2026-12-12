@@ -173,6 +173,8 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertIn('id="standardGateClosed"', html)
         self.assertIn('id="standardGateApproval"', html)
         self.assertIn('kind:"gate_state"', html)
+        self.assertIn('g.state_contract_status==="registered"&&g.ready===true', html)
+        self.assertIn('selected.open_ready!==true', html)
         self.assertIn('$("standardGateId").disabled=true', html)
         self.assertNotIn("/api/admin/gate-control-plane/actuate", html)
 
