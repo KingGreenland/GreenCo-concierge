@@ -152,7 +152,8 @@ def run_bounded_batch(*, objective: str, candidates: list[dict], requested_by: s
         return {
             "verified": True, "completion_kind": "librarian_connection_checker_batch",
             "session": None, "gate_opened": False,
-            "database_isolation": isolation, "scanner_ready": True,\n            "gate_override_state": override_state, "gate_override_acknowledged": True,
+            "database_isolation": isolation, "scanner_ready": True,
+            "gate_override_state": override_state, "gate_override_acknowledged": True,
             "registered_count": 0, "existing_count": len(results), "failed_count": 0,
             "results": results, "evidence_ref": "matrix-existing-source-check",
         }
