@@ -176,17 +176,20 @@ class GateControlPlaneTests(unittest.TestCase):
         self.assertIn('$("standardGateId").disabled=true', html)
         self.assertNotIn("/api/admin/gate-control-plane/actuate", html)
 
-    def test_gate_inventory_exposes_three_state_contract_without_claiming_adapters(self):
+    def test_gate_inventory_exposes_only_real_three_state_adapters(self):
         gates = {item["gate_id"]: item for item in plane.inventory()}
         for gate_id in ("librarian_connection_checker", "clone_internal_test_window"):
-            self.assertEqual(
-                gates[gate_id]["required_states"],
-                ["NORMAL_OPERATIONAL", "OPEN", "CLOSED"],
-            )
-            self.assertEqual(gates[gate_id]["state_contract_status"], "adapter_pending")
+            self.assertEqual(gates[gate_id]["required_states"], [])
+            self.assertEqual(gates[gate_id]["state_contract_status"], "not_an_operator_actuator")
+        override = gates["librarian_connection_checker_override"]
+        self.assertEqual(
+            override["required_states"],
+            ["NORMAL_OPERATIONAL", "OPEN", "CLOSED"],
+        )
+        self.assertEqual(override["state_contract_status"], "registered")
         self.assertEqual(gates["malware_scanner"]["required_states"], [])
         self.assertEqual(gates["malware_scanner"]["state_contract_status"], "not_an_operator_actuator")
-        self.assertEqual(gates["librarian_connection_checker"]["capability_class"], "UNCLASSIFIED")
+        self.assertEqual(override["capability_class"], "UNCLASSIFIED")
 
     def test_station_dispatches_standardized_three_state_request(self):
         expected = {
