@@ -153,6 +153,43 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
         scanner.assert_not_called()
         activate.assert_not_called()
 
+    def test_owner_close_during_batch_stops_before_next_source_fetch(self):
+        active = {
+            "status": "active", "sealed": True,
+            "transfers": [{"transfer_id": "transfer-1", "status": "transferring"}],
+        }
+        closed = {"status": "closed", "sealed": True, "transfers": []}
+        with patch.object(librarian, "verify_clone_database_isolation",
+                          return_value={"isolation_attested": True}), \
+             patch.object(librarian.gate_override_store, "get_state",
+                          side_effect=["NORMAL_OPERATIONAL", "NORMAL_OPERATIONAL", "CLOSED"]), \
+             patch.object(librarian.fetch, "require_malware_scanner"), \
+             patch.object(librarian.checker, "verify_schema"), \
+             patch.object(librarian.matrix, "verify_schema"), \
+             patch.object(librarian.matrix, "get_source_by_canonical_url", return_value=None), \
+             patch.object(librarian.checker, "activate",
+                          return_value={"session_id": "session-close"}), \
+             patch.object(librarian.checker, "request_download",
+                          return_value={"transfers": [{"transfer_id": "transfer-1"}]}) as request_download, \
+             patch.object(librarian.checker, "seal"), \
+             patch.object(librarian.checker, "status", side_effect=[active, closed]), \
+             patch.object(librarian.checker, "update_transfer") as update_transfer, \
+             patch.object(librarian.fetch, "fetch_to_librarian_staging") as fetch_staging:
+            with self.assertRaisesRegex(
+                librarian.LibrarianCheckerError,
+                "librarian_gate_closed_by_owner_override",
+            ):
+                librarian.run_bounded_batch(
+                    objective="Stop promptly when owner closes gate",
+                    candidates=[self.candidate()],
+                )
+        request_download.assert_called_once()
+        fetch_staging.assert_not_called()
+        update_transfer.assert_called_once_with(
+            "session-close", "transfer-1", librarian.ACTOR, "fail",
+            error_code="librarian_batch_aborted",
+        )
+
     def test_scanner_not_ready_prevents_session_activation(self):
         with patch.object(librarian, "verify_clone_database_isolation", return_value={"isolation_attested": True}), \
              patch.object(librarian.fetch, "require_malware_scanner",
