@@ -136,6 +136,29 @@ def set_state(*, gate_id: str, state: str, actor: str, purpose: str,
             "revision": row["revision"], "verified": True}
 
 
+
+def record_event(event: str, details: dict, actor: str, correlation_id: str) -> None:
+    """Persist the shared contract audit event in the same Clone gate ledger."""
+    gate_id = details.get("gate_id") if isinstance(details, dict) else None
+    requested_state = details.get("requested_state") if isinstance(details, dict) else None
+    previous_state = details.get("previous_state") if isinstance(details, dict) else None
+    approval_ref = details.get("approval_ref", "contract-audit") if isinstance(details, dict) else "contract-audit"
+    if not isinstance(gate_id, str) or not gate_id.strip():
+        raise GateOverrideStoreError("gate_audit_gate_id_required")
+    if not isinstance(requested_state, str) or requested_state not in STATES:
+        raise GateOverrideStoreError("gate_audit_state_invalid")
+    if not isinstance(approval_ref, str) or not approval_ref.strip():
+        approval_ref = "contract-audit"
+    verify_schema()
+    with database.connection() as conn:
+        _event(
+            conn, gate_id=gate_id, actor=actor, event_type=event,
+            previous_state=previous_state if previous_state in STATES else None,
+            requested_state=requested_state, approval_ref=approval_ref,
+            details={**details, "correlation_id": correlation_id},
+        )
+
+
 def status(gate_id: str) -> dict:
     verify_schema()
     state = get_state(gate_id)
