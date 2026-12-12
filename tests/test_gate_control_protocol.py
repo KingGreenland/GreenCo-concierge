@@ -334,5 +334,20 @@ class GateControlProtocolTests(unittest.TestCase):
             self.assertIn("independent_commissioning_and_retest", gate["open_acceptance_items"])
 
 
+    def test_diagnostic_first_audit_lists_all_unverified_gate_defects(self):
+        diagnostics = self.g.diagnose_all()
+        self.assertEqual(len(diagnostics), 38)
+        for result in diagnostics:
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertEqual(result["diagnostic_type"], "source_record_completeness_only")
+            self.assertFalse(result["physical_inspection_performed"])
+            self.assertFalse(result["physical_actuation_performed"])
+            self.assertIn("associated_program_identity", result["missing_or_unverified"])
+            self.assertIn("switch_mapping", result["missing_or_unverified"])
+            self.assertIn("actuator_mapping", result["missing_or_unverified"])
+            self.assertIn("durable_gate_state_and_restart_recovery", result["missing_or_unverified"])
+            self.assertTrue(result["recommended_work_order_id"].endswith("-GATE-REMEDIATION"))
+
+
 if __name__ == "__main__":
     unittest.main()
