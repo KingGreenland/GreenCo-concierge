@@ -20,22 +20,29 @@ class LibrarianThreeStateOverrideTests(unittest.TestCase):
             "registered",
         )
 
-    def test_actuator_persists_state_and_reads_it_back(self):
+    def test_actuator_persists_and_reads_back_each_of_three_states(self):
         adapter = librarian._LibrarianAdministrativeGateActuator()
-        with patch.object(librarian, "verify_clone_database_isolation", return_value={"isolation_attested": True}), \
-             patch.object(librarian.gate_override_store, "set_state") as save, \
-             patch.object(librarian.gate_override_store, "get_state", return_value="CLOSED"):
-            adapter.set_state(
-                contract.GateState.CLOSED, actor="owner@example.test",
-                purpose="", expires_at=None, approval_ref="approval-1",
+        expiry = "2030-01-01T00:00:00+00:00"
+        for state in contract.GateState:
+            purpose = "bounded test" if state == contract.GateState.OPEN else ""
+            expires_at = expiry if state == contract.GateState.OPEN else None
+            with self.subTest(state=state.value), \
+                 patch.object(librarian, "verify_clone_database_isolation",
+                              return_value={"isolation_attested": True}), \
+                 patch.object(librarian.gate_override_store, "set_state") as save, \
+                 patch.object(librarian.gate_override_store, "get_state",
+                              return_value=state.value):
+                adapter.set_state(
+                    state, actor="owner@example.test", purpose=purpose,
+                    expires_at=expires_at, approval_ref="approval-1",
+                )
+                observed = adapter.get_state()
+            save.assert_called_once_with(
+                gate_id="librarian_connection_checker_override",
+                state=state.value, actor="owner@example.test", purpose=purpose,
+                expires_at=expires_at, approval_ref="approval-1",
             )
-            observed = adapter.get_state()
-        save.assert_called_once_with(
-            gate_id="librarian_connection_checker_override",
-            state="CLOSED", actor="owner@example.test", purpose="",
-            expires_at=None, approval_ref="approval-1",
-        )
-        self.assertEqual(observed, contract.GateState.CLOSED)
+            self.assertEqual(observed, state)
 
     def test_contract_dispatches_owner_override_through_registered_subsystem(self):
         with patch("owner_auth.allowed_emails", return_value={"owner@example.test"}), \
