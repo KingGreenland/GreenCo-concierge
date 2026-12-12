@@ -229,5 +229,23 @@ class GateControlPlaneTests(unittest.TestCase):
             plane.actuate(gate_id="invented", action="open", actor="owner@example.test")
 
 
+    def test_complete_software_inventory_has_29_unique_controls_and_only_two_admin_actuators(self):
+        inventory = plane.inventory()
+        gate_ids = [item["gate_id"] for item in inventory]
+        self.assertEqual(len(gate_ids), 29)
+        self.assertEqual(len(set(gate_ids)), 29)
+        classes = {}
+        for item in inventory:
+            classes[item["control_class"]] = classes.get(item["control_class"], 0) + 1
+        self.assertEqual(classes.get("owner_actuator"), 2)
+        self.assertEqual(classes.get("subsystem_lifecycle"), 2)
+        self.assertEqual(sum(count for key, count in classes.items()
+                             if key not in {"owner_actuator", "subsystem_lifecycle"}), 25)
+        for item in inventory:
+            if item["control_class"] not in {"owner_actuator", "subsystem_lifecycle"}:
+                self.assertEqual(item["actions"], ())
+                self.assertEqual(item["state_contract_status"], "not_an_operator_actuator")
+
+
 if __name__ == "__main__":
     unittest.main()
