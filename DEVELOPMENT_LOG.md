@@ -1553,3 +1553,20 @@ A separate system audit register was created at `docs/gate-control/ADDITIONAL_SY
 Architecture reconciliation: PR #215 already contains a richer draft Concierge Station controller, three-state subsystem gate contract, durable internal test-window store/migration, licensing/permissions orchestration and owner-console UI. Its exact-head CI run 48856227555 passed 1,691 tests/40 skipped, but its branch is 279 commits ahead and 135 behind the current branch. Do not merge blindly. The current gate protocol is a separate physical-gate simulation and must be integrated as a distinct physical outside-access gate, not confused with the Librarian external-source gate or internal test-window supervisor.
 
 Open system audit: parent proxy forwarding-header trust, global CSP/CSRF hardening, process-local rate limiter behavior, owner-session revocation, gate-state persistence, runtime owner auth, actual 37-gate identity mapping, physical actuator/interlock engineering, and platform single-ingress proof. No Render, DB/Matrix, Master, production, or physical actuator action occurred.
+
+
+## 2026-12-11 — Full Clone program audit continuation
+
+Working only on feature/clone-gate-audit-register-2026-12-11. Added docs/CLONE_FULL_PROGRAM_AUDIT_2026-12-11.md and updated the canonical CLONE_TASK_EXECUTION_REGISTER.md.
+
+Gate protocol: added per-gate controller authority lock and owning-program command guard; unrelated gates remain unaffected. NORMAL OPERATION now requires an exact owning-program handback acknowledgement after simulated state/interlock validation. Updated panel labels and tests. Draft verification PR #219 exact candidate a9b47f7d553471765f7be7ec6a389ceaa47670e3 passed compile, 1,841 regression tests (41 skipped), and CodeQL. This is source/CI evidence only; actual program handlers and dispatcher integration are still absent/unverified.
+
+Program-wide scan identified and fixed two additional source defects on this branch:
+- Chat work-order objective capped at 500 characters to match queue schema, with regression tests.
+- Librarian HTML extraction now uses HTMLParser and excludes script/style/noscript/template blocks; added tests for hidden content and content-type charset handling.
+
+Owner/phone feature PR #213 had plaintext password storage and password-derived session signing. On that separate Clone feature branch, replaced plaintext storage with Argon2id verifier, require an independent high-entropy OWNER_SESSION_SECRET, and bind session signatures to the verifier so password rotation revokes prior sessions. Updated app and owner-auth tests. Exact-head CI rerun pending.
+
+Reconciliation: PR #218 contains richer Concierge Station, licensing/permissions, gate control plane and durable state-store foundations; draft/unmerged and conflict-bearing, with migration unapplied. PR #214 chat/Librarian fixes were selectively ported. PR #212/#211 English volume and direct agent messaging remain to be reconciled. No blind merges.
+
+No Render, DB/Matrix mutation, secret retrieval/change, worker activation, Master/main/production action, spending, or physical gate operation. Full Clone audit remains open.
