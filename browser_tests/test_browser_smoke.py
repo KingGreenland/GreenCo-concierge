@@ -408,9 +408,12 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.get_by_role("button", name="Ask GreenCo").click()
         frame = self.page.frame_locator("#greenco-concierge-frame")
         frame.get_by_role("textbox", name="Your request").fill("Please help")
+        self.page.route("**/api/clone-interface/command", lambda route: route.abort())
         self.page.context.set_offline(True)
         frame.get_by_role("button", name="Send").click()
-        self.assertTrue(frame.get_by_text("Failed to fetch", exact=False).is_visible())
+        expect(frame.locator("#messages")).to_contain_text(
+            "The Concierge connection was interrupted", timeout=5000
+        )
         self.page.context.set_offline(False)
 
 
