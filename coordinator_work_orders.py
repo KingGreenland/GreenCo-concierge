@@ -308,7 +308,7 @@ class PostgresWorkOrderStore:
                       AND q.required_capabilities <@ COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
                       AND q.required_capabilities @> COALESCE(%s::jsonb -> q.domain, '[]'::jsonb)
                       AND NOT q.requires_approval
-                      AND (%s::text <> 'clone' OR q.payload->>'ai_id' IS NOT NULL)
+                      AND (%s::text IS DISTINCT FROM 'clone' OR q.payload->>'ai_id' IS NOT NULL)
                       AND (
                         q.payload->>'ai_id' IS NULL
                         OR EXISTS (
