@@ -1,0 +1,144 @@
+"""Durable Clone-only three-state administrative gate overrides.
+
+The owning subsystem must consult this store at its enforcement points. This
+module never opens network egress and never bypasses subsystem preflights.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+
+import database
+
+STATES = {"NORMAL_OPERATIONAL", "OPEN", "CLOSED"}
+
+
+class GateOverrideStoreError(RuntimeError):
+    pass
+
+
+def verify_schema() -> dict:
+    with database.connection() as conn:
+        row = conn.execute(
+            """SELECT to_regclass('clone_gate_overrides') AS overrides,
+                      to_regclass('clone_gate_override_events') AS events"""
+        ).fetchone()
+    if not row or not row.get("overrides") or not row.get("events"):
+        raise GateOverrideStoreError("clone_gate_override_schema_unavailable")
+    return {"ready": True, "tables": ["clone_gate_overrides", "clone_gate_override_events"]}
+
+
+def _event(conn, *, gate_id: str, actor: str, event_type: str,
+           previous_state: str | None, requested_state: str,
+           approval_ref: str, details: dict | None = None) -> None:
+    conn.execute(
+        """INSERT INTO clone_gate_override_events
+           (gate_id, actor, event_type, previous_state, requested_state,
+            approval_ref, details)
+           VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb)""",
+        (gate_id, actor, event_type, previous_state, requested_state,
+         approval_ref, json.dumps(details or {})),
+    )
+
+
+def get_state(gate_id: str) -> str:
+    if not isinstance(gate_id, str) or not gate_id.strip():
+        raise GateOverrideStoreError("gate_id_required")
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM clone_gate_overrides WHERE gate_id=%s FOR UPDATE",
+            (gate_id,),
+        ).fetchone()
+        if not row:
+            return "NORMAL_OPERATIONAL"
+        state = row["state"]
+        expiry = row.get("expires_at")
+        if state == "OPEN" and expiry is not None:
+            if expiry.tzinfo is None:
+                raise GateOverrideStoreError("open_override_expiry_timezone_invalid")
+            if expiry <= datetime.now(timezone.utc):
+                conn.execute(
+                    """UPDATE clone_gate_overrides
+                       SET state='NORMAL_OPERATIONAL', expires_at=NULL,
+                           purpose='', revision=revision+1, updated_at=NOW()
+                       WHERE gate_id=%s""",
+                    (gate_id,),
+                )
+                _event(
+                    conn, gate_id=gate_id, actor="clone-gate-expiry-worker",
+                    event_type="gate_override_expired", previous_state="OPEN",
+                    requested_state="NORMAL_OPERATIONAL",
+                    approval_ref=row["approval_ref"],
+                    details={"expiry": expiry.isoformat()},
+                )
+                return "NORMAL_OPERATIONAL"
+        if state not in STATES:
+            raise GateOverrideStoreError("persisted_gate_state_invalid")
+        return state
+
+
+def set_state(*, gate_id: str, state: str, actor: str, purpose: str,
+              expires_at: str | None, approval_ref: str) -> dict:
+    if state not in STATES:
+        raise GateOverrideStoreError("unknown_gate_state")
+    if not all(isinstance(v, str) and v.strip() for v in (gate_id, actor, approval_ref)):
+        raise GateOverrideStoreError("gate_actor_and_approval_required")
+    if state == "OPEN":
+        if not isinstance(purpose, str) or not purpose.strip() or not isinstance(expires_at, str):
+            raise GateOverrideStoreError("bounded_open_purpose_and_expiry_required")
+        try:
+            expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            raise GateOverrideStoreError("open_expiry_invalid") from None
+        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            raise GateOverrideStoreError("open_expiry_must_be_future_and_timezone_aware")
+    else:
+        if expires_at is not None:
+            raise GateOverrideStoreError("expiry_only_allowed_for_open")
+        expiry = None
+    verify_schema()
+    with database.connection() as conn:
+        prior = conn.execute(
+            "SELECT state FROM clone_gate_overrides WHERE gate_id=%s FOR UPDATE",
+            (gate_id,),
+        ).fetchone()
+        previous = prior["state"] if prior else "NORMAL_OPERATIONAL"
+        conn.execute(
+            """INSERT INTO clone_gate_overrides
+               (gate_id,state,actor,purpose,approval_ref,expires_at,revision,updated_at)
+               VALUES (%s,%s,%s,%s,%s,%s,1,NOW())
+               ON CONFLICT (gate_id) DO UPDATE SET
+                 state=EXCLUDED.state, actor=EXCLUDED.actor, purpose=EXCLUDED.purpose,
+                 approval_ref=EXCLUDED.approval_ref, expires_at=EXCLUDED.expires_at,
+                 revision=clone_gate_overrides.revision+1, updated_at=NOW()""",
+            (gate_id, state, actor, purpose.strip(), approval_ref, expiry),
+        )
+        _event(
+            conn, gate_id=gate_id, actor=actor, event_type="gate_override_changed",
+            previous_state=previous, requested_state=state,
+            approval_ref=approval_ref, details={"purpose": purpose},
+        )
+        row = conn.execute(
+            "SELECT state, revision FROM clone_gate_overrides WHERE gate_id=%s",
+            (gate_id,),
+        ).fetchone()
+    return {"gate_id": gate_id, "state": row["state"], "previous_state": previous,
+            "revision": row["revision"], "verified": True}
+
+
+def status(gate_id: str) -> dict:
+    verify_schema()
+    with database.connection() as conn:
+        row = conn.execute(
+            "SELECT gate_id,state,actor,purpose,approval_ref,expires_at,revision,updated_at "
+            "FROM clone_gate_overrides WHERE gate_id=%s",
+            (gate_id,),
+        ).fetchone()
+    if not row:
+        return {"gate_id": gate_id, "state": "NORMAL_OPERATIONAL",
+                "revision": 0, "persisted": True}
+    state = get_state(gate_id)
+    return {"gate_id": gate_id, "state": state, "actor": row["actor"],
+            "purpose": row["purpose"], "approval_ref": row["approval_ref"],
+            "expires_at": row["expires_at"].isoformat() if row["expires_at"] else None,
+            "revision": row["revision"], "persisted": True}
