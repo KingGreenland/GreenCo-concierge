@@ -96,6 +96,8 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
 
         self.assertTrue(result["verified"])
         self.assertEqual(result["registered_count"], 1)
+        self.assertEqual(result["gate_override_state"], "NORMAL_OPERATIONAL")
+        self.assertTrue(result["gate_override_acknowledged"])
         scanner_ready.assert_called_once()
         activate.assert_called_once()
         review.assert_called_once()
