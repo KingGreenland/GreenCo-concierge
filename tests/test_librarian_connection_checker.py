@@ -6,6 +6,16 @@ import librarian_connection_checker as librarian
 
 
 class LibrarianConnectionCheckerTests(unittest.TestCase):
+    def setUp(self):
+        self.override_patch = patch.object(
+            librarian.gate_override_store, "get_state",
+            return_value="NORMAL_OPERATIONAL",
+        )
+        self.override_patch.start()
+
+    def tearDown(self):
+        self.override_patch.stop()
+
     def candidate(self, **overrides):
         item = {
             "url": "https://example.org/reference",
@@ -125,6 +135,23 @@ class LibrarianConnectionCheckerTests(unittest.TestCase):
         ingest.assert_not_called()
         self.assertEqual(result["registered_count"], 1)
         self.assertIn("matrix:source:source-2", complete.call_args.kwargs["registration_ref"])
+
+    def test_owner_closed_override_is_acknowledged_and_blocks_batch_before_scanner(self):
+        with patch.object(librarian.gate_override_store, "get_state", return_value="CLOSED"), \
+             patch.object(librarian, "verify_clone_database_isolation",
+                          return_value={"isolation_attested": True}), \
+             patch.object(librarian.fetch, "require_malware_scanner") as scanner, \
+             patch.object(librarian.checker, "activate") as activate:
+            with self.assertRaisesRegex(
+                librarian.LibrarianCheckerError,
+                "librarian_gate_closed_by_owner_override",
+            ):
+                librarian.run_bounded_batch(
+                    objective="Must respect owner override",
+                    candidates=[self.candidate()],
+                )
+        scanner.assert_not_called()
+        activate.assert_not_called()
 
     def test_scanner_not_ready_prevents_session_activation(self):
         with patch.object(librarian, "verify_clone_database_isolation", return_value={"isolation_attested": True}), \
