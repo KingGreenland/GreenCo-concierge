@@ -72,6 +72,28 @@ class GateOverrideStoreTests(unittest.TestCase):
         self.assertIn("UPDATE clone_gate_overrides", sql)
         self.assertIn("INSERT INTO clone_gate_override_events", sql)
 
+    def test_contract_verified_event_uses_resulting_state_as_observed_state(self):
+        conn = FakeConnection()
+
+        @contextmanager
+        def connection():
+            yield conn
+
+        details = {
+            "gate_id": "librarian_connection_checker_override",
+            "previous_state": "OPEN",
+            "resulting_state": "CLOSED",
+            "approval_ref": "approval-3",
+        }
+        with patch.object(store, "verify_schema"), \
+             patch.object(store.database, "connection", connection):
+            store.record_event(
+                "gate_state_verified", details, "owner@example.test", "corr-3"
+            )
+        insert_call = next(call for call in conn.calls
+                           if "INSERT INTO clone_gate_override_events" in call[0])
+        self.assertEqual(insert_call[1][4], "CLOSED")
+
     def test_set_state_uses_transaction_lock_and_persists_readback(self):
         schema_conn = FakeConnection()
         write_conn = FakeConnection([None])
